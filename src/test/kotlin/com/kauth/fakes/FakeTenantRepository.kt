@@ -3,6 +3,7 @@ package com.kauth.fakes
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.port.TenantRepository
+import java.time.Instant
 
 /**
  * In-memory TenantRepository for unit tests.
@@ -12,7 +13,11 @@ class FakeTenantRepository :
     TenantRepository,
     SnapshotableFake {
     private val store = mutableMapOf<Int, Tenant>()
+    private val deleted = mutableMapOf<Int, Instant>()
     private var nextId = 1
+
+    /** When [id] was soft-deleted, or null while it is live. */
+    fun deletedAt(id: TenantId): Instant? = deleted[id.value]
 
     fun save(tenant: Tenant): Tenant = add(tenant)
 
@@ -27,26 +32,48 @@ class FakeTenantRepository :
 
     override fun snapshot(): FakeRestore {
         val storeCopy = store.toMap()
+        val deletedCopy = deleted.toMap()
         val nextIdCopy = nextId
         return FakeRestore {
             store.clear()
             store.putAll(storeCopy)
+            deleted.clear()
+            deleted.putAll(deletedCopy)
             nextId = nextIdCopy
         }
     }
 
     fun clear() {
         store.clear()
+        deleted.clear()
         nextId = 1
     }
 
-    override fun findBySlug(slug: String) = store.values.find { it.slug == slug }
+    // Like the Postgres adapter: reads skip deleted workspaces, existsBySlug keeps their slugs taken.
+    private fun live() = store.values.filter { it.id.value !in deleted }
 
-    override fun findById(id: TenantId) = store[id.value]
+    override fun findBySlug(slug: String) = live().find { it.slug == slug }
+
+    override fun findById(id: TenantId) = store[id.value]?.takeIf { id.value !in deleted }
 
     override fun existsBySlug(slug: String) = store.values.any { it.slug == slug }
 
-    override fun findAll(): List<Tenant> = store.values.toList()
+    override fun findAll(): List<Tenant> = live()
+
+    override fun findDeletedSlugs(): Set<String> =
+        store.values
+            .filter { it.id.value in deleted }
+            .map { it.slug }
+            .toSet()
+
+    override fun softDelete(
+        id: TenantId,
+        deletedAt: Instant,
+    ): Boolean {
+        if (id.value !in store || id.value in deleted) return false
+        deleted[id.value] = deletedAt
+        return true
+    }
 
     override fun create(
         slug: String,

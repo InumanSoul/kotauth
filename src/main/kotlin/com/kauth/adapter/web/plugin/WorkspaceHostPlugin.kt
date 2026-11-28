@@ -15,10 +15,12 @@ import java.net.URI
 import java.time.Clock
 
 /**
- * Keeps a workspace's pages on its public domain, and other pages off it.
+ * Keeps a workspace's pages on its public domain, and other pages off it, and answers 404 for
+ * every path of a deleted workspace.
  *
  * Hostnames are compared, not schemes or ports: behind a proxy that doesn't forward the scheme,
- * comparing whole origins would redirect forever.
+ * comparing whole origins would redirect forever. A deleted workspace's domain is no longer one
+ * of [WorkspaceHostCache.hosts]: its row is hidden from the lookup that builds the set.
  */
 object WorkspaceHostPolicy {
     sealed class Decision {
@@ -56,13 +58,17 @@ object WorkspaceHostPolicy {
         // An admin's console session lives on the instance address, and so does impersonation:
         // its portal cookie is set there. Moving that browser to the domain would drop both.
         adminBrowser: Boolean = false,
+        deletedSlugs: () -> Set<String> = { emptySet() },
     ): Decision {
+        val match = WORKSPACE_PATH.matchEntire(path)
+        // A deleted workspace answers nothing, on any host and for any method: no route has to
+        // remember to refuse it, and it looks the same as a slug that never existed.
+        if (match != null && match.groupValues[1] in deletedSlugs()) return Decision.NotFound
         if (method == HttpMethod.Options) return Decision.Pass
         // No workspace has a domain: nothing to enforce, and no lookup per request.
         val known = workspaceHosts()
         if (known.isEmpty()) return Decision.Pass
         val host = requestHost.lowercase()
-        val match = WORKSPACE_PATH.matchEntire(path)
         if (match == null) {
             // The admin console and instance pages never appear under a product's brand.
             return if (path.startsWith("/admin") && host in known) Decision.NotFound else Decision.Pass
@@ -82,30 +88,45 @@ object WorkspaceHostPolicy {
 }
 
 /**
- * Which hosts belong to some workspace, reloaded every [ttlSeconds]. A domain change made on this
- * replica calls [invalidate] and applies at once; other replicas pick it up within the window.
+ * Which hosts belong to some live workspace, and which slugs belong to a deleted one, reloaded
+ * every [ttlSeconds]. A domain change or a delete made on this replica calls [invalidate] and
+ * applies at once; other replicas pick it up within the window (meanwhile the deleted workspace
+ * already fails to resolve there, it just isn't a uniform 404 yet).
  */
 class WorkspaceHostCache(
     private val tenants: TenantRepository,
     private val clock: Clock = Clock.systemUTC(),
     private val ttlSeconds: Long = 30,
 ) {
-    @Volatile private var hosts: Set<String> = emptySet()
+    private class Snapshot(
+        val hosts: Set<String>,
+        val deletedSlugs: Set<String>,
+    )
+
+    @Volatile private var snapshot = Snapshot(emptySet(), emptySet())
 
     @Volatile private var loadedAt = Long.MIN_VALUE
 
-    fun hosts(): Set<String> {
+    fun hosts(): Set<String> = current().hosts
+
+    fun deletedSlugs(): Set<String> = current().deletedSlugs
+
+    private fun current(): Snapshot {
         val now = clock.millis()
         if (loadedAt == Long.MIN_VALUE || now - loadedAt > ttlSeconds * 1000) {
-            hosts =
-                tenants
-                    .findAll()
-                    .mapNotNull { it.publicBaseUrl }
-                    .map(WorkspaceHostPolicy::hostOf)
-                    .toSet()
+            snapshot =
+                Snapshot(
+                    hosts =
+                        tenants
+                            .findAll()
+                            .mapNotNull { it.publicBaseUrl }
+                            .map(WorkspaceHostPolicy::hostOf)
+                            .toSet(),
+                    deletedSlugs = tenants.findDeletedSlugs(),
+                )
             loadedAt = now
         }
-        return hosts
+        return snapshot
     }
 
     fun invalidate() {
@@ -136,6 +157,7 @@ val WorkspaceHostPlugin =
                     tenantFor = tenants::findBySlug,
                     workspaceHosts = cache::hosts,
                     adminBrowser = call.request.cookies[ADMIN_SESSION_COOKIE] != null,
+                    deletedSlugs = cache::deletedSlugs,
                 )
             when (decision) {
                 is WorkspaceHostPolicy.Decision.Redirect -> {

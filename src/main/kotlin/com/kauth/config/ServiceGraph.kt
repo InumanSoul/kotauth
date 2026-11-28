@@ -98,6 +98,7 @@ import com.kauth.domain.service.UsernameGenerator
 import com.kauth.domain.service.WebAuthnService
 import com.kauth.domain.service.WebhookService
 import com.kauth.domain.service.WorkspaceCreationService
+import com.kauth.domain.service.WorkspaceDeletionService
 import com.kauth.domain.service.WorkspacePatchService
 import com.kauth.domain.service.WorkspaceSettingsService
 import com.kauth.infrastructure.AdminClientProvisioning
@@ -173,6 +174,7 @@ data class ServiceGraph(
     val emailOtpChallengeRepository: EmailOtpChallengeRepository,
     val keyProvisioningService: KeyProvisioningService,
     val workspaceCreationService: WorkspaceCreationService,
+    val workspaceDeletionService: WorkspaceDeletionService,
     val workspacePatchService: WorkspacePatchService,
     val portalClientProvisioning: PortalClientProvisioning,
     val workspaceHostCache: com.kauth.adapter.web.plugin.WorkspaceHostCache,
@@ -496,6 +498,17 @@ data class ServiceGraph(
                         ),
                     transactionRunner = ExposedTransactionRunner(),
                 )
+            val workspaceDeletionService =
+                WorkspaceDeletionService(
+                    tenantRepository = tenantRepository,
+                    sessionRepository = sessionRepository,
+                    auditLog = auditLogAdapter,
+                    transactionRunner = ExposedTransactionRunner(),
+                    onDeleted = {
+                        corsOriginCache.invalidate(it.slug)
+                        workspaceHostCache.invalidate()
+                    },
+                )
             val workspacePatchService =
                 WorkspacePatchService(
                     tenantRepository = tenantRepository,
@@ -793,6 +806,7 @@ data class ServiceGraph(
                 emailOtpChallengeRepository = emailOtpChallengeRepository,
                 keyProvisioningService = keyProvisioning,
                 workspaceCreationService = workspaceCreationService,
+                workspaceDeletionService = workspaceDeletionService,
                 workspacePatchService = workspacePatchService,
                 portalClientProvisioning = portalClientProvisioning,
                 workspaceHostCache = workspaceHostCache,

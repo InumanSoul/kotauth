@@ -114,6 +114,16 @@ tenant=acme: 48211 rows written before 1.33.0 verified against their nanosecond 
 The retry costs about half a millisecond per row, so a first full pass over a log of a million
 older rows takes about ten minutes. Afterwards, pass `--from-id` to check only the new rows.
 
+### Deleted workspaces
+
+Deleting a workspace (console, `DELETE /admin/api/v1/tenants/{slug}`, or `cli delete-tenant`)
+keeps its audit rows exactly as they were, so `verify-audit-chain --tenant=<slug>` still works
+on it. The delete itself is recorded as `ADMIN_TENANT_DELETED` in the **master** workspace's log.
+
+Never retire a workspace with `DELETE FROM tenants`: `audit_log.tenant_id` is
+`ON DELETE SET NULL`, the chain hashes `tenant_id`, and every row the workspace wrote would then
+fail verification. See [ADR-26](../adr/ADR-26-workspace-soft-delete.md).
+
 ---
 
 ## Rotating KAUTH_SECRET_KEY

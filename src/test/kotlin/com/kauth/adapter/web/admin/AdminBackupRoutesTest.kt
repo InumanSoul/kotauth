@@ -348,6 +348,35 @@ class AdminBackupRoutesTest {
         }
 
     @Test
+    fun `import returns 409 onto the slug of a deleted workspace`() =
+        testApplication {
+            application { installTestApp() }
+            val envelope = exportEnvelope(client = this, key = fullScopeKey, slug = "acme")
+            // Migrated elsewhere and retired: the slug, and so the issuer, must never come back.
+            tenantRepo.softDelete(tenantRepo.findBySlug("acme")!!.id, java.time.Instant.now())
+
+            val response =
+                client.post("/admin/api/v1/tenants/import") {
+                    bearerAuth(fullScopeKey)
+                    contentType(ContentType.Application.Json)
+                    setBody(
+                        kotlinx.serialization.json
+                            .buildJsonObject {
+                                put("envelope", kotlinx.serialization.json.JsonPrimitive(envelope))
+                                put(
+                                    "passphrase",
+                                    kotlinx.serialization.json.JsonPrimitive("this-is-a-strong-passphrase"),
+                                )
+                                put("newSlug", kotlinx.serialization.json.JsonPrimitive("acme"))
+                            }.toString(),
+                    )
+                }
+
+            assertEquals(HttpStatusCode.Conflict, response.status)
+            assertEquals(null, tenantRepo.findBySlug("acme"), "the deleted workspace must not be brought back")
+        }
+
+    @Test
     fun `export then import round-trip creates a new tenant`() =
         testApplication {
             application { installTestApp() }

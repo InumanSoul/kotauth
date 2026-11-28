@@ -488,6 +488,16 @@ object EnglishStrings {
 
     const val DANGER_ZONE_HEADING = "Danger zone"
 
+    // Workspace delete (Settings → General danger zone).
+    const val WORKSPACE_DELETE_TITLE = "Delete this workspace"
+    const val WORKSPACE_DELETE_DESC =
+        "Its sign-in pages, tokens, discovery document and admin API stop answering, and every " +
+            "session is signed out. Its data and audit log are kept, and its slug can't be used again. " +
+            "Export it first if you need a copy."
+    const val WORKSPACE_DELETE_CONFIRM_LABEL = "Type the workspace slug to confirm the delete"
+    const val WORKSPACE_DELETE_BUTTON = "Delete workspace"
+    const val TOAST_WORKSPACE_DELETED = "Workspace deleted."
+
     // Sign-in methods table columns.
     const val AUTH_METHODS_TABLE_COL_METHOD = "Method"
     const val AUTH_METHODS_TABLE_COL_ENABLED = "Enabled"

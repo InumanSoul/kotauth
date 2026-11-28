@@ -457,6 +457,7 @@ Recorded ADRs live in [`docs/adr/`](adr/). This table is generated from those fi
 | [ADR-22](adr/ADR-22-rfc8252-loopback-redirect-matching.md) | Loopback redirect URIs match on any port, for public clients only |
 | [ADR-23](adr/ADR-23-per-client-scope-allowlists.md) | A client's scopes are granted per client, not inherited from the API |
 | [ADR-24](adr/ADR-24-sign-in-methods-amr-acr-step-up.md) | Sign-in methods as `amr`, multi-factor as `acr`, and step-up through `acr_values` |
+| [ADR-26](adr/ADR-26-workspace-soft-delete.md) | Deleting a workspace is soft, and hidden at the repository |
 
 ### Decisions without an ADR
 

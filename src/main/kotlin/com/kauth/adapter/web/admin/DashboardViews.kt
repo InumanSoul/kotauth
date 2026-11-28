@@ -13,6 +13,7 @@ internal fun workspaceListPageImpl(
     workspaces: List<Tenant>,
     allWorkspaces: List<WorkspaceStub>,
     loggedInAs: String,
+    toastMessage: String? = null,
 ): HTML.() -> Unit =
     {
         adminShell(
@@ -22,6 +23,7 @@ internal fun workspaceListPageImpl(
             workspaceName = "KotAuth",
             workspaceSlug = null,
             loggedInAs = loggedInAs,
+            toastMessage = toastMessage,
         ) {
             div("content-inner content-inner--wide") {
             div("page-header") {

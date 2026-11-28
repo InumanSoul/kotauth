@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **A workspace can be deleted.** In the console under Settings → General → **Danger zone**, with
+  `DELETE /admin/api/v1/tenants/{slug}?confirm={slug}` (a master key with `tenants:write`), or with
+  `cli delete-tenant <slug> --confirm=<slug>`. Each asks for the slug to be typed back, and
+  `master` can't be deleted. The delete is soft: every `/t/{slug}/...` path answers 404, the
+  workspace leaves the console's lists and switcher, its public domain is no longer served, and
+  its sessions and refresh tokens are revoked. Its data and audit log stay, so
+  `verify-audit-chain` still passes, and its slug stays taken: creating or importing a workspace
+  with it answers 409, so no later workspace serves the old issuer. The master workspace's audit
+  log records `ADMIN_TENANT_DELETED`. Comes with migration V75. See ADR-26 and
+  `docs/operations/provisioning.md`. Don't retire a workspace with `DELETE FROM tenants`: it
+  breaks the workspace's audit chain.
+
 ### Fixed
 
 - **`verify-audit-chain` reported an intact log as tampered.** Two separate mismatches between the

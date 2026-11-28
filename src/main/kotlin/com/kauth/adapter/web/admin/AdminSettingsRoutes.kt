@@ -23,10 +23,13 @@ import com.kauth.domain.service.AdminError
 import com.kauth.domain.service.AdminResult
 import com.kauth.domain.service.IdentityProviderProbeService
 import com.kauth.domain.service.IdentityProviderService
+import com.kauth.domain.service.WorkspaceDeletionService
 import com.kauth.domain.service.WorkspaceSettingsService
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
+import io.ktor.server.application.log
 import io.ktor.server.html.respondHtml
+import io.ktor.server.plugins.origin
 import io.ktor.server.request.receiveParameters
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondRedirect
@@ -50,6 +53,7 @@ fun Route.adminSettingsRoutes(
     auditLogRepository: AuditLogRepository? = null,
     identityProviderProbeService: IdentityProviderProbeService? = null,
     baseUrl: String = "",
+    workspaceDeletionService: WorkspaceDeletionService? = null,
 ) {
     // -------------------------------------------------------------------
     // General workspace settings
@@ -101,6 +105,51 @@ fun Route.adminSettingsRoutes(
                         error = result.error.message,
                     ),
                 )
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------
+    // Delete the workspace (General settings → Danger zone)
+    // -------------------------------------------------------------------
+
+    if (workspaceDeletionService != null) {
+        post("/settings/delete") {
+            val session = call.sessions.get<AdminSession>()!!
+            val workspace = call.attributes[WorkspaceAttr]
+            val params = call.receiveParameters()
+            val result =
+                workspaceDeletionService.delete(
+                    slug = workspace.slug,
+                    confirmSlug = params["confirmSlug"]?.trim(),
+                    actor =
+                        WorkspaceDeletionService.Actor(
+                            via = "console",
+                            userId = UserId(session.userId),
+                            ipAddress = call.request.origin.remoteAddress,
+                            userAgent = call.request.headers["User-Agent"],
+                        ),
+                )
+            when (result) {
+                is AdminResult.Success -> {
+                    call.application.log.info(
+                        "Workspace '{}' deleted by {} ({} sessions revoked)",
+                        workspace.slug,
+                        session.username,
+                        result.value.sessionsRevoked,
+                    )
+                    call.respondRedirect("/admin/workspaces?deleted=true")
+                }
+                is AdminResult.Failure ->
+                    call.respondHtml(
+                        HttpStatusCode.UnprocessableEntity,
+                        AdminView.workspaceSettingsPage(
+                            workspace,
+                            call.attributes[WsPairsAttr],
+                            session.username,
+                            error = result.error.message,
+                        ),
+                    )
             }
         }
     }

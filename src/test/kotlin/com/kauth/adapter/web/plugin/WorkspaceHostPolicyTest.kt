@@ -118,6 +118,51 @@ class WorkspaceHostPolicyTest {
     }
 
     @Test
+    fun `every path of a deleted workspace answers 404, on any host and for any method`() {
+        val deleted = { setOf("acme") }
+        for (method in listOf(HttpMethod.Get, HttpMethod.Post, HttpMethod.Options)) {
+            for (path in listOf("/t/acme", "/t/acme/authorize", "/t/acme/api/v1/users", "/t/acme/.well-known/x")) {
+                for (host in listOf("sso.example.com", "auth.acme.test")) {
+                    val decision =
+                        WorkspaceHostPolicy.decide(
+                            method,
+                            path,
+                            path,
+                            host,
+                            bySlug::get,
+                            workspaceHosts = { emptySet() },
+                            deletedSlugs = deleted,
+                        )
+                    assertEquals(Decision.NotFound, decision, "$method $path on $host")
+                }
+            }
+        }
+        val live =
+            WorkspaceHostPolicy.decide(
+                HttpMethod.Get,
+                "/t/beta/authorize",
+                "/",
+                "x",
+                bySlug::get,
+                { emptySet() },
+            )
+        assertEquals(Decision.Pass, live)
+    }
+
+    @Test
+    fun `a deleted workspace's domain stops being a workspace host`() {
+        val tenants = FakeTenantRepository().apply { add(acme) }
+        val cache = WorkspaceHostCache(tenants)
+        assertEquals(setOf("auth.acme.test"), cache.hosts())
+
+        tenants.softDelete(acme.id, java.time.Instant.now())
+        cache.invalidate()
+
+        assertEquals(emptySet(), cache.hosts())
+        assertEquals(setOf("acme"), cache.deletedSlugs())
+    }
+
+    @Test
     fun `nothing is enforced while no workspace has a domain`() {
         assertEquals(Decision.Pass, decide("/t/acme/authorize", "sso.example.com", hosts = emptySet()))
     }
@@ -156,5 +201,25 @@ class WorkspaceHostPolicyTest {
                     header("Cookie", "KOTAUTH_ADMIN=session")
                 }
             assertEquals(HttpStatusCode.OK, asAdmin.status)
+        }
+
+    @Test
+    fun `the installed plugin answers 404 for a deleted workspace once this replica deletes it`() =
+        testApplication {
+            val tenants = FakeTenantRepository().apply { add(beta) }
+            val cache = WorkspaceHostCache(tenants)
+            application {
+                install(WorkspaceHostPlugin) {
+                    tenantRepository = tenants
+                    this.cache = cache
+                }
+                routing { post("/t/{slug}/protocol/openid-connect/token") { call.respondText("token") } }
+            }
+            assertEquals(HttpStatusCode.OK, client.post("/t/beta/protocol/openid-connect/token").status)
+
+            tenants.softDelete(beta.id, java.time.Instant.now())
+            cache.invalidate()
+
+            assertEquals(HttpStatusCode.NotFound, client.post("/t/beta/protocol/openid-connect/token").status)
         }
 }

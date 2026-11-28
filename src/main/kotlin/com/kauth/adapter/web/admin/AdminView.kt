@@ -55,7 +55,8 @@ object AdminView {
         workspaces: List<Tenant>,
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
-    ): HTML.() -> Unit = workspaceListPageImpl(workspaces, allWorkspaces, loggedInAs)
+        toastMessage: String? = null,
+    ): HTML.() -> Unit = workspaceListPageImpl(workspaces, allWorkspaces, loggedInAs, toastMessage)
 
     // ── Workspace ───────────────────────────────────────────────────────
 

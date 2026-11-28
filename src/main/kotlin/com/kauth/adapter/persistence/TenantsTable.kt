@@ -1,6 +1,7 @@
 package com.kauth.adapter.persistence
 
 import org.jetbrains.exposed.v1.core.Table
+import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 import org.jetbrains.exposed.v1.jdbc.*
 
 /**
@@ -10,6 +11,7 @@ import org.jetbrains.exposed.v1.jdbc.*
  * Security policy (password, MFA, lockout) lives in tenant_security_config (V26).
  * Theme columns live in workspace_theme (V23).
  * Portal config lives in workspace_portal_config (V22).
+ * [deletedAt] marks a soft-deleted workspace (V75); [PostgresTenantRepository] hides it.
  */
 object TenantsTable : Table("tenants") {
     val id = integer("id").autoIncrement()
@@ -34,6 +36,7 @@ object TenantsTable : Table("tenants") {
     val smtpEnabled = bool("smtp_enabled").default(false)
     val maxConcurrentSessions = integer("max_concurrent_sessions").nullable()
     val passkeysEnabled = bool("passkeys_enabled").default(true)
+    val deletedAt = timestampWithTimeZone("deleted_at").nullable()
 
     override val primaryKey = PrimaryKey(id)
 }

@@ -14,6 +14,8 @@ import com.kauth.domain.port.TenantRepository
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import java.time.Instant
+import java.time.ZoneOffset
 
 /**
  * Persistence adapter — implements TenantRepository using PostgreSQL + Exposed.
@@ -27,6 +29,9 @@ import org.jetbrains.exposed.v1.jdbc.transactions.transaction
  * and portal config through PortalConfigRepository.
  *
  * SMTP password is encrypted/decrypted transparently using [EncryptionPort].
+ *
+ * Reads skip soft-deleted workspaces (`deleted_at IS NOT NULL`); [existsBySlug] does not, so a
+ * deleted workspace's slug stays reserved.
  */
 class PostgresTenantRepository(
     private val encryptionService: EncryptionPort,
@@ -59,7 +64,7 @@ class PostgresTenantRepository(
         transaction {
             tenantJoined
                 .selectAll()
-                .where { TenantsTable.slug eq slug }
+                .where { (TenantsTable.slug eq slug) and TenantsTable.deletedAt.isNull() }
                 .map { it.toTenant() }
                 .singleOrNull()
         }
@@ -76,17 +81,37 @@ class PostgresTenantRepository(
         transaction {
             tenantJoined
                 .selectAll()
+                .where { TenantsTable.deletedAt.isNull() }
                 .orderBy(TenantsTable.id)
                 .map { it.toTenant() }
+        }
+
+    override fun findDeletedSlugs(): Set<String> =
+        transaction {
+            TenantsTable
+                .select(TenantsTable.slug)
+                .where { TenantsTable.deletedAt.isNotNull() }
+                .map { it[TenantsTable.slug] }
+                .toSet()
         }
 
     override fun findById(id: TenantId): Tenant? =
         transaction {
             tenantJoined
                 .selectAll()
-                .where { TenantsTable.id eq id.value }
+                .where { (TenantsTable.id eq id.value) and TenantsTable.deletedAt.isNull() }
                 .map { it.toTenant() }
                 .singleOrNull()
+        }
+
+    override fun softDelete(
+        id: TenantId,
+        deletedAt: Instant,
+    ): Boolean =
+        transaction {
+            TenantsTable.update({ (TenantsTable.id eq id.value) and TenantsTable.deletedAt.isNull() }) {
+                it[TenantsTable.deletedAt] = deletedAt.atOffset(ZoneOffset.UTC)
+            } > 0
         }
 
     override fun update(tenant: Tenant): Tenant =

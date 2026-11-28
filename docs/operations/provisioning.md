@@ -153,3 +153,36 @@ so the console can delete it. Putting the entry back enables the key again with 
 entry carries.
 
 Unsetting `KAUTH_BOOTSTRAP_API_KEYS` altogether revokes every key it provisioned.
+
+## 5. Delete a workspace
+
+A master key with `tenants:write` deletes a workspace. `confirm` repeats the slug, like the
+console's typed confirmation:
+
+```bash
+curl -sS -X DELETE "$KAUTH_BASE_URL/admin/api/v1/tenants/acme-old?confirm=acme-old" \
+  -H "Authorization: Bearer $KAUTH_MASTER_KEY"
+# 204 No Content
+```
+
+Or from the host, with the same environment the server runs with:
+
+```bash
+java -jar kauth.jar cli delete-tenant acme-old --confirm=acme-old
+```
+
+The console has the same action under the workspace's **Settings → General → Danger zone**.
+
+- The delete is soft. Every `/t/acme-old/...` path answers `404` (discovery, JWKS, sign-in,
+  token, admin API, portal, launcher), the workspace leaves the console's lists, its public
+  domain stops being served, and its sessions and refresh tokens are revoked.
+- Nothing is removed. Users, applications, keys and the audit log stay, so `verify-audit-chain`
+  still passes. Export the workspace first if you want a copy elsewhere.
+- The slug stays taken. Creating or importing a workspace with it answers `409`, so no later
+  workspace can serve the old issuer.
+- `master` can't be deleted (`422`). A wrong or missing `confirm` is `422`, and an unknown or
+  already deleted workspace is `404`.
+- The audit log records `ADMIN_TENANT_DELETED` in the master workspace.
+- Access tokens already issued stay valid until they expire (default one hour): they are signed
+  JWTs. Userinfo, introspection and refresh stop working at once.
+
