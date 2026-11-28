@@ -587,6 +587,7 @@ fun Application.module(
             apiKeyService = s.apiKeyService,
             tenantRepository = s.tenantRepository,
             workspaceCreationService = s.workspaceCreationService,
+            workspaceDeletionService = s.workspaceDeletionService,
         )
 
         adminRoutes(
@@ -636,6 +637,7 @@ fun Application.module(
             securityMethodsService = s.securityMethodsService,
             identityProviderProbeService = s.identityProviderProbeService,
             consentService = s.consentService,
+            workspaceDeletionService = s.workspaceDeletionService,
         )
     }
 }

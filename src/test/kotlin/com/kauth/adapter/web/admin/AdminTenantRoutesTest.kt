@@ -1,6 +1,7 @@
 package com.kauth.adapter.web.admin
 
 import com.kauth.domain.model.ApiScope
+import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
@@ -9,6 +10,7 @@ import com.kauth.domain.service.ApiKeyResult
 import com.kauth.domain.service.ApiKeyService
 import com.kauth.domain.service.RoleGroupService
 import com.kauth.domain.service.WorkspaceCreationService
+import com.kauth.domain.service.WorkspaceDeletionService
 import com.kauth.domain.service.WorkspaceSettingsService
 import com.kauth.domain.util.sha256Hex
 import com.kauth.fakes.FakeApiKeyRepository
@@ -16,6 +18,7 @@ import com.kauth.fakes.FakeApplicationRepository
 import com.kauth.fakes.FakeAuditLogPort
 import com.kauth.fakes.FakeGroupRepository
 import com.kauth.fakes.FakeRoleRepository
+import com.kauth.fakes.FakeSessionRepository
 import com.kauth.fakes.FakeTenantKeyRepository
 import com.kauth.fakes.FakeTenantRepository
 import com.kauth.fakes.FakeTransactionRunner
@@ -25,6 +28,7 @@ import com.kauth.infrastructure.KeyProvisioningService
 import com.kauth.infrastructure.PortalClientProvisioning
 import com.kauth.infrastructure.TenantProvisioner
 import io.ktor.client.request.bearerAuth
+import io.ktor.client.request.delete
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -50,6 +54,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class AdminTenantRoutesTest {
     private val tenantRepo = FakeTenantRepository()
@@ -57,6 +62,7 @@ class AdminTenantRoutesTest {
     private val roleRepo = FakeRoleRepository()
     private val tenantKeys = FakeTenantKeyRepository()
     private val audit = FakeAuditLogPort()
+    private val sessions = FakeSessionRepository()
     private val apiKeyRepo = FakeApiKeyRepository()
     private val apiKeyService = ApiKeyService(apiKeyRepository = apiKeyRepo, tenantRepository = tenantRepo)
     private val apiKeyBootstrap = ApiKeyBootstrapService(apiKeyRepo, tenantRepo)
@@ -110,7 +116,14 @@ class AdminTenantRoutesTest {
                     }
                 }
             }
-            routing { adminTenantRoutes(apiKeyService, tenantRepo, creation) }
+            val deletion =
+                WorkspaceDeletionService(
+                    tenantRepository = tenantRepo,
+                    sessionRepository = sessions,
+                    auditLog = audit,
+                    transactionRunner = FakeTransactionRunner.passThrough(),
+                )
+            routing { adminTenantRoutes(apiKeyService, tenantRepo, creation, deletion) }
         }
     }
 
@@ -217,5 +230,79 @@ class AdminTenantRoutesTest {
                 HttpStatusCode.Unauthorized,
                 createTenant("""{"slug":"orders","displayName":"Orders"}""", bearer = null).status,
             )
+        }
+
+    // =========================================================================
+    // DELETE /admin/api/v1/tenants/{slug}
+    // =========================================================================
+
+    private suspend fun ApplicationTestBuilder.deleteTenant(
+        path: String,
+        bearer: String? = writeKey,
+    ): HttpResponse = client.delete("/admin/api/v1/tenants/$path") { bearer?.let { bearerAuth(it) } }
+
+    @Test
+    fun `a master key with tenants write deletes a workspace and records it in master's log`() =
+        testApplication {
+            installApp()
+
+            val response = deleteTenant("acme?confirm=acme")
+
+            assertEquals(HttpStatusCode.NoContent, response.status)
+            assertNull(tenantRepo.findBySlug("acme"))
+            assertTrue(tenantRepo.existsBySlug("acme"))
+            val event = audit.events.single { it.eventType == AuditEventType.ADMIN_TENANT_DELETED }
+            assertEquals(master.id, event.tenantId)
+            assertEquals("api", event.details["via"])
+            assertEquals("acme", event.details["slug"])
+        }
+
+    @Test
+    fun `a delete whose confirm does not repeat the slug answers 422 and deletes nothing`() =
+        testApplication {
+            installApp()
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, deleteTenant("acme").status)
+            assertEquals(HttpStatusCode.UnprocessableEntity, deleteTenant("acme?confirm=other").status)
+            assertNotNull(tenantRepo.findBySlug("acme"))
+        }
+
+    @Test
+    fun `master cannot be deleted through the API`() =
+        testApplication {
+            installApp()
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, deleteTenant("master?confirm=master").status)
+            assertNotNull(tenantRepo.findBySlug("master"))
+        }
+
+    @Test
+    fun `deleting an unknown or already deleted workspace answers 404`() =
+        testApplication {
+            installApp()
+
+            assertEquals(HttpStatusCode.NotFound, deleteTenant("nope?confirm=nope").status)
+            assertEquals(HttpStatusCode.NoContent, deleteTenant("acme?confirm=acme").status)
+            assertEquals(HttpStatusCode.NotFound, deleteTenant("acme?confirm=acme").status)
+        }
+
+    @Test
+    fun `a deleted slug cannot be created again`() =
+        testApplication {
+            installApp()
+            deleteTenant("acme?confirm=acme")
+
+            assertEquals(HttpStatusCode.Conflict, createTenant("""{"slug":"acme","displayName":"Acme"}""").status)
+        }
+
+    @Test
+    fun `deleting needs tenants write and a master key`() =
+        testApplication {
+            installApp()
+
+            assertEquals(HttpStatusCode.Forbidden, deleteTenant("acme?confirm=acme", bearer = importOnlyKey).status)
+            assertEquals(HttpStatusCode.Unauthorized, deleteTenant("acme?confirm=acme", bearer = nonMasterKey).status)
+            assertEquals(HttpStatusCode.Unauthorized, deleteTenant("acme?confirm=acme", bearer = null).status)
+            assertNotNull(tenantRepo.findBySlug("acme"))
         }
 }

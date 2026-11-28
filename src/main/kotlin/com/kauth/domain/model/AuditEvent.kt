@@ -121,6 +121,9 @@ enum class AuditEventType {
     ADMIN_TENANT_EXPORTED,
     ADMIN_TENANT_IMPORTED,
 
+    /** A workspace was soft-deleted. Recorded in the master workspace's log, not the deleted one's. */
+    ADMIN_TENANT_DELETED,
+
     ADMIN_SECURITY_CONFIG_UPDATED,
 
     ADMIN_IMPERSONATION_STARTED,

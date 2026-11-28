@@ -46,3 +46,11 @@
   color: var(--color-muted);
   line-height: var(--leading-normal);
 }
+
+/* Typed confirmation beside a destructive button (e.g. delete a workspace). */
+.danger-zone__confirm {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}

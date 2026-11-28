@@ -380,6 +380,7 @@ private fun AuditEventType.badgeModifier(): String =
         AuditEventType.CONSENT_DENIED,
         AuditEventType.CONSENT_REVOKED,
         AuditEventType.ADMIN_CONSENT_REVOKED,
+        AuditEventType.ADMIN_TENANT_DELETED,
         -> "badge--warn"
 
         AuditEventType.EMAIL_VERIFICATION_SENT,

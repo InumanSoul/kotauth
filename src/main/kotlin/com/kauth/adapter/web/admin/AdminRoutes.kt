@@ -102,6 +102,7 @@ fun Route.adminRoutes(
     socialAccountRepository: com.kauth.domain.port.SocialAccountRepository? = null,
     consentService: com.kauth.domain.service.ConsentService? = null,
     linkedIdentityService: com.kauth.domain.service.LinkedIdentityService? = null,
+    workspaceDeletionService: com.kauth.domain.service.WorkspaceDeletionService? = null,
 ) {
     val flash = FlashCookies(encryptionService, secure = baseUrl.startsWith("https://", ignoreCase = true))
     AdminView.setShellAppInfo(appInfo)
@@ -393,9 +394,15 @@ fun Route.adminRoutes(
                 val session = call.sessions.get<AdminSession>()!!
                 val workspaces = tenantRepository.findAll()
                 val wsPairs = workspaces.map { WorkspaceStub(it.slug, it.displayName, it.theme.logoUrl) }
+                val toast =
+                    if (call.request.queryParameters["deleted"] == "true") {
+                        com.kauth.adapter.web.EnglishStrings.TOAST_WORKSPACE_DELETED
+                    } else {
+                        null
+                    }
                 call.respondHtml(
                     HttpStatusCode.OK,
-                    AdminView.workspaceListPage(workspaces, wsPairs, session.username),
+                    AdminView.workspaceListPage(workspaces, wsPairs, session.username, toastMessage = toast),
                 )
             }
 
@@ -543,6 +550,7 @@ fun Route.adminRoutes(
                     auditLogRepository = auditLogRepository,
                     identityProviderProbeService = identityProviderProbeService,
                     baseUrl = baseUrl,
+                    workspaceDeletionService = workspaceDeletionService,
                 )
 
                 adminApplicationRoutes(

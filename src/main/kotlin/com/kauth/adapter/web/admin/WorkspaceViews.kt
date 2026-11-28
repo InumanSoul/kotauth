@@ -624,6 +624,45 @@ internal fun workspaceSettingsPageImpl(
                     }
                 }
             }
+
+            // ── Danger zone (outside the settings form: forms can't nest) ──
+            if (!workspace.isMaster) {
+                div("ov-card") {
+                    h2("ov-card__section-label ov-card__section-label--danger") {
+                        +EnglishStrings.DANGER_ZONE_HEADING
+                    }
+                    div("danger-zone") {
+                        dangerZoneCard(
+                            title = EnglishStrings.WORKSPACE_DELETE_TITLE,
+                            description = EnglishStrings.WORKSPACE_DELETE_DESC,
+                        ) {
+                            form(
+                                action = "/admin/workspaces/$slug/settings/delete",
+                                encType = FormEncType.applicationXWwwFormUrlEncoded,
+                                method = FormMethod.post,
+                                classes = "danger-zone__confirm",
+                            ) {
+                                id = "workspace-delete-form"
+                                input(type = InputType.text, name = "confirmSlug") {
+                                    this.id = "field-deleteConfirmSlug"
+                                    classes = setOf("edit-row__field", "edit-row__field--mono")
+                                    attributes["aria-label"] = EnglishStrings.WORKSPACE_DELETE_CONFIRM_LABEL
+                                    attributes["pattern"] = escapeForHtmlPattern(slug)
+                                    attributes["required"] = "required"
+                                    attributes["autocomplete"] = "off"
+                                    attributes["data-confirm-slug"] = slug
+                                    attributes["data-confirm-target"] = "#workspace-delete-button"
+                                    placeholder = slug
+                                }
+                                button(type = ButtonType.submit, classes = "btn btn--danger btn--sm") {
+                                    this.id = "workspace-delete-button"
+                                    +EnglishStrings.WORKSPACE_DELETE_BUTTON
+                                }
+                            }
+                        }
+                    }
+                }
+            }
                     }
 }
     }
