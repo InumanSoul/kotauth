@@ -25,11 +25,31 @@ class AuditChainHasher(
         createdAt: OffsetDateTime,
         detailsJson: String?,
         prevHash: ByteArray?,
-    ): ByteArray {
-        // RFC 3986 percent-encoding (spaces → %20, not application/x-www-form +) so external
-        // verifiers built against the spec produce identical canonical bytes.
-        fun enc(v: String): String = URLEncoder.encode(v, "UTF-8").replace("+", "%20")
-        val parts =
+    ): ByteArray =
+        template(id, tenantId, userId, clientId, eventType, ipAddress, userAgent, detailsJson, prevHash)
+            .at(createdAt)
+
+    /** A row's canonical bytes with the timestamp left open, for checking many candidate values. */
+    class Template internal constructor(
+        private val head: String,
+        private val tail: String,
+    ) {
+        fun at(createdAt: OffsetDateTime): ByteArray =
+            (head + enc(createdAt.toString()) + tail).toByteArray(StandardCharsets.UTF_8)
+    }
+
+    fun template(
+        id: Int,
+        tenantId: Int?,
+        userId: Int?,
+        clientId: Int?,
+        eventType: String,
+        ipAddress: String?,
+        userAgent: String?,
+        detailsJson: String?,
+        prevHash: ByteArray?,
+    ): Template {
+        val head =
             listOf(
                 "v1",
                 enc(id.toString()),
@@ -39,18 +59,15 @@ class AuditChainHasher(
                 enc(eventType),
                 ipAddress?.let { enc(it) } ?: "-",
                 userAgent?.let { enc(it) } ?: "-",
-                enc(createdAt.toString()),
-                detailsJson?.let { enc(it) } ?: "-",
-                prevHash?.toHex() ?: "-",
-            )
-        return parts.joinToString("|").toByteArray(StandardCharsets.UTF_8)
+            ).joinToString("|", postfix = "|")
+        val tail = listOf(detailsJson?.let { enc(it) } ?: "-", prevHash?.toHex() ?: "-").joinToString("|", prefix = "|")
+        return Template(head, tail)
     }
 
-    fun hmac(canonical: ByteArray): ByteArray {
-        val mac = Mac.getInstance("HmacSHA256")
-        mac.init(SecretKeySpec(auditMacKey, "HmacSHA256"))
-        return mac.doFinal(canonical)
-    }
+    fun hmac(canonical: ByteArray): ByteArray = newMac().doFinal(canonical)
+
+    /** A keyed MAC to reuse across many rows: `doFinal` resets it. Not thread-safe. */
+    fun newMac(): Mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(auditMacKey, "HmacSHA256")) }
 
     private companion object {
         fun sha256(data: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(data)
@@ -58,3 +75,7 @@ class AuditChainHasher(
 }
 
 internal fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
+
+// RFC 3986 percent-encoding (spaces → %20, not application/x-www-form +) so external
+// verifiers built against the spec produce identical canonical bytes.
+private fun enc(v: String): String = URLEncoder.encode(v, "UTF-8").replace("+", "%20")

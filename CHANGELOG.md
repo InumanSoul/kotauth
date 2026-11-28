@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`verify-audit-chain` reported an intact log as tampered.** Two separate mismatches between the
+  writer and the verifier caused it. On Linux, which includes every Docker image, the writer
+  hashed a nanosecond timestamp that Postgres stores to the microsecond. And any row with
+  `details` was hashed as the writer serialized it but verified as Postgres returns `jsonb`. The
+  writer now hashes at microsecond precision, and the verifier re-serializes `details` the way the
+  writer did. Rows written before the upgrade verify too, without rewriting a stored hash: a row
+  that doesn't match is retried with each value its lost nanoseconds could have had. Tampering is
+  still detected. See "Rows written before 1.33.0" in `docs/operations/audit-log.md`.
+
 ## [1.32.0] - 2026-11-25
 
 ### Added

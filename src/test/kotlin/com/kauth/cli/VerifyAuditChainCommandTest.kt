@@ -1,10 +1,15 @@
 package com.kauth.cli
 
+import com.kauth.adapter.persistence.serializeAuditDetails
+import com.kauth.cli.VerifyAuditChainCommand.RowCheck
+import com.kauth.cli.VerifyAuditChainCommand.checkRow
 import com.kauth.infrastructure.AuditChainHasher
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class VerifyAuditChainCommandTest {
@@ -70,6 +75,86 @@ class VerifyAuditChainCommandTest {
         return rows
     }
 
+    private fun SyntheticRow.stored(rowHash: ByteArray) =
+        VerifyAuditChainCommand.StoredAuditRow(
+            id,
+            tenantId,
+            userId,
+            clientId,
+            eventType,
+            ipAddress,
+            userAgent,
+            createdAt,
+            detailsJson,
+            storedPrevHash,
+            rowHash,
+        )
+
+    private fun hashOf(
+        createdAt: OffsetDateTime,
+        detailsJson: String? = null,
+    ): ByteArray =
+        hasher.hmac(
+            hasher.canonicalize(7, 1, 10, null, "LOGIN_SUCCESS", "127.0.0.1", null, createdAt, detailsJson, null),
+        )
+
+    private fun storedRow(
+        createdAt: OffsetDateTime,
+        rowHash: ByteArray,
+        details: String? = null,
+    ) = VerifyAuditChainCommand.StoredAuditRow(
+        7,
+        1,
+        10,
+        null,
+        "LOGIN_SUCCESS",
+        "127.0.0.1",
+        null,
+        createdAt,
+        details,
+        null,
+        rowHash,
+    )
+
+    @Test
+    fun `a row hashed at nanosecond precision before 1_33_0 still verifies`() {
+        val written = t0.withNano(123_456_789)
+        val hash = hashOf(written)
+
+        // pgjdbc rounds, other paths truncate: either way the stored value is a whole microsecond.
+        assertEquals(RowCheck.MATCH_LEGACY_PRECISION, checkRow(hasher, storedRow(t0.withNano(123_457_000), hash)))
+        assertEquals(RowCheck.MATCH_LEGACY_PRECISION, checkRow(hasher, storedRow(t0.withNano(123_456_000), hash)))
+        assertEquals(RowCheck.MISMATCH, checkRow(hasher, storedRow(t0.withNano(123_459_000), hash)))
+    }
+
+    @Test
+    fun `a microsecond row matches exactly, in any offset Postgres returns it`() {
+        val written = t0.withNano(123_456_000)
+        val hash = hashOf(written)
+
+        assertEquals(RowCheck.MATCH, checkRow(hasher, storedRow(written, hash)))
+        val sameInstant = written.withOffsetSameInstant(ZoneOffset.ofHours(-3))
+        assertEquals(RowCheck.MATCH, checkRow(hasher, storedRow(sameInstant, hash)))
+    }
+
+    @Test
+    fun `details read back as Postgres normalizes jsonb still verify`() {
+        val written = serializeAuditDetails(mapOf("slug" to "acme", "a" to "1", "displayName" to "Acme \"Co\""))
+        val hash = hashOf(t0, written)
+        val asPostgresReturnsIt = """{"a": "1", "slug": "acme", "displayName": "Acme \"Co\""}"""
+
+        assertEquals(RowCheck.MATCH, checkRow(hasher, storedRow(t0, hash, asPostgresReturnsIt)))
+        assertEquals(RowCheck.MISMATCH, checkRow(hasher, storedRow(t0, hash, """{"a": "2", "slug": "acme"}""")))
+    }
+
+    @Test
+    fun `details the writer could not have produced are hashed as stored`() {
+        assertEquals("""{"n": 1}""", VerifyAuditChainCommand.canonicalDetails("""{"n": 1}"""))
+        assertEquals("not json", VerifyAuditChainCommand.canonicalDetails("not json"))
+        assertEquals("{}", VerifyAuditChainCommand.canonicalDetails("{}"))
+        assertNull(VerifyAuditChainCommand.canonicalDetails(null))
+    }
+
     /**
      * Mirrors the per-row check in [VerifyAuditChainCommand.verifyTenant]: returns true if any
      * row diverges from the recomputed HMAC over its current field values.
@@ -83,21 +168,7 @@ class VerifyAuditChainCommandTest {
                     return@run null
                 } ?: continue
             if (previousHash != null && !row.storedPrevHash.contentEquals(previousHash)) return true
-            val canonical =
-                hasher.canonicalize(
-                    id = row.id,
-                    tenantId = row.tenantId,
-                    userId = row.userId,
-                    clientId = row.clientId,
-                    eventType = row.eventType,
-                    ipAddress = row.ipAddress,
-                    userAgent = row.userAgent,
-                    createdAt = row.createdAt,
-                    detailsJson = row.detailsJson,
-                    prevHash = row.storedPrevHash,
-                )
-            val expected = hasher.hmac(canonical)
-            if (!expected.contentEquals(storedRowHash)) return true
+            if (VerifyAuditChainCommand.checkRow(hasher, row.stored(storedRowHash)) == RowCheck.MISMATCH) return true
             previousHash = storedRowHash
         }
         return false

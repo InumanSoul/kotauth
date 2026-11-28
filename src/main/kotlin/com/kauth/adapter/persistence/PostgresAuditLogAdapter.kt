@@ -13,8 +13,10 @@ import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.slf4j.LoggerFactory
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 import java.util.TreeMap
 
 /** Append-only audit log adapter. Audit failures are swallowed per [AuditLogPort]. */
@@ -65,7 +67,7 @@ class PostgresAuditLogAdapter(
             it[ipAddress] = event.ipAddress
             it[userAgent] = event.userAgent
             it[details] = serializeAuditDetails(event.details)
-            it[createdAt] = OffsetDateTime.ofInstant(event.createdAt, ZoneOffset.UTC)
+            it[createdAt] = event.createdAt.asStoredTimestamp()
         }
     }
 
@@ -96,7 +98,7 @@ class PostgresAuditLogAdapter(
 
         val prevHash = prevRow?.get(AuditLogTable.rowHash)
         val detailsJson = serializeAuditDetails(event.details)
-        val createdAt = OffsetDateTime.ofInstant(event.createdAt, ZoneOffset.UTC)
+        val createdAt = event.createdAt.asStoredTimestamp()
 
         val inserted =
             AuditLogTable.insert {
@@ -192,3 +194,7 @@ internal fun serializeAuditDetails(details: Map<String, String>): String? =
             },
         )
     }
+
+// timestamptz keeps microseconds; hashing more precision than is stored makes the row unverifiable.
+internal fun Instant.asStoredTimestamp(): OffsetDateTime =
+    OffsetDateTime.ofInstant(truncatedTo(ChronoUnit.MICROS), ZoneOffset.UTC)
