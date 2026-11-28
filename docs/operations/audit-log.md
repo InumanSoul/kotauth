@@ -92,6 +92,28 @@ tenant=acme id=123: pre-chain (no row_hash, skipped)
 and resets the previous-hash tracking. This is expected and does not signal tampering.
 The chain resumes cleanly from the first post-upgrade row.
 
+### Rows written before 1.33.0
+
+Until 1.33.0 the writer hashed the JVM clock as it was, and on Linux, which includes every
+Docker image, that value has nanoseconds. Postgres keeps microseconds, so the stored timestamp no
+longer matched the hashed one. Before 1.33.0, `verify-audit-chain` therefore reported these rows
+as `TAMPERED`, and also any row with `details`, because it hashed the `jsonb` as Postgres returns
+it and not as the writer serialized it.
+
+From 1.33.0 on, the writer hashes the timestamp at microsecond precision and the verifier
+re-serializes `details` the way the writer did. A row that still doesn't match is tried once more
+with each value its lost nanoseconds could have had (±999 ns). This lets every earlier row verify
+with no rewrite of stored hashes. A modified row still fails: a forger needs the key, and moving
+a timestamp by more than a microsecond is caught. The verifier prints how many rows needed the
+retry:
+
+```
+tenant=acme: 48211 rows written before 1.33.0 verified against their nanosecond timestamp
+```
+
+The retry costs about half a millisecond per row, so a first full pass over a log of a million
+older rows takes about ten minutes. Afterwards, pass `--from-id` to check only the new rows.
+
 ---
 
 ## Rotating KAUTH_SECRET_KEY

@@ -2,13 +2,19 @@ package com.kauth.cli
 
 import com.kauth.adapter.persistence.AuditLogTable
 import com.kauth.adapter.persistence.TenantsTable
+import com.kauth.adapter.persistence.serializeAuditDetails
 import com.kauth.config.DbConfig
 import com.kauth.infrastructure.AuditChainHasher
 import com.kauth.infrastructure.DatabaseFactory
-import com.kauth.infrastructure.toHex
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import java.security.MessageDigest
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import kotlin.system.exitProcess
 
 object VerifyAuditChainCommand {
@@ -99,6 +105,7 @@ object VerifyAuditChainCommand {
         }
 
         var rowCount = 0
+        var legacyRows = 0
         for (row in query) {
             rowCount++
             val id = row[AuditLogTable.id]
@@ -118,34 +125,112 @@ object VerifyAuditChainCommand {
                 break
             }
 
-            val canonical =
-                hasher.canonicalize(
-                    id = id,
-                    tenantId = row[AuditLogTable.tenantId],
-                    userId = row[AuditLogTable.userId],
-                    clientId = row[AuditLogTable.clientId],
-                    eventType = row[AuditLogTable.eventType],
-                    ipAddress = row[AuditLogTable.ipAddress],
-                    userAgent = row[AuditLogTable.userAgent],
-                    createdAt = row[AuditLogTable.createdAt],
-                    detailsJson = row[AuditLogTable.details],
-                    prevHash = storedPrevHash,
+            val check =
+                checkRow(
+                    hasher,
+                    StoredAuditRow(
+                        id = id,
+                        tenantId = row[AuditLogTable.tenantId],
+                        userId = row[AuditLogTable.userId],
+                        clientId = row[AuditLogTable.clientId],
+                        eventType = row[AuditLogTable.eventType],
+                        ipAddress = row[AuditLogTable.ipAddress],
+                        userAgent = row[AuditLogTable.userAgent],
+                        createdAt = row[AuditLogTable.createdAt],
+                        details = row[AuditLogTable.details],
+                        prevHash = storedPrevHash,
+                        rowHash = storedRowHash,
+                    ),
                 )
-            val expected = hasher.hmac(canonical)
 
-            if (!expected.contentEquals(storedRowHash)) {
-                System.err.println(
-                    "TAMPERED at tenant=$label id=$id: row_hash mismatch (expected ${expected.toHex()}, got ${storedRowHash.toHex()})",
-                )
+            if (check == RowCheck.MISMATCH) {
+                System.err.println("TAMPERED at tenant=$label id=$id: row_hash mismatch")
                 diverged = true
                 break
             }
+            if (check == RowCheck.MATCH_LEGACY_PRECISION) legacyRows++
 
             previousHash = storedRowHash
         }
 
-        if (rowCount == 0 && !quiet) println("tenant=$label: no rows")
+        if (!quiet) printSummary(label, rowCount, legacyRows)
         return diverged
+    }
+
+    private fun printSummary(
+        label: String,
+        rowCount: Int,
+        legacyRows: Int,
+    ) {
+        if (rowCount == 0) println("tenant=$label: no rows")
+        if (legacyRows > 0) {
+            println("tenant=$label: $legacyRows rows written before 1.33.0 verified against their nanosecond timestamp")
+        }
+    }
+
+    internal data class StoredAuditRow(
+        val id: Int,
+        val tenantId: Int?,
+        val userId: Int?,
+        val clientId: Int?,
+        val eventType: String,
+        val ipAddress: String?,
+        val userAgent: String?,
+        val createdAt: OffsetDateTime,
+        val details: String?,
+        val prevHash: ByteArray?,
+        val rowHash: ByteArray,
+    )
+
+    internal enum class RowCheck { MATCH, MATCH_LEGACY_PRECISION, MISMATCH }
+
+    /**
+     * Recomputes a row's hash from what Postgres returns. Before 1.33.0 the writer hashed the JVM
+     * clock, which on Linux carries nanoseconds that `timestamptz` drops, so a row that doesn't match
+     * as stored is retried with each sub-microsecond value it could have had.
+     */
+    internal fun checkRow(
+        hasher: AuditChainHasher,
+        row: StoredAuditRow,
+    ): RowCheck {
+        val createdAt = row.createdAt.withOffsetSameInstant(ZoneOffset.UTC)
+        val details = canonicalDetails(row.details)
+        val mac = hasher.newMac()
+        val template =
+            hasher.template(
+                id = row.id,
+                tenantId = row.tenantId,
+                userId = row.userId,
+                clientId = row.clientId,
+                eventType = row.eventType,
+                ipAddress = row.ipAddress,
+                userAgent = row.userAgent,
+                detailsJson = details,
+                prevHash = row.prevHash,
+            )
+
+        fun matches(at: OffsetDateTime): Boolean = MessageDigest.isEqual(mac.doFinal(template.at(at)), row.rowHash)
+
+        return when {
+            matches(createdAt) -> RowCheck.MATCH
+            LEGACY_NANO_OFFSETS.any { matches(createdAt.plusNanos(it)) } -> RowCheck.MATCH_LEGACY_PRECISION
+            else -> RowCheck.MISMATCH
+        }
+    }
+
+    // The driver rounds or truncates to the microsecond, so the lost part lies within ±999 ns.
+    // Nearest first: a rounded value is usually found in a few hundred tries.
+    private val LEGACY_NANO_OFFSETS: List<Long> = (1L..999L).flatMap { listOf(it, -it) }
+
+    /** The details exactly as the writer serialized them; Postgres returns jsonb re-spaced and re-ordered. */
+    internal fun canonicalDetails(stored: String?): String? {
+        if (stored == null) return null
+        val obj = runCatching { Json.parseToJsonElement(stored).jsonObject }.getOrNull() ?: return stored
+        val values =
+            obj.mapValues { (_, v) ->
+                (v as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return stored
+            }
+        return serializeAuditDetails(values) ?: stored
     }
 
     private fun parseArg(
