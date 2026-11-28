@@ -20,6 +20,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that doesn't match is retried with each value its lost nanoseconds could have had. Tampering is
   still detected. See "Rows written before 1.33.0" in `docs/operations/audit-log.md`.
 
+### Security
+
+- **Email addresses no longer reach the logs when a send fails.** A failed sign-in code logged the
+  recipient's address, and the SMTP adapter logged `to=` on every send, failed or not. A
+  misconfigured SMTP server therefore wrote the address of everyone who tried to sign in into
+  the container logs. These lines now log the workspace and the user id. The SMTP server's reply
+  is still logged, because it is how you diagnose a delivery problem, but any address in it is
+  replaced by `[redacted]`. The audit log still records who each code was for, and only
+  administrators can read it. (#257)
+
 ## [1.32.0] - 2026-11-25
 
 ### Added

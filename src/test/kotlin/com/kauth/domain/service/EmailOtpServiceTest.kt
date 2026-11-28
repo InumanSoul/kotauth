@@ -1,5 +1,7 @@
 package com.kauth.domain.service
 
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.kauth.domain.model.AccessType
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
@@ -24,6 +26,7 @@ import com.kauth.fakes.FakeUserRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
+import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -283,6 +286,33 @@ class EmailOtpServiceTest {
 
         assertTrue(result is OtpSendResult.Success)
         assertEquals(AuditEventType.EMAIL_OTP_SENT, audit.events.single().eventType)
+    }
+
+    @Test
+    fun `a failed OTP send logs the user id, never the address`() {
+        val alice =
+            users.add(
+                User(
+                    tenantId = tenant.id,
+                    username = "alice",
+                    email = "alice@acme.test",
+                    fullName = "Alice",
+                    passwordHash = "x",
+                ),
+            )
+        email.shouldFail = true
+        val logger = LoggerFactory.getLogger(EmailOtpService::class.java) as ch.qos.logback.classic.Logger
+        val appender = ListAppender<ILoggingEvent>().apply { start() }
+        logger.addAppender(appender)
+        try {
+            newService().sendOtp(tenant.slug, "alice@acme.test")
+        } finally {
+            logger.detachAppender(appender)
+        }
+
+        val line = appender.list.single { it.formattedMessage.startsWith("OTP email delivery failed") }.formattedMessage
+        assertFalse(line.contains("alice@acme.test"), line)
+        assertTrue(line.contains("userId=${alice.id!!.value}"), line)
     }
 
     @Test

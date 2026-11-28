@@ -12,6 +12,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Properties
 import javax.mail.Authenticator
 import javax.mail.Message
+import javax.mail.MessagingException
 import javax.mail.PasswordAuthentication
 import javax.mail.Session
 import javax.mail.Transport
@@ -527,8 +528,8 @@ class SmtpEmailAdapter(
             }
 
         log.debug(
-            "SMTP send: to={} host={}:{} ssl={} starttls={} auth={}",
-            to,
+            "SMTP send: tenant={} host={}:{} ssl={} starttls={} auth={}",
+            tenant.slug,
             host,
             port,
             useSsl,
@@ -565,18 +566,13 @@ class SmtpEmailAdapter(
 
         try {
             Transport.send(message)
-            log.info("SMTP send OK: to={} subject='{}'", to, subject)
+            log.info("SMTP send OK: tenant={} subject='{}'", tenant.slug, subject)
         } catch (e: Exception) {
-            log.warn(
-                "SMTP send FAILED: to={} host={}:{} ssl={} reason={}",
-                to,
-                host,
-                port,
-                useSsl,
-                e.message,
-                e,
-            )
-            throw e
+            // SMTP replies echo the recipient ("550 <alice@...>: rejected"), so neither the message
+            // nor the original exception, which callers log with its stack trace, may leave here.
+            val reason = redactAddresses(describeFailure(e))
+            log.warn("SMTP send FAILED: tenant={} host={}:{} ssl={} reason={}", tenant.slug, host, port, useSsl, reason)
+            throw EmailDeliveryException(reason)
         }
     }
 
@@ -683,3 +679,18 @@ class SmtpEmailAdapter(
 
 private val FACTOR_CHANGE_TIME: DateTimeFormatter =
     DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'UTC'").withZone(ZoneOffset.UTC)
+
+/** An SMTP delivery failure whose message carries no email address. It has no cause on purpose. */
+class EmailDeliveryException(
+    message: String,
+) : RuntimeException(message)
+
+private val EMAIL_ADDRESS = Regex("""<?[^\s<>@;,]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}>?""")
+
+// JavaMail puts the server's reply in the nested exception, not the top-level message.
+private fun describeFailure(e: Throwable): String =
+    generateSequence(e) { (it as? MessagingException)?.nextException ?: it.cause }
+        .take(4)
+        .joinToString(" <- ") { "${it.javaClass.simpleName}: ${it.message.orEmpty().trim()}" }
+
+internal fun redactAddresses(text: String): String = EMAIL_ADDRESS.replace(text, "[redacted]")
