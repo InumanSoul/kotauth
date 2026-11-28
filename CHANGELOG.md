@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The OpenAPI document covers the whole REST API.** It now documents the instance
+  administration endpoints under `/admin/api/v1`: creating, deleting, exporting and importing a
+  workspace. These need a master key. It also documents `GET` and `PUT
+  /applications/{appId}/default-roles`, and the `scim`, `tenants:write`, `tenants:export` and
+  `tenants:import` scopes. The document is now valid OpenAPI 3.1: nullable fields use 3.1 type
+  unions instead of the 3.0 `nullable` keyword, every operation has an `operationId`, and the
+  read rate limit (300 requests a minute per key) is described correctly. A test now fails the
+  build when a route and the document disagree. Its version is now 1.2.0.
+
 ## [1.33.0] - 2026-11-28
 
 ### Added

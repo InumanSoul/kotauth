@@ -1,7 +1,10 @@
 openapi: 3.1.0
 info:
   title: KotAuth REST API
-  version: 1.1.0
+  version: 1.2.0
+  license:
+    name: MIT
+    identifier: MIT
   description: |
     Machine-to-machine REST API for managing KotAuth identity platform resources.
 
@@ -49,6 +52,10 @@ info:
     | `resource_servers:write` | Create, update, delete resource servers; manage client authorization edges |
     | `api_keys:read`          | List API keys (never exposes the key hash or raw value) |
     | `api_keys:write`         | Create and revoke API keys — meta-circular: a key can revoke itself |
+    | `scim`                   | Provision users and groups over SCIM 2.0 (`/t/{tenantSlug}/scim/v2`), documented separately |
+    | `tenants:write`          | Create and delete workspaces. Master key only, see Instance administration |
+    | `tenants:export`         | Export a workspace as an encrypted backup. Master key only |
+    | `tenants:import`         | Import a backup as a new workspace. Master key only |
 
     ## Custom attributes and JWT claims
 
@@ -59,6 +66,14 @@ info:
     > **Security note:** attribute values flow unencrypted into JWTs, which are
     > base64-decodable by anyone in possession of the token. Do not store PII or
     > secrets as user attributes unless the token consumers are fully trusted.
+
+    ## Instance administration
+
+    Operations tagged **Instance Administration** manage the deployment's workspaces rather
+    than one workspace. They are served under `{baseUrl}/admin/api/v1` instead of the
+    workspace prefix, and they accept only a key issued on the `master` workspace that
+    holds the operation's `tenants:*` scope. Any other key answers `401`, even a workspace
+    key that holds the scope. See `docs/operations/provisioning.md`.
 
     ## Errors
 
@@ -79,7 +94,7 @@ info:
     Write requests (`POST`/`PUT`/`PATCH`/`DELETE`) are limited to 60 per 60-second
     window per API key per workspace. Exceeded requests receive `429 Too Many
     Requests` with a `Retry-After` header (see `components.responses.TooManyRequests`).
-    Read requests (`GET`) are unrestricted in v1.21.0.
+    Read requests (`GET`) are limited to 300 per 60-second window per API key per workspace.
 
     ## v1.21.0
 
@@ -162,9 +177,8 @@ components:
             independent of `enabled` — `POST /users/{id}/enable` does not
             clear an active lockout; use the admin console for that.
         createdAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
           description: ISO-8601 timestamp of user creation. Nullable for legacy rows.
 
     CreateUserRequest:
@@ -253,7 +267,7 @@ components:
       properties:
         id:          { type: integer }
         name:        { type: string }
-        description: { type: string, nullable: true }
+        description: { type: [string, "null"] }
         scope:       { type: string, enum: [TENANT, CLIENT] }
         tenantId:    { type: integer }
 
@@ -270,7 +284,7 @@ components:
       required: [name]
       properties:
         name:        { type: string }
-        description: { type: string, nullable: true }
+        description: { type: [string, "null"] }
 
     # ---- Groups ----
     GroupDto:
@@ -279,8 +293,8 @@ components:
       properties:
         id:            { type: integer }
         name:          { type: string }
-        description:   { type: string, nullable: true }
-        parentGroupId: { type: integer, nullable: true }
+        description:   { type: [string, "null"] }
+        parentGroupId: { type: [integer, "null"] }
         tenantId:      { type: integer }
 
     CreateGroupRequest:
@@ -289,14 +303,14 @@ components:
       properties:
         name:          { type: string }
         description:   { type: string }
-        parentGroupId: { type: integer, nullable: true }
+        parentGroupId: { type: [integer, "null"] }
 
     UpdateGroupRequest:
       type: object
       required: [name]
       properties:
         name:        { type: string }
-        description: { type: string, nullable: true }
+        description: { type: [string, "null"] }
 
     # ---- Applications ----
     GrantType:
@@ -313,7 +327,7 @@ components:
         id:           { type: integer }
         clientId:     { type: string }
         name:         { type: string }
-        description:  { type: string, nullable: true }
+        description:  { type: [string, "null"] }
         accessType:   { type: string, enum: [public, confidential] }
         enabled:      { type: boolean }
         redirectUris: { type: array, items: { type: string, format: uri } }
@@ -321,12 +335,10 @@ components:
           type: array
           items: { $ref: "#/components/schemas/GrantType" }
         audience:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: The `aud` claim in this client's tokens. Null means the client ID is used.
         tokenExpiryOverride:
-          type: integer
-          nullable: true
+          type: [integer, "null"]
           description: Access-token lifetime in seconds for this client. Null means the workspace's applies.
         consentRequired:
           type: boolean
@@ -336,7 +348,7 @@ components:
       type: object
       properties:
         name:         { type: string }
-        description:  { type: string, nullable: true }
+        description:  { type: [string, "null"] }
         accessType:   { type: string, enum: [public, confidential] }
         redirectUris: { type: array, items: { type: string, format: uri } }
         grantTypes:
@@ -369,7 +381,7 @@ components:
           pattern: "^[a-z0-9-]+$"
           description: Lowercase alphanumeric + hyphens only. Must be unique per workspace.
         name: { type: string }
-        description: { type: string, nullable: true }
+        description: { type: [string, "null"] }
         accessType:
           type: string
           enum: [public, confidential]
@@ -390,8 +402,7 @@ components:
             `client_credentials` must request it explicitly, or it will be refused
             (`unauthorized_client`) at the token endpoint.
         audience:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: |
             The default `aud` of this client's access tokens when no `resource` is requested.
             Defaults to the client id. ID tokens are always addressed to the client id.
@@ -408,8 +419,7 @@ components:
       properties:
         application: { $ref: "#/components/schemas/ApplicationDto" }
         clientSecret:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: Present only when `accessType == "confidential"`. Returned exactly once.
 
     ClientSecretResponse:
@@ -427,9 +437,9 @@ components:
       properties:
         id:        { type: integer }
         userId:    { type: integer }
-        clientId:  { type: integer, nullable: true }
+        clientId:  { type: [integer, "null"] }
         scopes:    { type: string }
-        ipAddress: { type: string, nullable: true }
+        ipAddress: { type: [string, "null"] }
         createdAt: { type: string, format: date-time }
         expiresAt: { type: string, format: date-time }
 
@@ -447,10 +457,9 @@ components:
         id: { type: integer }
         slug: { type: string }
         displayName: { type: string }
-        issuerUrl: { type: string, nullable: true }
+        issuerUrl: { type: [string, "null"] }
         publicBaseUrl:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: The workspace's own origin (e.g. `https://auth.example.com`). Null when it is served on the instance origin.
         tokenExpirySeconds: { type: integer, format: int64 }
         refreshTokenExpirySeconds: { type: integer, format: int64 }
@@ -458,8 +467,7 @@ components:
         emailVerificationRequired: { type: boolean }
         passkeysEnabled: { type: boolean }
         maxConcurrentSessions:
-          type: integer
-          nullable: true
+          type: [integer, "null"]
           description: Active sessions a user may hold in one application. Null means no limit.
         signInMethods: { $ref: "#/components/schemas/WorkspaceSignInMethodsDto" }
         passwordPolicy: { $ref: "#/components/schemas/WorkspacePasswordPolicyDto" }
@@ -476,8 +484,7 @@ components:
           type: boolean
           description: Users can change their own username in the account portal, once every 30 days.
         defaultLocale:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: Locale used when the browser asks for none the workspace has. Null means English.
         emailDeliveryReady:
           type: boolean
@@ -655,7 +662,7 @@ components:
         id:          { type: integer }
         identifier:  { type: string, description: "RFC 8707 resource indicator (audience). Unique per workspace." }
         name:        { type: string }
-        description: { type: string, nullable: true }
+        description: { type: [string, "null"] }
         enabled:     { type: boolean }
         scopes:      { type: array, items: { type: string } }
         scopeDescriptions:
@@ -675,7 +682,7 @@ components:
             or an opaque string with no whitespace. Must be unique per
             workspace.
         name: { type: string }
-        description: { type: string, nullable: true }
+        description: { type: [string, "null"] }
         scopes:
           type: array
           items: { type: string }
@@ -692,7 +699,7 @@ components:
       required: [name]
       properties:
         name: { type: string }
-        description: { type: string, nullable: true }
+        description: { type: [string, "null"] }
         scopes:
           type: array
           items: { type: string }
@@ -745,12 +752,11 @@ components:
         scopes:
           type: array
           items: { type: string }
-        expiresAt: { type: string, format: date-time, nullable: true }
-        lastUsedAt: { type: string, format: date-time, nullable: true }
+        expiresAt: { type: [string, "null"], format: date-time }
+        lastUsedAt: { type: [string, "null"], format: date-time }
         enabled: { type: boolean }
         bootstrapName:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: Set when the key was provisioned via KAUTH_BOOTSTRAP_API_KEYS.
         createdAt: { type: string, format: date-time }
 
@@ -764,9 +770,8 @@ components:
           items: { type: string }
           minItems: 1
         expiresAt:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
 
     CreateApiKeyResponse:
       type: object
@@ -788,8 +793,7 @@ components:
         credentialId: { type: string }
         name: { type: string }
         aaguid:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: AAGUID of the authenticator, when reported by the client.
         transports:
           type: array
@@ -797,7 +801,7 @@ components:
         backupEligible: { type: boolean }
         backupState: { type: boolean }
         createdAt: { type: string, format: date-time }
-        lastUsedAt: { type: string, format: date-time, nullable: true }
+        lastUsedAt: { type: [string, "null"], format: date-time }
 
     # ---- Audit Logs ----
     AuditEventDto:
@@ -805,9 +809,9 @@ components:
       required: [eventType, createdAt]
       properties:
         eventType: { type: string }
-        userId:    { type: integer, nullable: true }
-        clientId:  { type: integer, nullable: true }
-        ipAddress: { type: string, nullable: true }
+        userId:    { type: [integer, "null"] }
+        clientId:  { type: [integer, "null"] }
+        ipAddress: { type: [string, "null"] }
         createdAt: { type: string, format: date-time }
         details:
           type: object
@@ -880,11 +884,11 @@ components:
           enum: [oauth2, oidc]
         clientId: { type: string, maxLength: 255 }
         enabled:  { type: boolean }
-        displayName: { type: string, nullable: true, maxLength: 64 }
-        issuer:      { type: string, nullable: true, maxLength: 255 }
-        authorizationEndpoint: { type: string, nullable: true, maxLength: 512 }
-        tokenEndpoint:         { type: string, nullable: true, maxLength: 512 }
-        jwksUri:               { type: string, nullable: true, maxLength: 512 }
+        displayName: { type: [string, "null"], maxLength: 64 }
+        issuer:      { type: [string, "null"], maxLength: 255 }
+        authorizationEndpoint: { type: [string, "null"], maxLength: 512 }
+        tokenEndpoint:         { type: [string, "null"], maxLength: 512 }
+        jwksUri:               { type: [string, "null"], maxLength: 512 }
         scopes:    { type: string, maxLength: 255 }
         jitEnabled:
           type: boolean
@@ -1081,6 +1085,95 @@ components:
             The redirect URI the code was bound to (the first one registered
             on the originating client). The caller MUST echo this exact
             value at the `/token` exchange.
+
+    # ---- Application default roles ----
+    SetDefaultRolesRequest:
+      type: object
+      required: [roleIds]
+      properties:
+        roleIds: { type: array, items: { type: integer }, description: "The complete set; an empty list clears it" }
+
+    # ---- Instance administration ----
+    CreateTenantRequest:
+      type: object
+      required: [slug, displayName]
+      properties:
+        slug:                      { type: string, example: "acme", description: "Lowercased and trimmed before use" }
+        displayName:               { type: string, example: "Acme" }
+        issuerUrl:                 { type: [string, "null"], description: "Overrides the issuer; defaults to {baseUrl}/t/{slug}" }
+        registrationEnabled:       { type: boolean, default: true }
+        emailVerificationRequired: { type: boolean, default: false }
+
+    ExportTenantRequest:
+      type: object
+      required: [passphrase]
+      properties:
+        passphrase:         { type: string, minLength: 16, format: password }
+        includeSigningKeys: { type: boolean, default: false, description: "Include the workspace's private signing keys, so tokens it issued keep verifying after an import" }
+        includeAuditLog:    { type: boolean, default: false }
+
+    ExportTenantResponse:
+      type: object
+      required: [envelope, schemaVersion, kotauthVersion, exportedAt, summary, manifest]
+      properties:
+        envelope:       { type: string, description: "The encrypted backup. Store it as is and send it back to the import operation." }
+        schemaVersion:  { type: integer, description: "Database schema version the backup was taken at" }
+        kotauthVersion: { type: string }
+        exportedAt:     { type: integer, format: int64, description: "Epoch seconds" }
+        summary:        { $ref: "#/components/schemas/BackupCounts" }
+        manifest:       { $ref: "#/components/schemas/BackupManifest" }
+
+    ImportTenantRequest:
+      type: object
+      required: [envelope, passphrase, newSlug]
+      properties:
+        envelope:   { type: string, description: "As returned by the export operation" }
+        passphrase: { type: string, format: password }
+        newSlug:    { type: string, description: "Slug of the workspace to create; must not be taken" }
+
+    ImportTenantResponse:
+      type: object
+      required: [newTenantSlug, schemaVersion, exportSchemaVersion, summary, manifest]
+      properties:
+        newTenantSlug:       { type: string }
+        schemaVersion:       { type: integer, description: "This server's schema version" }
+        exportSchemaVersion: { type: integer, description: "Schema version of the backup" }
+        summary:             { $ref: "#/components/schemas/BackupCounts" }
+        manifest:            { $ref: "#/components/schemas/BackupManifest" }
+        usernameRewrites:
+          type: array
+          description: Usernames rewritten to meet the format rule. Empty for backups taken from 1.24.0 on.
+          items: { $ref: "#/components/schemas/UsernameRewrite" }
+        usersWithNewSubject:
+          type: integer
+          description: Users the backup carried no `sub` for (taken before 1.31.0). They were given a new one.
+
+    BackupCounts:
+      type: object
+      properties:
+        users:           { type: integer }
+        applications:    { type: integer }
+        roles:           { type: integer }
+        groups:          { type: integer }
+        claimMappers:    { type: integer }
+        socialProviders: { type: integer }
+        resourceServers: { type: integer }
+        signingKeys:     { type: integer }
+        auditEvents:     { type: integer }
+
+    BackupManifest:
+      type: object
+      properties:
+        redactedFields: { type: array, items: { type: string }, description: "Secrets left out of the backup, which must be set again after an import" }
+        includedExtras: { type: array, items: { type: string } }
+        notes:          { type: array, items: { type: string } }
+
+    UsernameRewrite:
+      type: object
+      properties:
+        from:  { type: string }
+        to:    { type: string }
+        email: { type: string }
 
   responses:
     Unauthorized:
@@ -1935,6 +2028,71 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
 
+  /applications/{appId}/default-roles:
+    parameters:
+      - in: path
+        name: appId
+        required: true
+        schema: { type: integer }
+    get:
+      operationId: getApplicationDefaultRoles
+      summary: List the roles granted to users who first sign in through this application
+      tags: [Applications]
+      security: [{ bearerAuth: [] }]
+      description: Requires `applications:read`.
+      responses:
+        "200":
+          description: The application's default roles
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/RoleDto" } }
+                  meta: { $ref: "#/components/schemas/ApiMeta" }
+        "400":
+          description: The application id is not a number
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      operationId: setApplicationDefaultRoles
+      summary: Replace the application's default roles
+      description: |
+        Requires `applications:write`. Replaces the whole set: roles left out are removed, and
+        an empty `roleIds` clears it. Each role must belong to this workspace. Answers with
+        the resulting set.
+      tags: [Applications]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetDefaultRolesRequest" }
+      responses:
+        "200":
+          description: The application's default roles after the change
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/RoleDto" } }
+                  meta: { $ref: "#/components/schemas/ApiMeta" }
+        "400":
+          description: The application id is not a number
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+
   # ==========================================================================
   # Sessions
   # ==========================================================================
@@ -2572,6 +2730,7 @@ paths:
   # ==========================================================================
   /users/{userId}/attributes:
     get:
+      operationId: listUserAttributes
       summary: List all attributes for a user
       tags: [User Attributes]
       security: [{ bearerAuth: [user_attributes:read] }]
@@ -2592,6 +2751,7 @@ paths:
 
   /users/{userId}/attributes/{key}:
     put:
+      operationId: putUserAttribute
       summary: Create or update a user attribute
       description: |
         Upserts the attribute. Values are strings — callers serialize structured
@@ -2620,6 +2780,7 @@ paths:
         "422": { $ref: "#/components/responses/ValidationError" }
 
     delete:
+      operationId: deleteUserAttribute
       summary: Delete a user attribute
       description: |
         Removes the attribute entirely. Different from setting it to an empty
@@ -2646,6 +2807,7 @@ paths:
   # ==========================================================================
   /claim-mappers:
     get:
+      operationId: listClaimMappers
       summary: List all claim mappers for the tenant
       tags: [Claim Mappers]
       security: [{ bearerAuth: [claim_mappers:read] }]
@@ -2660,6 +2822,7 @@ paths:
 
   /claim-mappers/{attributeKey}:
     put:
+      operationId: putClaimMapper
       summary: Create or update a claim mapper
       description: |
         Upserts the mapping from `attributeKey` to `claimName`.
@@ -2697,6 +2860,7 @@ paths:
               schema: { $ref: "#/components/schemas/ProblemDetail" }
 
     delete:
+      operationId: deleteClaimMapper
       summary: Delete a claim mapper
       description: |
         Deleting a mapper immediately stops the claim from appearing in tokens
@@ -2718,6 +2882,7 @@ paths:
   # ==========================================================================
   /identity-providers:
     get:
+      operationId: listIdentityProviders
       summary: List the workspace's identity providers
       description: |
         The client secret is never included in any response on this resource.
@@ -2734,6 +2899,7 @@ paths:
 
   /identity-providers/{providerKey}:
     get:
+      operationId: getIdentityProvider
       summary: Retrieve one identity provider
       tags: [Identity Providers]
       security: [{ bearerAuth: [identity_providers:read] }]
@@ -2758,6 +2924,7 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
 
     put:
+      operationId: putIdentityProvider
       summary: Create or update an identity provider
       description: |
         Creates the provider when `providerKey` is not yet configured (**201**), otherwise
@@ -2807,6 +2974,7 @@ paths:
         "422": { $ref: "#/components/responses/ValidationError" }
 
     delete:
+      operationId: deleteIdentityProvider
       summary: Delete an identity provider
       tags: [Identity Providers]
       security: [{ bearerAuth: [identity_providers:write] }]
@@ -2828,6 +2996,7 @@ paths:
 
   /auth/send-otp:
     post:
+      operationId: sendEmailOtp
       summary: Send an email OTP challenge
       description: |
         Generates a 6-digit code (10-minute TTL), persists its SHA-256 hash,
@@ -2884,6 +3053,7 @@ paths:
 
   /auth/verify-otp:
     post:
+      operationId: verifyEmailOtp
       summary: Verify an email OTP challenge
       description: |
         Validates the 6-digit code against the stored SHA-256 in constant
@@ -2954,6 +3124,7 @@ paths:
 
   /auth/verify-mfa:
     post:
+      operationId: verifyOtpMfa
       summary: Complete the second factor after an email OTP
       description: |
         Takes the `mfaToken` from a `403 mfa_required` answer of
@@ -2997,6 +3168,216 @@ paths:
             application/problem+json:
               schema: { $ref: "#/components/schemas/ProblemDetail" }
 
+  # ==========================================================================
+  # Instance administration (served under /admin/api/v1, master key only)
+  # ==========================================================================
+  /tenants:
+    servers:
+      - url: "{baseUrl}/admin/api/v1"
+        description: Instance administration (master key only)
+        variables:
+          baseUrl:
+            default: "http://localhost:8080"
+    post:
+      operationId: createTenant
+      summary: Create a workspace
+      description: |
+        Requires a master key with `tenants:write`. Provisions the workspace the same way the
+        console does: it answers discovery and issues tokens as soon as this returns.
+        A slug that any workspace holds, deleted ones included, answers `409`.
+      tags: [Instance Administration]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateTenantRequest" }
+      responses:
+        "201":
+          description: Workspace created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkspaceDto" }
+        "400":
+          description: The body is not a JSON object with `slug` and `displayName`
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "401":
+          description: No key, or a key that is not a master key
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: The slug is taken, by a live or a deleted workspace
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /tenants/{slug}:
+    servers:
+      - url: "{baseUrl}/admin/api/v1"
+        description: Instance administration (master key only)
+        variables:
+          baseUrl:
+            default: "http://localhost:8080"
+    parameters:
+      - in: path
+        name: slug
+        required: true
+        schema: { type: string }
+    delete:
+      operationId: deleteTenant
+      summary: Delete a workspace
+      description: |
+        Requires a master key with `tenants:write`. The delete is soft: every `/t/{slug}/...`
+        path answers `404`, and the workspace's sessions and refresh tokens are revoked. Its
+        data and audit log are kept, so its audit chain still verifies, and its slug stays
+        reserved. Access tokens it already issued stay valid until they expire. Recorded as
+        `ADMIN_TENANT_DELETED` in the master workspace's audit log. See ADR-26.
+      tags: [Instance Administration]
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: confirm
+          required: true
+          description: The slug again, exactly. Guards against a request aimed at the wrong workspace.
+          schema: { type: string }
+      responses:
+        "204": { description: Workspace deleted }
+        "401":
+          description: No key, or a key that is not a master key
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: No live workspace has this slug, including one already deleted
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "422":
+          description: "`confirm` does not repeat the slug, or the slug is `master`"
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+
+  /tenants/{slug}/export:
+    servers:
+      - url: "{baseUrl}/admin/api/v1"
+        description: Instance administration (master key only)
+        variables:
+          baseUrl:
+            default: "http://localhost:8080"
+    parameters:
+      - in: path
+        name: slug
+        required: true
+        schema: { type: string }
+    post:
+      operationId: exportTenant
+      summary: Export a workspace as an encrypted backup
+      description: |
+        Requires a master key with `tenants:export`. Returns the workspace encrypted with
+        `passphrase` (PBKDF2 and AES-256-GCM). Kotauth does not keep the passphrase, so a lost
+        passphrase means a lost backup. Client and social-provider secrets, the SMTP password,
+        TOTP seeds, recovery codes, passkeys and sessions are always left out, and
+        `manifest.redactedFields` lists them. Signing keys and the audit log are included only
+        when asked for. Recorded as `ADMIN_TENANT_EXPORTED` in the master workspace's audit log.
+      tags: [Instance Administration]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ExportTenantRequest" }
+      responses:
+        "200":
+          description: The encrypted backup and what it contains
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExportTenantResponse" }
+        "400":
+          description: The body is not a JSON object with `passphrase`
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "401":
+          description: No key, or a key that is not a master key
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: No live workspace has this slug
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "422":
+          description: The passphrase is shorter than 16 characters
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+
+  /tenants/import:
+    servers:
+      - url: "{baseUrl}/admin/api/v1"
+        description: Instance administration (master key only)
+        variables:
+          baseUrl:
+            default: "http://localhost:8080"
+    post:
+      operationId: importTenant
+      summary: Import a backup as a new workspace
+      description: |
+        Requires a master key with `tenants:import`. Decrypts `envelope` with `passphrase` and
+        creates it as the workspace `newSlug`. The body may be up to
+        `KAUTH_MAX_BACKUP_IMPORT_BODY_BYTES` (100 MiB by default). Recorded as
+        `ADMIN_TENANT_IMPORTED` in the master workspace's audit log.
+      tags: [Instance Administration]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImportTenantRequest" }
+      responses:
+        "201":
+          description: Workspace created from the backup
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportTenantResponse" }
+        "400":
+          description: The body is not a JSON object with `envelope`, `passphrase` and `newSlug`
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "401":
+          description: No key, or a key that is not a master key
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: "`newSlug` is taken, by a live or a deleted workspace"
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "413":
+          description: The body is larger than `KAUTH_MAX_BACKUP_IMPORT_BODY_BYTES`
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "422":
+          description: |
+            Wrong passphrase, malformed or unsupported envelope, a backup from a newer schema
+            than this server, or an invalid payload
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+
 tags:
   - name: Users
     description: User lifecycle management
@@ -3026,6 +3407,8 @@ tags:
     description: Tenant-level configuration that projects user attributes into issued JWTs
   - name: Identity Providers
     description: Per-workspace social and OIDC providers (the client secret is write-only)
+  - name: Instance Administration
+    description: Create, delete, export and import workspaces. Served under /admin/api/v1 and needs a master key.
   - name: Auth — Email OTP
     description: |
       Email-OTP passwordless primitive — send a 6-digit code, verify it,
