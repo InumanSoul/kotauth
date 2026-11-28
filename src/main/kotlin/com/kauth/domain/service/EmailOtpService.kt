@@ -157,10 +157,10 @@ class EmailOtpService(
                 }.exceptionOrNull()
             if (deliveryFailure != null) {
                 log.warn(
-                    "OTP email delivery failed: tenant={} email={} reason={}",
-                    tenant.slug,
-                    user.email,
-                    deliveryFailure.javaClass.simpleName,
+                    "OTP email delivery failed: tenantId={} userId={} reason={}",
+                    tenant.id.value,
+                    user.id?.value,
+                    deliveryFailure.message,
                 )
             }
         }
