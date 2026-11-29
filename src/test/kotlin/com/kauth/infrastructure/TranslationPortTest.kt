@@ -199,4 +199,33 @@ class TranslationPortTest {
         assertEquals("Mínimo 8 caracteres", t.t("PASSWORD_MIN_PLACEHOLDER", "es", 8))
         assertEquals("Acme | Iniciar sesión", t.t("AUTH_PAGE_TITLE_LOGIN", "es", "Acme"))
     }
+
+    @Test
+    fun `missingKeys reports per locale`(
+        @TempDir dir: Path,
+    ) {
+        Files.writeString(dir.resolve("es.json"), """{"A":"a"}""")
+
+        assertEquals(mapOf("es" to listOf("B")), BundleTranslation(dir).missingKeys(setOf("A", "B")))
+    }
+
+    @Test
+    fun `missingKeys omits complete locales`(
+        @TempDir dir: Path,
+    ) {
+        Files.writeString(dir.resolve("es.json"), """{"A":"a","B":"b"}""")
+        Files.writeString(dir.resolve("pt.json"), """{"A":"a"}""")
+
+        assertEquals(mapOf("pt" to listOf("B")), BundleTranslation(dir).missingKeys(setOf("A", "B")))
+    }
+
+    @Test
+    fun `gapSummary names the count and the first ten keys`() {
+        val keys = (1..12).map { "K%02d".format(it) }
+
+        assertEquals(
+            "i18n: es is missing 12 keys used on auth pages (K01, K02, K03, K04, K05, K06, K07, K08, K09, K10, …)",
+            BundleTranslation.gapSummary("es", keys, "auth pages"),
+        )
+    }
 }

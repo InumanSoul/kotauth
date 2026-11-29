@@ -31,6 +31,34 @@ class BundleTranslation(
         return substitute(template, args)
     }
 
+    /** Locale to the [required] keys its bundle lacks, sorted; complete locales are left out. */
+    fun missingKeys(required: Set<String>): Map<String, List<String>> =
+        bundles
+            .mapValues { (_, bundle) -> (required - bundle.keys).sorted() }
+            .filterValues { it.isNotEmpty() }
+
+    /** Logs one warning per loaded locale that lacks any of [required]. Never fails startup. */
+    fun warnMissing(
+        required: Set<String>,
+        scope: String,
+    ) {
+        missingKeys(required).forEach { (locale, keys) -> log.warn(gapSummary(locale, keys, scope)) }
+    }
+
+    companion object {
+        private const val GAP_EXAMPLES = 10
+
+        fun gapSummary(
+            locale: String,
+            missing: List<String>,
+            scope: String,
+        ): String {
+            val examples = missing.take(GAP_EXAMPLES).joinToString(", ")
+            val more = if (missing.size > GAP_EXAMPLES) ", …" else ""
+            return "i18n: $locale is missing ${missing.size} keys used on $scope ($examples$more)"
+        }
+    }
+
     private fun loadBundles(dir: Path): Map<String, Map<String, String>> {
         if (!Files.isDirectory(dir)) {
             log.warn(
