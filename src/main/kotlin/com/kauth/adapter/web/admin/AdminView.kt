@@ -186,7 +186,8 @@ object AdminView {
         loggedInAs: String,
         error: String? = null,
         prefill: UserPrefill = UserPrefill(),
-    ): HTML.() -> Unit = createUserPageImpl(workspace, allWorkspaces, loggedInAs, error, prefill)
+        inviteApps: List<Application> = emptyList(),
+    ): HTML.() -> Unit = createUserPageImpl(workspace, allWorkspaces, loggedInAs, error, prefill, inviteApps)
 
     fun userDetailPage(
         workspace: Tenant,
@@ -211,6 +212,7 @@ object AdminView {
         onlyWayIn: Set<com.kauth.domain.model.ProviderKey> = emptySet(),
         canUnlink: Boolean = false,
         activeImpersonation: ActiveImpersonation? = null,
+        inviteApps: List<Application> = emptyList(),
     ): HTML.() -> Unit =
         userDetailPageImpl(
             workspace,
@@ -235,6 +237,7 @@ object AdminView {
             onlyWayIn = onlyWayIn,
             canUnlink = canUnlink,
             activeImpersonation = activeImpersonation,
+            inviteApps = inviteApps,
         )
 
     fun userAttributeFormPage(

@@ -82,6 +82,7 @@ class AdminUserRoutesTest {
     private val auditLogPort = FakeAuditLogPort()
     private val apiKeyRepo = FakeApiKeyRepository()
     private val hasher = FakePasswordHasher()
+    private val prTokens = FakePasswordResetTokenRepository()
     private val consents = com.kauth.fakes.FakeConsentRepository()
     private val consentService =
         com.kauth.domain.service
@@ -151,6 +152,8 @@ class AdminUserRoutesTest {
         auditLogRepo.clear()
         socialRepo.clear()
         idpRepo.clear()
+        appRepo.clear()
+        prTokens.clear()
         tenantRepo.add(masterTenant)
         tenantRepo.add(workspace)
         userRepo.add(adminUser)
@@ -650,6 +653,130 @@ class AdminUserRoutesTest {
             assertTrue(body.contains(EnglishStrings.USER_NAME_PARTS_HINT))
         }
 
+    private val smtpWorkspace =
+        workspace.copy(smtpEnabled = true, smtpHost = "smtp.acme.test", smtpFromAddress = "no-reply@acme.test")
+
+    private fun launcherApp(
+        clientId: String,
+        launcherUrl: String? = "https://$clientId.acme.test",
+    ) = appRepo.add(
+        com.kauth.domain.model.Application(
+            id =
+                com.kauth.domain.model
+                    .ApplicationId(0),
+            tenantId = workspace.id,
+            clientId = clientId,
+            name = "App $clientId",
+            description = null,
+            accessType = com.kauth.domain.model.AccessType.PUBLIC,
+            enabled = true,
+            launcherUrl = launcherUrl,
+        ),
+    )
+
+    @Test
+    fun `the create form offers the workspace's launchable applications for an invite`() =
+        testApplication {
+            tenantRepo.add(smtpWorkspace)
+            launcherApp("crm")
+            launcherApp("no-launcher", launcherUrl = null)
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+
+            val body = authed.get("/admin/workspaces/acme/users/new").bodyAsText()
+
+            assertTrue(body.contains("name=\"invite_client_id\""), body)
+            assertTrue(body.contains("value=\"crm\""))
+            assertFalse(body.contains("value=\"no-launcher\""))
+            assertTrue(body.contains(EnglishStrings.INVITE_APP_NONE))
+        }
+
+    @Test
+    fun `creating a user in invite mode stores the chosen application`() =
+        testApplication {
+            tenantRepo.add(smtpWorkspace)
+            val crm = launcherApp("crm")
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+
+            authed.submitForm(
+                url = "/admin/workspaces/acme/users",
+                formParameters =
+                    Parameters.build {
+                        append("username", "ada")
+                        append("email", "ada@example.com")
+                        append("fullName", "Ada Lovelace")
+                        append("setupMode", "invite")
+                        append("invite_client_id", "crm")
+                    },
+            )
+
+            assertEquals(crm.id, prTokens.all().single().applicationId)
+        }
+
+    @Test
+    fun `a pending invitee's page offers to resend the invite with an application`() =
+        testApplication {
+            tenantRepo.add(smtpWorkspace)
+            launcherApp("crm")
+            val invitee =
+                addWorkspaceUser(
+                    "ada",
+                    requiredActions = setOf(com.kauth.domain.model.RequiredAction.SET_PASSWORD),
+                )
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+
+            val body = authed.get("/admin/workspaces/acme/users/${invitee.id!!.value}").bodyAsText()
+
+            assertTrue(body.contains("/users/${invitee.id!!.value}/resend-invite"), body)
+            assertTrue(body.contains(EnglishStrings.INVITE_RESEND_BUTTON))
+            assertTrue(body.contains("value=\"crm\""))
+        }
+
+    @Test
+    fun `resending an invite from the console with an application replaces it`() =
+        testApplication {
+            tenantRepo.add(smtpWorkspace)
+            val crm = launcherApp("crm")
+            val invitee =
+                addWorkspaceUser(
+                    "ada",
+                    requiredActions = setOf(com.kauth.domain.model.RequiredAction.SET_PASSWORD),
+                )
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+
+            val response =
+                authed.submitForm(
+                    url = "/admin/workspaces/acme/users/${invitee.id!!.value}/resend-invite",
+                    formParameters = Parameters.build { append("invite_client_id", "crm") },
+                )
+
+            assertTrue(response.headers["Location"]!!.endsWith("saved=invite_resent"), response.headers["Location"])
+            assertEquals(crm.id, prTokens.all().single().applicationId)
+        }
+
     private fun recordJitProvisioning(
         user: User,
         tenantId: TenantId = workspace.id,
@@ -673,6 +800,7 @@ class AdminUserRoutesTest {
         givenName: String? = null,
         familyName: String? = null,
         subject: String? = null,
+        requiredActions: Set<com.kauth.domain.model.RequiredAction> = emptySet(),
     ): User =
         userRepo.add(
             User(
@@ -686,6 +814,7 @@ class AdminUserRoutesTest {
                 givenName = givenName,
                 familyName = familyName,
                 subject = subject,
+                requiredActions = requiredActions,
             ),
         )
 
@@ -742,6 +871,7 @@ class AdminUserRoutesTest {
                         usernameGenerator =
                             com.kauth.domain.service
                                 .UsernameGenerator(userRepo),
+                        applicationRepository = appRepo,
                     ),
                 applicationManagementService =
                     com.kauth.domain.service.ApplicationManagementService(
@@ -783,8 +913,9 @@ class AdminUserRoutesTest {
             passwordHasher = hasher,
             auditLog = auditLogPort,
             evTokenRepo = FakeEmailVerificationTokenRepository(),
-            prTokenRepo = FakePasswordResetTokenRepository(),
+            prTokenRepo = prTokens,
             emailPort = FakeEmailPort(),
             emailScope = CoroutineScope(Dispatchers.Unconfined),
+            applicationRepository = appRepo,
         )
 }

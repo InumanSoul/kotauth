@@ -235,6 +235,21 @@ components:
           minLength: 1
           maxLength: 255
           description: Same as on `CreateUserRequest`. Omit to have Kotauth assign a random UUID.
+        clientId:
+          type: string
+          description: |
+            Application the user returns to after accepting. Kotauth signs them in and links to
+            the application's launcher URL. Must be an application in this workspace (otherwise
+            **422**). Omit to send the user to the account portal.
+
+    ResendInviteRequest:
+      type: object
+      properties:
+        clientId:
+          type: string
+          description: |
+            Application the user returns to after accepting, as on `InviteUserRequest`. Omit to
+            keep the application the previous invite named.
 
     TemporaryPasswordResponse:
       type: object
@@ -1279,7 +1294,9 @@ paths:
       tags: [Users]
       description: |
         Creates a user without a password and emails them a 72-hour invite
-        link. The user sets their own password on first login. This is the
+        link. The user sets their own password on first login. Accepting the
+        invite signs the user in; pass `clientId` to send them back to that
+        application's launcher URL instead of the account portal. This is the
         canonical onboarding path for platforms integrating KotAuth as their
         auth provider — avoids provisioning passwords programmatically.
 
@@ -1397,9 +1414,14 @@ paths:
       description: |
         Emails a new invite link to a user who has not accepted their invite yet,
         and invalidates the previous link. Use it when an invite expired.
-        Answers 422 when the user has no pending invite or the tenant's SMTP
-        is not configured.
+        Answers 422 when the user has no pending invite, the tenant's SMTP
+        is not configured, or `clientId` names no application in this workspace.
       security: [{ bearerAuth: [users:write] }]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResendInviteRequest" }
       responses:
         "204": { description: Invite email queued }
         "401": { $ref: "#/components/responses/Unauthorized" }

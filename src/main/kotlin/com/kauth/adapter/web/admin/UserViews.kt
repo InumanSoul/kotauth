@@ -3,6 +3,7 @@ package com.kauth.adapter.web.admin
 import com.kauth.adapter.web.EnglishStrings
 import com.kauth.adapter.web.inlineSvgIcon
 import com.kauth.adapter.webauthn.AaguidLookup
+import com.kauth.domain.model.Application
 import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.model.Group
 import com.kauth.domain.model.RequiredAction
@@ -85,6 +86,7 @@ internal fun userDetailPageImpl(
     onlyWayIn: Set<ProviderKey> = emptySet(),
     canUnlink: Boolean = false,
     activeImpersonation: ActiveImpersonation? = null,
+    inviteApps: List<Application> = emptyList(),
 ): HTML.() -> Unit =
     {
         adminShell(
@@ -148,6 +150,21 @@ internal fun userDetailPageImpl(
                     }
                 }
                 div("user-header__actions") {
+                    if (RequiredAction.SET_PASSWORD in user.requiredActions && workspace.isSmtpReady) {
+                        form(
+                            action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/resend-invite",
+                            method = FormMethod.post,
+                            classes = "inline-form",
+                        ) {
+                            style = "display:flex; align-items:center; gap:8px;"
+                            if (inviteApps.isNotEmpty()) {
+                                inviteAppSelect(inviteApps, id = "resend-invite-app", emptyLabel = EnglishStrings.INVITE_APP_KEEP)
+                            }
+                            button(type = ButtonType.submit, classes = "btn btn--ghost") {
+                                +EnglishStrings.INVITE_RESEND_BUTTON
+                            }
+                        }
+                    }
                     if (RequiredAction.SET_PASSWORD !in user.requiredActions) {
                         postButton(
                             action =
@@ -966,6 +983,7 @@ internal fun createUserPageImpl(
     loggedInAs: String,
     error: String? = null,
     prefill: UserPrefill = UserPrefill(),
+    inviteApps: List<Application> = emptyList(),
 ): HTML.() -> Unit =
     {
         adminShell(
@@ -1100,6 +1118,20 @@ internal fun createUserPageImpl(
                                         +EnglishStrings.PASSWORD_HINT_USER_CAN_CHANGE
                                     }
                                 }
+                            }
+                        }
+                    }
+                    if (inviteApps.isNotEmpty()) {
+                        div("edit-row") {
+                            id = "inviteAppField"
+                            if (!workspace.isSmtpReady) style = "display:none;"
+                            label("edit-row__label") {
+                                htmlFor = "field-invite-app"
+                                +EnglishStrings.INVITE_APP_LABEL
+                            }
+                            div {
+                                inviteAppSelect(inviteApps, id = "field-invite-app", emptyLabel = EnglishStrings.INVITE_APP_NONE)
+                                div("edit-row__hint") { +EnglishStrings.INVITE_APP_HINT }
                             }
                         }
                     }
@@ -1517,6 +1549,29 @@ private fun FlowContent.activeImpersonationCard(active: ActiveImpersonation) {
                 btnClass = "btn btn--danger btn--sm",
                 confirmMessage = EnglishStrings.IMPERSONATION_STOP_CONFIRM,
             )
+        }
+    }
+}
+
+private fun FlowContent.inviteAppSelect(
+    apps: List<Application>,
+    id: String,
+    emptyLabel: String,
+) {
+    select {
+        classes = setOf("edit-row__field", "edit-row__field--select")
+        this.id = id
+        name = "invite_client_id"
+        attributes["aria-label"] = EnglishStrings.INVITE_APP_LABEL
+        option {
+            value = ""
+            +emptyLabel
+        }
+        apps.forEach { app ->
+            option {
+                value = app.clientId
+                +app.name
+            }
         }
     }
 }

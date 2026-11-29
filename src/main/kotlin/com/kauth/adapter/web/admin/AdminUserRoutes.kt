@@ -111,7 +111,12 @@ fun Route.adminUserRoutes(
             val ctx = call.adminContext()
             call.respondHtml(
                 HttpStatusCode.OK,
-                AdminView.createUserPage(ctx.workspace, ctx.wsPairs, ctx.session.username),
+                AdminView.createUserPage(
+                    ctx.workspace,
+                    ctx.wsPairs,
+                    ctx.session.username,
+                    inviteApps = adminUserService.inviteApplications(ctx.workspace.id),
+                ),
             )
         }
 
@@ -129,20 +134,25 @@ fun Route.adminUserRoutes(
             val sendInvite = setupMode == "invite"
             val password = if (sendInvite) null else (params["password"] ?: "")
             val baseUrl = call.resolvedBaseUrl()
-            when (
-                val result =
-                    adminUserService.createUser(
-                        ctx.workspace.id,
-                        username,
-                        email,
-                        fullName,
-                        password,
-                        sendInvite,
-                        baseUrl,
-                        givenName = givenName,
-                        familyName = familyName,
-                    )
-            ) {
+            val inviteClientId = params["invite_client_id"].takeIf { sendInvite }
+            val result =
+                when (val app = adminUserService.resolveInviteApplication(ctx.workspace.id, inviteClientId)) {
+                    is AdminResult.Failure -> app
+                    is AdminResult.Success ->
+                        adminUserService.createUser(
+                            ctx.workspace.id,
+                            username,
+                            email,
+                            fullName,
+                            password,
+                            sendInvite,
+                            baseUrl,
+                            givenName = givenName,
+                            familyName = familyName,
+                            inviteApplicationId = app.value,
+                        )
+                }
+            when (result) {
                 is AdminResult.Success ->
                     call.respondRedirect("/admin/workspaces/${ctx.slug}/users/${result.value.id?.value}")
                 is AdminResult.Failure -> {
@@ -162,6 +172,7 @@ fun Route.adminUserRoutes(
                             ctx.session.username,
                             error = result.error.message,
                             prefill = prefill,
+                            inviteApps = adminUserService.inviteApplications(ctx.workspace.id),
                         ),
                     )
                 }
@@ -281,6 +292,7 @@ fun Route.adminUserRoutes(
                         onlyWayIn = onlyWayIn,
                         canUnlink = linkedIdentityService != null,
                         activeImpersonation = call.activeImpersonation(sessionRepository, userRepository),
+                        inviteApps = adminUserService.inviteApplications(ctx.workspace.id),
                     ),
                 )
             }
@@ -529,7 +541,19 @@ fun Route.adminUserRoutes(
                 val workspace = call.attributes[WorkspaceAttr]
                 val slug = workspace.slug
                 val baseUrl = call.resolvedBaseUrl()
-                when (adminUserService.resendInvite(userId, workspace.id, baseUrl)) {
+                val clientId = call.receiveParameters()["invite_client_id"]
+                val resent =
+                    when (val app = adminUserService.resolveInviteApplication(workspace.id, clientId)) {
+                        is AdminResult.Failure -> app
+                        is AdminResult.Success ->
+                            adminUserService.resendInvite(
+                                userId,
+                                workspace.id,
+                                baseUrl,
+                                app.value,
+                            )
+                    }
+                when (resent) {
                     is AdminResult.Success ->
                         call.respondRedirect("/admin/workspaces/$slug/users/${userId.value}?saved=invite_resent")
                     is AdminResult.Failure ->

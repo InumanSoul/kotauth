@@ -1,5 +1,6 @@
 package com.kauth.domain.service
 
+import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
@@ -17,6 +18,7 @@ import com.kauth.domain.port.PasswordPolicyPort
 import com.kauth.domain.port.SessionRepository
 import com.kauth.domain.port.TenantRepository
 import com.kauth.domain.port.UserRepository
+import com.kauth.domain.util.isHttpUrl
 
 class AdminUserService(
     private val tenantRepository: TenantRepository,
@@ -204,6 +206,26 @@ class AdminUserService(
             dispatchInviteEmail(user, tenant, baseUrl)
         }
         return AdminResult.Success(Unit)
+    }
+
+    /** Applications an invite can return the user to: enabled, with an http(s) launcher URL. */
+    fun inviteApplications(tenantId: TenantId): List<Application> =
+        applicationRepository
+            ?.findByTenantId(tenantId)
+            .orEmpty()
+            .filter { it.enabled && it.launcherUrl?.let(::isHttpUrl) == true }
+            .sortedBy { it.name.lowercase() }
+
+    /** Maps an invite's `clientId` to its application in this workspace; a null client means no application. */
+    fun resolveInviteApplication(
+        tenantId: TenantId,
+        clientId: String?,
+    ): AdminResult<ApplicationId?> {
+        if (clientId.isNullOrBlank()) return AdminResult.Success(null)
+        val app =
+            applicationRepository?.findByClientId(tenantId, clientId.trim())
+                ?: return AdminResult.Failure(AdminError.Validation("Application not found in this workspace."))
+        return AdminResult.Success(app.id)
     }
 
     private fun inviteApplicationProblem(

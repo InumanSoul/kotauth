@@ -112,6 +112,8 @@
     const pwField = document.getElementById('passwordField');
     if (!pwField) return;
     const pwInput = pwField.querySelector('input[name="password"]');
+    const appField = document.getElementById('inviteAppField');
+    if (appField) appField.style.display = radio.value === 'invite' ? '' : 'none';
     if (radio.value === 'invite') {
       pwField.style.display = 'none';
       if (pwInput) pwInput.removeAttribute('required');

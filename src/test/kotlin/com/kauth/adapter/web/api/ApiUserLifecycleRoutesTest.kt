@@ -127,6 +127,7 @@ class ApiUserLifecycleRoutesTest {
             prTokenRepo = prTokenRepo,
             emailPort = emailPort,
             emailScope = CoroutineScope(Dispatchers.Unconfined),
+            applicationRepository = appRepo,
         )
 
     private val adminService =
@@ -151,6 +152,7 @@ class ApiUserLifecycleRoutesTest {
             usernameGenerator =
                 com.kauth.domain.service
                     .UsernameGenerator(userRepo),
+            applicationRepository = appRepo,
         )
 
     private val mfaService =
@@ -203,6 +205,7 @@ class ApiUserLifecycleRoutesTest {
         prTokenRepo.clear()
         emailPort.clear()
         sessionRepo.clear()
+        appRepo.clear()
 
         tenantRepo.add(tenant)
         userRepo.add(existingUser)
@@ -337,6 +340,95 @@ class ApiUserLifecycleRoutesTest {
             val invites = prTokenRepo.all().filter { it.purpose == TokenPurpose.INVITE && it.userId == dana.id }
             assertEquals(1, invites.size, "The old invite link is replaced, not kept alongside")
             assertTrue(invites.single().tokenHash != firstInvite.tokenHash)
+        }
+
+    private fun inviteApp(clientId: String) =
+        appRepo.add(
+            com.kauth.domain.model.Application(
+                id =
+                    com.kauth.domain.model
+                        .ApplicationId(0),
+                tenantId = TenantId(1),
+                clientId = clientId,
+                name = clientId,
+                description = null,
+                accessType = com.kauth.domain.model.AccessType.PUBLIC,
+                enabled = true,
+                launcherUrl = "https://$clientId.example.com",
+            ),
+        )
+
+    private suspend fun io.ktor.server.testing.ApplicationTestBuilder.inviteDana(clientId: String?) =
+        client.post("/t/acme/api/v1/users/invite") {
+            bearerAuth(rawApiKey)
+            contentType(ContentType.Application.Json)
+            val app = clientId?.let { ""","clientId":"$it"""" }.orEmpty()
+            setBody("""{"username":"dana","email":"dana@acme.com","fullName":"Dana"$app}""")
+        }
+
+    private fun danaInvite() =
+        prTokenRepo.all().single {
+            it.purpose == TokenPurpose.INVITE && it.userId == userRepo.findByUsername(TenantId(1), "dana")!!.id
+        }
+
+    @Test
+    fun `POST invite with clientId stores the application`() =
+        testApplication {
+            application { installTestApp() }
+            val app = inviteApp("portal-web")
+
+            val response = inviteDana("portal-web")
+
+            assertEquals(HttpStatusCode.Created, response.status)
+            assertEquals(app.id, danaInvite().applicationId)
+        }
+
+    @Test
+    fun `POST invite with unknown clientId answers 422 and creates no user`() =
+        testApplication {
+            application { installTestApp() }
+
+            val response = inviteDana("nope")
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertEquals(null, userRepo.findByUsername(TenantId(1), "dana"))
+        }
+
+    @Test
+    fun `POST resend-invite with no body keeps the application`() =
+        testApplication {
+            application { installTestApp() }
+            val app = inviteApp("portal-web")
+            inviteDana("portal-web")
+            val dana = userRepo.findByUsername(TenantId(1), "dana")!!
+
+            val response =
+                client.post(
+                    "/t/acme/api/v1/users/${dana.id!!.value}/resend-invite",
+                ) { bearerAuth(rawApiKey) }
+
+            assertEquals(HttpStatusCode.NoContent, response.status)
+            assertEquals(app.id, danaInvite().applicationId)
+        }
+
+    @Test
+    fun `POST resend-invite with clientId replaces the application`() =
+        testApplication {
+            application { installTestApp() }
+            inviteApp("portal-web")
+            val other = inviteApp("other-web")
+            inviteDana("portal-web")
+            val dana = userRepo.findByUsername(TenantId(1), "dana")!!
+
+            val response =
+                client.post("/t/acme/api/v1/users/${dana.id!!.value}/resend-invite") {
+                    bearerAuth(rawApiKey)
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"clientId":"other-web"}""")
+                }
+
+            assertEquals(HttpStatusCode.NoContent, response.status)
+            assertEquals(other.id, danaInvite().applicationId)
         }
 
     @Test

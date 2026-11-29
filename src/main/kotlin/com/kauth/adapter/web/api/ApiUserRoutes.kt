@@ -7,6 +7,7 @@ import com.kauth.domain.model.UserId
 import com.kauth.domain.service.AdminAccountService
 import com.kauth.domain.service.AdminResult
 import com.kauth.domain.service.RoleGroupService
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.plugins.origin
 import io.ktor.server.request.receive
@@ -95,6 +96,11 @@ internal fun Route.apiUserRoutes(
             val tenantId = call.attributes[TenantIdAttr]
             val body = call.receive<InviteUserRequest>()
             val baseUrl = call.resolvedBaseUrl()
+            val inviteAppId =
+                when (val app = adminUserService.resolveInviteApplication(tenantId, body.clientId)) {
+                    is AdminResult.Success -> app.value
+                    is AdminResult.Failure -> return@post call.respondAdminError(app.error)
+                }
 
             when (
                 val result =
@@ -107,6 +113,7 @@ internal fun Route.apiUserRoutes(
                         sendInvite = true,
                         baseUrl = baseUrl,
                         subject = body.subject,
+                        inviteApplicationId = inviteAppId,
                     )
             ) {
                 is AdminResult.Success -> call.respond(HttpStatusCode.Created, result.value.toApiDto())
@@ -179,7 +186,21 @@ internal fun Route.apiUserRoutes(
                 requireScope(call, ApiScope.USERS_WRITE) ?: return@post
                 val tenantId = call.attributes[TenantIdAttr]
                 val userId = call.parseUserIdOr { return@post } ?: return@post
-                when (val result = adminUserService.resendInvite(userId, tenantId, call.resolvedBaseUrl())) {
+                val clientId =
+                    if (call.request.headers[HttpHeaders.ContentType] == null) {
+                        null
+                    } else {
+                        call.receive<ResendInviteRequest>().clientId
+                    }
+                val inviteAppId =
+                    when (val app = adminUserService.resolveInviteApplication(tenantId, clientId)) {
+                        is AdminResult.Success -> app.value
+                        is AdminResult.Failure -> return@post call.respondAdminError(app.error)
+                    }
+                when (
+                    val result =
+                        adminUserService.resendInvite(userId, tenantId, call.resolvedBaseUrl(), inviteAppId)
+                ) {
                     is AdminResult.Success -> call.respond(HttpStatusCode.NoContent, "")
                     is AdminResult.Failure -> call.respondAdminError(result.error)
                 }
