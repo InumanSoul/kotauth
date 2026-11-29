@@ -1,5 +1,6 @@
 package com.kauth.adapter.persistence
 
+import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.PasswordResetToken
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TokenPurpose
@@ -28,6 +29,7 @@ class PostgresPasswordResetTokenRepository : PasswordResetTokenRepository {
                     it[ipAddress] = token.ipAddress
                     it[purpose] = token.purpose.name
                     it[createdAt] = token.createdAt.toOffsetDateTime()
+                    it[applicationId] = token.applicationId?.value
                 } get PasswordResetTokensTable.id
 
             token.copy(id = insertedId)
@@ -40,6 +42,24 @@ class PostgresPasswordResetTokenRepository : PasswordResetTokenRepository {
                 .where { PasswordResetTokensTable.tokenHash eq hash }
                 .map { it.toToken() }
                 .singleOrNull()
+        }
+
+    override fun findActiveByUserAndPurpose(
+        userId: UserId,
+        purpose: TokenPurpose,
+    ): PasswordResetToken? =
+        transaction {
+            PasswordResetTokensTable
+                .selectAll()
+                .where {
+                    (PasswordResetTokensTable.userId eq userId.value) and
+                        (PasswordResetTokensTable.purpose eq purpose.name) and
+                        PasswordResetTokensTable.usedAt.isNull() and
+                        (PasswordResetTokensTable.expiresAt greater Instant.now().toOffsetDateTime())
+                }.orderBy(PasswordResetTokensTable.createdAt, SortOrder.DESC)
+                .limit(1)
+                .map { it.toToken() }
+                .firstOrNull()
         }
 
     override fun markUsed(
@@ -84,6 +104,7 @@ class PostgresPasswordResetTokenRepository : PasswordResetTokenRepository {
             usedAt = this[PasswordResetTokensTable.usedAt]?.toInstant(),
             ipAddress = this[PasswordResetTokensTable.ipAddress],
             createdAt = this[PasswordResetTokensTable.createdAt].toInstant(),
+            applicationId = this[PasswordResetTokensTable.applicationId]?.let(::ApplicationId),
         )
 
     private fun Instant.toOffsetDateTime(): OffsetDateTime = OffsetDateTime.ofInstant(this, ZoneOffset.UTC)

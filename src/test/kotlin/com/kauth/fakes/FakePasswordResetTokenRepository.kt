@@ -28,6 +28,14 @@ class FakePasswordResetTokenRepository : PasswordResetTokenRepository {
 
     override fun findByTokenHash(hash: String): PasswordResetToken? = store.values.find { it.tokenHash == hash }
 
+    override fun findActiveByUserAndPurpose(
+        userId: UserId,
+        purpose: TokenPurpose,
+    ): PasswordResetToken? =
+        store.values
+            .filter { it.userId == userId && it.purpose == purpose && it.isValid }
+            .maxByOrNull { it.createdAt }
+
     override fun markUsed(
         tokenId: Int,
         usedAt: Instant,

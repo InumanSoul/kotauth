@@ -18,6 +18,7 @@ object PasswordResetTokensTable : Table("password_reset_tokens") {
     val ipAddress = varchar("ip_address", 45).nullable()
     val purpose = varchar("purpose", 32).default(com.kauth.domain.model.TokenPurpose.PASSWORD_RESET.name)
     val createdAt = timestampWithTimeZone("created_at")
+    val applicationId = integer("application_id").nullable()
 
     override val primaryKey = PrimaryKey(id)
 }

@@ -18,6 +18,12 @@ interface PasswordResetTokenRepository {
     /** Looks up a token by its SHA-256 hash. Returns null if not found. */
     fun findByTokenHash(hash: String): PasswordResetToken?
 
+    /** The newest unused, unexpired token for a user with a specific [purpose]. */
+    fun findActiveByUserAndPurpose(
+        userId: UserId,
+        purpose: TokenPurpose,
+    ): PasswordResetToken?
+
     /** Marks a token as used. Idempotent — no-op if already marked. */
     fun markUsed(
         tokenId: Int,
