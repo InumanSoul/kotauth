@@ -769,6 +769,8 @@ object AuthView {
         error: String? = null,
         success: Boolean = false,
         passwordPolicy: SecurityConfig = SecurityConfig(),
+        continueUrl: String = "/t/$tenantSlug/account/login",
+        continueAppName: String? = null,
     ): HTML.() -> Unit =
         {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_INVITE", ctx.workspaceName), ctx.theme) }
@@ -789,9 +791,12 @@ object AuthView {
                         h1("card-title") { +"${ctx.t("INVITE_WELCOME_TITLE")} ${ctx.workspaceName}" }
 
                         if (success) {
-                            div("alert alert-success") { +ctx.t("INVITE_ACCEPT_SUCCESS") }
-                            div("footer-link") {
-                                a(href = "/t/$tenantSlug/account/login") { +ctx.t("INVITE_ACCEPT_SIGN_IN") }
+                            div("alert alert-success") { +ctx.t("INVITE_ACCEPT_SIGNED_IN") }
+                            a(href = continueUrl, classes = "btn") {
+                                +(
+                                    continueAppName?.let { ctx.t("INVITE_ACCEPT_CONTINUE_TO_APP", it) }
+                                        ?: ctx.t("INVITE_ACCEPT_SIGN_IN")
+                                )
                             }
                         } else {
                             p("card-subtitle") { +ctx.t("INVITE_ACCEPT_SUBTITLE") }

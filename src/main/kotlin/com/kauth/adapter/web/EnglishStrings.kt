@@ -297,6 +297,8 @@ object EnglishStrings {
     const val INVITE_ACCEPT_SUBMIT = "Activate account"
     const val INVITE_ACCEPT_SUCCESS = "Your password has been set. Your account is now active."
     const val INVITE_ACCEPT_SIGN_IN = "Sign in to your account"
+    const val INVITE_ACCEPT_SIGNED_IN = "Your password has been set and you're signed in."
+    const val INVITE_ACCEPT_CONTINUE_TO_APP = "Continue to {0}"
     const val INVITE_TOKEN_INVALID = "This invite link has expired or has already been used."
     const val INVITE_LOGIN_BLOCKED =
         "This account has a pending invitation. Check your email for the invite link, " +

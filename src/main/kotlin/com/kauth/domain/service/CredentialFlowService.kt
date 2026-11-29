@@ -424,10 +424,13 @@ class CredentialFlowService(
         prTokenRepo.deleteByUserAndPurpose(userId, TokenPurpose.INVITE)
     }
 
+    /** Accepting an invite also signs the user in, so a success records LOGIN_SUCCESS too. */
     fun confirmAcceptInvite(
         rawToken: String,
         newPassword: String,
         confirmPassword: String,
+        ipAddress: String? = null,
+        userAgent: String? = null,
     ): SelfServiceResult<AcceptedInvite> {
         val hash = sha256Hex(rawToken)
         val token =
@@ -479,21 +482,32 @@ class CredentialFlowService(
             passwordPolicy.recordPasswordHistory(token.userId, token.tenantId, hashedPassword)
         }
 
+        val application =
+            token.applicationId
+                ?.let { applicationRepository?.findById(it) }
+                ?.takeIf { it.tenantId == token.tenantId && it.enabled }
+
         auditLog.record(
             AuditEvent(
                 tenantId = token.tenantId,
                 userId = token.userId,
                 clientId = null,
                 eventType = AuditEventType.USER_INVITE_ACCEPTED,
-                ipAddress = null,
-                userAgent = null,
+                ipAddress = ipAddress,
+                userAgent = userAgent,
             ),
         )
-
-        val application =
-            token.applicationId
-                ?.let { applicationRepository?.findById(it) }
-                ?.takeIf { it.tenantId == token.tenantId && it.enabled }
+        auditLog.record(
+            AuditEvent(
+                tenantId = token.tenantId,
+                userId = token.userId,
+                clientId = application?.id,
+                eventType = AuditEventType.LOGIN_SUCCESS,
+                ipAddress = ipAddress,
+                userAgent = userAgent,
+                details = mapOf("method" to "invite"),
+            ),
+        )
         return SelfServiceResult.Success(
             AcceptedInvite(userRepository.findById(token.userId, token.tenantId)!!, application),
         )
