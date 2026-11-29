@@ -353,6 +353,7 @@ data class ServiceGraph(
                     emailPort = emailAdapter,
                     passwordPolicy = passwordPolicyAdapter,
                     emailScope = applicationScope,
+                    applicationRepository = applicationRepository,
                 )
             val accountSelfService =
                 AccountSelfService(
@@ -462,6 +463,7 @@ data class ServiceGraph(
                     usernameGenerator = usernameGenerator,
                     passwordPolicy = passwordPolicyAdapter,
                     emailPort = emailAdapter,
+                    applicationRepository = applicationRepository,
                 )
             val workspaceSettingsService =
                 WorkspaceSettingsService(

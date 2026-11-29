@@ -1,5 +1,9 @@
 package com.kauth.domain.service
 
+import com.kauth.domain.model.AcceptedInvite
+import com.kauth.domain.model.AccessType
+import com.kauth.domain.model.Application
+import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.EmailVerificationToken
 import com.kauth.domain.model.PasswordResetToken
@@ -12,6 +16,7 @@ import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TokenPurpose
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
+import com.kauth.fakes.FakeApplicationRepository
 import com.kauth.fakes.FakeAuditLogPort
 import com.kauth.fakes.FakeEmailPort
 import com.kauth.fakes.FakeEmailVerificationTokenRepository
@@ -30,6 +35,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AccountSelfServiceTest {
@@ -42,6 +48,7 @@ class AccountSelfServiceTest {
     private val prTokenRepo = FakePasswordResetTokenRepository()
     private val emailPort = FakeEmailPort()
     private val passwordPolicy = FakePasswordPolicyPort()
+    private val apps = FakeApplicationRepository()
 
     private val testEmailScope = CoroutineScope(Dispatchers.Unconfined)
 
@@ -57,6 +64,7 @@ class AccountSelfServiceTest {
             emailPort = emailPort,
             passwordPolicy = passwordPolicy,
             emailScope = testEmailScope,
+            applicationRepository = apps,
         )
 
     private val credSvcNoPolicy =
@@ -163,6 +171,7 @@ class AccountSelfServiceTest {
         prTokenRepo.clear()
         emailPort.clear()
         passwordPolicy.clear()
+        apps.clear()
         tenants.add(smtpTenant)
         tenants.add(noSmtpTenant)
         users.add(alice)
@@ -1201,6 +1210,7 @@ class AccountSelfServiceTest {
         userId: UserId = UserId(10),
         expired: Boolean = false,
         used: Boolean = false,
+        applicationId: ApplicationId? = null,
     ): String {
         val rawToken = "test-invite-token"
         val hash = sha256(rawToken)
@@ -1212,6 +1222,7 @@ class AccountSelfServiceTest {
                 expiresAt = if (expired) Instant.now().minusSeconds(3600) else Instant.now().plusSeconds(72 * 3600),
                 purpose = TokenPurpose.INVITE,
                 usedAt = if (used) Instant.now().minusSeconds(60) else null,
+                applicationId = applicationId,
             ),
         )
         return rawToken
@@ -1288,7 +1299,7 @@ class AccountSelfServiceTest {
         users.add(invitedAlice)
         val rawToken = seedInviteToken()
         val result = credSvc.confirmAcceptInvite(rawToken, "new-pass-123", "new-pass-123")
-        assertIs<SelfServiceResult.Success<User>>(result)
+        assertIs<SelfServiceResult.Success<AcceptedInvite>>(result)
         val updated = users.findById(UserId(10), TenantId(1))!!
         assertTrue(updated.passwordHash != User.SENTINEL_PASSWORD_HASH, "Password should be set")
         assertTrue(updated.requiredActions.isEmpty(), "SET_PASSWORD should be cleared")
@@ -1320,6 +1331,115 @@ class AccountSelfServiceTest {
         val rawToken = seedInviteToken()
         credSvc.confirmAcceptInvite(rawToken, "new-pass-123", "new-pass-123")
         assertTrue(auditLog.hasEvent(AuditEventType.USER_INVITE_ACCEPTED))
+    }
+
+    private fun inviteApp(
+        tenantId: TenantId = TenantId(1),
+        enabled: Boolean = true,
+    ): Application =
+        apps.add(
+            Application(
+                id = ApplicationId(0),
+                tenantId = tenantId,
+                clientId = "acme-web",
+                name = "Acme Web",
+                description = null,
+                accessType = AccessType.PUBLIC,
+                enabled = enabled,
+                launcherUrl = "https://app.acme.example/start",
+            ),
+        )
+
+    private fun addInvitedAlice(
+        enabled: Boolean = true,
+        lockedUntil: Instant? = null,
+        requiredActions: Set<RequiredAction> = setOf(RequiredAction.SET_PASSWORD),
+    ) = users.add(
+        alice.copy(
+            passwordHash = User.SENTINEL_PASSWORD_HASH,
+            requiredActions = requiredActions,
+            enabled = enabled,
+            lockedUntil = lockedUntil,
+        ),
+    )
+
+    @Test
+    fun `confirmAcceptInvite returns the invite's enabled application`() {
+        addInvitedAlice()
+        val app = inviteApp()
+        val rawToken = seedInviteToken(applicationId = app.id)
+
+        val result = credSvc.confirmAcceptInvite(rawToken, "new-pass-123", "new-pass-123")
+
+        assertIs<SelfServiceResult.Success<AcceptedInvite>>(result)
+        assertEquals("acme-web", result.value.application?.clientId)
+        assertEquals(UserId(10), result.value.user.id)
+    }
+
+    @Test
+    fun `confirmAcceptInvite returns null application when the app is disabled`() {
+        addInvitedAlice()
+        val rawToken = seedInviteToken(applicationId = inviteApp(enabled = false).id)
+
+        val result = credSvc.confirmAcceptInvite(rawToken, "new-pass-123", "new-pass-123")
+
+        assertIs<SelfServiceResult.Success<AcceptedInvite>>(result)
+        assertNull(result.value.application)
+    }
+
+    @Test
+    fun `confirmAcceptInvite ignores an application from another workspace`() {
+        addInvitedAlice()
+        val rawToken = seedInviteToken(applicationId = inviteApp(tenantId = TenantId(2)).id)
+
+        val result = credSvc.confirmAcceptInvite(rawToken, "new-pass-123", "new-pass-123")
+
+        assertIs<SelfServiceResult.Success<AcceptedInvite>>(result)
+        assertNull(result.value.application)
+    }
+
+    @Test
+    fun `confirmAcceptInvite refuses a disabled user without setting the password`() {
+        addInvitedAlice(enabled = false)
+        val rawToken = seedInviteToken()
+
+        val result = credSvc.confirmAcceptInvite(rawToken, "new-pass-123", "new-pass-123")
+
+        assertIs<SelfServiceResult.Failure>(result)
+        assertIs<SelfServiceError.AccountUnavailable>(result.error)
+        assertEquals(User.SENTINEL_PASSWORD_HASH, users.findById(UserId(10), TenantId(1))!!.passwordHash)
+        assertNull(prTokenRepo.all().single().usedAt, "the invite stays usable once the account is re-enabled")
+    }
+
+    @Test
+    fun `confirmAcceptInvite refuses a locked user`() {
+        addInvitedAlice(lockedUntil = Instant.now().plusSeconds(600))
+        val rawToken = seedInviteToken()
+
+        val result = credSvc.confirmAcceptInvite(rawToken, "new-pass-123", "new-pass-123")
+
+        assertIs<SelfServiceResult.Failure>(result)
+        assertIs<SelfServiceError.AccountUnavailable>(result.error)
+        assertEquals(User.SENTINEL_PASSWORD_HASH, users.findById(UserId(10), TenantId(1))!!.passwordHash)
+        assertNull(prTokenRepo.all().single().usedAt)
+    }
+
+    @Test
+    fun `confirmAcceptInvite clears CHANGE_PASSWORD along with SET_PASSWORD`() {
+        addInvitedAlice(requiredActions = setOf(RequiredAction.SET_PASSWORD, RequiredAction.CHANGE_PASSWORD))
+        val rawToken = seedInviteToken()
+
+        credSvc.confirmAcceptInvite(rawToken, "new-pass-123", "new-pass-123")
+
+        assertTrue(users.findById(UserId(10), TenantId(1))!!.requiredActions.isEmpty())
+    }
+
+    @Test
+    fun `initiateInvite stores the application on the token`() {
+        val app = inviteApp()
+        credSvc.initiateInvite(users.findById(UserId(10), TenantId(1))!!, smtpTenant, "http://localhost:8080", app.id)
+
+        assertEquals(app.id, prTokenRepo.all().single().applicationId)
     }
 
     @Test

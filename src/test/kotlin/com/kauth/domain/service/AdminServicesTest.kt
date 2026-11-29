@@ -61,6 +61,7 @@ class AdminServicesTest {
             emailPort = emailPort,
             passwordPolicy = passwordPolicy,
             emailScope = CoroutineScope(Dispatchers.Unconfined),
+            applicationRepository = apps,
         )
 
     private val accountSvc =
@@ -101,6 +102,7 @@ class AdminServicesTest {
             usernameGenerator = usernameGenerator,
             passwordPolicy = passwordPolicy,
             emailPort = emailPort,
+            applicationRepository = apps,
         )
 
     private val tenant =
@@ -688,6 +690,75 @@ class AdminServicesTest {
         assertEquals(1, emailPort.sent.size)
         assertEquals("invite", emailPort.sent[0].type)
         assertTrue(auditLog.hasEvent(AuditEventType.USER_INVITE_SENT))
+    }
+
+    private fun pendingInvitee(): User =
+        users.add(
+            alice.copy(
+                id = null,
+                username = "invited",
+                email = "invited@example.com",
+                passwordHash = User.SENTINEL_PASSWORD_HASH,
+                requiredActions = setOf(RequiredAction.SET_PASSWORD),
+            ),
+        )
+
+    @Test
+    fun `createUser with an invite application stores it on the token`() {
+        val result =
+            userSvc.createUser(
+                tenantId = TenantId(1),
+                username = "bob",
+                email = "bob@example.com",
+                fullName = "Bob Test",
+                sendInvite = true,
+                baseUrl = "http://localhost:8080",
+                inviteApplicationId = testApp.id,
+            )
+
+        assertIs<AdminResult.Success<User>>(result)
+        assertEquals(testApp.id, prTokenRepo.all().single().applicationId)
+    }
+
+    @Test
+    fun `createUser rejects an invite application from another workspace`() {
+        val foreign = apps.add(testApp.copy(id = ApplicationId(0), tenantId = TenantId(2), clientId = "other"))
+
+        val result =
+            userSvc.createUser(
+                tenantId = TenantId(1),
+                username = "bob",
+                email = "bob@example.com",
+                fullName = "Bob Test",
+                sendInvite = true,
+                baseUrl = "http://localhost:8080",
+                inviteApplicationId = foreign.id,
+            )
+
+        assertIs<AdminResult.Failure>(result)
+        assertEquals("Application not found in this workspace.", (result.error as AdminError.Validation).message)
+        assertNull(users.findByUsername(TenantId(1), "bob"))
+    }
+
+    @Test
+    fun `resendInvite keeps the previous application when none is given`() {
+        val invitee = pendingInvitee()
+        credentialFlowService.initiateInvite(invitee, tenant, "http://localhost:8080", testApp.id)
+
+        userSvc.resendInvite(invitee.id!!, TenantId(1), "http://localhost:8080")
+
+        assertEquals(testApp.id, prTokenRepo.all().single().applicationId)
+    }
+
+    @Test
+    fun `resendInvite replaces the application when one is given`() {
+        val invitee = pendingInvitee()
+        val other = apps.add(testApp.copy(id = ApplicationId(0), clientId = "other-app"))
+        credentialFlowService.initiateInvite(invitee, tenant, "http://localhost:8080", testApp.id)
+
+        userSvc.resendInvite(invitee.id!!, TenantId(1), "http://localhost:8080", other.id)
+
+        assertEquals(other.id, prTokenRepo.all().single().applicationId)
     }
 
     // =========================================================================

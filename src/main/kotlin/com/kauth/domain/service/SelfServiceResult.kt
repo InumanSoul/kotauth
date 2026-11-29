@@ -40,4 +40,8 @@ sealed class SelfServiceError(
     class PasswordLoginDisabled(
         message: String = "Password sign-in is disabled for this workspace.",
     ) : SelfServiceError(message)
+
+    class AccountUnavailable(
+        message: String = "This account can't be activated. Contact your administrator.",
+    ) : SelfServiceError(message)
 }

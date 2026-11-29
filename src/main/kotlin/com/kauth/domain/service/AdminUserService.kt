@@ -1,5 +1,6 @@
 package com.kauth.domain.service
 
+import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.RequiredAction
@@ -8,6 +9,7 @@ import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
 import com.kauth.domain.model.UserSubject
+import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.EmailPort
 import com.kauth.domain.port.PasswordHasher
@@ -27,6 +29,7 @@ class AdminUserService(
     private val usernameGenerator: UsernameGenerator,
     private val passwordPolicy: PasswordPolicyPort? = null,
     private val emailPort: EmailPort? = null,
+    private val applicationRepository: ApplicationRepository? = null,
 ) {
     private val usernameRules = UsernameRules(userRepository, collisionCheck)
 
@@ -53,10 +56,13 @@ class AdminUserService(
         // create-then-enable/disable pair) defer the SMTP round-trip until after it commits,
         // via dispatchPendingInvite. Every other caller keeps the send-inline default.
         dispatchInvite: Boolean = true,
+        // The application the invitee returns to after accepting; null sends them to the account portal.
+        inviteApplicationId: ApplicationId? = null,
     ): AdminResult<User> {
         val tenant =
             tenantRepository.findById(tenantId)
                 ?: return AdminResult.Failure(AdminError.NotFound("Workspace not found."))
+        inviteApplicationProblem(inviteApplicationId, tenantId)?.let { return AdminResult.Failure(it) }
 
         if (email.isBlank() || !email.contains('@')) {
             return AdminResult.Failure(AdminError.Validation("A valid email address is required."))
@@ -168,7 +174,7 @@ class AdminUserService(
         )
 
         if (sendInvite && dispatchInvite && tenant.isSmtpReady) {
-            dispatchInviteEmail(user, tenant, baseUrl)
+            dispatchInviteEmail(user, tenant, baseUrl, inviteApplicationId)
         }
 
         return AdminResult.Success(user)
@@ -200,12 +206,23 @@ class AdminUserService(
         return AdminResult.Success(Unit)
     }
 
+    private fun inviteApplicationProblem(
+        applicationId: ApplicationId?,
+        tenantId: TenantId,
+    ): AdminError? {
+        if (applicationId == null) return null
+        val app = applicationRepository?.findById(applicationId)
+        if (app?.tenantId == tenantId) return null
+        return AdminError.Validation("Application not found in this workspace.")
+    }
+
     private fun dispatchInviteEmail(
         user: User,
         tenant: Tenant,
         baseUrl: String,
+        applicationId: ApplicationId? = null,
     ) {
-        when (credentialFlowService.initiateInvite(user, tenant, baseUrl)) {
+        when (credentialFlowService.initiateInvite(user, tenant, baseUrl, applicationId)) {
             is SelfServiceResult.Success ->
                 auditLog.record(
                     AuditEvent(
@@ -226,10 +243,13 @@ class AdminUserService(
         userId: UserId,
         tenantId: TenantId,
         baseUrl: String,
+        // Null keeps the application the previous invite carried.
+        applicationId: ApplicationId? = null,
     ): AdminResult<Unit> {
         val tenant =
             tenantRepository.findById(tenantId)
                 ?: return AdminResult.Failure(AdminError.NotFound("Workspace not found."))
+        inviteApplicationProblem(applicationId, tenantId)?.let { return AdminResult.Failure(it) }
         val user =
             userRepository.findById(userId, tenantId)
                 ?: return AdminResult.Failure(AdminError.NotFound("User ${userId.value} not found."))
@@ -241,7 +261,7 @@ class AdminUserService(
             return AdminResult.Failure(AdminError.Validation("SMTP is not configured."))
         }
 
-        return when (val result = credentialFlowService.initiateInvite(user, tenant, baseUrl)) {
+        return when (val result = credentialFlowService.initiateInvite(user, tenant, baseUrl, applicationId)) {
             is SelfServiceResult.Success -> {
                 auditLog.record(
                     AuditEvent(
