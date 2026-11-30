@@ -69,6 +69,7 @@ object AuthPageKeys {
             "FORGOT_SUBTITLE",
             "FORGOT_TITLE",
             "INVITE_ACCEPT_CONTINUE_TO_APP",
+            "INVITE_ACCEPT_FORM_EXPIRED",
             "INVITE_ACCEPT_SIGNED_IN",
             "INVITE_ACCEPT_SIGN_IN",
             "INVITE_ACCEPT_SUBMIT",

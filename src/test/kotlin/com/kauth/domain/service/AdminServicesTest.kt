@@ -6,6 +6,7 @@ import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.GrantType
 import com.kauth.domain.model.LoginIdentifierMode
+import com.kauth.domain.model.PasswordResetToken
 import com.kauth.domain.model.RequiredAction
 import com.kauth.domain.model.SecurityConfig
 import com.kauth.domain.model.Tenant
@@ -744,6 +745,28 @@ class AdminServicesTest {
     fun `resendInvite keeps the previous application when none is given`() {
         val invitee = pendingInvitee()
         credentialFlowService.initiateInvite(invitee, tenant, "http://localhost:8080", testApp.id)
+
+        userSvc.resendInvite(invitee.id!!, TenantId(1), "http://localhost:8080")
+
+        assertEquals(testApp.id, prTokenRepo.all().single().applicationId)
+    }
+
+    @Test
+    fun `resendInvite keeps the application of an invite that has expired`() {
+        val invitee = pendingInvitee()
+        prTokenRepo.create(
+            PasswordResetToken(
+                userId = invitee.id!!,
+                tenantId = TenantId(1),
+                tokenHash = "expired-invite",
+                expiresAt =
+                    java.time.Instant
+                        .now()
+                        .minusSeconds(3600),
+                purpose = TokenPurpose.INVITE,
+                applicationId = testApp.id,
+            ),
+        )
 
         userSvc.resendInvite(invitee.id!!, TenantId(1), "http://localhost:8080")
 

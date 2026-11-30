@@ -1,6 +1,7 @@
 package com.kauth.fakes
 
 import com.kauth.domain.model.PasswordResetToken
+import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TokenPurpose
 import com.kauth.domain.model.UserId
 import com.kauth.domain.port.PasswordResetTokenRepository
@@ -28,12 +29,13 @@ class FakePasswordResetTokenRepository : PasswordResetTokenRepository {
 
     override fun findByTokenHash(hash: String): PasswordResetToken? = store.values.find { it.tokenHash == hash }
 
-    override fun findActiveByUserAndPurpose(
+    override fun findLatestByUserAndPurpose(
         userId: UserId,
+        tenantId: TenantId,
         purpose: TokenPurpose,
     ): PasswordResetToken? =
         store.values
-            .filter { it.userId == userId && it.purpose == purpose && it.isValid }
+            .filter { it.userId == userId && it.tenantId == tenantId && it.purpose == purpose }
             .maxByOrNull { it.createdAt }
 
     override fun markUsed(

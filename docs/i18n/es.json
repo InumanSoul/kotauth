@@ -387,5 +387,6 @@
   "JIT_REFUSED_REFERENCE": "Indica esta referencia a un administrador: {0}",
 
   "INVITE_ACCEPT_SIGNED_IN": "Tu contraseña se ha establecido y has iniciado sesión.",
-  "INVITE_ACCEPT_CONTINUE_TO_APP": "Continuar a {0}"
+  "INVITE_ACCEPT_CONTINUE_TO_APP": "Continuar a {0}",
+  "INVITE_ACCEPT_FORM_EXPIRED": "Este formulario caducó. Vuelve a introducir tu nueva contraseña."
 }

@@ -205,16 +205,30 @@ class AcceptInviteRoutesTest {
             .substringAfter("?token=")
     }
 
-    private suspend fun ApplicationTestBuilder.accept(token: String): HttpResponse =
-        createClient { followRedirects = false }.submitForm(
-            url = "/t/acme/accept-invite",
+    private suspend fun ApplicationTestBuilder.accept(
+        token: String,
+        slug: String = "acme",
+    ): HttpResponse {
+        val client = createClient { followRedirects = false }
+        val page = client.get("/t/$slug/accept-invite?token=$token")
+        val csrfCookie =
+            page.headers
+                .getAll("Set-Cookie")
+                .orEmpty()
+                .first { it.startsWith("KOTAUTH_INVITE_CSRF=") }
+                .substringBefore(";")
+        val nonce = Regex("""name="csrf" value="([^"]+)"""").find(page.bodyAsText())!!.groupValues[1]
+        return client.submitForm(
+            url = "/t/$slug/accept-invite",
             formParameters =
                 Parameters.build {
                     append("token", token)
+                    append("csrf", nonce)
                     append("new_password", "Str0ng-pass-123")
                     append("confirm_password", "Str0ng-pass-123")
                 },
-        )
+        ) { header("Cookie", csrfCookie) }
+    }
 
     private fun HttpResponse.ssoCookie(): String? =
         headers
@@ -316,5 +330,63 @@ class AcceptInviteRoutesTest {
             val location = response.headers["Location"].orEmpty()
             assertFalse(location.contains("code="), location)
             assertTrue(location.contains("/mfa-enroll"), location)
+        }
+
+    @Test
+    fun `a cross-site post without the page's nonce gets no session and leaves the invite unused`() =
+        testApplication {
+            application(appBlock())
+            val token = sendInvite()
+
+            val response =
+                createClient { followRedirects = false }.submitForm(
+                    url = "/t/acme/accept-invite",
+                    formParameters =
+                        Parameters.build {
+                            append("token", token)
+                            append("csrf", "attacker-chosen")
+                            append("new_password", "Str0ng-pass-123")
+                            append("confirm_password", "Str0ng-pass-123")
+                        },
+                )
+
+            assertEquals(HttpStatusCode.Forbidden, response.status)
+            assertNull(response.ssoCookie())
+            assertNull(prTokens.all().single().usedAt)
+            assertEquals(User.SENTINEL_PASSWORD_HASH, users.findById(invitee.id!!, tenant.id)!!.passwordHash)
+        }
+
+    @Test
+    fun `an invite from another workspace is refused at this one`() =
+        testApplication {
+            tenants.add(tenant.copy(id = TenantId(2), slug = "globex", displayName = "Globex"))
+            application(appBlock())
+            val token = sendInvite()
+
+            val response = accept(token, slug = "globex")
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertNull(response.ssoCookie())
+            assertNull(prTokens.all().single().usedAt)
+        }
+
+    @Test
+    fun `an invite for a deleted app falls back to the account portal`() =
+        testApplication {
+            application(appBlock())
+            val token = sendInvite()
+            apps.softDelete(acmeApp.id)
+
+            val body = accept(token).bodyAsText()
+
+            assertTrue(body.contains("href=\"/t/acme/account/login\""), body)
+        }
+
+    @Test
+    fun `the SSO cookie is SameSite Lax`() =
+        testApplication {
+            application(appBlock())
+
+            assertTrue(accept(sendInvite()).ssoCookie()!!.contains("SameSite=Lax"))
         }
 }

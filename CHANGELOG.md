@@ -19,7 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to the workspace, and the page shows **Continue to {application}**, linking to its launcher
   URL. The application's `/authorize` then issues a code without the login form. The workspace's
   MFA rules still apply there. With no application, the user goes to the account portal as
-  before. A resend keeps the application unless you name another. See
+  before. A resend keeps the application unless you name another, even after the old link
+  expired. The accept form carries a per-browser token, so a page on another site can't sign a
+  visitor in with someone else's invite, and an invite only works at its own workspace's URL. See
   `docs/guides/invites.md` and ADR-27. Migration V76 adds `password_reset_tokens.application_id`.
   The OpenAPI document is now version 1.3.0.
 - **A Resend invite button on the user's page** in the console, for users who haven't accepted
@@ -42,10 +44,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   untranslated. (#268)
 - **`docs/operations/provisioning.md` numbered two sections 4.**
 
+### Changed
+
+- **The SSO session cookie is marked `SameSite=Lax` explicitly.** Browsers already treated it
+  that way by default.
+
 ### Translation keys
 
 New user-facing keys on the auth pages: `INVITE_ACCEPT_SIGNED_IN`,
-`INVITE_ACCEPT_CONTINUE_TO_APP`. `INVITE_ACCEPT_SUCCESS` is no longer used.
+`INVITE_ACCEPT_CONTINUE_TO_APP`, `INVITE_ACCEPT_FORM_EXPIRED`. `INVITE_ACCEPT_SUCCESS` is no
+longer used.
 
 ## [1.34.0] - 2026-11-28
 

@@ -7,10 +7,11 @@ import com.kauth.domain.model.UserId
 import com.kauth.domain.service.AdminAccountService
 import com.kauth.domain.service.AdminResult
 import com.kauth.domain.service.RoleGroupService
-import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.origin
 import io.ktor.server.request.receive
+import io.ktor.server.request.receiveText
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
@@ -18,6 +19,8 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 
 internal fun Route.apiUserRoutes(
     accountService: AdminAccountService,
@@ -187,11 +190,10 @@ internal fun Route.apiUserRoutes(
                 val tenantId = call.attributes[TenantIdAttr]
                 val userId = call.parseUserIdOr { return@post } ?: return@post
                 val clientId =
-                    if (call.request.headers[HttpHeaders.ContentType] == null) {
-                        null
-                    } else {
-                        call.receive<ResendInviteRequest>().clientId
-                    }
+                    call
+                        .receiveText()
+                        .takeIf { it.isNotBlank() }
+                        ?.let { parseResendBody(it).clientId }
                 val inviteAppId =
                     when (val app = adminUserService.resolveInviteApplication(tenantId, clientId)) {
                         is AdminResult.Success -> app.value
@@ -403,3 +405,13 @@ internal fun Route.apiUserRoutes(
         }
     }
 }
+
+// An empty body is allowed even with a JSON content type: some clients send one on every POST.
+private fun parseResendBody(text: String): ResendInviteRequest =
+    try {
+        Json.decodeFromString<ResendInviteRequest>(text)
+    } catch (e: SerializationException) {
+        throw BadRequestException("Malformed request body.", e)
+    } catch (e: IllegalArgumentException) {
+        throw BadRequestException("Malformed request body.", e)
+    }

@@ -80,12 +80,13 @@ class PostgresPasswordResetTokenRepositoryIntegrationTest {
         hash: String,
         applicationId: ApplicationId?,
         createdAt: Instant = Instant.now(),
+        expiresAt: Instant = Instant.now().plusSeconds(3600),
     ) = tokens.create(
         PasswordResetToken(
             userId = userId,
             tenantId = master(),
             tokenHash = hash,
-            expiresAt = Instant.now().plusSeconds(3600),
+            expiresAt = expiresAt,
             purpose = TokenPurpose.INVITE,
             applicationId = applicationId,
             createdAt = createdAt,
@@ -102,14 +103,16 @@ class PostgresPasswordResetTokenRepositoryIntegrationTest {
     }
 
     @Test
-    fun `the newest active invite is found per user`() {
+    fun `the newest invite is found per user, expired or not`() {
         val appId = app("invite-active")
         val userId = user("invite-active-user")
         invite(userId, "b".repeat(64), null, createdAt = Instant.now().minusSeconds(60))
-        invite(userId, "c".repeat(64), appId)
+        invite(userId, "c".repeat(64), appId, expiresAt = Instant.now().minusSeconds(1))
 
-        assertEquals("c".repeat(64), tokens.findActiveByUserAndPurpose(userId, TokenPurpose.INVITE)!!.tokenHash)
-        assertNull(tokens.findActiveByUserAndPurpose(userId, TokenPurpose.PASSWORD_RESET))
+        val latest = tokens.findLatestByUserAndPurpose(userId, master(), TokenPurpose.INVITE)!!
+        assertEquals("c".repeat(64), latest.tokenHash)
+        assertNull(tokens.findLatestByUserAndPurpose(userId, master(), TokenPurpose.PASSWORD_RESET))
+        assertNull(tokens.findLatestByUserAndPurpose(userId, TenantId(999), TokenPurpose.INVITE))
     }
 
     @Test

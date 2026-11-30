@@ -766,6 +766,7 @@ object AuthView {
         tenantSlug: String,
         ctx: ViewContext,
         token: String,
+        csrf: String,
         error: String? = null,
         success: Boolean = false,
         passwordPolicy: SecurityConfig = SecurityConfig(),
@@ -811,6 +812,7 @@ object AuthView {
                                 method = FormMethod.post,
                             ) {
                                 input(type = InputType.hidden, name = "token") { value = token }
+                                input(type = InputType.hidden, name = "csrf") { value = csrf }
 
                                 div("field") {
                                     label {

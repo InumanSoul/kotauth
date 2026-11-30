@@ -5,9 +5,12 @@ import com.kauth.domain.model.AuthMethods
 import com.kauth.domain.model.SecurityConfig
 import com.kauth.domain.port.RateLimiterPort
 import com.kauth.domain.service.CredentialFlowService
+import com.kauth.domain.service.SelfServiceError
 import com.kauth.domain.service.SelfServiceResult
+import com.kauth.domain.util.SecureTokens
 import com.kauth.domain.util.isHttpUrl
 import com.kauth.infrastructure.EncryptionService
+import io.ktor.http.Cookie
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.html.respondHtml
@@ -17,7 +20,11 @@ import io.ktor.server.response.respondRedirect
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import java.security.MessageDigest
 import java.time.Instant
+
+private const val INVITE_CSRF_COOKIE = "KOTAUTH_INVITE_CSRF"
+private const val INVITE_CSRF_TTL_SECONDS = 3600L
 
 internal fun Route.acceptInviteRoutes(
     credentialFlowService: CredentialFlowService,
@@ -35,79 +42,151 @@ internal fun Route.acceptInviteRoutes(
         }
 
         val policy = ctx.tenant?.securityConfig ?: SecurityConfig()
-        call.respondHtml(
+        call.respondInvitePage(
             HttpStatusCode.OK,
-            AuthView.acceptInvitePage(
-                ctx.slug,
-                ctx.viewContext,
-                token = token,
-                passwordPolicy = policy,
-            ),
+            ctx,
+            token,
+            policy,
+            csrf = call.issueInviteCsrf(ctx.slug, encryptionService, secure),
         )
     }
 
     post("/accept-invite") {
-        val ctx = call.attributes[AuthTenantAttr]
-        val policy = ctx.tenant?.securityConfig ?: SecurityConfig()
-        val ipAddress = call.request.origin.remoteAddress
-        val params = call.receiveParameters()
-        val token = params["token"] ?: ""
-        val newPassword = params["new_password"] ?: ""
-        val confirmPassword = params["confirm_password"] ?: ""
+        call.acceptInvite(credentialFlowService, rateLimiter, encryptionService, ssoTtlSeconds, secure)
+    }
+}
 
-        val rateLimitKey = "invite:$ipAddress:${ctx.slug}"
-        if (!rateLimiter.isAllowed(rateLimitKey)) {
-            return@post call.respondHtml(
-                HttpStatusCode.TooManyRequests,
-                AuthView.acceptInvitePage(
-                    ctx.slug,
-                    ctx.viewContext,
-                    token = token,
-                    error = "Too many attempts. Please wait a few minutes.",
-                    passwordPolicy = policy,
-                ),
-            )
-        }
+private suspend fun ApplicationCall.acceptInvite(
+    credentialFlowService: CredentialFlowService,
+    rateLimiter: RateLimiterPort,
+    encryptionService: EncryptionService,
+    ssoTtlSeconds: Long,
+    secure: Boolean,
+) {
+    val ctx = attributes[AuthTenantAttr]
+    val policy = ctx.tenant?.securityConfig ?: SecurityConfig()
+    val ipAddress = request.origin.remoteAddress
+    val params = receiveParameters()
+    val token = params["token"] ?: ""
+    val newPassword = params["new_password"] ?: ""
+    val confirmPassword = params["confirm_password"] ?: ""
 
-        val result =
+    // Accepting signs the browser in, so the form must come from a page this browser loaded.
+    val csrf = params["csrf"].orEmpty()
+    if (!hasInviteCsrf(csrf, encryptionService)) {
+        return respondInvitePage(
+            HttpStatusCode.Forbidden,
+            ctx,
+            token,
+            policy,
+            csrf = issueInviteCsrf(ctx.slug, encryptionService, secure),
+            error = ctx.viewContext.t("INVITE_ACCEPT_FORM_EXPIRED"),
+        )
+    }
+
+    val rateLimitKey = "invite:$ipAddress:${ctx.slug}"
+    if (!rateLimiter.isAllowed(rateLimitKey)) {
+        return respondInvitePage(
+            HttpStatusCode.TooManyRequests,
+            ctx,
+            token,
+            policy,
+            csrf = csrf,
+            error = "Too many attempts. Please wait a few minutes.",
+        )
+    }
+
+    val result =
+        ctx.tenant?.let { tenant ->
             credentialFlowService.confirmAcceptInvite(
                 token,
                 newPassword,
                 confirmPassword,
                 ipAddress = ipAddress,
-                userAgent = call.request.headers["User-Agent"],
+                userAgent = request.headers["User-Agent"],
+                tenantId = tenant.id,
             )
-        when (result) {
-            is SelfServiceResult.Success -> {
-                call.signInInvitee(result.value, ctx.slug, encryptionService, ssoTtlSeconds, secure)
-                val app = result.value.application
-                val launcherUrl = app?.launcherUrl?.takeIf(::isHttpUrl)
-                call.respondHtml(
-                    HttpStatusCode.OK,
-                    AuthView.acceptInvitePage(
-                        ctx.slug,
-                        ctx.viewContext,
-                        token = token,
-                        success = true,
-                        passwordPolicy = policy,
-                        continueUrl = launcherUrl ?: "/t/${ctx.slug}/account/login",
-                        continueAppName = app?.name?.takeIf { launcherUrl != null },
-                    ),
-                )
-            }
-            is SelfServiceResult.Failure ->
-                call.respondHtml(
-                    HttpStatusCode.UnprocessableEntity,
-                    AuthView.acceptInvitePage(
-                        ctx.slug,
-                        ctx.viewContext,
-                        token = token,
-                        error = result.error.message,
-                        passwordPolicy = policy,
-                    ),
-                )
+        } ?: SelfServiceResult.Failure(SelfServiceError.TokenInvalid("Invite link is invalid."))
+    when (result) {
+        is SelfServiceResult.Success -> {
+            signInInvitee(result.value, ctx.slug, encryptionService, ssoTtlSeconds, secure)
+            val app = result.value.application
+            val launcherUrl = app?.launcherUrl?.takeIf(::isHttpUrl)
+            respondInvitePage(
+                HttpStatusCode.OK,
+                ctx,
+                token,
+                policy,
+                csrf = csrf,
+                success = true,
+                continueUrl = launcherUrl ?: "/t/${ctx.slug}/account/login",
+                continueAppName = app?.name?.takeIf { launcherUrl != null },
+            )
         }
+        is SelfServiceResult.Failure ->
+            respondInvitePage(
+                HttpStatusCode.UnprocessableEntity,
+                ctx,
+                token,
+                policy,
+                csrf = csrf,
+                error = result.error.message,
+            )
     }
+}
+
+private suspend fun ApplicationCall.respondInvitePage(
+    status: HttpStatusCode,
+    ctx: AuthTenantContext,
+    token: String,
+    policy: SecurityConfig,
+    csrf: String,
+    error: String? = null,
+    success: Boolean = false,
+    continueUrl: String = "/t/${ctx.slug}/account/login",
+    continueAppName: String? = null,
+) = respondHtml(
+    status,
+    AuthView.acceptInvitePage(
+        ctx.slug,
+        ctx.viewContext,
+        token = token,
+        csrf = csrf,
+        error = error,
+        success = success,
+        passwordPolicy = policy,
+        continueUrl = continueUrl,
+        continueAppName = continueAppName,
+    ),
+)
+
+private fun ApplicationCall.issueInviteCsrf(
+    slug: String,
+    encryptionService: EncryptionService,
+    secure: Boolean,
+): String {
+    val nonce = SecureTokens.randomBase64Url()
+    response.cookies.append(
+        Cookie(
+            name = INVITE_CSRF_COOKIE,
+            value = encryptionService.signCookie(nonce),
+            maxAge = INVITE_CSRF_TTL_SECONDS.toInt(),
+            path = "/t/$slug",
+            httpOnly = true,
+            secure = secure,
+            extensions = mapOf("SameSite" to "Strict"),
+        ),
+    )
+    return nonce
+}
+
+private fun ApplicationCall.hasInviteCsrf(
+    submitted: String,
+    encryptionService: EncryptionService,
+): Boolean {
+    val expected = request.cookies[INVITE_CSRF_COOKIE]?.let(encryptionService::verifyCookie) ?: return false
+    return submitted.isNotEmpty() &&
+        MessageDigest.isEqual(expected.toByteArray(), submitted.toByteArray())
 }
 
 // The app's own /authorize completes the sign-in from this session, so the MFA gate still applies there.

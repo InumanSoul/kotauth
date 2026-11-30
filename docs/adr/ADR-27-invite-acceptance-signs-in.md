@@ -31,6 +31,15 @@ link does. It does not stand in for a second factor.
 Disabled and locked accounts are refused before the password is set, and the token is left
 unused.
 
+Because accepting now creates a session without any prior state, the POST is guarded on its own:
+
+- **A per-browser token.** `GET /accept-invite` sets a signed, `SameSite=Strict` nonce cookie and
+  puts the nonce in the form; the POST is refused (`403`) unless both match. Without it, a page
+  on another site could submit an invite the attacker holds for their own account and sign the
+  visitor's browser in as the attacker (login CSRF).
+- **The workspace in the URL.** An invite token is refused at any workspace but its own, so the
+  session cookie, scoped to `/t/{slug}`, always names the workspace it is written under.
+
 ## Alternatives rejected
 
 - **A free-form `redirect_uri` on the invite.** It would need its own allow-list, and redirecting

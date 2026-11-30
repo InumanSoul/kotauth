@@ -299,6 +299,7 @@ object EnglishStrings {
     const val INVITE_ACCEPT_SIGN_IN = "Sign in to your account"
     const val INVITE_ACCEPT_SIGNED_IN = "Your password has been set and you're signed in."
     const val INVITE_ACCEPT_CONTINUE_TO_APP = "Continue to {0}"
+    const val INVITE_ACCEPT_FORM_EXPIRED = "This form expired. Enter your new password again."
 
     // Admin: the application an invite returns the user to
     const val INVITE_APP_LABEL = "Return to application"

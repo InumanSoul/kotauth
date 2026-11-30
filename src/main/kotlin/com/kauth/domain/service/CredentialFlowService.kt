@@ -369,9 +369,10 @@ class CredentialFlowService(
 
         val (rawToken, tokenHash) = generateToken()
 
-        // A resend that names no application keeps the one the replaced invite carried.
+        // A resend that names no application keeps the one the replaced invite carried, even an expired one.
         val inviteAppId =
-            applicationId ?: prTokenRepo.findActiveByUserAndPurpose(user.id!!, TokenPurpose.INVITE)?.applicationId
+            applicationId
+                ?: prTokenRepo.findLatestByUserAndPurpose(user.id!!, tenant.id, TokenPurpose.INVITE)?.applicationId
         prTokenRepo.deleteByUserAndPurpose(user.id!!, TokenPurpose.INVITE)
         prTokenRepo.create(
             PasswordResetToken(
@@ -431,6 +432,8 @@ class CredentialFlowService(
         confirmPassword: String,
         ipAddress: String? = null,
         userAgent: String? = null,
+        // The workspace whose page the invite was posted to; an invite from another one is refused.
+        tenantId: TenantId? = null,
     ): SelfServiceResult<AcceptedInvite> {
         val hash = sha256Hex(rawToken)
         val token =
@@ -446,7 +449,7 @@ class CredentialFlowService(
             return SelfServiceResult.Failure(SelfServiceError.PasswordLoginDisabled())
         }
 
-        inviteRefusal(token)?.let { return SelfServiceResult.Failure(it) }
+        inviteRefusal(token, tenantId)?.let { return SelfServiceResult.Failure(it) }
 
         if (newPassword.isBlank()) {
             return SelfServiceResult.Failure(SelfServiceError.Validation("Password cannot be empty."))
@@ -513,7 +516,15 @@ class CredentialFlowService(
         )
     }
 
-    private fun inviteRefusal(token: PasswordResetToken): SelfServiceError? {
+    private fun inviteRefusal(
+        token: PasswordResetToken,
+        tenantId: TenantId?,
+    ): SelfServiceError? {
+        if (tenantId != null &&
+            token.tenantId != tenantId
+        ) {
+            return SelfServiceError.TokenInvalid("Invite link is invalid.")
+        }
         if (!token.isValid) {
             val msg =
                 if (token.isExpired) {

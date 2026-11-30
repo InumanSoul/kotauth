@@ -44,8 +44,9 @@ class PostgresPasswordResetTokenRepository : PasswordResetTokenRepository {
                 .singleOrNull()
         }
 
-    override fun findActiveByUserAndPurpose(
+    override fun findLatestByUserAndPurpose(
         userId: UserId,
+        tenantId: TenantId,
         purpose: TokenPurpose,
     ): PasswordResetToken? =
         transaction {
@@ -53,9 +54,8 @@ class PostgresPasswordResetTokenRepository : PasswordResetTokenRepository {
                 .selectAll()
                 .where {
                     (PasswordResetTokensTable.userId eq userId.value) and
-                        (PasswordResetTokensTable.purpose eq purpose.name) and
-                        PasswordResetTokensTable.usedAt.isNull() and
-                        (PasswordResetTokensTable.expiresAt greater Instant.now().toOffsetDateTime())
+                        (PasswordResetTokensTable.tenantId eq tenantId.value) and
+                        (PasswordResetTokensTable.purpose eq purpose.name)
                 }.orderBy(PasswordResetTokensTable.createdAt, SortOrder.DESC)
                 .limit(1)
                 .map { it.toToken() }

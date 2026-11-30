@@ -412,6 +412,24 @@ class ApiUserLifecycleRoutesTest {
         }
 
     @Test
+    fun `POST resend-invite with a JSON content type and an empty body keeps the application`() =
+        testApplication {
+            application { installTestApp() }
+            val app = inviteApp("portal-web")
+            inviteDana("portal-web")
+            val dana = userRepo.findByUsername(TenantId(1), "dana")!!
+
+            val response =
+                client.post("/t/acme/api/v1/users/${dana.id!!.value}/resend-invite") {
+                    bearerAuth(rawApiKey)
+                    contentType(ContentType.Application.Json)
+                }
+
+            assertEquals(HttpStatusCode.NoContent, response.status)
+            assertEquals(app.id, danaInvite().applicationId)
+        }
+
+    @Test
     fun `POST resend-invite with clientId replaces the application`() =
         testApplication {
             application { installTestApp() }
