@@ -40,28 +40,25 @@ When the tenant has no default set, or the locale isn't loaded, English
 is used. Email keys follow the same key→string rules as the auth pages
 and fall back to English when a translation is missing.
 
-## What's covered in v1.7.2
+## What's covered
 
-The Spanish bundle (`es.json`) ships as a sample and covers the auth pages
-that have been migrated to the i18n pipeline:
+Every hosted auth page reads its text through the bundle: sign-in, registration,
+password reset, invites, magic links, email codes, passkeys, MFA, consent and
+the error pages. The Spanish `es.json` in this folder is a sample that covers
+all of them.
 
-- `loginPage`
-- `forgotPasswordPage`
-- `resetPasswordPage`
-- `acceptInvitePage`
-- `mfaChallengePage`
+## Missing keys
 
-Pages **not yet migrated** render in English regardless of the active locale:
+When KotAuth loads a bundle it compares it with the keys the auth pages use,
+and logs one warning per locale that lacks any:
 
-- `registerPage`
-- `magicLinkPage`
-- `magicLinkErrorPage`
-- `forceChangePasswordPage`
-- `verifyEmailPage`
-- `socialRegistrationPage`
+```
+i18n: es is missing 31 keys used on auth pages (AUTH_LOGIN_PASSKEY_BUTTON, EMAIL_OTP_CODE_LABEL, …)
+```
 
-These will be migrated incrementally — see `EnglishStrings.kt` for the
-current status.
+The pages still render; the missing strings show in English. Add the listed
+keys to your bundle and restart. Each release's CHANGELOG lists the
+user-facing keys it adds, so you know what to translate on upgrade.
 
 ## Deploying a bundle
 

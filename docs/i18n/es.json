@@ -342,5 +342,51 @@
   "PORTAL_APP_ACCESS_APPROVED": "Permitido el {0}",
   "PORTAL_APP_ACCESS_REVOKE": "Quitar acceso",
   "PORTAL_APP_ACCESS_REVOKE_CONFIRM": "¿Quitar el acceso de {0}? Se cerrará tu sesión en ella y te volverá a pedir permiso la próxima vez.",
-  "PORTAL_APP_ACCESS_REVOKED": "Acceso quitado."
+  "PORTAL_APP_ACCESS_REVOKED": "Acceso quitado.",
+
+  "AUTH_PAGE_TITLE_EMAIL_OTP": "{0} | Inicia sesión con un código por correo",
+  "AUTH_PAGE_TITLE_ACCESS_REFUSED": "{0} | Acceso no concedido",
+
+  "LOGIN_IDENTIFIER_EITHER": "Usuario o correo electrónico",
+  "LOGIN_IDENTIFIER_EITHER_PLACEHOLDER": "Usuario o dirección de correo electrónico",
+  "LOGIN_IDENTIFIER_EMAIL": "Correo electrónico",
+  "LOGIN_IDENTIFIER_EMAIL_PLACEHOLDER": "Introduce tu dirección de correo electrónico",
+  "LOGIN_EMAIL_OTP_LINK": "Inicia sesión con un código por correo",
+  "LOGIN_CONTINUE_GENERIC": "Continuar con {provider}",
+  "AUTH_LOGIN_PASSKEY_BUTTON": "Inicia sesión con una llave de acceso",
+
+  "EMAIL_OTP_TITLE": "Inicia sesión con un código por correo",
+  "EMAIL_OTP_SUBTITLE_FORM": "Introduce tu dirección de correo electrónico y te enviaremos un código de 6 dígitos para iniciar sesión.",
+  "EMAIL_OTP_EMAIL_LABEL": "Correo electrónico",
+  "EMAIL_OTP_EMAIL_PLACEHOLDER": "tu@ejemplo.com",
+  "EMAIL_OTP_SEND_SUBMIT": "Enviar código",
+  "EMAIL_OTP_VERIFY_TITLE": "Introduce tu código de inicio de sesión",
+  "EMAIL_OTP_VERIFY_SUBTITLE": "Revisa tu bandeja de entrada: te enviamos un código de 6 dígitos. Caduca en 10 minutos.",
+  "EMAIL_OTP_CODE_LABEL": "Código de inicio de sesión",
+  "EMAIL_OTP_CODE_PLACEHOLDER": "000000",
+  "EMAIL_OTP_VERIFY_SUBMIT": "Iniciar sesión",
+  "EMAIL_OTP_VERIFY_RESENT": "Te enviamos un código nuevo. El anterior ya no es válido.",
+  "EMAIL_OTP_RESEND": "Reenviar código",
+  "EMAIL_OTP_USE_DIFFERENT_EMAIL": "Usar otro correo electrónico",
+  "EMAIL_OTP_ERROR_TITLE": "Código de inicio de sesión no disponible",
+
+  "PASSKEY_ERROR_CANCELLED": "Se canceló la acción con la llave de acceso.",
+  "PASSKEY_ERROR_UNSUPPORTED": "Este navegador no admite llaves de acceso.",
+  "PASSKEY_ERROR_ALREADY_ENROLLED": "Esa llave de acceso ya está registrada en esta cuenta.",
+  "PASSKEY_ERROR_VERIFICATION": "No se pudo verificar tu dispositivo. Prueba con otra llave de acceso.",
+  "PASSKEY_ERROR_GENERIC": "No pudimos completarlo. Inténtalo de nuevo.",
+
+  "POST_MAGIC_LINK_TITLE": "Inicio de sesión completado",
+  "POST_MAGIC_LINK_INTRO": "Si añades una llave de acceso, la próxima vez podrás iniciar sesión más rápido sin un enlace por correo.",
+  "POST_MAGIC_LINK_ENROLL_CTA": "Registrar una llave de acceso en este dispositivo",
+  "POST_MAGIC_LINK_SKIP_CTA": "Continuar sin llave de acceso",
+  "POST_MAGIC_LINK_PASSKEY_DEFAULT_NAME": "Este dispositivo",
+
+  "JIT_REFUSED_TITLE": "Has iniciado sesión, pero no tienes acceso",
+  "JIT_REFUSED_AUTHENTICATED": "{0} te identificó correctamente. No hay ningún problema con tu contraseña ni con tu cuenta de {0}. {1} no ha concedido acceso a esta cuenta.",
+  "JIT_REFUSED_REFERENCE": "Indica esta referencia a un administrador: {0}",
+
+  "INVITE_ACCEPT_SIGNED_IN": "Tu contraseña se ha establecido y has iniciado sesión.",
+  "INVITE_ACCEPT_CONTINUE_TO_APP": "Continuar a {0}",
+  "INVITE_ACCEPT_FORM_EXPIRED": "Este formulario caducó. Vuelve a introducir tu nueva contraseña."
 }

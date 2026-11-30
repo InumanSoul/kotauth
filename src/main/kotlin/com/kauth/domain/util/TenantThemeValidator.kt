@@ -46,7 +46,8 @@ private fun validateColor(
     field: String,
 ): String? = if (COLOR_PATTERN.matches(value)) null else "$field must be a hex color like \"#1FBCFF\""
 
-private fun isHttpUrl(url: String): Boolean =
+/** True for an absolute http(s) URL with a host — the only kind safe to render as a link. */
+fun isHttpUrl(url: String): Boolean =
     try {
         val uri = java.net.URI(url)
         val scheme = uri.scheme?.lowercase()

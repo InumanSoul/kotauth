@@ -1,6 +1,7 @@
 package com.kauth.domain.port
 
 import com.kauth.domain.model.PasswordResetToken
+import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TokenPurpose
 import com.kauth.domain.model.UserId
 import java.time.Instant
@@ -17,6 +18,13 @@ interface PasswordResetTokenRepository {
 
     /** Looks up a token by its SHA-256 hash. Returns null if not found. */
     fun findByTokenHash(hash: String): PasswordResetToken?
+
+    /** The newest token for a user with a specific [purpose], used or expired included. */
+    fun findLatestByUserAndPurpose(
+        userId: UserId,
+        tenantId: TenantId,
+        purpose: TokenPurpose,
+    ): PasswordResetToken?
 
     /** Marks a token as used. Idempotent — no-op if already marked. */
     fun markUsed(

@@ -354,6 +354,13 @@ data class ProblemDetail(
     val fullName: String,
     /** The user's `sub`. Omit to have Kotauth assign a random UUID. Fixed once set. */
     val subject: String? = null,
+    /** The application the user returns to after accepting. Omit to send them to the account portal. */
+    val clientId: String? = null,
+)
+
+/** Optional body of `resend-invite`. Omit `clientId` to keep the application the previous invite named. */
+@Serializable data class ResendInviteRequest(
+    val clientId: String? = null,
 )
 
 /**

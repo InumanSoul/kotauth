@@ -1,5 +1,7 @@
 package com.kauth.domain.service
 
+import com.kauth.domain.model.AcceptedInvite
+import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.EmailVerificationToken
@@ -10,6 +12,7 @@ import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TokenPurpose
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
+import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.EmailPort
 import com.kauth.domain.port.EmailVerificationTokenRepository
@@ -40,6 +43,7 @@ class CredentialFlowService(
     private val emailPort: EmailPort,
     private val passwordPolicy: PasswordPolicyPort? = null,
     private val emailScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val applicationRepository: ApplicationRepository? = null,
 ) {
     private val log = LoggerFactory.getLogger(CredentialFlowService::class.java)
 
@@ -355,6 +359,7 @@ class CredentialFlowService(
         user: User,
         tenant: Tenant,
         baseUrl: String,
+        applicationId: ApplicationId? = null,
     ): SelfServiceResult<Unit> {
         if (!tenant.isSmtpReady) {
             return SelfServiceResult.Failure(
@@ -364,6 +369,10 @@ class CredentialFlowService(
 
         val (rawToken, tokenHash) = generateToken()
 
+        // A resend that names no application keeps the one the replaced invite carried, even an expired one.
+        val inviteAppId =
+            applicationId
+                ?: prTokenRepo.findLatestByUserAndPurpose(user.id!!, tenant.id, TokenPurpose.INVITE)?.applicationId
         prTokenRepo.deleteByUserAndPurpose(user.id!!, TokenPurpose.INVITE)
         prTokenRepo.create(
             PasswordResetToken(
@@ -372,6 +381,7 @@ class CredentialFlowService(
                 tokenHash = tokenHash,
                 expiresAt = Instant.now().plusSeconds(INVITE_TTL_SECONDS),
                 purpose = TokenPurpose.INVITE,
+                applicationId = inviteAppId,
             ),
         )
 
@@ -415,11 +425,16 @@ class CredentialFlowService(
         prTokenRepo.deleteByUserAndPurpose(userId, TokenPurpose.INVITE)
     }
 
+    /** Accepting an invite also signs the user in, so a success records LOGIN_SUCCESS too. */
     fun confirmAcceptInvite(
         rawToken: String,
         newPassword: String,
         confirmPassword: String,
-    ): SelfServiceResult<User> {
+        ipAddress: String? = null,
+        userAgent: String? = null,
+        // The workspace whose page the invite was posted to; an invite from another one is refused.
+        tenantId: TenantId? = null,
+    ): SelfServiceResult<AcceptedInvite> {
         val hash = sha256Hex(rawToken)
         val token =
             prTokenRepo.findByTokenHash(hash)
@@ -434,15 +449,7 @@ class CredentialFlowService(
             return SelfServiceResult.Failure(SelfServiceError.PasswordLoginDisabled())
         }
 
-        if (!token.isValid) {
-            val msg =
-                if (token.isExpired) {
-                    "This invite link has expired. Please contact your administrator for a new invite."
-                } else {
-                    "This invite link has already been used."
-                }
-            return SelfServiceResult.Failure(SelfServiceError.TokenExpired(msg))
-        }
+        inviteRefusal(token, tenantId)?.let { return SelfServiceResult.Failure(it) }
 
         if (newPassword.isBlank()) {
             return SelfServiceResult.Failure(SelfServiceError.Validation("Password cannot be empty."))
@@ -456,9 +463,6 @@ class CredentialFlowService(
                 ?.let { return SelfServiceResult.Failure(it) }
         }
 
-        userRepository.findById(token.userId, token.tenantId)
-            ?: return SelfServiceResult.Failure(SelfServiceError.NotFound("User not found."))
-
         val now = Instant.now()
         val hashedPassword = passwordHasher.hash(newPassword)
 
@@ -470,7 +474,8 @@ class CredentialFlowService(
         userRepository.update(
             freshUser.copy(
                 emailVerified = true,
-                requiredActions = freshUser.requiredActions - RequiredAction.SET_PASSWORD,
+                requiredActions =
+                    freshUser.requiredActions - RequiredAction.SET_PASSWORD - RequiredAction.CHANGE_PASSWORD,
             ),
         )
 
@@ -480,20 +485,59 @@ class CredentialFlowService(
             passwordPolicy.recordPasswordHistory(token.userId, token.tenantId, hashedPassword)
         }
 
+        val application =
+            token.applicationId
+                ?.let { applicationRepository?.findById(it) }
+                ?.takeIf { it.tenantId == token.tenantId && it.enabled }
+
         auditLog.record(
             AuditEvent(
                 tenantId = token.tenantId,
                 userId = token.userId,
                 clientId = null,
                 eventType = AuditEventType.USER_INVITE_ACCEPTED,
-                ipAddress = null,
-                userAgent = null,
+                ipAddress = ipAddress,
+                userAgent = userAgent,
             ),
         )
-
-        return SelfServiceResult.Success(
-            userRepository.findById(token.userId, token.tenantId)!!,
+        auditLog.record(
+            AuditEvent(
+                tenantId = token.tenantId,
+                userId = token.userId,
+                clientId = application?.id,
+                eventType = AuditEventType.LOGIN_SUCCESS,
+                ipAddress = ipAddress,
+                userAgent = userAgent,
+                details = mapOf("method" to "invite"),
+            ),
         )
+        return SelfServiceResult.Success(
+            AcceptedInvite(userRepository.findById(token.userId, token.tenantId)!!, application),
+        )
+    }
+
+    private fun inviteRefusal(
+        token: PasswordResetToken,
+        tenantId: TenantId?,
+    ): SelfServiceError? {
+        if (tenantId != null &&
+            token.tenantId != tenantId
+        ) {
+            return SelfServiceError.TokenInvalid("Invite link is invalid.")
+        }
+        if (!token.isValid) {
+            val msg =
+                if (token.isExpired) {
+                    "This invite link has expired. Please contact your administrator for a new invite."
+                } else {
+                    "This invite link has already been used."
+                }
+            return SelfServiceError.TokenExpired(msg)
+        }
+        val invitee =
+            userRepository.findById(token.userId, token.tenantId)
+                ?: return SelfServiceError.NotFound("User not found.")
+        return if (!invitee.enabled || invitee.isLocked) SelfServiceError.AccountUnavailable() else null
     }
 
     fun initiateForcedPasswordChange(user: User): SelfServiceResult<String> {

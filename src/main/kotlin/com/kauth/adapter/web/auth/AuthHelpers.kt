@@ -260,6 +260,7 @@ internal fun ApplicationCall.setSsoCookie(
         httpOnly = true,
         secure = secure,
         path = "/t/$slug",
+        extensions = mapOf("SameSite" to "Lax"),
     )
 }
 

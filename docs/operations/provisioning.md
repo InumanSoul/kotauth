@@ -138,7 +138,7 @@ SMTP. The full list is in the OpenAPI document at `/api/docs`.
 - Sending the same body again is harmless, so the call belongs in the same idempotent script as
   step 2.
 
-## 4. Retire a key
+## 5. Retire a key
 
 Remove its entry from `KAUTH_BOOTSTRAP_API_KEYS` and restart. At startup the key is disabled and
 the log says so:
@@ -154,7 +154,7 @@ entry carries.
 
 Unsetting `KAUTH_BOOTSTRAP_API_KEYS` altogether revokes every key it provisioned.
 
-## 5. Delete a workspace
+## 6. Delete a workspace
 
 A master key with `tenants:write` deletes a workspace. `confirm` repeats the slug, like the
 console's typed confirmation:

@@ -8,8 +8,10 @@ import com.kauth.domain.service.AdminAccountService
 import com.kauth.domain.service.AdminResult
 import com.kauth.domain.service.RoleGroupService
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.origin
 import io.ktor.server.request.receive
+import io.ktor.server.request.receiveText
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
@@ -17,6 +19,8 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 
 internal fun Route.apiUserRoutes(
     accountService: AdminAccountService,
@@ -95,6 +99,11 @@ internal fun Route.apiUserRoutes(
             val tenantId = call.attributes[TenantIdAttr]
             val body = call.receive<InviteUserRequest>()
             val baseUrl = call.resolvedBaseUrl()
+            val inviteAppId =
+                when (val app = adminUserService.resolveInviteApplication(tenantId, body.clientId)) {
+                    is AdminResult.Success -> app.value
+                    is AdminResult.Failure -> return@post call.respondAdminError(app.error)
+                }
 
             when (
                 val result =
@@ -107,6 +116,7 @@ internal fun Route.apiUserRoutes(
                         sendInvite = true,
                         baseUrl = baseUrl,
                         subject = body.subject,
+                        inviteApplicationId = inviteAppId,
                     )
             ) {
                 is AdminResult.Success -> call.respond(HttpStatusCode.Created, result.value.toApiDto())
@@ -179,7 +189,20 @@ internal fun Route.apiUserRoutes(
                 requireScope(call, ApiScope.USERS_WRITE) ?: return@post
                 val tenantId = call.attributes[TenantIdAttr]
                 val userId = call.parseUserIdOr { return@post } ?: return@post
-                when (val result = adminUserService.resendInvite(userId, tenantId, call.resolvedBaseUrl())) {
+                val clientId =
+                    call
+                        .receiveText()
+                        .takeIf { it.isNotBlank() }
+                        ?.let { parseResendBody(it).clientId }
+                val inviteAppId =
+                    when (val app = adminUserService.resolveInviteApplication(tenantId, clientId)) {
+                        is AdminResult.Success -> app.value
+                        is AdminResult.Failure -> return@post call.respondAdminError(app.error)
+                    }
+                when (
+                    val result =
+                        adminUserService.resendInvite(userId, tenantId, call.resolvedBaseUrl(), inviteAppId)
+                ) {
                     is AdminResult.Success -> call.respond(HttpStatusCode.NoContent, "")
                     is AdminResult.Failure -> call.respondAdminError(result.error)
                 }
@@ -382,3 +405,13 @@ internal fun Route.apiUserRoutes(
         }
     }
 }
+
+// An empty body is allowed even with a JSON content type: some clients send one on every POST.
+private fun parseResendBody(text: String): ResendInviteRequest =
+    try {
+        Json.decodeFromString<ResendInviteRequest>(text)
+    } catch (e: SerializationException) {
+        throw BadRequestException("Malformed request body.", e)
+    } catch (e: IllegalArgumentException) {
+        throw BadRequestException("Malformed request body.", e)
+    }

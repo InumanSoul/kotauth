@@ -60,6 +60,8 @@ data class PasswordResetToken(
     val usedAt: Instant? = null,
     val ipAddress: String? = null,
     val createdAt: Instant = Instant.now(),
+    /** The application an invite returns the user to. Null for resets and app-less invites. */
+    val applicationId: ApplicationId? = null,
 ) {
     val isExpired: Boolean get() = Instant.now().isAfter(expiresAt)
     val isUsed: Boolean get() = usedAt != null

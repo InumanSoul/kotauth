@@ -115,6 +115,9 @@ fun Route.authRoutes(
         acceptInviteRoutes(
             credentialFlowService = credentialFlowService,
             rateLimiter = registerRateLimiter,
+            encryptionService = encryptionService,
+            ssoTtlSeconds = ssoTtlSeconds,
+            secure = baseUrl.startsWith("https://", ignoreCase = true),
         )
 
         forceChangePasswordRoutes(

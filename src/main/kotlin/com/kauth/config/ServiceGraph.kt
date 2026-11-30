@@ -37,6 +37,7 @@ import com.kauth.adapter.social.JdkHttpFormPoster
 import com.kauth.adapter.token.BcryptPasswordHasher
 import com.kauth.adapter.token.JavaJwtVerifierAdapter
 import com.kauth.adapter.token.JwtTokenAdapter
+import com.kauth.adapter.web.auth.AuthPageKeys
 import com.kauth.adapter.web.plugin.CorsOriginCache
 import com.kauth.adapter.webauthn.YubicoCredentialRepositoryBridge
 import com.kauth.adapter.webauthn.YubicoRelyingPartyAdapter
@@ -329,7 +330,7 @@ data class ServiceGraph(
                         BundleTranslation(
                             java.nio.file.Paths
                                 .get(it),
-                        )
+                        ).also { bundle -> bundle.warnMissing(AuthPageKeys.all, "auth pages") }
                     }
                     ?: EnglishOnlyTranslation()
 
@@ -353,6 +354,7 @@ data class ServiceGraph(
                     emailPort = emailAdapter,
                     passwordPolicy = passwordPolicyAdapter,
                     emailScope = applicationScope,
+                    applicationRepository = applicationRepository,
                 )
             val accountSelfService =
                 AccountSelfService(
@@ -462,6 +464,7 @@ data class ServiceGraph(
                     usernameGenerator = usernameGenerator,
                     passwordPolicy = passwordPolicyAdapter,
                     emailPort = emailAdapter,
+                    applicationRepository = applicationRepository,
                 )
             val workspaceSettingsService =
                 WorkspaceSettingsService(

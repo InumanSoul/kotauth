@@ -9,6 +9,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.35.0] - 2026-11-29
+
+### Added
+
+- **Accepting an invite signs the user in and can send them back to your application.** An
+  invite can name an application: `clientId` on `POST /users/invite` and `resend-invite`, or
+  **Return to application** in the console. After the user sets a password they are signed in
+  to the workspace, and the page shows **Continue to {application}**, linking to its launcher
+  URL. The application's `/authorize` then issues a code without the login form. The workspace's
+  MFA rules still apply there. With no application, the user goes to the account portal as
+  before. A resend keeps the application unless you name another, even after the old link
+  expired. The accept form carries a per-browser token, so a page on another site can't sign a
+  visitor in with someone else's invite, and an invite only works at its own workspace's URL. See
+  `docs/guides/invites.md` and ADR-27. Migration V76 adds `password_reset_tokens.application_id`.
+  The OpenAPI document is now version 1.3.0.
+- **A Resend invite button on the user's page** in the console, for users who haven't accepted
+  yet. The route existed, but nothing in the console used it.
+- **A startup warning for incomplete translation bundles.** For each loaded locale that lacks
+  keys the auth pages use, KotAuth logs the count and the first ten, for example
+  `i18n: es is missing 31 keys used on auth pages (AUTH_LOGIN_PASSKEY_BUTTON, …)`. The pages
+  still fall back to English. (#268)
+
+### Fixed
+
+- **A disabled or locked user could accept an invite.** They are now refused before the password
+  is set, and the link stays valid for when the account is enabled again.
+- **Accepting an invite left a pending forced password change in place.** It's now cleared, as
+  a password reset already did.
+- **The sample `docs/i18n/es.json` missed 36 keys the auth pages use**, so the passkey button,
+  the email-code pages, the identifier labels and other strings showed in English on Spanish
+  workspaces. It now covers every auth-page key, and a test fails the build when a page starts
+  using a key the sample doesn't have. `docs/i18n/README.md` no longer lists pages as
+  untranslated. (#268)
+- **`docs/operations/provisioning.md` numbered two sections 4.**
+
+### Changed
+
+- **The SSO session cookie is marked `SameSite=Lax` explicitly.** Browsers already treated it
+  that way by default.
+
+### Translation keys
+
+New user-facing keys on the auth pages: `INVITE_ACCEPT_SIGNED_IN`,
+`INVITE_ACCEPT_CONTINUE_TO_APP`, `INVITE_ACCEPT_FORM_EXPIRED`. `INVITE_ACCEPT_SUCCESS` is no
+longer used.
+
 ## [1.34.0] - 2026-11-28
 
 ### Fixed
