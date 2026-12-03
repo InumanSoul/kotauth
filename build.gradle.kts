@@ -1,6 +1,6 @@
 val ktorVersion = "3.6.1"
 val exposedVersion = "1.6.1"
-val logbackVersion = "1.6.7"
+val logbackVersion = "1.6.8"
 val flywayVersion = "13.13.0"
 val logstashEncoderVersion = "8.1"
 val lettuceVersion = "7.7.0.RELEASE"
