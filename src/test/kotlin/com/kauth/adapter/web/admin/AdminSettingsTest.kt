@@ -728,7 +728,11 @@ class AdminSettingsTest {
                 BotCheckConfig(enabled = true, siteKey = "site-key-123", secretKey = "secret-456"),
                 tenantRepo.findBySlug("acme")!!.botCheck,
             )
-            assertTrue(auditLogPort.hasEvent(AuditEventType.ADMIN_BOT_CHECK_UPDATED))
+            assertEquals(
+                UserId(1),
+                auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_BOT_CHECK_UPDATED }.userId,
+                "the audit names the admin who changed it",
+            )
 
             authed.submitForm(
                 url = url,
