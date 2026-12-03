@@ -36,6 +36,13 @@ object TenantsTable : Table("tenants") {
     val smtpEnabled = bool("smtp_enabled").default(false)
     val maxConcurrentSessions = integer("max_concurrent_sessions").nullable()
     val passkeysEnabled = bool("passkeys_enabled").default(true)
+
+    // Register-page bot check (V79); bot_check_secret_key holds AES-256-GCM ciphertext
+    val botCheckEnabled = bool("bot_check_enabled").default(false)
+    val botCheckProvider = varchar("bot_check_provider", 20).default("TURNSTILE")
+    val botCheckSiteKey = varchar("bot_check_site_key", 255).nullable()
+    val botCheckSecretKey = text("bot_check_secret_key").nullable()
+    val botCheckFailOpen = bool("bot_check_fail_open").default(false)
     val deletedAt = timestampWithTimeZone("deleted_at").nullable()
 
     override val primaryKey = PrimaryKey(id)

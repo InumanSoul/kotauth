@@ -1,17 +1,22 @@
 package com.kauth.adapter.web.auth
 
 import com.kauth.domain.model.AuthMethods
+import com.kauth.domain.model.BotCheckConfig
 import com.kauth.domain.model.SecurityConfig
 import com.kauth.domain.port.IdentityProviderRepository
 import com.kauth.domain.port.RateLimiterPort
 import com.kauth.domain.service.AuthResult
 import com.kauth.domain.service.AuthService
+import com.kauth.domain.service.BotCheckResult
+import com.kauth.domain.service.BotCheckService
 import com.kauth.domain.service.CredentialFlowService
 import com.kauth.domain.service.OAuthService
 import com.kauth.infrastructure.EncryptionService
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.call
+import io.ktor.server.application.log
 import io.ktor.server.html.respondHtml
 import io.ktor.server.plugins.origin
 import io.ktor.server.request.receiveParameters
@@ -19,6 +24,8 @@ import io.ktor.server.response.respondRedirect
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private const val REGISTER_CSRF_COOKIE = "KOTAUTH_REGISTER_CSRF"
 
@@ -32,6 +39,7 @@ internal fun Route.registerRoutes(
     baseUrl: String,
     encryptionService: EncryptionService,
     ssoTtlSeconds: Long,
+    botCheckService: BotCheckService,
 ) {
     val secureCookies = baseUrl.startsWith("https://", ignoreCase = true)
 
@@ -59,6 +67,7 @@ internal fun Route.registerRoutes(
                 passwordPolicy = tenant?.securityConfig ?: SecurityConfig(),
                 passwordLoginEnabled = tenant?.securityConfig?.passwordLoginEnabled != false,
                 csrf = issueFormCsrf(REGISTER_CSRF_COOKIE, ctx.slug, encryptionService, secureCookies),
+                botCheck = tenant?.let { BotCheckWidget.of(it.botCheck) },
             ),
         )
     }
@@ -100,6 +109,11 @@ internal fun Route.registerRoutes(
                 "Too many registration attempts. Please wait a moment.",
                 prefill,
             )
+        }
+
+        // Before anything is looked up or written: the bot check, when the workspace has one on.
+        call.botCheckRefusal(botCheckService, tenant?.botCheck, params, ipAddress)?.let { (status, key) ->
+            return@post call.respondForm(status, ctx.viewContext.t(key), prefill)
         }
 
         val oauthParams = call.getAuthContext(encryptionService)
@@ -162,3 +176,37 @@ internal fun Route.registerRoutes(
 
 private suspend fun ApplicationCall.respondRegistrationClosed(ctx: AuthTenantContext) =
     respondHtml(HttpStatusCode.Forbidden, AuthView.registrationClosedPage(ctx.slug, ctx.viewContext))
+
+/**
+ * Runs the workspace's bot check on a submitted register form: null when it passed or is off,
+ * otherwise the status and message key to answer with.
+ */
+private suspend fun ApplicationCall.botCheckRefusal(
+    botCheckService: BotCheckService,
+    config: BotCheckConfig?,
+    params: Parameters,
+    ipAddress: String,
+): Pair<HttpStatusCode, String>? {
+    val widget = config?.let { BotCheckWidget.of(it) } ?: return null
+    val slug = attributes[AuthTenantAttr].slug
+    val result =
+        withContext(Dispatchers.IO) {
+            botCheckService.check(
+                config = config,
+                token = params[widget.tokenField],
+                honeypot = params[BotCheckWidget.HONEYPOT_FIELD],
+                remoteIp = ipAddress,
+            )
+        }
+    return when (result) {
+        BotCheckResult.Passed -> null
+        BotCheckResult.Rejected -> {
+            application.log.info("Register bot check refused a sign-up on workspace {}", slug)
+            HttpStatusCode.UnprocessableEntity to "BOT_CHECK_FAILED"
+        }
+        BotCheckResult.Unavailable -> {
+            application.log.warn("Register bot check unavailable on workspace {}; sign-up refused", slug)
+            HttpStatusCode.ServiceUnavailable to "BOT_CHECK_UNAVAILABLE"
+        }
+    }
+}

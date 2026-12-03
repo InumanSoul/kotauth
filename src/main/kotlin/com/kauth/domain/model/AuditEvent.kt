@@ -88,6 +88,9 @@ enum class AuditEventType {
     ADMIN_FORCED_PASSWORD_CHANGE,
     ADMIN_SMTP_UPDATED,
 
+    /** The register page's bot check was turned on or off, or its keys changed. */
+    ADMIN_BOT_CHECK_UPDATED,
+
     MAGIC_LINK_REQUESTED,
     MAGIC_LINK_CONSUMED,
 

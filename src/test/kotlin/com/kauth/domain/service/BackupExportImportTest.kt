@@ -7,6 +7,7 @@ import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.BackupExportV1
+import com.kauth.domain.model.BotCheckConfig
 import com.kauth.domain.model.GrantType
 import com.kauth.domain.model.Group
 import com.kauth.domain.model.IdentityProvider
@@ -628,6 +629,37 @@ class BackupExportImportTest {
         val restored = destTenants.findBySlug((r as BackupResult.Success).value.newTenantSlug)!!
 
         assertTrue(restored.securityConfig.identifierFirstLogin)
+    }
+
+    @Test
+    fun `backup carries the bot check without its secret key, and the import leaves it off`() {
+        val source = sourceTenants.findBySlug("acme")!!
+        sourceTenants.update(
+            source.copy(
+                botCheck =
+                    BotCheckConfig(enabled = true, siteKey = "site-key-123", secretKey = "secret-456", failOpen = true),
+            ),
+        )
+
+        val export = exportSuccessful(ExportOptions())
+        assertTrue("tenant.botCheck.secretKey" in export.manifest.redactedFields)
+        assertFalse(export.toString().contains("secret-456"))
+
+        val r = importer().import(export, newSlug = "acme-bots", currentSchemaVersion = 38)
+        val restored = destTenants.findBySlug((r as BackupResult.Success).value.newTenantSlug)!!
+
+        assertEquals(BotCheckConfig(enabled = false, siteKey = "site-key-123", failOpen = true), restored.botCheck)
+    }
+
+    @Test
+    fun `backup from before the bot check imports with it off`() {
+        val export = exportSuccessful(ExportOptions())
+        val legacy = export.copy(tenant = export.tenant.copy(botCheck = null))
+
+        val r = importer().import(legacy, newSlug = "acme-legacy", currentSchemaVersion = 38)
+        val restored = destTenants.findBySlug((r as BackupResult.Success).value.newTenantSlug)!!
+
+        assertEquals(BotCheckConfig(), restored.botCheck)
     }
 
     @Test

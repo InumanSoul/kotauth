@@ -389,6 +389,7 @@ private fun AuditEventType.badgeModifier(): String =
         AuditEventType.TOKEN_INTROSPECTED,
         AuditEventType.ADMIN_SMTP_TEST,
         AuditEventType.ADMIN_SMTP_UPDATED,
+        AuditEventType.ADMIN_BOT_CHECK_UPDATED,
         AuditEventType.MAGIC_LINK_REQUESTED,
         AuditEventType.EMAIL_OTP_SENT,
         AuditEventType.USER_INVITE_SENT,

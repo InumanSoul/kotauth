@@ -8,6 +8,7 @@ import com.kauth.domain.model.TenantTheme
 import com.kauth.domain.service.AdminAccountService
 import com.kauth.domain.service.ApiKeyResult
 import com.kauth.domain.service.ApiKeyService
+import com.kauth.domain.service.BotCheckSettingsService
 import com.kauth.domain.service.CredentialFlowService
 import com.kauth.domain.service.MfaService
 import com.kauth.domain.service.ResourceServerService
@@ -210,6 +211,7 @@ class ApiWorkspaceRoutesTest {
             accountService = adminService,
             availableLocales = { setOf("en", "es") },
             transactionRunner = com.kauth.fakes.FakeTransactionRunner(tenantRepo),
+            botCheckSettingsService = BotCheckSettingsService(tenantRepo, auditLogPort),
         )
 
     private var rawApiKey: String = ""
@@ -388,6 +390,59 @@ class ApiWorkspaceRoutesTest {
             // Untouched fields keep their values.
             assertEquals("Acme Corp", body["displayName"]!!.jsonPrimitive.content)
             assertTrue(body["passwordPolicy"]!!.jsonObject["requireSpecial"]!!.jsonPrimitive.boolean)
+        }
+
+    @Test
+    fun `PATCH workspace sets the bot check and never returns the secret key`() =
+        testApplication {
+            application { installTestApp() }
+
+            val response =
+                patchWorkspace(
+                    """
+                    {"botCheck": {"enabled": true, "provider": "turnstile",
+                                  "siteKey": "site-key-123", "secretKey": "secret-456"}}
+                    """.trimIndent(),
+                )
+            assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+            assertFalse(response.bodyAsText().contains("secret-456"))
+
+            val raw = client.get("/t/acme/api/v1/workspace") { bearerAuth(rawApiKey) }.bodyAsText()
+            assertFalse(raw.contains("secret-456"), "the secret key is write-only")
+            val botCheck = jsonCodec.parseToJsonElement(raw).jsonObject["botCheck"]!!.jsonObject
+            assertTrue(botCheck["enabled"]!!.jsonPrimitive.boolean)
+            assertEquals("TURNSTILE", botCheck["provider"]!!.jsonPrimitive.content)
+            assertEquals("site-key-123", botCheck["siteKey"]!!.jsonPrimitive.content)
+            assertTrue(botCheck["secretKeySet"]!!.jsonPrimitive.boolean)
+            assertFalse(botCheck["failOpen"]!!.jsonPrimitive.boolean)
+            assertEquals("secret-456", tenantRepo.findBySlug("acme")!!.botCheck.secretKey)
+        }
+
+    @Test
+    fun `GET workspace shows the bot check off by default`() =
+        testApplication {
+            application { installTestApp() }
+
+            val raw = client.get("/t/acme/api/v1/workspace") { bearerAuth(rawApiKey) }.bodyAsText()
+            val botCheck = jsonCodec.parseToJsonElement(raw).jsonObject["botCheck"]!!.jsonObject
+
+            assertFalse(botCheck["enabled"]!!.jsonPrimitive.boolean)
+            assertFalse(botCheck["secretKeySet"]!!.jsonPrimitive.boolean)
+        }
+
+    @Test
+    fun `PATCH workspace refuses to turn the bot check on without keys, and an unknown provider`() =
+        testApplication {
+            application { installTestApp() }
+
+            val key = writeKey()
+            val noKeys = patchWorkspace("""{"botCheck": {"enabled": true}}""", key)
+            val unknown = patchWorkspace("""{"botCheck": {"provider": "recaptcha"}}""", key)
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, noKeys.status)
+            assertEquals(HttpStatusCode.UnprocessableEntity, unknown.status)
+            assertTrue(unknown.bodyAsText().contains("botCheck.provider"))
+            assertFalse(tenantRepo.findBySlug("acme")!!.botCheck.enabled)
         }
 
     @Test

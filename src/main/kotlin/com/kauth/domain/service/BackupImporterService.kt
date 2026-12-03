@@ -7,6 +7,7 @@ import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.BackupExportV1
+import com.kauth.domain.model.BotCheckConfig
 import com.kauth.domain.model.DEFAULT_OIDC_SCOPES
 import com.kauth.domain.model.GrantType
 import com.kauth.domain.model.Group
@@ -191,6 +192,16 @@ class BackupImporterService(
                 smtpFromName = tb.smtp.fromName,
                 smtpTlsEnabled = tb.smtp.tlsEnabled,
                 smtpEnabled = false,
+                // Off until an operator re-enters the secret key, which a backup never carries.
+                botCheck =
+                    tb.botCheck?.let {
+                        BotCheckConfig(
+                            enabled = false,
+                            provider = it.provider,
+                            siteKey = it.siteKey,
+                            failOpen = it.failOpen,
+                        )
+                    } ?: BotCheckConfig(),
             )
         tenantRepository.update(fullTenant)
 

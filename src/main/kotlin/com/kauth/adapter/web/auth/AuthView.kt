@@ -569,6 +569,8 @@ object AuthView {
         passwordLoginEnabled: Boolean = true,
         /** The per-browser form token; signing up inside an OAuth flow signs the browser in. */
         csrf: String = "",
+        /** The bot check's widget, when the workspace has one on. */
+        botCheck: BotCheckWidget? = null,
     ): HTML.() -> Unit =
         {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_REGISTER", ctx.workspaceName), ctx.theme) }
@@ -693,6 +695,7 @@ object AuthView {
                                     }
                                 }
                             }
+                            if (botCheck != null) botCheckFields(ctx, botCheck)
                             button(type = ButtonType.submit, classes = "btn") { +ctx.t("REGISTER_SUBMIT") }
                         }
 
@@ -729,8 +732,43 @@ object AuthView {
                         a(href = "https://kotauth.com", target = "_blank") { +ctx.t("AUTH_KOTAUTH_LINK") }
                     }
                 }
+                if (botCheck != null) {
+                    // The provider's own script, which changes without notice, so it carries no SRI hash.
+                    script(src = botCheck.scriptUrl) {
+                        async = true
+                        defer = true
+                    }
+                }
             }
         }
+
+    /** The provider's widget, which puts its token in the form, and a field only a bot fills in. */
+    private fun FlowContent.botCheckFields(
+        ctx: ViewContext,
+        botCheck: BotCheckWidget,
+    ) {
+        div("field bot-check") {
+            p("bot-check__notice") { +ctx.t("BOT_CHECK_NOTICE") }
+            div(botCheck.widgetClass) {
+                attributes["data-sitekey"] = botCheck.siteKey
+                attributes["data-language"] = ctx.locale
+                attributes["data-theme"] = "auto"
+                attributes["data-size"] = "flexible"
+            }
+        }
+        div("hp-field") {
+            attributes["aria-hidden"] = "true"
+            label {
+                htmlFor = "hp-website"
+                +ctx.t("BOT_CHECK_HONEYPOT_LABEL")
+            }
+            input(type = InputType.text, name = BotCheckWidget.HONEYPOT_FIELD) {
+                id = "hp-website"
+                tabIndex = "-1"
+                attributes["autocomplete"] = "off"
+            }
+        }
+    }
 
     // -------------------------------------------------------------------------
     // Forgot password — request a reset link

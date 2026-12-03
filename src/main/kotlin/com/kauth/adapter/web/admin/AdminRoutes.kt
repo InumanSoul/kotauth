@@ -26,6 +26,7 @@ import com.kauth.domain.service.AdminResult
 import com.kauth.domain.service.ApiKeyService
 import com.kauth.domain.service.BackupExporterService
 import com.kauth.domain.service.BackupImporterService
+import com.kauth.domain.service.BotCheckSettingsService
 import com.kauth.domain.service.KeyRotationService
 import com.kauth.domain.service.MfaService
 import com.kauth.domain.service.OAuthResult
@@ -103,6 +104,7 @@ fun Route.adminRoutes(
     consentService: com.kauth.domain.service.ConsentService? = null,
     linkedIdentityService: com.kauth.domain.service.LinkedIdentityService? = null,
     workspaceDeletionService: com.kauth.domain.service.WorkspaceDeletionService? = null,
+    botCheckSettingsService: BotCheckSettingsService? = null,
 ) {
     val flash = FlashCookies(encryptionService, secure = baseUrl.startsWith("https://", ignoreCase = true))
     AdminView.setShellAppInfo(appInfo)
@@ -551,6 +553,7 @@ fun Route.adminRoutes(
                     identityProviderProbeService = identityProviderProbeService,
                     baseUrl = baseUrl,
                     workspaceDeletionService = workspaceDeletionService,
+                    botCheckSettingsService = botCheckSettingsService,
                 )
 
                 adminApplicationRoutes(

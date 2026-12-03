@@ -585,6 +585,25 @@ object EnglishStrings {
     const val ADMIN_USERNAME_CHANGE_DESC =
         "Adds a username field to the account portal. A user can rename themselves once every 30 days. " +
             "Their sessions stay signed in, and tokens issued afterwards carry the new preferred_username."
+
+    // Admin — register-page bot check (General settings)
+    const val ADMIN_BOT_CHECK_SECTION = "Bot Check on Sign-Up"
+    const val ADMIN_BOT_CHECK_DESC =
+        "Asks the hosted register page to tell people from bots before an account is created. " +
+            "The page loads the provider's widget only while this is on."
+    const val ADMIN_BOT_CHECK_ENABLED_LABEL = "Check for bots on the register page"
+    const val ADMIN_BOT_CHECK_ENABLED_DESC =
+        "Every sign-up must pass the provider's check, verified on the server, and leave a hidden field empty."
+    const val ADMIN_BOT_CHECK_PROVIDER = "Provider"
+    const val ADMIN_BOT_CHECK_SITE_KEY = "Site key"
+    const val ADMIN_BOT_CHECK_SECRET_KEY = "Secret key"
+    const val ADMIN_BOT_CHECK_SECRET_KEY_HINT = "From the provider's dashboard. Stored encrypted, never shown again."
+    const val ADMIN_BOT_CHECK_SECRET_KEY_STORED = "Stored encrypted. Leave blank to keep it."
+    const val ADMIN_BOT_CHECK_FAIL_OPEN_LABEL = "Let sign-ups through when the provider can't be reached"
+    const val ADMIN_BOT_CHECK_FAIL_OPEN_DESC =
+        "Off (recommended): sign-up waits until the provider answers. On: an outage lets sign-ups in unchecked."
+    const val ADMIN_BOT_CHECK_SAVE = "Save Bot Check"
+
     const val ADMIN_IDENTIFIER_FIRST_LABEL = "Ask for the identifier first"
     const val ADMIN_IDENTIFIER_FIRST_DESC =
         "The sign-in page asks only for the identifier, then shows the password on a second step " +
@@ -758,6 +777,10 @@ object EnglishStrings {
     const val LOGIN_TOO_MANY_ATTEMPTS = "Too many sign-in attempts. Please wait a moment and try again."
 
     // Registration page
+    const val BOT_CHECK_NOTICE = "We check that you're not a robot."
+    const val BOT_CHECK_FAILED = "We couldn't confirm you're not a robot. Complete the check and try again."
+    const val BOT_CHECK_UNAVAILABLE = "We can't check for robots right now. Try again in a few minutes."
+    const val BOT_CHECK_HONEYPOT_LABEL = "Leave this field empty"
     const val REGISTER_TITLE = "Create account"
     const val REGISTER_CLOSED_TITLE = "Registration is closed"
     const val REGISTER_CLOSED_BODY = "{0} does not accept new sign-ups. If you already have an account, sign in."

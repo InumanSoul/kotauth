@@ -38,10 +38,11 @@ data class WorkspacePatch(
     val defaultLocale: String? = null,
     val smtp: SmtpPatch? = null,
     val maxConcurrentSessions: Int? = null,
+    val botCheck: BotCheckPatch? = null,
 ) {
     /** True when any field handled by [WorkspaceSettingsUpdate] is set. */
     val touchesSettings: Boolean
-        get() = this != WorkspacePatch(defaultLocale = defaultLocale, smtp = smtp)
+        get() = this != WorkspacePatch(defaultLocale = defaultLocale, smtp = smtp, botCheck = botCheck)
 
     // One elvis per field; splitting it would only scatter a flat merge.
     @Suppress("CyclomaticComplexMethod")

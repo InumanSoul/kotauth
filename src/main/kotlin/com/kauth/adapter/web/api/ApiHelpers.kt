@@ -571,6 +571,16 @@ data class ProblemDetail(
     val defaultLocale: String? = null,
     // Whether the workspace can send email (delivery switched on and configured). Never the credentials.
     val emailDeliveryReady: Boolean,
+    val botCheck: WorkspaceBotCheckDto,
+)
+
+/** The register page's bot check. The secret key is never returned; [secretKeySet] says whether one is stored. */
+@Serializable data class WorkspaceBotCheckDto(
+    val enabled: Boolean,
+    val provider: String,
+    val siteKey: String?,
+    val secretKeySet: Boolean,
+    val failOpen: Boolean,
 )
 
 @Serializable data class WorkspaceSignInMethodsDto(
@@ -856,5 +866,13 @@ internal fun com.kauth.domain.model.Tenant.toWorkspaceApiDto(): WorkspaceDto {
         identifierFirstLogin = sc.identifierFirstLogin,
         defaultLocale = theme.defaultLocale,
         emailDeliveryReady = isSmtpReady,
+        botCheck =
+            WorkspaceBotCheckDto(
+                enabled = botCheck.enabled,
+                provider = botCheck.provider.name,
+                siteKey = botCheck.siteKey,
+                secretKeySet = !botCheck.secretKey.isNullOrBlank(),
+                failOpen = botCheck.failOpen,
+            ),
     )
 }

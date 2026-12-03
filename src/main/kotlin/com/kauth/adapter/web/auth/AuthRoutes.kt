@@ -13,6 +13,7 @@ import com.kauth.domain.port.RoleRepository
 import com.kauth.domain.port.TenantRepository
 import com.kauth.domain.port.TranslationPort
 import com.kauth.domain.service.AuthService
+import com.kauth.domain.service.BotCheckService
 import com.kauth.domain.service.CorsService
 import com.kauth.domain.service.CredentialFlowService
 import com.kauth.domain.service.MfaService
@@ -23,6 +24,7 @@ import com.kauth.infrastructure.EncryptionService
 import com.kauth.infrastructure.InMemoryRateLimiter
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.createRouteScopedPlugin
+import io.ktor.server.request.path
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.route
@@ -54,6 +56,7 @@ fun Route.authRoutes(
     socialRateLimiter: RateLimiterPort = InMemoryRateLimiter(maxRequests = 10, windowSeconds = 60),
     auditLogPort: com.kauth.domain.port.AuditLogPort? = null,
     consentService: com.kauth.domain.service.ConsentService? = null,
+    botCheckService: BotCheckService = BotCheckService(emptyList()),
 ) {
     route("/t/{slug}") {
         if (corsService != null) {
@@ -64,6 +67,18 @@ fun Route.authRoutes(
         if (corsPort != null) {
             install(TenantCspPlugin) {
                 this.corsPort = corsPort
+                // Only the register page embeds the bot check's widget, and only while it is on.
+                challengeOrigins = { call, slug ->
+                    if (call.request.path() == "/t/$slug/register") {
+                        tenantRepository
+                            .findBySlug(slug)
+                            ?.let { BotCheckWidget.of(it.botCheck) }
+                            ?.let { setOf(it.origin) }
+                            .orEmpty()
+                    } else {
+                        emptySet()
+                    }
+                }
             }
         }
 
@@ -119,6 +134,7 @@ fun Route.authRoutes(
             baseUrl = baseUrl,
             encryptionService = encryptionService,
             ssoTtlSeconds = ssoTtlSeconds,
+            botCheckService = botCheckService,
         )
 
         selfServiceRoutes(

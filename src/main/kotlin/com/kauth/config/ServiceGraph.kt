@@ -1,5 +1,6 @@
 package com.kauth.config
 
+import com.kauth.adapter.botcheck.TurnstileBotVerifier
 import com.kauth.adapter.email.SmtpEmailAdapter
 import com.kauth.adapter.persistence.PostgresApiKeyRepository
 import com.kauth.adapter.persistence.PostgresApplicationRepository
@@ -75,6 +76,8 @@ import com.kauth.domain.service.ApplicationManagementService
 import com.kauth.domain.service.AuthService
 import com.kauth.domain.service.BackupExporterService
 import com.kauth.domain.service.BackupImporterService
+import com.kauth.domain.service.BotCheckService
+import com.kauth.domain.service.BotCheckSettingsService
 import com.kauth.domain.service.CorsService
 import com.kauth.domain.service.CredentialFlowService
 import com.kauth.domain.service.EmailOtpService
@@ -206,6 +209,8 @@ data class ServiceGraph(
     val webAuthnService: WebAuthnService,
     val linkedIdentityService: com.kauth.domain.service.LinkedIdentityService,
     val usernameChangeService: com.kauth.domain.service.UsernameChangeService,
+    val botCheckService: BotCheckService,
+    val botCheckSettingsService: BotCheckSettingsService,
     val consentService: com.kauth.domain.service.ConsentService,
     val webAuthnCredentialRepository: com.kauth.domain.port.WebAuthnCredentialRepository,
     val securityMethodsService: SecurityMethodsService,
@@ -512,11 +517,13 @@ data class ServiceGraph(
                         workspaceHostCache.invalidate()
                     },
                 )
+            val botCheckSettingsService = BotCheckSettingsService(tenantRepository, auditLogAdapter)
             val workspacePatchService =
                 WorkspacePatchService(
                     tenantRepository = tenantRepository,
                     workspaceSettingsService = workspaceSettingsService,
                     accountService = accountService,
+                    botCheckSettingsService = botCheckSettingsService,
                     availableLocales = { translationPort.availableLocales },
                     transactionRunner = ExposedTransactionRunner(),
                 )
@@ -691,6 +698,8 @@ data class ServiceGraph(
             val passkeyAuthLimiter = buildRateLimiter(max = 10, windowSecs = 60, prefix = "passkey_auth")
             // Two requests per sign-in attempt, both of which reach an issuer over the network.
             val socialLoginLimiter = buildRateLimiter(max = 10, windowSecs = 60, prefix = "social_login")
+            val botCheckService =
+                BotCheckService(listOf(TurnstileBotVerifier()))
             val usernameChangeService =
                 com.kauth.domain.service.UsernameChangeService(
                     users = userRepository,
@@ -840,6 +849,8 @@ data class ServiceGraph(
                 webAuthnService = webAuthnService,
                 linkedIdentityService = linkedIdentityService,
                 usernameChangeService = usernameChangeService,
+                botCheckService = botCheckService,
+                botCheckSettingsService = botCheckSettingsService,
                 consentService = consentService,
                 webAuthnCredentialRepository = webAuthnCredentialRepository,
                 securityMethodsService =

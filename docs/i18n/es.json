@@ -77,6 +77,10 @@
   "REGISTER_HAS_ACCOUNT": "¿Ya tienes una cuenta? ",
   "REGISTER_SIGN_IN": "Iniciar sesión",
   "REGISTER_OR_SIGN_UP_WITH": "o regístrate con",
+  "BOT_CHECK_NOTICE": "Verificamos que no sos un robot.",
+  "BOT_CHECK_FAILED": "No pudimos verificar que no sos un robot. Completá la verificación y probá de nuevo.",
+  "BOT_CHECK_UNAVAILABLE": "No podemos hacer la verificación en este momento. Probá de nuevo en unos minutos.",
+  "BOT_CHECK_HONEYPOT_LABEL": "Dejá este campo vacío",
 
   "FORGOT_TITLE": "Recuperar contraseña",
   "FORGOT_SUBTITLE": "Introduce tu correo electrónico y te enviaremos un enlace para restablecer tu contraseña.",

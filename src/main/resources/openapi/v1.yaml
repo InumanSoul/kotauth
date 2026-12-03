@@ -499,7 +499,8 @@ components:
          signInMethods, passwordPolicy, mfaPolicy, lockoutMaxAttempts,
          lockoutDurationMinutes, magicLinkTtlMinutes, emailOtpSignupEnabled,
          emailOtpLockoutThreshold, corsAllowCredentials, portalLayout,
-         loginIdentifierMode, usernameChangeEnabled, identifierFirstLogin, emailDeliveryReady]
+         loginIdentifierMode, usernameChangeEnabled, identifierFirstLogin, emailDeliveryReady,
+         botCheck]
       properties:
         id: { type: integer }
         slug: { type: string }
@@ -544,6 +545,7 @@ components:
           description: |
             True when SMTP is switched on and has a host and a from address. The SMTP
             settings themselves are never returned.
+        botCheck: { $ref: "#/components/schemas/WorkspaceBotCheckDto" }
 
     UpdateWorkspaceRequest:
       type: object
@@ -615,6 +617,7 @@ components:
           type: string
           description: One of the locales the server ships or has mounted, e.g. `es`.
         smtp: { $ref: "#/components/schemas/UpdateSmtpRequest" }
+        botCheck: { $ref: "#/components/schemas/UpdateBotCheckRequest" }
         maxConcurrentSessions:
           type: integer
           minimum: 0
@@ -643,6 +646,47 @@ components:
         fromAddress: { type: string, format: email }
         fromName: { type: string }
         tlsEnabled: { type: boolean }
+
+    WorkspaceBotCheckDto:
+      type: object
+      description: The register page's bot check. The secret key is never returned.
+      required: [enabled, provider, siteKey, secretKeySet, failOpen]
+      properties:
+        enabled: { type: boolean }
+        provider: { type: string, enum: [TURNSTILE] }
+        siteKey:
+          type: [string, "null"]
+          description: Public; the register page hands it to the provider's widget.
+        secretKeySet:
+          type: boolean
+          description: Whether a secret key is stored.
+        failOpen:
+          type: boolean
+          description: |
+            True lets a sign-up through when the provider can't be reached. False (the default)
+            refuses it until the provider answers.
+
+    UpdateBotCheckRequest:
+      type: object
+      additionalProperties: false
+      description: |
+        Absent fields keep their current values. Turning the check on needs a site key and a
+        secret key, stored or in the same request. While it is on, the hosted register page
+        shows the provider's widget, and `POST /register` checks its token on the server, and
+        a hidden field only bots fill in, before it creates anything.
+      properties:
+        enabled: { type: boolean }
+        provider: { type: string, enum: [TURNSTILE] }
+        siteKey:
+          type: string
+          maxLength: 255
+          description: An empty string clears it.
+        secretKey:
+          type: string
+          maxLength: 255
+          writeOnly: true
+          description: Never returned. Absent or blank keeps the stored key. Stored encrypted.
+        failOpen: { type: boolean }
 
     WorkspaceSignInMethodsDto:
       type: object

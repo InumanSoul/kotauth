@@ -42,6 +42,8 @@ data class Tenant(
     // Per-tenant transactional email branding; null means inherit defaults.
     val emailBranding: TenantEmailBranding? = null,
     val passkeysEnabled: Boolean = true,
+    /** The register page's bot check; its secret key is stored encrypted, like the SMTP password. */
+    val botCheck: BotCheckConfig = BotCheckConfig(),
 ) {
     /** The origin end users and relying parties reach this workspace on. */
     fun publicOrigin(instanceBaseUrl: String): String = publicBaseUrl ?: instanceBaseUrl.trimEnd('/')

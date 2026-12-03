@@ -21,6 +21,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Identifier**, or with `identifierFirstLogin` on `PATCH /workspace`; backups carry it. See
   `docs/guides/sign-in-identifier.md`. Migration V78 adds
   `tenant_security_config.identifier_first_login`.
+- **A bot check on the register page, per workspace.** A workspace can ask people who sign
+  themselves up to pass Cloudflare Turnstile first. Kotauth verifies the widget's token
+  server-side on `POST /register` before it looks anything up or writes anything, with a
+  five-second timeout. When Cloudflare can't be reached the sign-up is refused by default, or let
+  through if the workspace chooses to fail open. A hidden honeypot field turns away simple bots
+  without asking Cloudflare. The script loads, and the Content-Security-Policy allows
+  `challenges.cloudflare.com`, only on the register page and only while the check is on. The
+  site key is stored as is; the secret key is encrypted, write-only, and never exported. Off by
+  default: turn it on under **Settings → Bot Check on Sign-Up**, or with `botCheck` on
+  `PATCH /workspace`. Backups carry it without the secret, and an import leaves it off. See
+  `docs/guides/register-bot-check.md`. Migration V79 adds the `tenants.bot_check_*` columns.
 - **The sign-in pages show which application the person is signing in to.** While an
   application's OAuth flow is open, the login, register, magic-link, email-code, MFA and
   password-reset pages show its icon and name under the workspace logo. Two new optional

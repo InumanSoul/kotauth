@@ -79,6 +79,17 @@ data class TenantBackup(
     val emailBranding: EmailBrandingBackup? = null,
     /** Null for backups taken before v1.31.0 or for a workspace on the instance origin. */
     val publicBaseUrl: String? = null,
+    /** Null for backups taken before the register-page bot check existed. */
+    val botCheck: BotCheckBackup? = null,
+)
+
+/** The bot check without its secret key, which is never exported. */
+@Serializable
+data class BotCheckBackup(
+    val enabled: Boolean,
+    val provider: BotCheckProvider = BotCheckProvider.TURNSTILE,
+    val siteKey: String? = null,
+    val failOpen: Boolean = false,
 )
 
 @Serializable

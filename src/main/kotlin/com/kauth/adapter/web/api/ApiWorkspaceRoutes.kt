@@ -1,6 +1,8 @@
 package com.kauth.adapter.web.api
 
 import com.kauth.domain.model.ApiScope
+import com.kauth.domain.model.BotCheckPatch
+import com.kauth.domain.model.BotCheckProvider
 import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.SmtpPatch
 import com.kauth.domain.model.WorkspacePatch
@@ -54,8 +56,15 @@ internal fun Route.apiWorkspaceRoutes(
                         ?: return@patch call.respondProblem(
                             HttpStatusCode.UnprocessableEntity,
                             "Validation Error",
-                            "loginIdentifierMode must be one of: " +
-                                LoginIdentifierMode.entries.joinToString(", ") { it.name } + ".",
+                            if (body.loginIdentifierMode?.let(LoginIdentifierMode::parseOrNull) == null &&
+                                body.loginIdentifierMode != null
+                            ) {
+                                "loginIdentifierMode must be one of: " +
+                                    LoginIdentifierMode.entries.joinToString(", ") { it.name } + "."
+                            } else {
+                                "botCheck.provider must be one of: " +
+                                    BotCheckProvider.entries.joinToString(", ") { it.name } + "."
+                            },
                         )
                 when (val result = workspacePatchService.patch(call.attributes[TenantIdAttr], patch)) {
                     is AdminResult.Success -> call.respond(HttpStatusCode.OK, result.value.toWorkspaceApiDto())
@@ -93,11 +102,14 @@ internal data class UpdateWorkspaceRequest(
     val smtp: UpdateSmtpRequest? = null,
     /** Active sessions a user may hold in one application; 0 removes the limit. */
     val maxConcurrentSessions: Int? = null,
+    val botCheck: UpdateBotCheckRequest? = null,
 ) {
     /** Null when [loginIdentifierMode] names no known mode. */
     fun toDomain(): WorkspacePatch? {
         val mode =
             loginIdentifierMode?.let { LoginIdentifierMode.parseOrNull(it) ?: return null }
+        val botCheckProvider =
+            botCheck?.provider?.let { BotCheckProvider.parseOrNull(it) ?: return null }
         return WorkspacePatch(
             displayName = displayName,
             issuerUrl = issuerUrl,
@@ -131,8 +143,22 @@ internal data class UpdateWorkspaceRequest(
             defaultLocale = defaultLocale,
             smtp = smtp?.toDomain(),
             maxConcurrentSessions = maxConcurrentSessions,
+            botCheck = botCheck?.toDomain(botCheckProvider),
         )
     }
+}
+
+/** `secretKey` is write-only: it is never returned, and an absent or blank value keeps the stored one. */
+@Serializable
+internal data class UpdateBotCheckRequest(
+    val enabled: Boolean? = null,
+    val provider: String? = null,
+    val siteKey: String? = null,
+    val secretKey: String? = null,
+    val failOpen: Boolean? = null,
+) {
+    fun toDomain(provider: BotCheckProvider?): BotCheckPatch =
+        BotCheckPatch(enabled, provider, siteKey, secretKey, failOpen)
 }
 
 @Serializable

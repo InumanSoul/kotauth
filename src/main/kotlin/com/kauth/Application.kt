@@ -502,6 +502,7 @@ fun Application.module(
             socialRateLimiter = s.socialRateLimiter,
             auditLogPort = s.auditLogPort,
             consentService = s.consentService,
+            botCheckService = s.botCheckService,
         )
 
         portalRoutes(
@@ -638,6 +639,7 @@ fun Application.module(
             identityProviderProbeService = s.identityProviderProbeService,
             consentService = s.consentService,
             workspaceDeletionService = s.workspaceDeletionService,
+            botCheckSettingsService = s.botCheckSettingsService,
         )
     }
 }

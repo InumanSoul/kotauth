@@ -79,3 +79,17 @@
 
 /* Stacked one-button forms on the passwordless second step */
 .form-step + .form-step { margin-top: 0.75rem; }
+
+/* Register-page bot check: the provider's widget, and a field only bots fill in */
+.bot-check__notice {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+.hp-field {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}

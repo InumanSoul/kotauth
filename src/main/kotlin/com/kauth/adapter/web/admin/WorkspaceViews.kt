@@ -625,6 +625,9 @@ internal fun workspaceSettingsPageImpl(
                 }
             }
 
+            // Its own form, so a blank secret field means "keep", not "clear".
+            botCheckCard(workspace)
+
             // ── Danger zone (outside the settings form: forms can't nest) ──
             if (!workspace.isMaster) {
                 div("ov-card") {

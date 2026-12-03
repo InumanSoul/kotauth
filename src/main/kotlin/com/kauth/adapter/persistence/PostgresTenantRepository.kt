@@ -1,5 +1,7 @@
 package com.kauth.adapter.persistence
 
+import com.kauth.domain.model.BotCheckConfig
+import com.kauth.domain.model.BotCheckProvider
 import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.LoginLayout
 import com.kauth.domain.model.PortalConfig
@@ -162,6 +164,11 @@ class PostgresTenantRepository(
                 it[smtpEnabled] = tenant.smtpEnabled
                 it[maxConcurrentSessions] = tenant.maxConcurrentSessions
                 it[passkeysEnabled] = tenant.passkeysEnabled
+                it[botCheckEnabled] = tenant.botCheck.enabled
+                it[botCheckProvider] = tenant.botCheck.provider.name
+                it[botCheckSiteKey] = tenant.botCheck.siteKey
+                it[botCheckSecretKey] = tenant.botCheck.secretKey?.let { s -> encryptionService.encrypt(s) }
+                it[botCheckFailOpen] = tenant.botCheck.failOpen
             }
             // Upsert: update if exists, insert if the row was never created
             val updatedRows =
@@ -238,6 +245,14 @@ class PostgresTenantRepository(
             portalConfig = toPortalConfig(),
             emailBranding = toEmailBranding(),
             passkeysEnabled = this[TenantsTable.passkeysEnabled],
+            botCheck =
+                BotCheckConfig(
+                    enabled = this[TenantsTable.botCheckEnabled],
+                    provider = BotCheckProvider.fromStorage(this[TenantsTable.botCheckProvider]),
+                    siteKey = this[TenantsTable.botCheckSiteKey],
+                    secretKey = this[TenantsTable.botCheckSecretKey]?.let { encryptionService.decrypt(it) },
+                    failOpen = this[TenantsTable.botCheckFailOpen],
+                ),
         )
     }
 

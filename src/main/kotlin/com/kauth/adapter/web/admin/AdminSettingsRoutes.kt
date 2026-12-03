@@ -2,6 +2,8 @@ package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.EnglishStrings
 import com.kauth.domain.model.AuditEventType
+import com.kauth.domain.model.BotCheckPatch
+import com.kauth.domain.model.BotCheckProvider
 import com.kauth.domain.model.DEFAULT_OIDC_SCOPES
 import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.LoginLayout
@@ -21,6 +23,7 @@ import com.kauth.domain.port.UserRepository
 import com.kauth.domain.service.AdminAccountService
 import com.kauth.domain.service.AdminError
 import com.kauth.domain.service.AdminResult
+import com.kauth.domain.service.BotCheckSettingsService
 import com.kauth.domain.service.IdentityProviderProbeService
 import com.kauth.domain.service.IdentityProviderService
 import com.kauth.domain.service.WorkspaceDeletionService
@@ -54,6 +57,7 @@ fun Route.adminSettingsRoutes(
     identityProviderProbeService: IdentityProviderProbeService? = null,
     baseUrl: String = "",
     workspaceDeletionService: WorkspaceDeletionService? = null,
+    botCheckSettingsService: BotCheckSettingsService? = null,
 ) {
     // -------------------------------------------------------------------
     // General workspace settings
@@ -105,6 +109,49 @@ fun Route.adminSettingsRoutes(
                         error = result.error.message,
                     ),
                 )
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------
+    // Register-page bot check (General settings)
+    // -------------------------------------------------------------------
+
+    if (botCheckSettingsService != null) {
+        post("/settings/bot-check") {
+            val session = call.sessions.get<AdminSession>()!!
+            val workspace = call.attributes[WorkspaceAttr]
+            val params = call.receiveParameters()
+            val providerRaw = params["provider"]
+            val provider =
+                BotCheckProvider.parseOrNull(providerRaw)
+            val patch =
+                BotCheckPatch(
+                    enabled = params["enabled"] == "true",
+                    provider = provider,
+                    siteKey = params["siteKey"].orEmpty(),
+                    secretKey = params["secretKey"],
+                    failOpen = params["failOpen"] == "true",
+                )
+            val result =
+                if (providerRaw != null && provider == null) {
+                    AdminResult.Failure(AdminError.Validation("Unknown bot check provider."))
+                } else {
+                    botCheckSettingsService.update(workspace.id, patch)
+                }
+            when (result) {
+                is AdminResult.Success ->
+                    call.respondRedirect("/admin/workspaces/${workspace.slug}/settings?saved=true#bot-check")
+                is AdminResult.Failure ->
+                    call.respondHtml(
+                        HttpStatusCode.UnprocessableEntity,
+                        AdminView.workspaceSettingsPage(
+                            workspace,
+                            call.attributes[WsPairsAttr],
+                            session.username,
+                            error = result.error.message,
+                        ),
+                    )
             }
         }
     }
