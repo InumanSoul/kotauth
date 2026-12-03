@@ -7,6 +7,7 @@ import com.kauth.domain.model.LoginLayout
 import com.kauth.domain.model.PortalConfig
 import com.kauth.domain.model.PortalLayout
 import com.kauth.domain.model.SecurityConfig
+import com.kauth.domain.model.SignInFlow
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantEmailBranding
 import com.kauth.domain.model.TenantId
@@ -140,7 +141,7 @@ class PostgresTenantRepository(
         this[TenantSecurityConfigTable.emailOtpLockoutThreshold] = sc.emailOtpLockoutThreshold
         this[TenantSecurityConfigTable.emailOtpLoginEnabled] = sc.emailOtpLoginEnabled
         this[TenantSecurityConfigTable.usernameChangeEnabled] = sc.usernameChangeEnabled
-        this[TenantSecurityConfigTable.identifierFirstLogin] = sc.identifierFirstLogin
+        this[TenantSecurityConfigTable.signInFlow] = sc.signInFlow.name
         this[TenantSecurityConfigTable.loginIdentifierMode] = sc.loginIdentifierMode.name
     }
 
@@ -296,7 +297,7 @@ class PostgresTenantRepository(
             emailOtpLockoutThreshold = this[TenantSecurityConfigTable.emailOtpLockoutThreshold],
             emailOtpLoginEnabled = this[TenantSecurityConfigTable.emailOtpLoginEnabled],
             usernameChangeEnabled = this[TenantSecurityConfigTable.usernameChangeEnabled],
-            identifierFirstLogin = this[TenantSecurityConfigTable.identifierFirstLogin],
+            signInFlow = SignInFlow.fromStorage(this[TenantSecurityConfigTable.signInFlow]),
             loginIdentifierMode =
                 LoginIdentifierMode.fromStorage(this[TenantSecurityConfigTable.loginIdentifierMode]),
         )

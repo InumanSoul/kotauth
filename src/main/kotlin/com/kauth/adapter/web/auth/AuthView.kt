@@ -374,7 +374,12 @@ object AuthView {
                 passwordField(ctx, autofocus = true, forgotHref = "/t/$tenantSlug/forgot-password")
                 button(type = ButtonType.submit, classes = "btn") { +ctx.t("LOGIN_SUBMIT") }
             }
-            signInMethods(tenantSlug, ctx, afterPrimary = true, email = email?.let { EmailMethod.Page(it) })
+            signInMethods(
+                tenantSlug,
+                ctx,
+                afterPrimary = true,
+                email = email?.let { EmailMethod.SendToIdentifier(identifier, it) },
+            )
         } else {
             if (magicLinkEnabled) {
                 sendToIdentifierForm("/t/$tenantSlug/magic-link/send", identifier, "btn") {

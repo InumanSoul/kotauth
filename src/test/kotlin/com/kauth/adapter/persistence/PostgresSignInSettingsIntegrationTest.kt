@@ -2,6 +2,7 @@ package com.kauth.adapter.persistence
 
 import com.kauth.domain.model.BotCheckConfig
 import com.kauth.domain.model.GrantType
+import com.kauth.domain.model.SignInFlow
 import com.kauth.infrastructure.DatabaseFactory
 import com.kauth.infrastructure.EncryptionService
 import org.jetbrains.exposed.v1.core.eq
@@ -46,7 +47,7 @@ class PostgresSignInSettingsIntegrationTest {
     fun `a new workspace has identifier-first sign-in and the bot check off`() {
         val tenant = tenants.create("defaults-ws", "Defaults")
 
-        assertFalse(tenant.securityConfig.identifierFirstLogin)
+        assertEquals(SignInFlow.SINGLE_PAGE, tenant.securityConfig.signInFlow)
         assertEquals(BotCheckConfig(), tenant.botCheck)
     }
 
@@ -58,13 +59,13 @@ class PostgresSignInSettingsIntegrationTest {
 
         tenants.update(
             created.copy(
-                securityConfig = created.securityConfig.copy(identifierFirstLogin = true),
+                securityConfig = created.securityConfig.copy(signInFlow = SignInFlow.IDENTIFIER_FIRST),
                 botCheck = botCheck,
             ),
         )
 
         val reloaded = tenants.findBySlug("signin-ws")!!
-        assertTrue(reloaded.securityConfig.identifierFirstLogin)
+        assertEquals(SignInFlow.IDENTIFIER_FIRST, reloaded.securityConfig.signInFlow)
         assertEquals(botCheck, reloaded.botCheck)
 
         val storedSecret =

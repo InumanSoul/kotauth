@@ -4,6 +4,7 @@ import com.kauth.domain.model.ApiScope
 import com.kauth.domain.model.BotCheckPatch
 import com.kauth.domain.model.BotCheckProvider
 import com.kauth.domain.model.LoginIdentifierMode
+import com.kauth.domain.model.SignInFlow
 import com.kauth.domain.model.SmtpPatch
 import com.kauth.domain.model.WorkspacePatch
 import com.kauth.domain.port.TenantRepository
@@ -61,6 +62,8 @@ internal fun Route.apiWorkspaceRoutes(
                             ) {
                                 "loginIdentifierMode must be one of: " +
                                     LoginIdentifierMode.entries.joinToString(", ") { it.name } + "."
+                            } else if (body.signInFlow != null && SignInFlow.parseOrNull(body.signInFlow) == null) {
+                                "signInFlow must be one of: " + SignInFlow.entries.joinToString(", ") { it.name } + "."
                             } else {
                                 "botCheck.provider must be one of: " +
                                     BotCheckProvider.entries.joinToString(", ") { it.name } + "."
@@ -97,17 +100,18 @@ internal data class UpdateWorkspaceRequest(
     val corsAllowCredentials: Boolean? = null,
     val loginIdentifierMode: String? = null,
     val usernameChangeEnabled: Boolean? = null,
-    val identifierFirstLogin: Boolean? = null,
+    val signInFlow: String? = null,
     val defaultLocale: String? = null,
     val smtp: UpdateSmtpRequest? = null,
     /** Active sessions a user may hold in one application; 0 removes the limit. */
     val maxConcurrentSessions: Int? = null,
     val botCheck: UpdateBotCheckRequest? = null,
 ) {
-    /** Null when [loginIdentifierMode] names no known mode. */
+    /** Null when [loginIdentifierMode], [signInFlow] or the bot-check provider names nothing known. */
     fun toDomain(): WorkspacePatch? {
         val mode =
             loginIdentifierMode?.let { LoginIdentifierMode.parseOrNull(it) ?: return null }
+        val flow = signInFlow?.let { SignInFlow.parseOrNull(it) ?: return null }
         val botCheckProvider =
             botCheck?.provider?.let { BotCheckProvider.parseOrNull(it) ?: return null }
         return WorkspacePatch(
@@ -139,7 +143,7 @@ internal data class UpdateWorkspaceRequest(
             corsAllowCredentials = corsAllowCredentials,
             loginIdentifierMode = mode,
             usernameChangeEnabled = usernameChangeEnabled,
-            identifierFirstLogin = identifierFirstLogin,
+            signInFlow = flow,
             defaultLocale = defaultLocale,
             smtp = smtp?.toDomain(),
             maxConcurrentSessions = maxConcurrentSessions,

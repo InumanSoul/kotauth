@@ -9,6 +9,7 @@ import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.LoginLayout
 import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.model.ProviderKind
+import com.kauth.domain.model.SignInFlow
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
@@ -669,11 +670,18 @@ class AdminSettingsTest {
             login(authed)
             val url = "/admin/workspaces/acme/settings/security"
 
-            authed.submitForm(url = url, formParameters = Parameters.build { append("identifierFirstLogin", "true") })
-            assertTrue(tenantRepo.findBySlug("acme")!!.securityConfig.identifierFirstLogin)
+            fun flow() = tenantRepo.findBySlug("acme")!!.securityConfig.signInFlow
 
-            authed.submitForm(url = url, formParameters = Parameters.build { append("loginIdentifierMode", "EMAIL") })
-            assertFalse(tenantRepo.findBySlug("acme")!!.securityConfig.identifierFirstLogin)
+            authed.submitForm(url = url, formParameters = Parameters.build { append("signInFlow", "IDENTIFIER_FIRST") })
+            assertEquals(SignInFlow.IDENTIFIER_FIRST, flow())
+
+            val unknown =
+                authed.submitForm(url = url, formParameters = Parameters.build { append("signInFlow", "TWO_STEP") })
+            assertEquals(HttpStatusCode.UnprocessableEntity, unknown.status)
+            assertEquals(SignInFlow.IDENTIFIER_FIRST, flow(), "an unknown flow changes nothing")
+
+            authed.submitForm(url = url, formParameters = Parameters.build { append("signInFlow", "SINGLE_PAGE") })
+            assertEquals(SignInFlow.SINGLE_PAGE, flow())
         }
 
     @Test

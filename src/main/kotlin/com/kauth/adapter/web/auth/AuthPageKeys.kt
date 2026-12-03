@@ -19,6 +19,7 @@ object AuthPageKeys {
             "LOGIN_EMAIL_CODE",
             "LOGIN_EMAIL_LINK",
             "AUTH_EMAIL_LINK_INSTEAD",
+            "AUTH_EMAIL_CODE_INSTEAD",
             "AUTH_OR",
             "AUTH_CONTINUE_TO_APP",
             "AUTH_COPYRIGHT_TEMPLATE",

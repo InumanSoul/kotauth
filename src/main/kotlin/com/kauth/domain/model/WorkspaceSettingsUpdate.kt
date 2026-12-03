@@ -28,7 +28,7 @@ data class WorkspaceSettingsUpdate(
     val passkeysEnabled: Boolean,
     val loginIdentifierMode: LoginIdentifierMode,
     val usernameChangeEnabled: Boolean = false,
-    val identifierFirstLogin: Boolean = false,
+    val signInFlow: SignInFlow = SignInFlow.SINGLE_PAGE,
     /** Active sessions a user may hold in one application; null means no limit. */
     val maxConcurrentSessions: Int? = null,
     /** See [Tenant.publicBaseUrl]; null or blank clears it, so every caller must pass the current value. */
@@ -66,7 +66,7 @@ data class WorkspaceSettingsUpdate(
                 passkeysEnabled = tenant.passkeysEnabled,
                 loginIdentifierMode = s.loginIdentifierMode,
                 usernameChangeEnabled = s.usernameChangeEnabled,
-                identifierFirstLogin = s.identifierFirstLogin,
+                signInFlow = s.signInFlow,
                 maxConcurrentSessions = tenant.maxConcurrentSessions,
             )
         }

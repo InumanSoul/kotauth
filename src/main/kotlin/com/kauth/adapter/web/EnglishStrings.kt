@@ -601,7 +601,11 @@ object EnglishStrings {
         "Off (recommended): sign-up waits until the provider answers. On: an outage lets sign-ups in unchecked."
     const val ADMIN_BOT_CHECK_SAVE = "Save Bot Check"
 
-    const val ADMIN_IDENTIFIER_FIRST_LABEL = "Ask for the identifier first"
+    const val ADMIN_SIGN_IN_FLOW_SECTION = "Sign-In Flow"
+    const val ADMIN_SIGN_IN_FLOW_SINGLE_PAGE_LABEL = "One page"
+    const val ADMIN_SIGN_IN_FLOW_SINGLE_PAGE_DESC =
+        "The identifier, the password and every other method on one page. This is the default."
+    const val ADMIN_IDENTIFIER_FIRST_LABEL = "Identifier first"
     const val ADMIN_IDENTIFIER_FIRST_DESC =
         "The sign-in page asks only for the identifier, then shows the password on a second step " +
             "(or the email link and code, on a workspace without passwords). Every identifier reaches " +
@@ -738,7 +742,7 @@ object EnglishStrings {
     const val LOGIN_IDENTIFIER_EITHER_PLACEHOLDER = "Username or email address"
 
     // Admin — security policy form validation
-    const val SECURITY_POLICY_INVALID_LOGIN_IDENTIFIER_MODE = "Not a recognised sign-in identifier mode."
+    const val SECURITY_POLICY_INVALID_LOGIN_IDENTIFIER_MODE = "Not a recognised sign-in identifier or sign-in flow."
 
     // Shared sign-in failure. Deliberately vague and mode-agnostic: it must not reveal
     // whether an account exists, nor which identifier namespace was matched.
@@ -749,6 +753,7 @@ object EnglishStrings {
     const val AUTH_OR = "or"
     const val AUTH_CODE_CHECKING = "Checking your code…"
     const val AUTH_EMAIL_LINK_INSTEAD = "Email me a sign-in link instead"
+    const val AUTH_EMAIL_CODE_INSTEAD = "Email me a sign-in code instead"
     const val LOGIN_EMAIL_LINK = "Email me a sign-in link"
     const val LOGIN_EMAIL_CODE = "Email me a sign-in code"
     const val LOGIN_EMAIL_CONTINUE = "Continue with email"

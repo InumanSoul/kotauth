@@ -8,6 +8,7 @@ import com.kauth.domain.model.Application
 import com.kauth.domain.model.EMAIL_OTP_LOCKOUT_THRESHOLD
 import com.kauth.domain.model.IdentityProvider
 import com.kauth.domain.model.LoginIdentifierMode
+import com.kauth.domain.model.SignInFlow
 import com.kauth.domain.model.LoginLayout
 import com.kauth.domain.model.MAGIC_LINK_TTL_MINUTES
 import com.kauth.domain.model.MAX_SESSIONS_PER_APP
@@ -895,15 +896,24 @@ internal fun securityPolicyPageImpl(
                             span("check-row__desc") { +EnglishStrings.ADMIN_USERNAME_CHANGE_DESC }
                         }
                     }
-                    label("check-row") {
-                        input(type = InputType.checkBox, name = "identifierFirstLogin") {
-                            attributes["value"] = "true"
-                            if (workspace.securityConfig.identifierFirstLogin) checked = true
-                        }
-                        div("check-row__body") {
-                            span("check-row__label") { +EnglishStrings.ADMIN_IDENTIFIER_FIRST_LABEL }
-                            span("check-row__desc") { +EnglishStrings.ADMIN_IDENTIFIER_FIRST_DESC }
-                        }
+                }
+
+                // ── Sign-In Flow ─────────────────────────────────────
+                div("ov-card") {
+                    h2("ov-card__section-label") { +EnglishStrings.ADMIN_SIGN_IN_FLOW_SECTION }
+                    div("radio-group") {
+                        signInFlowRow(
+                            workspace.securityConfig.signInFlow,
+                            SignInFlow.SINGLE_PAGE,
+                            EnglishStrings.ADMIN_SIGN_IN_FLOW_SINGLE_PAGE_LABEL,
+                            EnglishStrings.ADMIN_SIGN_IN_FLOW_SINGLE_PAGE_DESC,
+                        )
+                        signInFlowRow(
+                            workspace.securityConfig.signInFlow,
+                            SignInFlow.IDENTIFIER_FIRST,
+                            EnglishStrings.ADMIN_IDENTIFIER_FIRST_LABEL,
+                            EnglishStrings.ADMIN_IDENTIFIER_FIRST_DESC,
+                        )
                     }
                 }
 
@@ -1522,6 +1532,24 @@ private fun DIV.colorField(label: String, key: String, formName: String, current
 
 // ── Sign-in identifier row helper ────────────────────────────────────────
 // One radio row in the Sign-In Identifier ov-card, mirroring the MFA policy radio group.
+private fun FlowContent.signInFlowRow(
+    current: SignInFlow,
+    flow: SignInFlow,
+    label: String,
+    description: String,
+) {
+    label("radio-row") {
+        input(type = InputType.radio, name = "signInFlow") {
+            value = flow.name
+            if (current == flow) checked = true
+        }
+        div("radio-row__body") {
+            span("radio-row__label") { +label }
+            span("radio-row__desc") { +description }
+        }
+    }
+}
+
 private fun FlowContent.loginIdentifierRow(
     current: LoginIdentifierMode,
     mode: LoginIdentifierMode,

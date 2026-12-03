@@ -124,7 +124,7 @@ data class SecurityConfigBackup(
     val emailOtpLoginEnabled: Boolean = false,
     val loginIdentifierMode: LoginIdentifierMode = LoginIdentifierMode.USERNAME,
     val usernameChangeEnabled: Boolean = false,
-    val identifierFirstLogin: Boolean = false,
+    val signInFlow: SignInFlow = SignInFlow.SINGLE_PAGE,
 )
 
 @Serializable

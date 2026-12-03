@@ -34,7 +34,7 @@ data class WorkspacePatch(
     val corsAllowCredentials: Boolean? = null,
     val loginIdentifierMode: LoginIdentifierMode? = null,
     val usernameChangeEnabled: Boolean? = null,
-    val identifierFirstLogin: Boolean? = null,
+    val signInFlow: SignInFlow? = null,
     val defaultLocale: String? = null,
     val smtp: SmtpPatch? = null,
     val maxConcurrentSessions: Int? = null,
@@ -76,7 +76,7 @@ data class WorkspacePatch(
             corsAllowCredentials = corsAllowCredentials ?: base.corsAllowCredentials,
             loginIdentifierMode = loginIdentifierMode ?: base.loginIdentifierMode,
             usernameChangeEnabled = usernameChangeEnabled ?: base.usernameChangeEnabled,
-            identifierFirstLogin = identifierFirstLogin ?: base.identifierFirstLogin,
+            signInFlow = signInFlow ?: base.signInFlow,
             maxConcurrentSessions =
                 when (maxConcurrentSessions) {
                     null -> base.maxConcurrentSessions

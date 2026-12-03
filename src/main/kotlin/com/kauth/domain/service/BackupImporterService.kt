@@ -181,7 +181,7 @@ class BackupImporterService(
                             emailOtpLoginEnabled = emailOtpLoginEnabled,
                             loginIdentifierMode = loginIdentifierMode,
                             usernameChangeEnabled = usernameChangeEnabled,
-                            identifierFirstLogin = identifierFirstLogin,
+                            signInFlow = signInFlow,
                         )
                     },
                 smtpHost = tb.smtp.host,
