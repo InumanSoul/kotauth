@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: KotAuth REST API
-  version: 1.3.0
+  version: 1.4.0
   license:
     name: MIT
     identifier: MIT
