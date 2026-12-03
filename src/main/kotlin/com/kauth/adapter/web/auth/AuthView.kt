@@ -1,5 +1,6 @@
 package com.kauth.adapter.web.auth
 
+import com.kauth.domain.service.ResetLinkState
 import com.kauth.adapter.web.AppInfo
 import com.kauth.adapter.web.EnglishStrings
 import com.kauth.adapter.web.JsIntegrity
@@ -101,6 +102,12 @@ object AuthView {
         val acrValues: String? = null,
         /** The client sent `prompt=consent`: ask again even when the user already allowed these scopes. */
         val forceConsent: Boolean = false,
+        /**
+         * What the person typed on the identifier step of an identifier-first sign-in. It travels
+         * in the signed auth-context cookie only: never in the query string, so [toQueryString]
+         * leaves it out.
+         */
+        val loginIdentifier: String? = null,
     ) {
         val isOAuthFlow: Boolean get() = !responseType.isNullOrBlank()
 
@@ -144,17 +151,19 @@ object AuthView {
         emailOtpLoginEnabled: Boolean = false,
         passkeysEnabled: Boolean = false,
         loginIdentifierMode: LoginIdentifierMode,
+        /** Ask for the identifier on its own first; [OAuthParams.loginIdentifier] holds it once given. */
+        identifierFirst: Boolean = false,
     ): HTML.() -> Unit =
         {
+            val identifier = oauthParams.loginIdentifier?.takeIf { identifierFirst }
+            val secondStep = identifier != null
             head { authHead(ctx.t("AUTH_PAGE_TITLE_LOGIN", ctx.workspaceName), ctx.theme) }
             body {
                 demoBanner()
-                authShell(ctx.workspaceName, ctx.theme) {
+                authShell(ctx.workspaceName, ctx.theme, ctx.app) {
                     div("card") {
                         h1("card-title") { +ctx.t("LOGIN_WELCOME_BACK") }
-                        p("card-subtitle") {
-                            +ctx.t(if (passwordLoginEnabled) "LOGIN_SUBTITLE" else "LOGIN_PASSWORDLESS_SUBTITLE")
-                        }
+                        p("card-subtitle") { +ctx.t(loginSubtitleKey(secondStep, passwordLoginEnabled)) }
 
                         if (success) {
                             div("alert alert-success") {
@@ -165,176 +174,69 @@ object AuthView {
                             div("alert alert-error") { +error }
                         }
 
-                        if (passwordLoginEnabled) {
-                            form(
-                                action = "/t/$tenantSlug/authorize",
-                                encType = FormEncType.applicationXWwwFormUrlEncoded,
-                                method = FormMethod.post,
-                            ) {
-                                val identifierLabel =
-                                    when (loginIdentifierMode) {
-                                        LoginIdentifierMode.USERNAME -> ctx.t("LOGIN_USERNAME")
-                                        LoginIdentifierMode.EMAIL -> ctx.t("LOGIN_IDENTIFIER_EMAIL")
-                                        LoginIdentifierMode.EITHER -> ctx.t("LOGIN_IDENTIFIER_EITHER")
-                                    }
-                                val identifierPlaceholder =
-                                    when (loginIdentifierMode) {
-                                        LoginIdentifierMode.USERNAME -> ctx.t("LOGIN_USERNAME_PLACEHOLDER")
-                                        LoginIdentifierMode.EMAIL -> ctx.t("LOGIN_IDENTIFIER_EMAIL_PLACEHOLDER")
-                                        LoginIdentifierMode.EITHER -> ctx.t("LOGIN_IDENTIFIER_EITHER_PLACEHOLDER")
-                                    }
-                                // EITHER stays type=text: type=email would let native validation
-                                // block a legitimate username from being submitted at all.
-                                val identifierType =
-                                    if (loginIdentifierMode == LoginIdentifierMode.EMAIL) {
-                                        InputType.email
-                                    } else {
-                                        InputType.text
-                                    }
-                                val autocompleteBase =
-                                    if (loginIdentifierMode == LoginIdentifierMode.EMAIL) "email" else "username"
-                                div("field") {
-                                    label {
-                                        htmlFor = "username"
-                                        +identifierLabel
-                                    }
-                                    input(type = identifierType, name = "username") {
-                                        id = "username"
-                                        placeholder = identifierPlaceholder
-                                        attributes["autocomplete"] =
-                                            if (passkeysEnabled) "$autocompleteBase webauthn" else autocompleteBase
-                                        if (loginIdentifierMode == LoginIdentifierMode.EMAIL) {
-                                            attributes["inputmode"] = "email"
-                                        }
-                                        required = true
-                                        attributes["autofocus"] = "true"
+                        when {
+                            identifier != null ->
+                                credentialStep(
+                                    tenantSlug = tenantSlug,
+                                    ctx = ctx,
+                                    identifier = identifier,
+                                    passwordLoginEnabled = passwordLoginEnabled,
+                                    magicLinkEnabled = magicLinkEnabled,
+                                    emailOtpLoginEnabled = emailOtpLoginEnabled,
+                                )
+                            identifierFirst ->
+                                identifierStep(
+                                    tenantSlug = tenantSlug,
+                                    ctx = ctx,
+                                    loginIdentifierMode = loginIdentifierMode,
+                                    passwordLoginEnabled = passwordLoginEnabled,
+                                    passkeysEnabled = passkeysEnabled,
+                                )
+                            passwordLoginEnabled ->
+                                form(
+                                    action = "/t/$tenantSlug/authorize",
+                                    encType = FormEncType.applicationXWwwFormUrlEncoded,
+                                    method = FormMethod.post,
+                                ) {
+                                    identifierField(ctx, loginIdentifierMode, passkeysEnabled, name = "username")
+                                    passwordField(ctx, autofocus = false)
+                                    button(type = ButtonType.submit, classes = "btn") { +ctx.t("LOGIN_SUBMIT") }
+                                }
+                            else ->
+                                form(
+                                    action = "/t/$tenantSlug/magic-link/send",
+                                    encType = FormEncType.applicationXWwwFormUrlEncoded,
+                                    method = FormMethod.post,
+                                ) {
+                                    passwordlessEmailField(ctx, name = "email", passkeysEnabled = false)
+                                    button(type = ButtonType.submit, classes = "btn") {
+                                        +ctx.t("LOGIN_PASSWORDLESS_SUBMIT")
                                     }
                                 }
-                                div("field") {
-                                    label {
-                                        htmlFor = "password"
-                                        +ctx.t("PASSWORD")
-                                    }
-                                    div("field__input-wrap") {
-                                        input(type = InputType.password, name = "password") {
-                                            id = "password"
-                                            placeholder = ctx.t("LOGIN_PASSWORD_PLACEHOLDER")
-                                            attributes["autocomplete"] = "current-password"
-                                            required = true
-                                        }
-                                        button(type = ButtonType.button, classes = "field__toggle-pw") {
-                                            attributes["data-toggle-password"] = "password"
-                                            attributes["aria-label"] = ctx.t("AUTH_SHOW_PASSWORD")
-                                            attributes["aria-pressed"] = "false"
-                                            attributes["data-visible"] = "false"
-                                            inlineSvgIcon("eye", ctx.t("AUTH_ICON_SHOW"), cssClass = "icon-eye")
-                                            inlineSvgIcon(
-                                                "eye-off",
-                                                ctx.t("AUTH_ICON_HIDE"),
-                                                cssClass = "icon-eye-off",
-                                            )
-                                        }
-                                    }
-                                }
-                                button(type = ButtonType.submit, classes = "btn") { +ctx.t("LOGIN_SUBMIT") }
-                            }
-
-                            if (passkeysEnabled) {
-                                div("social-divider") {
-                                    span { +ctx.t("LOGIN_OR_CONTINUE_WITH") }
-                                }
-                                div("alert alert-error") {
-                                    id = "passkey-error"
-                                    attributes["hidden"] = "hidden"
-                                    attributes["role"] = "alert"
-                                }
-                                button(classes = "btn btn--ghost passkey-signin-btn") {
-                                    +ctx.t("AUTH_LOGIN_PASSKEY_BUTTON")
-                                }
-                            }
-                            div("footer-link") {
-                                a(href = "/t/$tenantSlug/forgot-password") { +ctx.t("LOGIN_FORGOT_PASSWORD") }
-                            }
-                            if (magicLinkEnabled || emailOtpLoginEnabled) {
-                                div("passwordless-options") {
-                                    if (magicLinkEnabled) {
-                                        div("footer-link") {
-                                            a(href = "/t/$tenantSlug/magic-link") { +ctx.t("LOGIN_MAGIC_LINK_LINK") }
-                                        }
-                                    }
-                                    if (emailOtpLoginEnabled) {
-                                        div("footer-link") {
-                                            a(href = "/t/$tenantSlug/email-otp") { +ctx.t("LOGIN_EMAIL_OTP_LINK") }
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            form(
-                                action = "/t/$tenantSlug/magic-link/send",
-                                encType = FormEncType.applicationXWwwFormUrlEncoded,
-                                method = FormMethod.post,
-                            ) {
-                                div("field") {
-                                    label {
-                                        htmlFor = "email"
-                                        +ctx.t("LOGIN_PASSWORDLESS_EMAIL_LABEL")
-                                    }
-                                    input(type = InputType.email, name = "email") {
-                                        id = "email"
-                                        placeholder = ctx.t("LOGIN_PASSWORDLESS_EMAIL_PLACEHOLDER")
-                                        attributes["autocomplete"] = "email"
-                                        required = true
-                                        attributes["autofocus"] = "true"
-                                    }
-                                }
-                                button(type = ButtonType.submit, classes = "btn") {
-                                    +ctx.t("LOGIN_PASSWORDLESS_SUBMIT")
-                                }
-                            }
-                            if (passkeysEnabled) {
-                                div("alert alert-error") {
-                                    id = "passkey-error"
-                                    attributes["hidden"] = "hidden"
-                                    attributes["role"] = "alert"
-                                }
-                                button(classes = "btn btn--ghost passkey-signin-btn") {
-                                    +ctx.t("AUTH_LOGIN_PASSKEY_BUTTON")
-                                }
-                            }
-                            if (emailOtpLoginEnabled) {
-                                div("footer-link") {
-                                    a(href = "/t/$tenantSlug/email-otp") { +ctx.t("LOGIN_EMAIL_OTP_LINK") }
-                                }
-                            }
                         }
 
-                        if (registrationEnabled) {
+                        // Passkey and providers sit together under one divider, right after the form.
+                        // Passwordless drops the divider: email, passkey and providers are co-equal.
+                        if (!secondStep) {
+                            otherWaysToSignIn(
+                                tenantSlug = tenantSlug,
+                                ctx = ctx,
+                                passkeysEnabled = passkeysEnabled,
+                                providers = enabledProviders,
+                                oauthParams = oauthParams,
+                                withDivider = passwordLoginEnabled || identifierFirst,
+                            )
+                        }
+
+                        if (!secondStep && !identifierFirst) {
+                            singleStepLinks(tenantSlug, ctx, passwordLoginEnabled, magicLinkEnabled, emailOtpLoginEnabled)
+                        }
+                        // The second step is about the account already named; signing up or
+                        // switching to a provider starts over from the first.
+                        if (registrationEnabled && !secondStep) {
                             div("footer-link") {
                                 +ctx.t("LOGIN_NO_ACCOUNT")
                                 a(href = "/t/$tenantSlug/register") { +ctx.t("LOGIN_CREATE_ONE") }
-                            }
-                        }
-
-                        // Social login buttons — only shown when providers are configured.
-                        // Drop the "or continue with" divider in passwordless mode: magic-link
-                        // and social are co-equal primaries, not a fallback to a password form.
-                        if (enabledProviders.isNotEmpty()) {
-                            if (passwordLoginEnabled) {
-                                div("social-divider") {
-                                    span { +ctx.t("LOGIN_OR_CONTINUE_WITH") }
-                                }
-                            }
-                            div("social-buttons") {
-                                for (prov in enabledProviders) {
-                                    val qs = oauthParams.toQueryString()
-                                    a(
-                                        href = "/t/$tenantSlug/auth/social/${prov.key.value}/redirect$qs",
-                                        classes = "btn-social",
-                                    ) {
-                                        socialProviderButton(prov, ctx)
-                                    }
-                                }
                             }
                         }
                     }
@@ -348,7 +250,7 @@ object AuthView {
                     }
                 }
 
-                if (passkeysEnabled) {
+                if (passkeysEnabled && !secondStep) {
                     script(src = "/static/js/kotauth-passkeys.min.js?v=${AppInfo.assetVersion}") {
                         JsIntegrity.passkeys?.let { attributes["integrity"] = it }
                         attributes["crossorigin"] = "anonymous"
@@ -364,6 +266,278 @@ object AuthView {
             }
         }
 
+    private fun loginSubtitleKey(
+        secondStep: Boolean,
+        passwordLoginEnabled: Boolean,
+    ): String =
+        when {
+            secondStep && passwordLoginEnabled -> "LOGIN_STEP_PASSWORD_SUBTITLE"
+            secondStep -> "LOGIN_STEP_PASSWORDLESS_SUBTITLE"
+            passwordLoginEnabled -> "LOGIN_SUBTITLE"
+            else -> "LOGIN_PASSWORDLESS_SUBTITLE"
+        }
+
+    private fun FlowContent.singleStepLinks(
+        tenantSlug: String,
+        ctx: ViewContext,
+        passwordLoginEnabled: Boolean,
+        magicLinkEnabled: Boolean,
+        emailOtpLoginEnabled: Boolean,
+    ) {
+        if (passwordLoginEnabled) {
+            div("footer-link") {
+                a(href = "/t/$tenantSlug/forgot-password") { +ctx.t("LOGIN_FORGOT_PASSWORD") }
+            }
+            passwordlessLinks(tenantSlug, ctx, magicLinkEnabled, emailOtpLoginEnabled)
+        } else if (emailOtpLoginEnabled) {
+            div("footer-link") {
+                a(href = "/t/$tenantSlug/email-otp") { +ctx.t("LOGIN_EMAIL_OTP_LINK") }
+            }
+        }
+    }
+
+    private fun FlowContent.otherWaysToSignIn(
+        tenantSlug: String,
+        ctx: ViewContext,
+        passkeysEnabled: Boolean,
+        providers: List<LoginProvider>,
+        oauthParams: OAuthParams,
+        withDivider: Boolean,
+    ) {
+        if (!passkeysEnabled && providers.isEmpty()) return
+        if (withDivider) {
+            div("social-divider") {
+                span { +ctx.t("LOGIN_OR_CONTINUE_WITH") }
+            }
+        }
+        if (passkeysEnabled) passkeyButton(ctx)
+        if (providers.isEmpty()) return
+        div("social-buttons") {
+            val qs = oauthParams.toQueryString()
+            for (prov in providers) {
+                a(href = "/t/$tenantSlug/auth/social/${prov.key.value}/redirect$qs", classes = "btn-social") {
+                    socialProviderButton(prov, ctx)
+                }
+            }
+        }
+    }
+
+    /** First step of an identifier-first sign-in: the identifier alone, plus passkeys. */
+    private fun FlowContent.identifierStep(
+        tenantSlug: String,
+        ctx: ViewContext,
+        loginIdentifierMode: LoginIdentifierMode,
+        passwordLoginEnabled: Boolean,
+        passkeysEnabled: Boolean,
+    ) {
+        form(
+            action = "/t/$tenantSlug/authorize/identifier",
+            encType = FormEncType.applicationXWwwFormUrlEncoded,
+            method = FormMethod.post,
+        ) {
+            // Without passwords the second step sends email, so only an address will do.
+            if (passwordLoginEnabled) {
+                identifierField(ctx, loginIdentifierMode, passkeysEnabled, name = "identifier")
+            } else {
+                passwordlessEmailField(ctx, name = "identifier", passkeysEnabled = passkeysEnabled)
+            }
+            button(type = ButtonType.submit, classes = "btn") { +ctx.t("LOGIN_CONTINUE") }
+        }
+    }
+
+    /**
+     * Second step: the identifier as a chip with a way back, then what the workspace signs in
+     * with. It looks the same whether or not an account exists for the identifier.
+     */
+    private fun FlowContent.credentialStep(
+        tenantSlug: String,
+        ctx: ViewContext,
+        identifier: String,
+        passwordLoginEnabled: Boolean,
+        magicLinkEnabled: Boolean,
+        emailOtpLoginEnabled: Boolean,
+    ) {
+        div("identity-chip") {
+            span("identity-chip__value") { +identifier }
+            a(href = "/t/$tenantSlug/authorize/change-identifier", classes = "identity-chip__change") {
+                attributes["aria-label"] = ctx.t("LOGIN_CHANGE_IDENTIFIER_LABEL")
+                +ctx.t("LOGIN_CHANGE_IDENTIFIER")
+            }
+        }
+        if (passwordLoginEnabled) {
+            form(
+                action = "/t/$tenantSlug/authorize",
+                encType = FormEncType.applicationXWwwFormUrlEncoded,
+                method = FormMethod.post,
+            ) {
+                // For password managers only; the server reads the identifier from the auth context.
+                input(type = InputType.text, name = "username") {
+                    value = identifier
+                    attributes["autocomplete"] = "username"
+                    attributes["hidden"] = "hidden"
+                    attributes["readonly"] = "readonly"
+                }
+                passwordField(ctx, autofocus = true)
+                button(type = ButtonType.submit, classes = "btn") { +ctx.t("LOGIN_SUBMIT") }
+            }
+            div("footer-link") {
+                a(href = "/t/$tenantSlug/forgot-password") { +ctx.t("LOGIN_FORGOT_PASSWORD") }
+            }
+            passwordlessLinks(tenantSlug, ctx, magicLinkEnabled, emailOtpLoginEnabled)
+        } else {
+            if (magicLinkEnabled) {
+                sendToIdentifierForm("/t/$tenantSlug/magic-link/send", identifier, "btn") {
+                    +ctx.t("LOGIN_PASSWORDLESS_SUBMIT")
+                }
+            }
+            if (emailOtpLoginEnabled) {
+                val classes = if (magicLinkEnabled) "btn btn--ghost" else "btn"
+                sendToIdentifierForm("/t/$tenantSlug/email-otp/send", identifier, classes) {
+                    +ctx.t("LOGIN_SEND_EMAIL_CODE")
+                }
+            }
+        }
+    }
+
+    private fun FlowContent.sendToIdentifierForm(
+        action: String,
+        identifier: String,
+        buttonClasses: String,
+        label: BUTTON.() -> Unit,
+    ) {
+        form(
+            action = action,
+            encType = FormEncType.applicationXWwwFormUrlEncoded,
+            method = FormMethod.post,
+            classes = "form-step",
+        ) {
+            input(type = InputType.hidden, name = "email") { value = identifier }
+            button(type = ButtonType.submit, classes = buttonClasses) { label() }
+        }
+    }
+
+    private fun FlowContent.identifierField(
+        ctx: ViewContext,
+        loginIdentifierMode: LoginIdentifierMode,
+        passkeysEnabled: Boolean,
+        name: String,
+    ) {
+        val identifierLabel =
+            when (loginIdentifierMode) {
+                LoginIdentifierMode.USERNAME -> ctx.t("LOGIN_USERNAME")
+                LoginIdentifierMode.EMAIL -> ctx.t("LOGIN_IDENTIFIER_EMAIL")
+                LoginIdentifierMode.EITHER -> ctx.t("LOGIN_IDENTIFIER_EITHER")
+            }
+        val identifierPlaceholder =
+            when (loginIdentifierMode) {
+                LoginIdentifierMode.USERNAME -> ctx.t("LOGIN_USERNAME_PLACEHOLDER")
+                LoginIdentifierMode.EMAIL -> ctx.t("LOGIN_IDENTIFIER_EMAIL_PLACEHOLDER")
+                LoginIdentifierMode.EITHER -> ctx.t("LOGIN_IDENTIFIER_EITHER_PLACEHOLDER")
+            }
+        // EITHER stays type=text: type=email would let native validation
+        // block a legitimate username from being submitted at all.
+        val identifierType =
+            if (loginIdentifierMode == LoginIdentifierMode.EMAIL) InputType.email else InputType.text
+        val autocompleteBase = if (loginIdentifierMode == LoginIdentifierMode.EMAIL) "email" else "username"
+        div("field") {
+            label {
+                htmlFor = "username"
+                +identifierLabel
+            }
+            input(type = identifierType, name = name) {
+                id = "username"
+                placeholder = identifierPlaceholder
+                attributes["autocomplete"] = if (passkeysEnabled) "$autocompleteBase webauthn" else autocompleteBase
+                if (loginIdentifierMode == LoginIdentifierMode.EMAIL) {
+                    attributes["inputmode"] = "email"
+                }
+                required = true
+                attributes["autofocus"] = "true"
+            }
+        }
+    }
+
+    private fun FlowContent.passwordlessEmailField(
+        ctx: ViewContext,
+        name: String,
+        passkeysEnabled: Boolean,
+    ) {
+        div("field") {
+            label {
+                htmlFor = "email"
+                +ctx.t("LOGIN_PASSWORDLESS_EMAIL_LABEL")
+            }
+            input(type = InputType.email, name = name) {
+                id = "email"
+                placeholder = ctx.t("LOGIN_PASSWORDLESS_EMAIL_PLACEHOLDER")
+                attributes["autocomplete"] = if (passkeysEnabled) "email webauthn" else "email"
+                required = true
+                attributes["autofocus"] = "true"
+            }
+        }
+    }
+
+    private fun FlowContent.passwordField(
+        ctx: ViewContext,
+        autofocus: Boolean,
+    ) {
+        div("field") {
+            label {
+                htmlFor = "password"
+                +ctx.t("PASSWORD")
+            }
+            div("field__input-wrap") {
+                input(type = InputType.password, name = "password") {
+                    id = "password"
+                    placeholder = ctx.t("LOGIN_PASSWORD_PLACEHOLDER")
+                    attributes["autocomplete"] = "current-password"
+                    required = true
+                    if (autofocus) attributes["autofocus"] = "true"
+                }
+                button(type = ButtonType.button, classes = "field__toggle-pw") {
+                    attributes["data-toggle-password"] = "password"
+                    attributes["aria-label"] = ctx.t("AUTH_SHOW_PASSWORD")
+                    attributes["aria-pressed"] = "false"
+                    attributes["data-visible"] = "false"
+                    inlineSvgIcon("eye", ctx.t("AUTH_ICON_SHOW"), cssClass = "icon-eye")
+                    inlineSvgIcon("eye-off", ctx.t("AUTH_ICON_HIDE"), cssClass = "icon-eye-off")
+                }
+            }
+        }
+    }
+
+    private fun FlowContent.passkeyButton(ctx: ViewContext) {
+        div("alert alert-error") {
+            id = "passkey-error"
+            attributes["hidden"] = "hidden"
+            attributes["role"] = "alert"
+        }
+        button(classes = "btn btn--ghost passkey-signin-btn") {
+            +ctx.t("AUTH_LOGIN_PASSKEY_BUTTON")
+        }
+    }
+
+    private fun FlowContent.passwordlessLinks(
+        tenantSlug: String,
+        ctx: ViewContext,
+        magicLinkEnabled: Boolean,
+        emailOtpLoginEnabled: Boolean,
+    ) {
+        if (!magicLinkEnabled && !emailOtpLoginEnabled) return
+        div("passwordless-options") {
+            if (magicLinkEnabled) {
+                div("footer-link") {
+                    a(href = "/t/$tenantSlug/magic-link") { +ctx.t("LOGIN_MAGIC_LINK_LINK") }
+                }
+            }
+            if (emailOtpLoginEnabled) {
+                div("footer-link") {
+                    a(href = "/t/$tenantSlug/email-otp") { +ctx.t("LOGIN_EMAIL_OTP_LINK") }
+                }
+            }
+        }
+    }
+
     // -------------------------------------------------------------------------
     // Registration page
     // -------------------------------------------------------------------------
@@ -376,12 +550,12 @@ object AuthView {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_REGISTER", ctx.workspaceName), ctx.theme) }
             body {
                 demoBanner()
-                authShell(ctx.workspaceName, ctx.theme) {
+                authShell(ctx.workspaceName, ctx.theme, ctx.app) {
                     div("card") {
                         h1("card-title") { +ctx.t("REGISTER_CLOSED_TITLE") }
                         p("card-subtitle") { +ctx.t("REGISTER_CLOSED_BODY", ctx.workspaceName) }
                         div("footer-link") {
-                            a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                            a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
                         }
                     }
                 }
@@ -396,12 +570,16 @@ object AuthView {
         enabledProviders: List<LoginProvider> = emptyList(),
         passwordPolicy: SecurityConfig = SecurityConfig(),
         passwordLoginEnabled: Boolean = true,
+        /** The per-browser form token; signing up inside an OAuth flow signs the browser in. */
+        csrf: String = "",
+        /** The bot check's widget, when the workspace has one on. */
+        botCheck: BotCheckWidget? = null,
     ): HTML.() -> Unit =
         {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_REGISTER", ctx.workspaceName), ctx.theme) }
             body {
                 demoBanner()
-                authShell(ctx.workspaceName, ctx.theme) {
+                authShell(ctx.workspaceName, ctx.theme, ctx.app) {
                     div("card") {
                         h1("card-title") { +ctx.t("REGISTER_TITLE") }
                         p("card-subtitle") {
@@ -417,6 +595,7 @@ object AuthView {
                             encType = FormEncType.applicationXWwwFormUrlEncoded,
                             method = FormMethod.post,
                         ) {
+                            input(type = InputType.hidden, name = "csrf") { value = csrf }
                             div("field") {
                                 label {
                                     htmlFor = "fullName"
@@ -519,12 +698,13 @@ object AuthView {
                                     }
                                 }
                             }
+                            if (botCheck != null) botCheckFields(ctx, botCheck)
                             button(type = ButtonType.submit, classes = "btn") { +ctx.t("REGISTER_SUBMIT") }
                         }
 
                         div("footer-link") {
                             +ctx.t("REGISTER_HAS_ACCOUNT")
-                            a(href = "/t/$tenantSlug/account/login") { +ctx.t("REGISTER_SIGN_IN") }
+                            a(href = signInHref(tenantSlug)) { +ctx.t("REGISTER_SIGN_IN") }
                         }
 
                         // Social login buttons — same providers as the login page.
@@ -555,8 +735,47 @@ object AuthView {
                         a(href = "https://kotauth.com", target = "_blank") { +ctx.t("AUTH_KOTAUTH_LINK") }
                     }
                 }
+                if (botCheck != null) {
+                    // The provider's own script, which changes without notice, so it carries no SRI hash.
+                    script(src = botCheck.scriptUrl) {
+                        async = true
+                        defer = true
+                    }
+                }
             }
         }
+
+    /** The provider's widget, which puts its token in the form, and a field only a bot fills in. */
+    private fun FlowContent.botCheckFields(
+        ctx: ViewContext,
+        botCheck: BotCheckWidget,
+    ) {
+        div("field bot-check") {
+            p("bot-check__notice") { +ctx.t("BOT_CHECK_NOTICE") }
+            div(botCheck.widgetClass) {
+                attributes["data-sitekey"] = botCheck.siteKey
+                attributes["data-action"] = botCheck.action
+                attributes["data-language"] = ctx.locale
+                attributes["data-theme"] = "auto"
+                attributes["data-size"] = "flexible"
+            }
+        }
+        div("hp-field") {
+            attributes["aria-hidden"] = "true"
+            label {
+                htmlFor = "hp-fax"
+                +ctx.t("BOT_CHECK_HONEYPOT_LABEL")
+            }
+            input(type = InputType.text, name = BotCheckWidget.HONEYPOT_FIELD) {
+                id = "hp-fax"
+                tabIndex = "-1"
+                attributes["autocomplete"] = "off"
+                attributes["data-1p-ignore"] = "true"
+                attributes["data-lpignore"] = "true"
+                attributes["data-bwignore"] = "true"
+            }
+        }
+    }
 
     // -------------------------------------------------------------------------
     // Forgot password — request a reset link
@@ -576,14 +795,14 @@ object AuthView {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_FORGOT", ctx.workspaceName), ctx.theme) }
             body {
                 demoBanner()
-                authShell(ctx.workspaceName, ctx.theme) {
+                authShell(ctx.workspaceName, ctx.theme, ctx.app) {
                     div("card") {
                         h1("card-title") { +ctx.t("FORGOT_TITLE") }
 
                         if (sent) {
                             p("card-subtitle") { +ctx.t("FORGOT_SENT_MESSAGE") }
                             div("footer-link") {
-                                a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                                a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
                             }
                         } else {
                             p("card-subtitle") { +ctx.t("FORGOT_SUBTITLE") }
@@ -614,7 +833,7 @@ object AuthView {
                             }
 
                             div("footer-link") {
-                                a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                                a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
                             }
                         }
                     }
@@ -651,23 +870,15 @@ object AuthView {
             body {
                 demoBanner()
                 div("shell") {
-                    div("brand") {
-                        if (ctx.theme.logoUrl != null) {
-                            img(src = ctx.theme.logoUrl, classes = "brand-logo", alt = ctx.workspaceName) {
-                                width = "180"
-                                height = "48"
-                            }
-                        } else {
-                            div("brand-name") { +ctx.workspaceName }
-                        }
-                    }
+                    appBrandVars(ctx.app)
+                    brandBlock(ctx.theme, ctx.workspaceName, app = ctx.app)
                     div("card") {
                         h1("card-title") { +ctx.t("RESET_TITLE") }
 
                         if (success) {
                             div("alert alert-success") { +ctx.t("RESET_SUCCESS") }
                             div("footer-link") {
-                                a(href = "/t/$tenantSlug/account/login") { +ctx.t("RESET_SIGN_IN_NEW") }
+                                a(href = signInHref(tenantSlug)) { +ctx.t("RESET_SIGN_IN_NEW") }
                             }
                         } else {
                             p("card-subtitle") { +ctx.t("RESET_SUBTITLE") }
@@ -778,16 +989,8 @@ object AuthView {
             body {
                 demoBanner()
                 div("shell") {
-                    div("brand") {
-                        if (ctx.theme.logoUrl != null) {
-                            img(src = ctx.theme.logoUrl, classes = "brand-logo", alt = ctx.workspaceName) {
-                                width = "180"
-                                height = "48"
-                            }
-                        } else {
-                            div("brand-name") { +ctx.workspaceName }
-                        }
-                    }
+                    appBrandVars(ctx.app)
+                    brandBlock(ctx.theme, ctx.workspaceName, app = ctx.app)
                     div("card") {
                         h1("card-title") { +"${ctx.t("INVITE_WELCOME_TITLE")} ${ctx.workspaceName}" }
 
@@ -911,14 +1114,14 @@ object AuthView {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_MAGIC_LINK", ctx.workspaceName), ctx.theme) }
             body {
                 demoBanner()
-                authShell(ctx.workspaceName, ctx.theme) {
+                authShell(ctx.workspaceName, ctx.theme, ctx.app) {
                     div("card") {
                         h1("card-title") { +ctx.t("MAGIC_LINK_TITLE") }
 
                         if (sent) {
                             p("card-subtitle") { +ctx.t("MAGIC_LINK_SUBTITLE_SENT", linkTtlMinutes) }
                             div("footer-link") {
-                                a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                                a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
                             }
                         } else {
                             p("card-subtitle") { +ctx.t("MAGIC_LINK_SUBTITLE_FORM") }
@@ -949,7 +1152,7 @@ object AuthView {
                             }
 
                             div("footer-link") {
-                                a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                                a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
                             }
                         }
                     }
@@ -975,16 +1178,8 @@ object AuthView {
             body {
                 demoBanner()
                 div("shell") {
-                    div("brand") {
-                        if (ctx.theme.logoUrl != null) {
-                            img(src = ctx.theme.logoUrl, classes = "brand-logo", alt = ctx.workspaceName) {
-                                width = "180"
-                                height = "48"
-                            }
-                        } else {
-                            div("brand-name") { +ctx.workspaceName }
-                        }
-                    }
+                    appBrandVars(ctx.app)
+                    brandBlock(ctx.theme, ctx.workspaceName, app = ctx.app)
                     div("card") {
                         h1("card-title") { +ctx.t("EMAIL_OTP_TITLE") }
                         p("card-subtitle") { +ctx.t("EMAIL_OTP_SUBTITLE_FORM") }
@@ -1012,7 +1207,7 @@ object AuthView {
                             button(type = ButtonType.submit, classes = "btn") { +ctx.t("EMAIL_OTP_SEND_SUBMIT") }
                         }
                         div("footer-link") {
-                            a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                            a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
                         }
                     }
                     p("copyright") {
@@ -1039,16 +1234,8 @@ object AuthView {
             body {
                 demoBanner()
                 div("shell") {
-                    div("brand") {
-                        if (ctx.theme.logoUrl != null) {
-                            img(src = ctx.theme.logoUrl, classes = "brand-logo", alt = ctx.workspaceName) {
-                                width = "180"
-                                height = "48"
-                            }
-                        } else {
-                            div("brand-name") { +ctx.workspaceName }
-                        }
-                    }
+                    appBrandVars(ctx.app)
+                    brandBlock(ctx.theme, ctx.workspaceName, app = ctx.app)
                     div("card") {
                         h1("card-title") { +ctx.t("EMAIL_OTP_VERIFY_TITLE") }
                         p("card-subtitle") {
@@ -1121,16 +1308,8 @@ object AuthView {
             body {
                 demoBanner()
                 div("shell") {
-                    div("brand") {
-                        if (ctx.theme.logoUrl != null) {
-                            img(src = ctx.theme.logoUrl, classes = "brand-logo", alt = ctx.workspaceName) {
-                                width = "180"
-                                height = "48"
-                            }
-                        } else {
-                            div("brand-name") { +ctx.workspaceName }
-                        }
-                    }
+                    appBrandVars(ctx.app)
+                    brandBlock(ctx.theme, ctx.workspaceName, app = ctx.app)
                     div("card") {
                         h1("card-title") { +ctx.t("EMAIL_OTP_ERROR_TITLE") }
                         div("alert alert-error") { +error }
@@ -1138,7 +1317,7 @@ object AuthView {
                             a(href = "/t/$tenantSlug/email-otp") { +ctx.t("EMAIL_OTP_USE_DIFFERENT_EMAIL") }
                         }
                         div("footer-link") {
-                            a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                            a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
                         }
                     }
                     p("copyright") {
@@ -1167,11 +1346,46 @@ object AuthView {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_AUTHORIZE_ERROR", ctx.workspaceName), ctx.theme) }
             body {
                 demoBanner()
-                authShell(ctx.workspaceName, ctx.theme) {
+                authShell(ctx.workspaceName, ctx.theme, ctx.app) {
                     div("card") {
                         h1("card-title") { +ctx.t("AUTHORIZE_ERROR_TITLE") }
                         div("alert alert-error") { +ctx.t(messageKey, ctx.workspaceName) }
                         p("card-subtitle") { +ctx.t("AUTHORIZE_ERROR_DETAIL", developerDetail) }
+                    }
+                }
+            }
+        }
+
+    /** A password-reset link that can't be used, said before the person types a new password. */
+    fun resetLinkErrorPage(
+        tenantSlug: String,
+        ctx: ViewContext,
+        state: ResetLinkState,
+    ): HTML.() -> Unit =
+        {
+            head { authHead(ctx.t("AUTH_PAGE_TITLE_RESET", ctx.workspaceName), ctx.theme) }
+            body {
+                demoBanner()
+                div("shell") {
+                    appBrandVars(ctx.app)
+                    brandBlock(ctx.theme, ctx.workspaceName, app = ctx.app)
+                    div("card") {
+                        h1("card-title") {
+                            +ctx.t(if (state == ResetLinkState.EXPIRED) "RESET_LINK_EXPIRED_TITLE" else "RESET_TITLE")
+                        }
+                        div("alert alert-error") {
+                            +ctx.t(
+                                when (state) {
+                                    ResetLinkState.EXPIRED -> "RESET_LINK_EXPIRED"
+                                    ResetLinkState.USED -> "RESET_LINK_USED"
+                                    else -> "RESET_LINK_INVALID"
+                                },
+                            )
+                        }
+                        a(href = "/t/$tenantSlug/forgot-password", classes = "btn") { +ctx.t("RESET_REQUEST_NEW") }
+                        div("footer-link") {
+                            a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                        }
                     }
                 }
             }
@@ -1187,16 +1401,8 @@ object AuthView {
             body {
                 demoBanner()
                 div("shell") {
-                    div("brand") {
-                        if (ctx.theme.logoUrl != null) {
-                            img(src = ctx.theme.logoUrl, classes = "brand-logo", alt = ctx.workspaceName) {
-                                width = "180"
-                                height = "48"
-                            }
-                        } else {
-                            div("brand-name") { +ctx.workspaceName }
-                        }
-                    }
+                    appBrandVars(ctx.app)
+                    brandBlock(ctx.theme, ctx.workspaceName, app = ctx.app)
                     div("card") {
                         h1("card-title") { +ctx.t("MAGIC_LINK_ERROR_TITLE") }
                         div("alert alert-error") { +error }
@@ -1204,7 +1410,7 @@ object AuthView {
                             a(href = "/t/$tenantSlug/magic-link") { +ctx.t("MAGIC_LINK_REQUEST_NEW") }
                         }
                         div("footer-link") {
-                            a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                            a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
                         }
                     }
                     p("copyright") {
@@ -1239,7 +1445,7 @@ object AuthView {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_ACCESS_REFUSED", ctx.workspaceName), ctx.theme) }
             body {
                 demoBanner()
-                authShell(ctx.workspaceName, ctx.theme) {
+                authShell(ctx.workspaceName, ctx.theme, ctx.app) {
                     div("card") {
                         h1("card-title") { +ctx.t("JIT_REFUSED_TITLE") }
                         p("card-subtitle") {
@@ -1271,7 +1477,7 @@ object AuthView {
                         }
                         p("card-subtitle") { +ctx.t("JIT_REFUSED_REFERENCE", reference) }
                         div("footer-link") {
-                            a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                            a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
                         }
                     }
                     p("copyright") {
@@ -1307,23 +1513,15 @@ object AuthView {
             body {
                 demoBanner()
                 div("shell") {
-                    div("brand") {
-                        if (ctx.theme.logoUrl != null) {
-                            img(src = ctx.theme.logoUrl, classes = "brand-logo", alt = ctx.workspaceName) {
-                                width = "180"
-                                height = "48"
-                            }
-                        } else {
-                            div("brand-name") { +ctx.workspaceName }
-                        }
-                    }
+                    appBrandVars(ctx.app)
+                    brandBlock(ctx.theme, ctx.workspaceName, app = ctx.app)
                     div("card") {
                         h1("card-title") { +ctx.t("FORCE_CHANGE_TITLE") }
 
                         if (success) {
                             div("alert alert-success") { +ctx.t("FORCE_CHANGE_SUCCESS") }
                             div("footer-link") {
-                                a(href = "/t/$tenantSlug/account/login") { +ctx.t("FORCE_CHANGE_GO_SIGN_IN") }
+                                a(href = signInHref(tenantSlug)) { +ctx.t("FORCE_CHANGE_GO_SIGN_IN") }
                             }
                         } else {
                             p("card-subtitle") {
@@ -1427,6 +1625,49 @@ object AuthView {
      * @param success  True when verification succeeded, false on any error.
      * @param message  Shown to the user — success confirmation or error reason.
      */
+    /**
+     * "Check your email": the link is on its way to [email]. It reads the same whether an account
+     * was created, a sign-in is waiting, or the sign-up hit a taken email or username.
+     */
+    fun checkEmailPage(
+        tenantSlug: String,
+        ctx: ViewContext,
+        email: String,
+        resent: Boolean = false,
+    ): HTML.() -> Unit =
+        {
+            head { authHead(ctx.t("AUTH_PAGE_TITLE_VERIFY_EMAIL", ctx.workspaceName), ctx.theme) }
+            body {
+                demoBanner()
+                authShell(ctx.workspaceName, ctx.theme, ctx.app) {
+                    div("card") {
+                        h1("card-title") { +ctx.t("CHECK_EMAIL_TITLE") }
+                        p("card-subtitle") { +ctx.t("CHECK_EMAIL_BODY", email) }
+                        if (resent) {
+                            div("alert alert-success") { +ctx.t("CHECK_EMAIL_RESENT") }
+                        } else {
+                            p("hint") { +ctx.t("CHECK_EMAIL_HINT") }
+                        }
+                        form(
+                            action = "/t/$tenantSlug/verify-email/resend",
+                            encType = FormEncType.applicationXWwwFormUrlEncoded,
+                            method = FormMethod.post,
+                        ) {
+                            button(type = ButtonType.submit, classes = "btn") { +ctx.t("CHECK_EMAIL_RESEND") }
+                        }
+                        form(
+                            action = "/t/$tenantSlug/verify-email/change",
+                            encType = FormEncType.applicationXWwwFormUrlEncoded,
+                            method = FormMethod.post,
+                            classes = "footer-link",
+                        ) {
+                            button(type = ButtonType.submit, classes = "btn-link") { +ctx.t("CHECK_EMAIL_USE_ANOTHER") }
+                        }
+                    }
+                }
+            }
+        }
+
     fun verifyEmailPage(
         tenantSlug: String,
         ctx: ViewContext,
@@ -1438,29 +1679,23 @@ object AuthView {
             body {
                 demoBanner()
                 div("shell") {
-                    div("brand") {
-                        if (ctx.theme.logoUrl != null) {
-                            img(src = ctx.theme.logoUrl, classes = "brand-logo", alt = ctx.workspaceName) {
-                                width = "180"
-                                height = "48"
-                            }
-                        } else {
-                            div("brand-name") { +ctx.workspaceName }
-                        }
-                    }
+                    appBrandVars(ctx.app)
+                    brandBlock(ctx.theme, ctx.workspaceName, app = ctx.app)
                     div("card") {
-                        h1("card-title") { +ctx.t("VERIFY_EMAIL_TITLE") }
+                        h1("card-title") {
+                            +ctx.t(if (success) "VERIFY_EMAIL_CONFIRMED_TITLE" else "VERIFY_EMAIL_TITLE")
+                        }
 
                         if (success) {
                             div("alert alert-success") { +message }
                             div("footer-link") {
-                                a(href = "/t/$tenantSlug/account/login") { +ctx.t("VERIFY_EMAIL_SIGN_IN") }
+                                a(href = signInHref(tenantSlug)) { +ctx.t("VERIFY_EMAIL_SIGN_IN") }
                             }
                         } else {
                             p("card-subtitle") { +ctx.t("VERIFY_EMAIL_PROBLEM") }
                             div("alert alert-error") { +message }
                             div("footer-link") {
-                                a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                                a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
                             }
                         }
                     }
@@ -1503,8 +1738,10 @@ object AuthView {
             body {
                 demoBanner()
                 div("shell") {
+                    appBrandVars(ctx.app)
                     div("brand") {
                         div("brand-name") { +ctx.workspaceName }
+                        ctx.app?.takeIf { ctx.theme.showSignInApp }?.let { appBadge(it) }
                     }
                     div("card") {
                         h1("card-title") { +ctx.t("SOCIAL_REG_TITLE") }
@@ -1563,7 +1800,7 @@ object AuthView {
 
                         div("footer-link") {
                             +ctx.t("REGISTER_HAS_ACCOUNT")
-                            a(href = "/t/$tenantSlug/account/login") { +ctx.t("REGISTER_SIGN_IN") }
+                            a(href = signInHref(tenantSlug)) { +ctx.t("REGISTER_SIGN_IN") }
                         }
                     }
                     p("copyright") {
@@ -1594,7 +1831,7 @@ object AuthView {
             head { authHead(ctx.t("CONSENT_PAGE_TITLE", app.name), ctx.theme) }
             body {
                 demoBanner()
-                authShell(ctx.workspaceName, ctx.theme) {
+                authShell(ctx.workspaceName, ctx.theme, ctx.app) {
                     div("card") {
                         div("consent-app") {
                             val icon = app.iconUrl
@@ -1651,7 +1888,7 @@ object AuthView {
             head { authHead(ctx.t("CONSENT_EXPIRED_TITLE"), ctx.theme) }
             body {
                 demoBanner()
-                authShell(ctx.workspaceName, ctx.theme) {
+                authShell(ctx.workspaceName, ctx.theme, ctx.app) {
                     div("card") {
                         h1("card-title") { +ctx.t("CONSENT_EXPIRED_TITLE") }
                         p("card-subtitle") { +ctx.t("CONSENT_EXPIRED_BODY") }
@@ -1673,6 +1910,7 @@ object AuthView {
                 authShell(
                     ctx.workspaceName,
                     ctx.theme,
+                    ctx.app,
                     brandExtra = { div("brand-tagline") { +ctx.t("MFA_TAGLINE") } },
                 ) {
                     div("card") {
@@ -1703,7 +1941,7 @@ object AuthView {
                         }
 
                         div("footer-link") {
-                            a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                            a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
                         }
                     }
                     p("copyright") {
@@ -1733,6 +1971,7 @@ object AuthView {
             authShell(
                 ctx.workspaceName,
                 ctx.theme,
+                ctx.app,
                 brandExtra = { div("brand-tagline") { +ctx.t("MFA_TAGLINE") } },
             ) {
                 div("card") { content() }
@@ -1755,7 +1994,7 @@ object AuthView {
         tenantSlug: String,
         ctx: ViewContext,
     ) {
-        div("footer-link") { a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") } }
+        div("footer-link") { a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") } }
     }
 
     fun mfaEnrollIntroPage(
@@ -1931,3 +2170,10 @@ data class RegisterPrefill(
     val email: String = "",
     val fullName: String = "",
 )
+
+/**
+ * Where "sign in" links on the hosted pages go. GET /authorize resumes the application's sign-in
+ * from the auth-context cookie while one is open, and sends the browser to the account portal's
+ * sign-in otherwise, so the link never drops an application's flow.
+ */
+internal fun signInHref(tenantSlug: String): String = "/t/$tenantSlug/authorize"

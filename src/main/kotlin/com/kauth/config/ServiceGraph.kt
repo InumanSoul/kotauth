@@ -1,5 +1,6 @@
 package com.kauth.config
 
+import com.kauth.adapter.botcheck.TurnstileBotVerifier
 import com.kauth.adapter.email.SmtpEmailAdapter
 import com.kauth.adapter.persistence.PostgresApiKeyRepository
 import com.kauth.adapter.persistence.PostgresApplicationRepository
@@ -75,8 +76,11 @@ import com.kauth.domain.service.ApplicationManagementService
 import com.kauth.domain.service.AuthService
 import com.kauth.domain.service.BackupExporterService
 import com.kauth.domain.service.BackupImporterService
+import com.kauth.domain.service.BotCheckService
+import com.kauth.domain.service.BotCheckSettingsService
 import com.kauth.domain.service.CorsService
 import com.kauth.domain.service.CredentialFlowService
+import com.kauth.domain.service.EmailConfirmationService
 import com.kauth.domain.service.EmailOtpService
 import com.kauth.domain.service.FactorChangeNotifier
 import com.kauth.domain.service.IdentifierCollisionCheck
@@ -206,6 +210,9 @@ data class ServiceGraph(
     val webAuthnService: WebAuthnService,
     val linkedIdentityService: com.kauth.domain.service.LinkedIdentityService,
     val usernameChangeService: com.kauth.domain.service.UsernameChangeService,
+    val botCheckService: BotCheckService,
+    val emailConfirmationService: EmailConfirmationService,
+    val botCheckSettingsService: BotCheckSettingsService,
     val consentService: com.kauth.domain.service.ConsentService,
     val webAuthnCredentialRepository: com.kauth.domain.port.WebAuthnCredentialRepository,
     val securityMethodsService: SecurityMethodsService,
@@ -366,6 +373,9 @@ data class ServiceGraph(
                     emailPort = emailAdapter,
                     passwordPolicy = passwordPolicyAdapter,
                     emailScope = applicationScope,
+                    prTokenRepo = prTokenRepository,
+                    evTokenRepo = evTokenRepository,
+                    otpChallengeRepo = emailOtpChallengeRepository,
                 )
             val identifierResolver = UserIdentifierResolver(userRepository)
             val identifierCollisionCheck = IdentifierCollisionCheck(userRepository)
@@ -512,11 +522,13 @@ data class ServiceGraph(
                         workspaceHostCache.invalidate()
                     },
                 )
+            val botCheckSettingsService = BotCheckSettingsService(tenantRepository, auditLogAdapter)
             val workspacePatchService =
                 WorkspacePatchService(
                     tenantRepository = tenantRepository,
                     workspaceSettingsService = workspaceSettingsService,
                     accountService = accountService,
+                    botCheckSettingsService = botCheckSettingsService,
                     availableLocales = { translationPort.availableLocales },
                     transactionRunner = ExposedTransactionRunner(),
                 )
@@ -691,6 +703,20 @@ data class ServiceGraph(
             val passkeyAuthLimiter = buildRateLimiter(max = 10, windowSecs = 60, prefix = "passkey_auth")
             // Two requests per sign-in attempt, both of which reach an issuer over the network.
             val socialLoginLimiter = buildRateLimiter(max = 10, windowSecs = 60, prefix = "social_login")
+            val botCheckService =
+                BotCheckService(listOf(TurnstileBotVerifier()))
+            val emailConfirmationService =
+                EmailConfirmationService(
+                    userRepository = userRepository,
+                    credentialFlowService = credentialFlowService,
+                    emailPort = emailAdapter,
+                    auditLog = auditLogAdapter,
+                    // One confirmation link per user every five minutes, however often they sign in.
+                    linkLimiter = buildRateLimiter(max = 1, windowSecs = 300, prefix = "confirm_email"),
+                    // Taken-email notices: three an hour per address.
+                    noticeLimiter = buildRateLimiter(max = 3, windowSecs = 3600, prefix = "signup_notice"),
+                    baseUrl = config.baseUrl,
+                )
             val usernameChangeService =
                 com.kauth.domain.service.UsernameChangeService(
                     users = userRepository,
@@ -840,6 +866,9 @@ data class ServiceGraph(
                 webAuthnService = webAuthnService,
                 linkedIdentityService = linkedIdentityService,
                 usernameChangeService = usernameChangeService,
+                botCheckService = botCheckService,
+                emailConfirmationService = emailConfirmationService,
+                botCheckSettingsService = botCheckSettingsService,
                 consentService = consentService,
                 webAuthnCredentialRepository = webAuthnCredentialRepository,
                 securityMethodsService =

@@ -103,6 +103,8 @@ class TenantProvisionerTest {
             audience = "https://api.acme.example",
             tokenExpiryOverride = 900,
             consentRequired = false,
+            loginTagline = "Your Acme account",
+            brandColor = "#0A6EBD",
         )
 
         provisioner.provision(tenant)
@@ -115,6 +117,8 @@ class TenantProvisionerTest {
         assertEquals(false, portal.launcherVisible)
         assertEquals(7, portal.launcherDisplayOrder)
         assertEquals(900, portal.tokenExpiryOverride)
+        assertEquals("Your Acme account", portal.loginTagline)
+        assertEquals("#0A6EBD", portal.brandColor)
         assertEquals(setOf(GrantType.AUTHORIZATION_CODE), portal.grantTypes)
     }
 

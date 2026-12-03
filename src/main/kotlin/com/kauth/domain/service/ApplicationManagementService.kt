@@ -13,6 +13,7 @@ import com.kauth.domain.port.CorsPort
 import com.kauth.domain.port.PasswordHasher
 import com.kauth.domain.port.TenantRepository
 import com.kauth.domain.util.SecureTokens
+import com.kauth.domain.util.validateSignInBranding
 
 /** A newly created application plus its one-time plaintext secret, if one was issued. */
 data class CreatedApplication(
@@ -22,6 +23,12 @@ data class CreatedApplication(
 
 /** Bounds for a per-client access-token lifetime: one minute to one day. */
 private val TOKEN_EXPIRY_RANGE = 60..86_400
+
+private const val CREATE_REDIRECT_URI_REQUIRED =
+    "At least one redirect URI is required. The authorization code flow needs a registered URI to bind to."
+private const val UPDATE_REDIRECT_URI_REQUIRED =
+    "At least one redirect URI is required. The authorization code flow " +
+        "(including email-OTP back-channel exchange) needs a registered URI to bind to."
 
 class ApplicationManagementService(
     private val applicationRepository: ApplicationRepository,
@@ -41,6 +48,10 @@ class ApplicationManagementService(
         audience: String? = null,
         // New applications ask for consent unless the operator turns it off; V74 left existing ones off.
         consentRequired: Boolean = true,
+        loginTagline: String? = null,
+        brandColor: String? = null,
+        launcherUrl: String? = null,
+        iconUrl: String? = null,
     ): AdminResult<CreatedApplication> {
         if (clientId.isBlank()) {
             return AdminResult.Failure(AdminError.Validation("Client ID is required."))
@@ -56,40 +67,14 @@ class ApplicationManagementService(
 
         val resolvedAccessType = AccessType.fromValue(accessType)
 
-        if (grantTypes.isEmpty() && resolvedAccessType != AccessType.BEARER_ONLY) {
-            return AdminResult.Failure(
-                AdminError.Validation("Select at least one grant type this application will use."),
-            )
-        }
-        if (resolvedAccessType == AccessType.BEARER_ONLY && grantTypes.isNotEmpty()) {
-            return AdminResult.Failure(
-                AdminError.Validation(
-                    "Bearer-only applications validate tokens and never initiate a flow, so they " +
-                        "cannot be registered for any grant type. Clear the selected grants, or change " +
-                        "the access type to public or confidential.",
-                ),
-            )
-        }
-        if (GrantType.CLIENT_CREDENTIALS in grantTypes && resolvedAccessType != AccessType.CONFIDENTIAL) {
-            return AdminResult.Failure(
-                AdminError.Validation(
-                    "The client credentials grant requires a confidential application, " +
-                        "because it authenticates with a client secret.",
-                ),
-            )
-        }
-        if (GrantType.AUTHORIZATION_CODE in grantTypes && redirectUris.isEmpty()) {
-            return AdminResult.Failure(
-                AdminError.Validation(
-                    "At least one redirect URI is required. The authorization code flow " +
-                        "needs a registered URI to bind to.",
-                ),
-            )
-        }
+        grantFailure(resolvedAccessType, grantTypes, redirectUris, CREATE_REDIRECT_URI_REQUIRED)?.let { return it }
         val trimmedAudience = audience?.trim()?.takeIf { it.isNotBlank() }
         if (trimmedAudience != null && trimmedAudience.length > 200) {
             return AdminResult.Failure(AdminError.Validation("Token audience must be 200 characters or fewer."))
         }
+        brandingFailure(loginTagline.trimmedOrNull(), brandColor.trimmedOrNull())?.let { return it }
+        launcherFailure(launcherUrl.trimmedOrNull(), redirectUris)?.let { return it }
+        iconFailure(iconUrl.trimmedOrNull())?.let { return it }
         if (applicationRepository.existsByClientId(tenantId, clientId)) {
             return AdminResult.Failure(AdminError.Conflict("Client ID '$clientId' already exists."))
         }
@@ -108,6 +93,10 @@ class ApplicationManagementService(
                 clientSecretHash = secret?.let { passwordHasher.hash(it) },
                 audience = trimmedAudience,
                 consentRequired = consentRequired,
+                loginTagline = loginTagline.trimmedOrNull(),
+                brandColor = brandColor.trimmedOrNull(),
+                launcherUrl = launcherUrl.trimmedOrNull(),
+                iconUrl = iconUrl.trimmedOrNull(),
             )
 
         invalidateCors(tenantId)
@@ -127,7 +116,10 @@ class ApplicationManagementService(
         return AdminResult.Success(CreatedApplication(created, secret))
     }
 
-    /** A null argument keeps the stored value. For [tokenExpiryOverride], 0 clears it. */
+    /**
+     * A null argument keeps the stored value. For [tokenExpiryOverride], 0 clears it; for the
+     * string fields that may be absent, blank clears them.
+     */
     fun updateApplication(
         appId: ApplicationId,
         tenantId: TenantId,
@@ -143,6 +135,8 @@ class ApplicationManagementService(
         audience: String? = null,
         tokenExpiryOverride: Int? = null,
         consentRequired: Boolean? = null,
+        loginTagline: String? = null,
+        brandColor: String? = null,
     ): AdminResult<Application> {
         val app =
             applicationRepository.findById(appId)
@@ -168,6 +162,8 @@ class ApplicationManagementService(
             if (audience != null) audience.trim().takeIf { it.isNotBlank() } else app.audience
         val resolvedTokenExpiry =
             if (tokenExpiryOverride != null) tokenExpiryOverride.takeIf { it != 0 } else app.tokenExpiryOverride
+        val resolvedTagline = if (loginTagline != null) loginTagline.trimmedOrNull() else app.loginTagline
+        val resolvedBrandColor = if (brandColor != null) brandColor.trimmedOrNull() else app.brandColor
 
         if (resolvedName.isBlank()) {
             return AdminResult.Failure(AdminError.Validation("Name is required."))
@@ -175,36 +171,8 @@ class ApplicationManagementService(
 
         val resolvedAccessTypeEnum = AccessType.fromValue(resolvedAccessType)
 
-        if (resolvedGrantTypes.isEmpty() && resolvedAccessTypeEnum != AccessType.BEARER_ONLY) {
-            return AdminResult.Failure(
-                AdminError.Validation("Select at least one grant type this application will use."),
-            )
-        }
-        if (resolvedAccessTypeEnum == AccessType.BEARER_ONLY && resolvedGrantTypes.isNotEmpty()) {
-            return AdminResult.Failure(
-                AdminError.Validation(
-                    "Bearer-only applications validate tokens and never initiate a flow, so they " +
-                        "cannot be registered for any grant type. Clear the selected grants, or change " +
-                        "the access type to public or confidential.",
-                ),
-            )
-        }
-        if (GrantType.CLIENT_CREDENTIALS in resolvedGrantTypes && resolvedAccessTypeEnum != AccessType.CONFIDENTIAL) {
-            return AdminResult.Failure(
-                AdminError.Validation(
-                    "The client credentials grant requires a confidential application, " +
-                        "because it authenticates with a client secret.",
-                ),
-            )
-        }
-        if (GrantType.AUTHORIZATION_CODE in resolvedGrantTypes && resolvedRedirectUris.isEmpty()) {
-            return AdminResult.Failure(
-                AdminError.Validation(
-                    "At least one redirect URI is required. The authorization code flow " +
-                        "(including email-OTP back-channel exchange) needs a registered URI to bind to.",
-                ),
-            )
-        }
+        grantFailure(resolvedAccessTypeEnum, resolvedGrantTypes, resolvedRedirectUris, UPDATE_REDIRECT_URI_REQUIRED)
+            ?.let { return it }
         if (resolvedAudience != null && resolvedAudience.length > 200) {
             return AdminResult.Failure(AdminError.Validation("Token audience must be 200 characters or fewer."))
         }
@@ -217,32 +185,9 @@ class ApplicationManagementService(
             )
         }
 
-        if (resolvedLauncherUrl != null) {
-            val launcherOrigin =
-                extractHttpOrigin(resolvedLauncherUrl)
-                    ?: return AdminResult.Failure(
-                        AdminError.Validation("Launcher URL must be a valid http or https URL."),
-                    )
-            val redirectOrigins = resolvedRedirectUris.mapNotNull(::extractHttpOrigin).toSet()
-            if (redirectOrigins.isEmpty()) {
-                return AdminResult.Failure(
-                    AdminError.Validation(
-                        "Add at least one redirect URI on the same origin before setting a launcher URL.",
-                    ),
-                )
-            }
-            if (launcherOrigin !in redirectOrigins) {
-                return AdminResult.Failure(
-                    AdminError.Validation(
-                        "Launcher URL origin '$launcherOrigin' must match one of the registered redirect URI origins.",
-                    ),
-                )
-            }
-        }
-
-        if (resolvedIconUrl != null && extractHttpOrigin(resolvedIconUrl) == null) {
-            return AdminResult.Failure(AdminError.Validation("Icon URL must be a valid http or https URL."))
-        }
+        launcherFailure(resolvedLauncherUrl, resolvedRedirectUris)?.let { return it }
+        iconFailure(resolvedIconUrl)?.let { return it }
+        brandingFailure(resolvedTagline, resolvedBrandColor)?.let { return it }
 
         val updated =
             applicationRepository.update(
@@ -259,6 +204,8 @@ class ApplicationManagementService(
                 audience = resolvedAudience,
                 tokenExpiryOverride = resolvedTokenExpiry,
                 consentRequired = consentRequired ?: app.consentRequired,
+                loginTagline = resolvedTagline,
+                brandColor = resolvedBrandColor,
             )
 
         invalidateCors(tenantId)
@@ -375,6 +322,72 @@ class ApplicationManagementService(
 
         return AdminResult.Success(Unit)
     }
+
+    /** The grant rules both create and update enforce; null when [grantTypes] fit [accessType]. */
+    private fun grantFailure(
+        accessType: AccessType,
+        grantTypes: Set<GrantType>,
+        redirectUris: List<String>,
+        redirectUriRequired: String,
+    ): AdminResult.Failure? {
+        val problem =
+            when {
+                grantTypes.isEmpty() && accessType != AccessType.BEARER_ONLY ->
+                    "Select at least one grant type this application will use."
+                accessType == AccessType.BEARER_ONLY && grantTypes.isNotEmpty() ->
+                    "Bearer-only applications validate tokens and never initiate a flow, so they " +
+                        "cannot be registered for any grant type. Clear the selected grants, or change " +
+                        "the access type to public or confidential."
+                GrantType.CLIENT_CREDENTIALS in grantTypes && accessType != AccessType.CONFIDENTIAL ->
+                    "The client credentials grant requires a confidential application, " +
+                        "because it authenticates with a client secret."
+                GrantType.AUTHORIZATION_CODE in grantTypes && redirectUris.isEmpty() -> redirectUriRequired
+                else -> null
+            }
+        return problem?.let { AdminResult.Failure(AdminError.Validation(it)) }
+    }
+
+    /** A launcher URL must be http(s) and share an origin with one of the redirect URIs. */
+    private fun launcherFailure(
+        launcherUrl: String?,
+        redirectUris: List<String>,
+    ): AdminResult.Failure? {
+        if (launcherUrl == null) return null
+        val launcherOrigin =
+            extractHttpOrigin(launcherUrl)
+                ?: return AdminResult.Failure(AdminError.Validation("Launcher URL must be a valid http or https URL."))
+        val redirectOrigins = redirectUris.mapNotNull(::extractHttpOrigin).toSet()
+        if (redirectOrigins.isEmpty()) {
+            return AdminResult.Failure(
+                AdminError.Validation(
+                    "Add at least one redirect URI on the same origin before setting a launcher URL.",
+                ),
+            )
+        }
+        if (launcherOrigin !in redirectOrigins) {
+            return AdminResult.Failure(
+                AdminError.Validation(
+                    "Launcher URL origin '$launcherOrigin' must match one of the registered redirect URI origins.",
+                ),
+            )
+        }
+        return null
+    }
+
+    private fun iconFailure(iconUrl: String?): AdminResult.Failure? =
+        if (iconUrl != null && extractHttpOrigin(iconUrl) == null) {
+            AdminResult.Failure(AdminError.Validation("Icon URL must be a valid http or https URL."))
+        } else {
+            null
+        }
+
+    private fun brandingFailure(
+        loginTagline: String?,
+        brandColor: String?,
+    ): AdminResult.Failure? =
+        validateSignInBranding(loginTagline, brandColor)?.let { AdminResult.Failure(AdminError.Validation(it)) }
+
+    private fun String?.trimmedOrNull(): String? = this?.trim()?.takeIf { it.isNotBlank() }
 
     private fun invalidateCors(tenantId: TenantId) {
         val port = corsPort ?: return

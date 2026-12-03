@@ -29,6 +29,8 @@ class FakeUserRepository :
         }
     }
 
+    fun all(): List<User> = store.values.toList()
+
     fun add(user: User): User {
         val normalized = user.normalizedForWrite()
         requireUniquePerTenant(normalized)

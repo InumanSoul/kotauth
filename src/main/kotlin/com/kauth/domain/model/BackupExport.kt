@@ -79,6 +79,17 @@ data class TenantBackup(
     val emailBranding: EmailBrandingBackup? = null,
     /** Null for backups taken before v1.31.0 or for a workspace on the instance origin. */
     val publicBaseUrl: String? = null,
+    /** Null for backups taken before the register-page bot check existed. */
+    val botCheck: BotCheckBackup? = null,
+)
+
+/** The bot check without its secret key, which is never exported. */
+@Serializable
+data class BotCheckBackup(
+    val enabled: Boolean,
+    val provider: BotCheckProvider = BotCheckProvider.TURNSTILE,
+    val siteKey: String? = null,
+    val failOpen: Boolean = false,
 )
 
 @Serializable
@@ -113,6 +124,7 @@ data class SecurityConfigBackup(
     val emailOtpLoginEnabled: Boolean = false,
     val loginIdentifierMode: LoginIdentifierMode = LoginIdentifierMode.USERNAME,
     val usernameChangeEnabled: Boolean = false,
+    val identifierFirstLogin: Boolean = false,
 )
 
 @Serializable
@@ -134,6 +146,9 @@ data class ThemeBackup(
     val loginLayout: String = "CENTERED",
     val loginBackgroundUrl: String? = null,
     val loginTagline: String? = null,
+    val errorColor: String? = null,
+    val successColor: String? = null,
+    val showSignInApp: Boolean = false,
 )
 
 @Serializable
@@ -173,6 +188,9 @@ data class ApplicationBackup(
     val launcherDisplayOrder: Int = 0,
     /** False for backups taken before 1.32, the same value V74 gave every existing application. */
     val consentRequired: Boolean = false,
+    /** Null for backups taken before the sign-in branding fields existed. */
+    val loginTagline: String? = null,
+    val brandColor: String? = null,
     /** Which APIs this client may request tokens for, and which of their scopes it may ask for. */
     val authorizedResources: List<AuthorizedResourceBackup> = emptyList(),
 )

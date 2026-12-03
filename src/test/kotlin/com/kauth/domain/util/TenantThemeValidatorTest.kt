@@ -15,6 +15,20 @@ class TenantThemeValidatorTest {
     }
 
     @Test
+    fun `error and success colors are optional, and must be hex when set`() {
+        assertNull(validateTenantTheme(TenantTheme.LIGHT.copy(errorColor = null, successColor = null)))
+        assertNull(validateTenantTheme(TenantTheme.LIGHT.copy(errorColor = "#B42318", successColor = "#067647")))
+        assertEquals(
+            "errorColor must be a hex color like \"#1FBCFF\"",
+            validateTenantTheme(TenantTheme.LIGHT.copy(errorColor = "red;}")),
+        )
+        assertEquals(
+            "successColor must be a hex color like \"#1FBCFF\"",
+            validateTenantTheme(TenantTheme.LIGHT.copy(successColor = "url(x)")),
+        )
+    }
+
+    @Test
     fun `color fields reject CSS injection payloads`() {
         val payloads =
             listOf(

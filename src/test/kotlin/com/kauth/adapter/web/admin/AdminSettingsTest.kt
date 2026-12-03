@@ -2,6 +2,8 @@ package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.AppInfo
 import com.kauth.adapter.web.EnglishStrings
+import com.kauth.domain.model.AuditEventType
+import com.kauth.domain.model.BotCheckConfig
 import com.kauth.domain.model.IdentityProvider
 import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.LoginLayout
@@ -13,6 +15,7 @@ import com.kauth.domain.model.TenantTheme
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
 import com.kauth.domain.service.AdminAccountService
+import com.kauth.domain.service.BotCheckSettingsService
 import com.kauth.domain.service.CredentialFlowService
 import com.kauth.domain.service.IdentityProviderProbeService
 import com.kauth.domain.service.RoleGroupService
@@ -655,6 +658,139 @@ class AdminSettingsTest {
         }
 
     @Test
+    fun `POST security settings turns identifier-first sign-in on, and an unticked box turns it off`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+            val url = "/admin/workspaces/acme/settings/security"
+
+            authed.submitForm(url = url, formParameters = Parameters.build { append("identifierFirstLogin", "true") })
+            assertTrue(tenantRepo.findBySlug("acme")!!.securityConfig.identifierFirstLogin)
+
+            authed.submitForm(url = url, formParameters = Parameters.build { append("loginIdentifierMode", "EMAIL") })
+            assertFalse(tenantRepo.findBySlug("acme")!!.securityConfig.identifierFirstLogin)
+        }
+
+    @Test
+    fun `GET general settings shows the bot check card without the stored secret`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+            tenantRepo.update(
+                tenantRepo.findBySlug("acme")!!.copy(
+                    botCheck = BotCheckConfig(siteKey = "site-key-123", secretKey = "secret-456"),
+                ),
+            )
+
+            val body = authed.get("/admin/workspaces/acme/settings").bodyAsText()
+
+            assertTrue(body.contains("id=\"bot-check\""))
+            assertTrue(body.contains("/admin/workspaces/acme/settings/bot-check"))
+            assertTrue(body.contains("value=\"site-key-123\""))
+            assertFalse(body.contains("secret-456"), "the secret key is never sent back")
+        }
+
+    @Test
+    fun `POST bot check saves the keys and turns it on, and a blank secret keeps the stored one`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+            val url = "/admin/workspaces/acme/settings/bot-check"
+
+            val saved =
+                authed.submitForm(
+                    url = url,
+                    formParameters =
+                        Parameters.build {
+                            append("enabled", "true")
+                            append("provider", "TURNSTILE")
+                            append("siteKey", "site-key-123")
+                            append("secretKey", "secret-456")
+                        },
+                )
+            assertEquals(HttpStatusCode.Found, saved.status)
+            assertEquals(
+                BotCheckConfig(enabled = true, siteKey = "site-key-123", secretKey = "secret-456"),
+                tenantRepo.findBySlug("acme")!!.botCheck,
+            )
+            assertEquals(
+                UserId(1),
+                auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_BOT_CHECK_UPDATED }.userId,
+                "the audit names the admin who changed it",
+            )
+
+            authed.submitForm(
+                url = url,
+                formParameters =
+                    Parameters.build {
+                        append("enabled", "true")
+                        append("siteKey", "site-key-123")
+                        append("secretKey", "")
+                        append("failOpen", "true")
+                    },
+            )
+            val stored = tenantRepo.findBySlug("acme")!!.botCheck
+            assertEquals("secret-456", stored.secretKey)
+            assertTrue(stored.failOpen)
+        }
+
+    @Test
+    fun `POST bot check refuses to turn it on without keys`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+
+            val response =
+                authed.submitForm(
+                    url = "/admin/workspaces/acme/settings/bot-check",
+                    formParameters = Parameters.build { append("enabled", "true") },
+                )
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertFalse(tenantRepo.findBySlug("acme")!!.botCheck.enabled)
+        }
+
+    @Test
+    fun `POST bot check refuses an unknown provider`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+
+            val response =
+                authed.submitForm(
+                    url = "/admin/workspaces/acme/settings/bot-check",
+                    formParameters = Parameters.build { append("provider", "recaptcha") },
+                )
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+        }
+
+    @Test
     fun `POST security settings persists sign-in identifier mode EMAIL`() =
         testApplication {
             application { installTestApp() }
@@ -1026,6 +1162,76 @@ class AdminSettingsTest {
             assertEquals(HttpStatusCode.Found, response.status)
             val saved = themeRepo.findByTenantId(workspace.id)?.defaultLocale
             assertEquals(null, saved, "Unknown locale must not be persisted")
+        }
+
+    @Test
+    fun `POST branding saves the error and success colors`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+
+            authed.submitForm(
+                url = "/admin/workspaces/acme/settings/branding",
+                formParameters =
+                    Parameters.build {
+                        append("themeErrorColor", "#9A1B1B")
+                        append("themeSuccessColor", "#1B5E20")
+                    },
+            )
+
+            val saved = themeRepo.findByTenantId(workspace.id)
+            assertEquals("#9A1B1B", saved?.errorColor)
+            assertEquals("#1B5E20", saved?.successColor)
+        }
+
+    @Test
+    fun `POST branding turns naming the application on, and off when the box is left unticked`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+            val url = "/admin/workspaces/acme/settings/branding"
+
+            authed.submitForm(url = url, formParameters = Parameters.build { append("themeShowSignInApp", "true") })
+            assertEquals(true, themeRepo.findByTenantId(workspace.id)?.showSignInApp)
+
+            authed.submitForm(url = url, formParameters = Parameters.build { append("themeLoginLayout", "CENTERED") })
+            assertEquals(false, themeRepo.findByTenantId(workspace.id)?.showSignInApp)
+        }
+
+    @Test
+    fun `GET branding offers the show-application checkbox, unticked by default`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val body = authed.get("/admin/workspaces/acme/settings/branding").bodyAsText()
+
+            val box = assertNotNull(Regex("<input[^>]*name=\"themeShowSignInApp\"[^>]*>").find(body)).value
+            assertFalse(box.contains("checked"))
+        }
+
+    @Test
+    fun `GET branding offers error and success color pickers`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val body = authed.get("/admin/workspaces/acme/settings/branding").bodyAsText()
+
+            assertTrue(body.contains("name=\"themeErrorColor\""))
+            assertTrue(body.contains("name=\"themeSuccessColor\""))
         }
 
     @Test
@@ -1561,6 +1767,7 @@ class AdminSettingsTest {
                 identityProviderRepository = identityProviderRepository,
                 baseUrl = baseUrl,
                 identityProviderProbeService = identityProviderProbeService,
+                botCheckSettingsService = BotCheckSettingsService(tenantRepo, auditLogPort),
             )
         }
     }

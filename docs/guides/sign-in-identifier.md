@@ -28,6 +28,33 @@ renders an `email`-type field with `autocomplete="email"`, while
 `Username only` keeps a plain text field so a value that happens to look
 like an email is not blocked by native browser validation.
 
+## Identifier first, password second
+
+A workspace can split the hosted sign-in page in two steps, the way large
+consumer sign-ins work: **Security → Sign-In Identifier → Ask for the
+identifier first**, or `identifierFirstLogin` with `PATCH /workspace`. It is
+off by default, so every existing workspace keeps the single page.
+
+- **First step:** the identifier field for the workspace's mode, a
+  **Continue** button, the passkey button and the social-provider buttons.
+- **Second step:** the identifier as a chip with a **Change** link back to
+  the first step, then the password field and **Forgot password?**. On a
+  workspace without passwords it offers the email link and the email code
+  instead, whichever the workspace allows, sent to the address from the
+  first step. A workspace that signs in only with passkeys or providers has
+  no second step to show and keeps the single page.
+- **Nothing says whether an account exists.** Every identifier reaches the
+  second step, and a wrong password fails with the same generic message for
+  an account and for no account.
+- **The identifier never appears in a URL.** It is kept in the signed
+  auth-context cookie of the sign-in flow (the five-minute `KOTAUTH_AUTH_CONTEXT`
+  cookie scoped to `/t/<slug>`), and the password step reads it from there,
+  ignoring the copy in the form, which is only there for password managers.
+  Starting a new flow at `/authorize` starts again at the first step.
+- **Both steps are rate limited**, each with its own bucket of the sign-in
+  limiter (five a minute per IP and workspace), so typing the identifier
+  doesn't use up the password step's attempts.
+
 ## Email sign-in does not require a verified address
 
 This is a deliberate decision, not an oversight. Username sign-in has never

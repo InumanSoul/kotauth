@@ -295,6 +295,10 @@ class AuthService(
          * registrations (no defaults are granted).
          */
         originatingClientId: String? = null,
+        ipAddress: String? = null,
+        userAgent: String? = null,
+        /** The browser is signed in as the new user right away, so LOGIN_SUCCESS is recorded too. */
+        signsIn: Boolean = false,
     ): AuthResult<User> {
         val tenant =
             tenantRepository.findBySlug(tenantSlug)
@@ -359,6 +363,10 @@ class AuthService(
                 rawPassword
             }
 
+        // Hashed before the duplicate checks, so a taken email or username costs the same time as
+        // a new account and the response timing doesn't say which it was.
+        val passwordHash = passwordHasher.hash(effectivePassword)
+
         if (userRepository.existsByUsername(tenant.id, normalizedUsername)) {
             return AuthResult.Failure(AuthError.UserAlreadyExists)
         }
@@ -372,7 +380,7 @@ class AuthService(
         // database's separate unique constraints would otherwise allow through.
         collisionCheck
             .check(tenant.id, normalizedUsername, normalizedEmail)
-            ?.let { return AuthResult.Failure(AuthError.ValidationError(it)) }
+            ?.let { return AuthResult.Failure(AuthError.IdentifierCollision(it)) }
 
         val newUser =
             User(
@@ -380,7 +388,7 @@ class AuthService(
                 username = normalizedUsername,
                 email = normalizedEmail,
                 fullName = fullName.trim(),
-                passwordHash = passwordHasher.hash(effectivePassword),
+                passwordHash = passwordHash,
             )
 
         val savedUser = userRepository.save(newUser)
@@ -397,10 +405,23 @@ class AuthService(
                 userId = savedUser.id,
                 clientId = null,
                 eventType = AuditEventType.REGISTER_SUCCESS,
-                ipAddress = null,
-                userAgent = null,
+                ipAddress = ipAddress,
+                userAgent = userAgent,
             ),
         )
+        if (signsIn) {
+            auditLog.record(
+                AuditEvent(
+                    tenantId = tenant.id,
+                    userId = savedUser.id,
+                    clientId = null,
+                    eventType = AuditEventType.LOGIN_SUCCESS,
+                    ipAddress = ipAddress,
+                    userAgent = userAgent,
+                    details = mapOf("method" to "register"),
+                ),
+            )
+        }
 
         if (tenant.emailVerificationRequired && tenant.isSmtpReady && credentialFlowService != null) {
             try {
@@ -471,6 +492,15 @@ sealed class AuthError {
 
     /** Email is already registered within this tenant. */
     object EmailAlreadyExists : AuthError()
+
+    /** The username equals another user's email, or the email another user's username. */
+    data class IdentifierCollision(
+        val message: String,
+    ) : AuthError()
+
+    /** One of the identifiers given to [AuthService.register] belongs to an account already. */
+    val isTakenIdentifier: Boolean
+        get() = this is UserAlreadyExists || this is EmailAlreadyExists || this is IdentifierCollision
 
     /** Password doesn't meet the tenant's minimum length policy. */
     data class WeakPassword(

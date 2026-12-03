@@ -7,6 +7,7 @@ import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.BackupExportV1
+import com.kauth.domain.model.BotCheckConfig
 import com.kauth.domain.model.DEFAULT_OIDC_SCOPES
 import com.kauth.domain.model.GrantType
 import com.kauth.domain.model.Group
@@ -46,6 +47,7 @@ import com.kauth.domain.port.ThemeRepository
 import com.kauth.domain.port.TransactionRunner
 import com.kauth.domain.port.UserAttributeRepository
 import com.kauth.domain.port.UserRepository
+import com.kauth.domain.util.validateSignInBranding
 import com.kauth.domain.util.validateTenantTheme
 import java.time.Instant
 
@@ -179,6 +181,7 @@ class BackupImporterService(
                             emailOtpLoginEnabled = emailOtpLoginEnabled,
                             loginIdentifierMode = loginIdentifierMode,
                             usernameChangeEnabled = usernameChangeEnabled,
+                            identifierFirstLogin = identifierFirstLogin,
                         )
                     },
                 smtpHost = tb.smtp.host,
@@ -189,6 +192,16 @@ class BackupImporterService(
                 smtpFromName = tb.smtp.fromName,
                 smtpTlsEnabled = tb.smtp.tlsEnabled,
                 smtpEnabled = false,
+                // Off until an operator re-enters the secret key, which a backup never carries.
+                botCheck =
+                    tb.botCheck?.let {
+                        BotCheckConfig(
+                            enabled = false,
+                            provider = it.provider,
+                            siteKey = it.siteKey,
+                            failOpen = it.failOpen,
+                        )
+                    } ?: BotCheckConfig(),
             )
         tenantRepository.update(fullTenant)
 
@@ -214,6 +227,9 @@ class BackupImporterService(
                             .getOrDefault(LoginLayout.CENTERED),
                     loginBackgroundUrl = loginBackgroundUrl,
                     loginTagline = loginTagline,
+                    errorColor = errorColor,
+                    successColor = successColor,
+                    showSignInApp = showSignInApp,
                 )
             }
         validateTenantTheme(importedTheme)?.let { error("theme: $it") }
@@ -300,6 +316,9 @@ class BackupImporterService(
                 } else {
                     GrantType.defaultsFor(accessType)
                 }
+            validateSignInBranding(ab.loginTagline, ab.brandColor)?.let {
+                error("Application '${ab.clientId}': $it")
+            }
             val saved =
                 applicationRepository.create(
                     tenantId = createdTenant.id,
@@ -312,6 +331,8 @@ class BackupImporterService(
                     clientSecretHash = null,
                     audience = ab.audience,
                     consentRequired = ab.consentRequired,
+                    loginTagline = ab.loginTagline,
+                    brandColor = ab.brandColor,
                 )
             val finalApp =
                 if (!ab.enabled) {
@@ -688,6 +709,8 @@ class BackupImporterService(
             audience = ab.audience,
             tokenExpiryOverride = ab.tokenExpiryOverride,
             consentRequired = app.consentRequired,
+            loginTagline = app.loginTagline,
+            brandColor = app.brandColor,
         )
     }
 

@@ -76,7 +76,6 @@ object EnglishStrings {
     // Portal — navigation labels
     const val PORTAL_NAV_PROFILE = "Profile"
     const val PORTAL_NAV_SECURITY = "Security"
-    const val PORTAL_NAV_SECURITY_OVERVIEW = "Overview"
     const val PORTAL_NAV_MFA = "Two-Factor Auth"
     const val PORTAL_NAV_SESSIONS = "Sessions"
     const val PORTAL_NAV_APP_ACCESS = "App access"
@@ -117,7 +116,6 @@ object EnglishStrings {
 
     // Portal — security page
     const val PORTAL_SECURITY_TITLE = "Security"
-    const val PORTAL_SECURITY_SUBTITLE = "Manage your authentication settings"
     const val PORTAL_CHANGE_PASSWORD_SUBTITLE = "Change your account password"
     const val PORTAL_SESSIONS_REVOKE_OTHERS_CONFIRM =
         "Sign out of all other sessions? Only your current session will remain active."
@@ -173,19 +171,11 @@ object EnglishStrings {
     const val PORTAL_MFA_VERIFICATION_CODE = "Verification code"
     const val PORTAL_MFA_CONFIRM_SETUP = "Confirm setup"
 
-    // Portal — MFA page intro (used on the Security overview card)
-    const val PORTAL_MFA_INTRO = "Protect your account with a time-based one-time code from an authenticator app."
-
-    // Portal — Security overview card shared action label
-    const val PORTAL_SECURITY_MANAGE = "Manage"
-
     // Portal — passkeys page
     const val PORTAL_NAV_PASSKEYS = "Passkeys"
     const val PORTAL_PASSKEYS_TITLE = "Passkeys"
     const val PORTAL_PASSKEYS_INTRO = "Sign in without a password using your device's biometrics or a hardware key."
 
-    // Portal — sessions page intro (used on the Security overview card)
-    const val PORTAL_SESSIONS_INTRO = "See where you're signed in and revoke sessions."
     const val PORTAL_PASSKEYS_ADD_BUTTON = "Add a passkey"
     const val PORTAL_PASSKEYS_EMPTY_STATE = "You have no passkeys enrolled yet."
     const val PORTAL_PASSKEYS_ADDED_ON = "Added"
@@ -260,6 +250,13 @@ object EnglishStrings {
 
     const val BRANDING_COLOR_PICKER_SUFFIX = "color"
     const val BRANDING_COLOR_HEX_SUFFIX = "hex value"
+    const val BRANDING_COLOR_ERROR = "Error"
+    const val BRANDING_COLOR_SUCCESS = "Success"
+    const val BRANDING_FEEDBACK_COLORS_HINT =
+        "Error and success are the text color of messages on the sign-in pages and the account portal; " +
+            "their background is tinted from it. Pick shades that read on the Surface color."
+    const val BRANDING_PREVIEW_ERROR = "Incorrect password."
+    const val BRANDING_PREVIEW_SUCCESS = "Your password has been changed."
 
     const val IMPERSONATE_BUTTON = "Impersonate user"
     const val IMPERSONATE_CONFIRM =
@@ -585,6 +582,30 @@ object EnglishStrings {
     const val ADMIN_USERNAME_CHANGE_DESC =
         "Adds a username field to the account portal. A user can rename themselves once every 30 days. " +
             "Their sessions stay signed in, and tokens issued afterwards carry the new preferred_username."
+
+    // Admin — register-page bot check (General settings)
+    const val ADMIN_BOT_CHECK_SECTION = "Bot Check on Sign-Up"
+    const val ADMIN_BOT_CHECK_DESC =
+        "Asks the hosted register page to tell people from bots before an account is created. " +
+            "The page loads the provider's widget only while this is on."
+    const val ADMIN_BOT_CHECK_ENABLED_LABEL = "Check for bots on the register page"
+    const val ADMIN_BOT_CHECK_ENABLED_DESC =
+        "Every sign-up must pass the provider's check, verified on the server, and leave a hidden field empty."
+    const val ADMIN_BOT_CHECK_PROVIDER = "Provider"
+    const val ADMIN_BOT_CHECK_SITE_KEY = "Site key"
+    const val ADMIN_BOT_CHECK_SECRET_KEY = "Secret key"
+    const val ADMIN_BOT_CHECK_SECRET_KEY_HINT = "From the provider's dashboard. Stored encrypted, never shown again."
+    const val ADMIN_BOT_CHECK_SECRET_KEY_STORED = "Stored encrypted. Leave blank to keep it."
+    const val ADMIN_BOT_CHECK_FAIL_OPEN_LABEL = "Let sign-ups through when the provider can't be reached"
+    const val ADMIN_BOT_CHECK_FAIL_OPEN_DESC =
+        "Off (recommended): sign-up waits until the provider answers. On: an outage lets sign-ups in unchecked."
+    const val ADMIN_BOT_CHECK_SAVE = "Save Bot Check"
+
+    const val ADMIN_IDENTIFIER_FIRST_LABEL = "Ask for the identifier first"
+    const val ADMIN_IDENTIFIER_FIRST_DESC =
+        "The sign-in page asks only for the identifier, then shows the password on a second step " +
+            "(or the email link and code, on a workspace without passwords). Every identifier reaches " +
+            "the second step, so the page never says whether an account exists."
     const val ADMIN_SIGNIN_IDENTIFIER_SECTION = "Sign-In Identifier"
     const val ADMIN_SIGNIN_IDENTIFIER_USERNAME_LABEL = "Username only"
     const val ADMIN_SIGNIN_IDENTIFIER_USERNAME_DESC =
@@ -696,6 +717,7 @@ object EnglishStrings {
     const val AUTH_COPYRIGHT_TEMPLATE = "© {0} {1}. All rights reserved. Powered by"
     const val AUTH_KOTAUTH_LINK = "KotAuth"
     const val AUTH_BACK_TO_SIGN_IN = "Back to sign in"
+    const val AUTH_CONTINUE_TO_APP = "to continue to {0}"
     const val AUTH_SHOW_PASSWORD = "Show password"
     const val AUTH_ICON_SHOW = "show"
     const val AUTH_ICON_HIDE = "hide"
@@ -742,11 +764,26 @@ object EnglishStrings {
     const val LOGIN_PASSWORDLESS_EMAIL_PLACEHOLDER = "you@example.com"
     const val LOGIN_PASSWORDLESS_SUBMIT = "Send sign-in link"
 
+    // Login page — identifier-first sign-in
+    const val LOGIN_CONTINUE = "Continue"
+    const val LOGIN_CHANGE_IDENTIFIER = "Change"
+    const val LOGIN_CHANGE_IDENTIFIER_LABEL = "Sign in with a different account"
+    const val LOGIN_STEP_PASSWORD_SUBTITLE = "Enter your password"
+    const val LOGIN_STEP_PASSWORDLESS_SUBTITLE = "Choose how to sign in"
+    const val LOGIN_SEND_EMAIL_CODE = "Email me a code"
+    const val LOGIN_IDENTIFIER_REQUIRED = "Fill in this field to continue."
+    const val LOGIN_TOO_MANY_ATTEMPTS = "Too many sign-in attempts. Please wait a moment and try again."
+
     // Registration page
+    const val BOT_CHECK_NOTICE = "We check that you're not a robot."
+    const val BOT_CHECK_FAILED = "We couldn't confirm you're not a robot. Complete the check and try again."
+    const val BOT_CHECK_UNAVAILABLE = "We can't check for robots right now. Try again in a few minutes."
+    const val BOT_CHECK_HONEYPOT_LABEL = "Leave this field empty"
     const val REGISTER_TITLE = "Create account"
     const val REGISTER_CLOSED_TITLE = "Registration is closed"
     const val REGISTER_CLOSED_BODY = "{0} does not accept new sign-ups. If you already have an account, sign in."
     const val REGISTER_SUBTITLE = "Fill in your details to get started"
+    const val REGISTER_FORM_EXPIRED = "This form expired. Enter your password again to create your account."
     const val REGISTER_PASSWORDLESS_SUBTITLE = "Fill in your details and we'll email you a sign-in link to finish."
     const val REGISTER_FULL_NAME = "Full Name"
     const val REGISTER_FULL_NAME_PLACEHOLDER = "Your full name"
@@ -771,6 +808,11 @@ object EnglishStrings {
 
     // Reset password page
     const val RESET_TITLE = "Reset password"
+    const val RESET_LINK_EXPIRED_TITLE = "This link has expired"
+    const val RESET_LINK_EXPIRED = "Password reset links only work for a short time. Ask for a new one."
+    const val RESET_LINK_USED = "This reset link has already been used. Ask for a new one if you still need it."
+    const val RESET_LINK_INVALID = "This reset link isn't valid. Ask for a new one."
+    const val RESET_REQUEST_NEW = "Request a new link"
     const val RESET_SUCCESS = "Password changed successfully."
     const val RESET_SIGN_IN_NEW = "Sign in with your new password"
     const val RESET_SUBTITLE = "Enter your new password below."
@@ -861,6 +903,16 @@ object EnglishStrings {
     const val VERIFY_EMAIL_TITLE = "Email verification"
     const val VERIFY_EMAIL_PROBLEM = "There was a problem with your verification link."
     const val VERIFY_EMAIL_SIGN_IN = "Sign in to your account"
+    const val CHECK_EMAIL_TITLE = "Check your email"
+    const val CHECK_EMAIL_BODY = "We sent a link to {0}. Open it to confirm your email and continue."
+    const val CHECK_EMAIL_HINT = "Can't find it? Look in your spam folder, or send it again."
+    const val CHECK_EMAIL_RESEND = "Send the link again"
+    const val CHECK_EMAIL_RESENT = "If there's a link to send, it's on its way. It can take a minute to arrive."
+    const val CHECK_EMAIL_USE_ANOTHER = "Use another email"
+    const val VERIFY_EMAIL_CONFIRMED_TITLE = "Email confirmed"
+    const val VERIFY_EMAIL_CONFIRMED = "Your email is confirmed. You can sign in now."
+    const val VERIFY_EMAIL_LINK_INVALID = "This confirmation link isn't valid. Sign in to get a new one."
+    const val VERIFY_EMAIL_LINK_EXPIRED = "This confirmation link has expired. Sign in to get a new one."
 
     // Social registration page
     const val SOCIAL_REG_TITLE = "One last step"
@@ -990,6 +1042,19 @@ object EnglishStrings {
     const val EMAIL_CTA_PASSWORD_RESET = "Reset password"
     const val EMAIL_CTA_INVITE = "Set your password"
     const val EMAIL_CTA_MAGIC_LINK = "Sign in"
+    const val EMAIL_SUBJECT_SIGNUP_EXISTING = "Someone tried to create an account with your email ({0})"
+    const val EMAIL_HEADING_SIGNUP_EXISTING = "Someone tried to sign up with your email"
+    const val EMAIL_BODY_SIGNUP_EXISTING =
+        "Someone just tried to create a {0} account with this email address. You already have one, so nothing was created and nothing changed in your account. If it was you, sign in below."
+    const val EMAIL_RESET_LINE_SIGNUP_EXISTING = "Forgot your password? Ask for a new one here: {0}"
+    const val EMAIL_FOOTER_SIGNUP_EXISTING =
+        "If it wasn't you, you can ignore this email. Nobody can use your account from this attempt."
+    const val EMAIL_CTA_SIGN_IN = "Sign in"
+    const val EMAIL_SUBJECT_SIGNUP_USERNAME_TAKEN = "Your {0} account wasn't created"
+    const val EMAIL_HEADING_SIGNUP_USERNAME_TAKEN = "Choose another username"
+    const val EMAIL_BODY_SIGNUP_USERNAME_TAKEN =
+        "Someone just tried to create a {0} account with this email address, but the username they chose is already in use, so nothing was created. If it was you, sign up again with a different username."
+    const val EMAIL_CTA_SIGNUP_AGAIN = "Sign up again"
 
     // Footers
     const val EMAIL_FOOTER_VERIFY = "If you did not create an account, you can safely ignore this email."
@@ -1065,6 +1130,9 @@ object EnglishStrings {
     const val BRANDING_LOGIN_LAYOUT_DESC =
         "Choose how the auth pages (login, register, MFA) are structured. Split adds a branded left panel."
     const val BRANDING_LOGIN_LAYOUT_FIELD = "Layout"
+    const val BRANDING_SHOW_SIGN_IN_APP = "Show the application being signed in to"
+    const val BRANDING_SHOW_SIGN_IN_APP_HINT =
+        "Adds \"to continue to\" and the application's name and icon under your logo on the sign-in pages."
     const val BRANDING_LOGIN_TAGLINE_FIELD = "Tagline (split layout)"
     const val BRANDING_LOGIN_TAGLINE_HINT =
         "Shown on the left panel when using the Split layout. Falls back to the workspace name if empty."

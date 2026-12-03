@@ -534,18 +534,11 @@ fun Route.portalRoutes(
             }
         }
 
-        // ------------------------------------------------------------------
-        // Security overview
-        // ------------------------------------------------------------------
-
+        // The Security group in the nav lists its pages; the old overview address opens the first.
         get("/security") {
             val slug = call.parameters["slug"] ?: return@get call.respond(HttpStatusCode.BadRequest)
-            val session = call.portalSession(slug) ?: return@get call.respondRedirect("/t/$slug/account/login")
-            val tenant = tenantRepository.findBySlug(slug) ?: return@get call.respond(HttpStatusCode.NotFound)
-
-            call.respondHtml(HttpStatusCode.OK) {
-                portalSecurityOverviewPage(tenant, session, call.portalViewContext(tenant), tenant.portalConfig.layout)
-            }
+            call.portalSession(slug) ?: return@get call.respondRedirect("/t/$slug/account/login")
+            call.respondRedirect("/t/$slug/account/mfa")
         }
 
         // ------------------------------------------------------------------

@@ -119,7 +119,8 @@ class CredentialFlowService(
         return SelfServiceResult.Success(Unit)
     }
 
-    fun confirmEmailVerification(rawToken: String): SelfServiceResult<Unit> {
+    /** Confirms the address the link was sent to; the result is the user it belongs to. */
+    fun confirmEmailVerification(rawToken: String): SelfServiceResult<UserId> {
         val hash = sha256Hex(rawToken)
         val token =
             evTokenRepo.findByTokenHash(hash)
@@ -153,7 +154,7 @@ class CredentialFlowService(
             ),
         )
 
-        return SelfServiceResult.Success(Unit)
+        return SelfServiceResult.Success(user.id!!)
     }
 
     fun initiateForgotPassword(
@@ -214,6 +215,20 @@ class CredentialFlowService(
         )
 
         return SelfServiceResult.Success(Unit)
+    }
+
+    /**
+     * What a password-reset link is worth before anyone types a password: it reads the token and
+     * changes nothing, so the page can say up front that a link expired or was used.
+     */
+    fun checkPasswordResetLink(rawToken: String): ResetLinkState {
+        val token = prTokenRepo.findByTokenHash(sha256Hex(rawToken))
+        return when {
+            token == null || token.purpose != TokenPurpose.PASSWORD_RESET -> ResetLinkState.INVALID
+            token.isValid -> ResetLinkState.USABLE
+            token.isExpired -> ResetLinkState.EXPIRED
+            else -> ResetLinkState.USED
+        }
     }
 
     fun confirmPasswordReset(

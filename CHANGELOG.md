@@ -9,6 +9,146 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Error and success colors on the workspace theme.** Messages on the hosted pages and the
+  account portal used fixed dark-theme colors, which looked like dark boxes on a light card. They
+  now take the theme's **Error** and **Success** colors (Settings → Branding → Colors, with a
+  preview), tinted into the surface. Left unset, each defaults to a shade that reads on the
+  theme's surface. Backups carry them. Migration V80 adds `workspace_theme.error_color` and
+  `success_color`.
+- **Identifier-first sign-in, per workspace.** The hosted sign-in page can ask for the
+  identifier on its own first, then show it as a chip with a **Change** link above the password
+  and **Forgot password?**. A workspace without passwords gets the email link and email code it
+  allows on that second step instead. Every identifier reaches the second step and a wrong
+  password fails with the same generic message, so the page never says whether an account
+  exists. The identifier is kept in the signed auth-context cookie, never in a URL, and each step
+  has its own rate-limit bucket. Off by default: turn it on under **Security → Sign-In
+  Identifier**, or with `identifierFirstLogin` on `PATCH /workspace`; backups carry it. See
+  `docs/guides/sign-in-identifier.md`. Migration V78 adds
+  `tenant_security_config.identifier_first_login`.
+- **A bot check on the register page, per workspace.** A workspace can ask people who sign
+  themselves up to pass Cloudflare Turnstile first. Kotauth verifies the widget's token
+  server-side on `POST /register` before it looks anything up or writes anything, with a
+  five-second timeout, and accepts only tokens solved on the workspace's own host for the register
+  form. When Cloudflare can't be reached the sign-up is refused by default, or let through if the
+  workspace chooses to fail open; a secret key Cloudflare refuses, or one that can't be decrypted,
+  refuses sign-ups either way. A hidden honeypot field turns away simple bots without asking
+  Cloudflare. The script loads, and the Content-Security-Policy allows
+  `challenges.cloudflare.com`, only on the register page and only while the check is on. The
+  site key is stored as is; the secret key is encrypted, write-only, and never exported. Off by
+  default: turn it on under **Settings → Bot Check on Sign-Up**, or with `botCheck` on
+  `PATCH /workspace`. Backups carry it without the secret, and an import leaves it off. See
+  `docs/guides/register-bot-check.md`. Migration V79 adds the `tenants.bot_check_*` columns.
+- **A workspace that requires email verification holds sign-in until the email is confirmed.**
+  An unconfirmed user who signs in with a password, a passkey or a social account, or who has just
+  signed up, gets no session and no code. They see **Check your email** in the same shell as the
+  application's sign-in, with **Send the link again** and **Use another email**. Opening the link in
+  that browser finishes the application's sign-in, so the person lands in the application; anywhere
+  else it says **Email confirmed** with a sign-in button. Magic-link and email-code sign-ins prove
+  the address and confirm it on the spot; changing the email revokes links and codes sent to the
+  old one. A workspace without SMTP holds nobody. Users who existed
+  before verification was turned on are held at their next sign-in. The audit log records
+  `LOGIN_REJECTED_POLICY` with `reason=email_unconfirmed`. See ADR-29.
+- **Sign-up never says that an email or username is taken** in a workspace that holds sign-ins
+  until the email is confirmed. It creates nothing and shows the same **Check your email** page a
+  new sign-up gets. Elsewhere a new sign-up signs straight in, so sign-up says plainly that the
+  email or username is taken. The owner of the email is told someone tried, with
+  a sign-in button and a link to reset the password. When only the username was taken, the typed
+  address is told to choose another. These notices are limited to three per address per hour.
+  `REGISTER_FAILED` records `reason=email_taken` or `reason=username_taken`. New page keys
+  `CHECK_EMAIL_*` and `VERIFY_EMAIL_CONFIRMED*`, `VERIFY_EMAIL_LINK_*`, and email keys
+  `EMAIL_*_SIGNUP_EXISTING`, `EMAIL_*_SIGNUP_USERNAME_TAKEN`, `EMAIL_CTA_SIGN_IN` and
+  `EMAIL_CTA_SIGNUP_AGAIN`.
+- **The REST API sets an application's icon and launcher URLs.** `POST /applications` and
+  `PUT /applications/{id}` accept `iconUrl` and `launcherUrl`, and `ApplicationDto` returns them,
+  so an application can be fully set up for the branded sign-in pages and the app launcher
+  without the console. The checks are the console's: both must be http(s) URLs, and the launcher
+  URL must share an origin with one of the redirect URIs. On `PUT` an omitted field keeps its
+  value and an empty string clears it.
+- **The sign-in pages show which application the person is signing in to.** While an
+  application's OAuth flow is open, the login, register, magic-link, email-code, MFA and
+  password-reset pages can show its icon and name ("to continue to …") under the workspace logo.
+  That badge is a workspace choice, off by default: **Settings → Branding → Show the application
+  being signed in to** (`workspace_theme.show_sign_in_app`, V81; carried in backups). Two new optional
+  application fields go further on the split layout: a **sign-in tagline** for the left panel,
+  and a **brand colour** that tints the panel and the icon. Buttons keep the workspace accent.
+  With no flow, or neither field set, the pages look as before. Set them in the console under
+  **Applications → Edit → Sign-in page**, or with `loginTagline` and `brandColor` on the REST
+  API's application create and update. The colour must be hex, as in the workspace theme, and a
+  backup carrying anything else is refused. See `docs/THEMING.md`. Migration V77 adds
+  `clients.login_tagline` and `clients.brand_color`.
+- **`prompt=create` opens the create-account page** (OpenID Connect Initiating User Registration
+  1.0). An application's "Sign up" link can send the browser to `/authorize` with
+  `prompt=create`, and it lands on the hosted register page with the OAuth flow kept; after
+  sign-up it is back in the application, signed in. An existing SSO session doesn't skip the page. With
+  registration turned off, the login page opens instead. `prompt=none` combined with `create` is
+  still refused. The discovery document lists `create` in `prompt_values_supported`.
+
+### Changed
+
+- **The account portal's Security section is a collapsible group in the sidebar.** The Security
+  overview page, which only repeated the group's links, is gone; `/account/security` opens
+  Two-Factor Auth. The group opens on its own pages and can be toggled anywhere else.
+- **Long sign-in pages scroll on small screens.** With many sign-in options on a phone, the hosted
+  pages were clipped at the top and bottom and could not scroll; they now grow with their content.
+  The passkey and provider buttons sit together under one "or continue with", right after the form,
+  ahead of the text links.
+- **Secondary buttons follow the theme.** On the hosted pages and the portal they have a 1px border
+  in the theme's border color and take its page background on hover.
+- **Danger, warning and success colors in the portal follow the theme**, so the danger zone,
+  status badges and the password checklist stay readable on light themes.
+
+- **Email rendering moved out of `SmtpEmailAdapter`** into `EmailTemplates`, so the adapter only
+  delivers. `EmailPort` gains one method, `sendSignUpNotice`.
+- **The application badge reads "to continue to ‹app›".** While an application's sign-in is open,
+  the line under the workspace logo names it as the place the person is headed ("para seguir a
+  ‹app›" in the Spanish bundle), on every hosted page that shows the badge. New key
+  `AUTH_CONTINUE_TO_APP`.
+- **"Sign in" and "Back to sign in" links on the hosted pages keep the application's flow.** They
+  pointed at the account portal's sign-in, so going from the register, forgot-password,
+  magic-link, email-code, MFA or error pages back to sign-in dropped the application the person
+  came from. They now point at `/t/{slug}/authorize`, which resumes the open flow from the
+  auth-context cookie and sends the browser to the portal sign-in when there is none.
+- **A password-reset link that can't be used says so when it is opened.** `GET /reset-password`
+  checks the link without spending it. An expired or already-used link answers 410 and an unknown
+  one 400, with a page that says which and a **Request a new link** button, instead of a form the
+  person fills in before learning the link is dead. A link that expires while the form is open gets
+  the same page on submit. New keys `RESET_LINK_EXPIRED_TITLE`, `RESET_LINK_EXPIRED`,
+  `RESET_LINK_USED`, `RESET_LINK_INVALID` and `RESET_REQUEST_NEW`.
+
+- **The generic sign-in failure and the too-many-attempts message are translated** on the hosted
+  sign-in page. Bundles gain `LOGIN_INVALID_CREDENTIALS` and `LOGIN_TOO_MANY_ATTEMPTS`, and the
+  identifier-first keys `LOGIN_CONTINUE`, `LOGIN_CHANGE_IDENTIFIER`,
+  `LOGIN_CHANGE_IDENTIFIER_LABEL`, `LOGIN_STEP_PASSWORD_SUBTITLE`,
+  `LOGIN_STEP_PASSWORDLESS_SUBTITLE`, `LOGIN_SEND_EMAIL_CODE` and `LOGIN_IDENTIFIER_REQUIRED`.
+- **Creating an account during an application's sign-in signs the person in.** The register page
+  used to end on a "please sign in" page where they typed the new password straight back in. Now
+  sign-up finishes the application's flow like a password sign-in does: a workspace that requires
+  MFA sends them to set it up first, the consent screen shows when the application asks for it,
+  and the browser returns to the application with a code. The audit log records the sign-in as
+  `LOGIN_SUCCESS` with `method=register`, and both it and `REGISTER_SUCCESS` now carry the IP
+  address and user agent. Sign-up outside an application still ends on the account portal's login,
+  and a passwordless workspace still sends the magic link. A workspace that requires email
+  verification shows **Check your email** instead and signs the person in when the link is opened
+  (see above). See ADR-28 and ADR-29.
+- **The register form carries a per-browser token**, like the invite form since 1.35.0, because
+  submitting it can now sign the browser in. A form this browser never loaded, or one more than an
+  hour old, comes back with "This form expired" instead of creating the account.
+
+### Fixed
+
+- **Another site can no longer post the hosted sign-in form.** The cookie that carries an
+  application's sign-in through the hosted pages is now `SameSite=Lax`: still sent when a site
+  links to `/authorize`, never on another site's form post, so a cross-site `POST /authorize`
+  finds no flow and signs nobody in. This closes the login-CSRF gap the register and invite forms
+  closed with their own tokens.
+- **A slow sign-up no longer loses the application's sign-in.** The OAuth flow behind the hosted
+  pages lasted five minutes from `/authorize`, however long the person had been on the
+  create-account page, and a sign-up that took longer ended on the account portal's login instead
+  of back in the application. The register page, and the sign-in page it leads to, now restart that
+  clock each time they open or a form is sent back to fix.
+
 ## [1.35.0] - 2026-11-29
 
 ### Added

@@ -1,6 +1,7 @@
 package com.kauth.fakes
 
 import com.kauth.domain.model.FactorChange
+import com.kauth.domain.model.SignUpNotice
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.port.EmailPort
 import java.time.Instant
@@ -63,6 +64,24 @@ class FakeEmailPort : EmailPort {
     ) {
         if (shouldFail) throw RuntimeException("SMTP delivery failed")
         _sent.add(SentEmail(to, toName, resetUrl, workspaceName, "account_locked"))
+    }
+
+    override fun sendSignUpNotice(
+        to: String,
+        toName: String,
+        notice: SignUpNotice,
+        workspaceName: String,
+        tenant: Tenant,
+    ) {
+        if (shouldFail) throw RuntimeException("SMTP delivery failed")
+        _sent.add(
+            when (notice) {
+                is SignUpNotice.ExistingAccount ->
+                    SentEmail(to, toName, notice.signInUrl, workspaceName, "signup_existing")
+                is SignUpNotice.UsernameTaken ->
+                    SentEmail(to, toName, notice.registerUrl, workspaceName, "signup_username_taken")
+            },
+        )
     }
 
     override fun sendPasswordChangedEmail(

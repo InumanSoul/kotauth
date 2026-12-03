@@ -122,7 +122,10 @@ class RegisterRoutesTest {
             val body = response.bodyAsText()
             assertTrue(body.contains("Registration is closed"))
             assertFalse(body.contains("name=\"password\""), "the sign-up form must not render")
-            assertTrue(body.contains("/t/acme/account/login"))
+            assertTrue(
+                body.contains("/t/acme/authorize"),
+                "the sign-in link resumes the flow, or reaches the portal sign-in",
+            )
         }
 
     @Test

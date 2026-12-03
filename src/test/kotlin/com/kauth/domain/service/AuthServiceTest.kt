@@ -404,9 +404,10 @@ class AuthServiceTest {
             )
 
         assertIs<AuthResult.Failure>(result)
-        // Pins the deliberate choice: neither UserAlreadyExists nor EmailAlreadyExists fits a
-        // cross-namespace collision, so it must come back as ValidationError.
-        assertIs<AuthError.ValidationError>(result.error)
+        // Neither UserAlreadyExists nor EmailAlreadyExists fits a cross-namespace collision, but it
+        // is still a taken identifier, so sign-up treats it like one.
+        assertIs<AuthError.IdentifierCollision>(result.error)
+        assertTrue(result.error.isTakenIdentifier)
     }
 
     @Test
@@ -434,7 +435,7 @@ class AuthServiceTest {
             )
 
         assertIs<AuthResult.Failure>(result)
-        assertIs<AuthError.ValidationError>(result.error)
+        assertIs<AuthError.IdentifierCollision>(result.error)
     }
 
     @Test
@@ -484,7 +485,7 @@ class AuthServiceTest {
             )
 
         assertIs<AuthResult.Failure>(result)
-        assertIs<AuthError.ValidationError>(result.error)
+        assertIs<AuthError.IdentifierCollision>(result.error)
     }
 
     // =========================================================================

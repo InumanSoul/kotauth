@@ -3025,7 +3025,7 @@ class AuthRoutesTest {
 
             val noFollow = createClient { followRedirects = false }
             val response =
-                noFollow.submitForm(
+                noFollow.submitRegisterForm(
                     url = "/t/acme/register",
                     formParameters =
                         Parameters.build {
@@ -3068,7 +3068,7 @@ class AuthRoutesTest {
             }
 
             val response =
-                client.submitForm(
+                client.submitRegisterForm(
                     url = "/t/acme/register",
                     formParameters =
                         Parameters.build {
@@ -3107,7 +3107,7 @@ class AuthRoutesTest {
             }
 
             val response =
-                client.submitForm(
+                client.submitRegisterForm(
                     url = "/t/acme/register",
                     formParameters =
                         Parameters.build {
@@ -3146,7 +3146,7 @@ class AuthRoutesTest {
             }
 
             // First request consumes the quota
-            client.submitForm(
+            client.submitRegisterForm(
                 url = "/t/acme/register",
                 formParameters =
                     Parameters.build {
@@ -3160,7 +3160,7 @@ class AuthRoutesTest {
 
             // Second request should be rate limited
             val response =
-                client.submitForm(
+                client.submitRegisterForm(
                     url = "/t/acme/register",
                     formParameters =
                         Parameters.build {
@@ -3299,7 +3299,7 @@ class AuthRoutesTest {
 
             val noFollow = createClient { followRedirects = false }
             val response =
-                noFollow.submitForm(
+                noFollow.submitRegisterForm(
                     url = "/t/acme/register",
                     formParameters =
                         Parameters.build {

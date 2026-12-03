@@ -625,6 +625,9 @@ internal fun workspaceSettingsPageImpl(
                 }
             }
 
+            // Its own form, so a blank secret field means "keep", not "clear".
+            botCheckCard(workspace)
+
             // ── Danger zone (outside the settings form: forms can't nest) ──
             if (!workspace.isMaster) {
                 div("ov-card") {
@@ -890,6 +893,16 @@ internal fun securityPolicyPageImpl(
                         div("check-row__body") {
                             span("check-row__label") { +EnglishStrings.ADMIN_USERNAME_CHANGE_LABEL }
                             span("check-row__desc") { +EnglishStrings.ADMIN_USERNAME_CHANGE_DESC }
+                        }
+                    }
+                    label("check-row") {
+                        input(type = InputType.checkBox, name = "identifierFirstLogin") {
+                            attributes["value"] = "true"
+                            if (workspace.securityConfig.identifierFirstLogin) checked = true
+                        }
+                        div("check-row__body") {
+                            span("check-row__label") { +EnglishStrings.ADMIN_IDENTIFIER_FIRST_LABEL }
+                            span("check-row__desc") { +EnglishStrings.ADMIN_IDENTIFIER_FIRST_DESC }
                         }
                     }
                 }
@@ -1220,7 +1233,20 @@ internal fun brandingPageImpl(
                                     colorField("Border", "border", "themeBorderColor", t.borderColor)
                                     colorField("Text Primary", "text", "themeTextPrimary", t.textPrimary)
                                     colorField("Text Muted", "muted", "themeTextMuted", t.textMuted)
+                                    colorField(
+                                        EnglishStrings.BRANDING_COLOR_ERROR,
+                                        "error",
+                                        "themeErrorColor",
+                                        t.resolvedErrorColor,
+                                    )
+                                    colorField(
+                                        EnglishStrings.BRANDING_COLOR_SUCCESS,
+                                        "success",
+                                        "themeSuccessColor",
+                                        t.resolvedSuccessColor,
+                                    )
                                 }
+                                p("edit-row__hint") { +EnglishStrings.BRANDING_FEEDBACK_COLORS_HINT }
                             }
                             div("edit-col") {
                                 label("edit-row__label") {
@@ -1332,6 +1358,14 @@ internal fun brandingPageImpl(
                                     div("edit-row__hint") { +EnglishStrings.BRANDING_LOGIN_LAYOUT_DESC }
                                 }
                             }
+                            label("check-row") {
+                                input(type = InputType.checkBox, name = "themeShowSignInApp") {
+                                    attributes["value"] = "true"
+                                    if (t.showSignInApp) checked = true
+                                }
+                                span("check-row__label") { +EnglishStrings.BRANDING_SHOW_SIGN_IN_APP }
+                                span("check-row__hint") { +EnglishStrings.BRANDING_SHOW_SIGN_IN_APP_HINT }
+                            }
                             div("edit-col") {
                                 label("edit-row__label") {
                                     htmlFor = "field-login-tagline"
@@ -1400,7 +1434,7 @@ internal fun brandingPageImpl(
 
                                     div("auth-mock__card") {
                                         id = "preview-card"
-                                        style = "--pm-accent:${t.accentColor};--pm-accent-fg:${t.accentForeground};--pm-card:${t.surface};--pm-input:${t.bgInput};--pm-border:${t.borderColor};--pm-text:${t.textPrimary};--pm-muted:${t.textMuted};--pm-radius:${t.borderRadius};"
+                                        style = "--pm-accent:${t.accentColor};--pm-accent-fg:${t.accentForeground};--pm-card:${t.surface};--pm-input:${t.bgInput};--pm-border:${t.borderColor};--pm-text:${t.textPrimary};--pm-muted:${t.textMuted};--pm-radius:${t.borderRadius};--pm-error:${t.resolvedErrorColor};--pm-success:${t.resolvedSuccessColor};"
 
                                         div("auth-mock__logo-area") {
                                             div("auth-mock__logo-placeholder") {
@@ -1411,6 +1445,9 @@ internal fun brandingPageImpl(
                                             div("auth-mock__subtitle") {
                                                 +"to continue to ${workspace.displayName}"
                                             }
+                                        }
+                                        div("auth-mock__alert auth-mock__alert--error") {
+                                            +EnglishStrings.BRANDING_PREVIEW_ERROR
                                         }
                                         div("auth-mock__field") {
                                             style = "border-radius:${t.borderRadius};"
@@ -1424,6 +1461,9 @@ internal fun brandingPageImpl(
                                             id = "preview-btn"
                                             style = "background:${t.accentColor};color:${t.accentForeground};border-radius:${t.borderRadius};"
                                             +"Sign in"
+                                        }
+                                        div("auth-mock__alert auth-mock__alert--success") {
+                                            +EnglishStrings.BRANDING_PREVIEW_SUCCESS
                                         }
                                         div("auth-mock__footer") {
                                             +"No account? "

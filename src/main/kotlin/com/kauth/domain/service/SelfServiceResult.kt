@@ -45,3 +45,6 @@ sealed class SelfServiceError(
         message: String = "This account can't be activated. Contact your administrator.",
     ) : SelfServiceError(message)
 }
+
+/** A password-reset link, read without being spent. */
+enum class ResetLinkState { USABLE, INVALID, EXPIRED, USED }

@@ -240,6 +240,7 @@ For SPA-side use cases:
 - **`prompt=login`** — pass `prompt: "login"` to `signinRedirect({ extraQueryParams: { prompt: "login" } })` to force re-auth even if the user has a valid SSO cookie. Useful for "switch account" or "re-authenticate before sensitive action" flows.
 - **`max_age`** — pass `max_age: "300"` to require a credential proof within the last 5 minutes. RPs gating sensitive operations (admin pages, payment authorization, etc.) typically pair this with the `auth_time` claim on the issued ID token. For MFA logins, `auth_time` is the moment the second factor was verified.
 - **`prompt=select_account`** — same effect as `prompt=login` today. Will diverge once Kotauth ships an account picker.
+- **`prompt=create`** — opens the hosted create-account page instead of the login page (OpenID Connect Initiating User Registration 1.0), for a "Sign up" link such as `/registro`: `signinRedirect({ extraQueryParams: { prompt: "create" } })`. After sign-up the user comes back to your callback signed in, as from any other sign-in (through MFA setup first if the workspace requires it). An existing SSO session is not used to skip the page. If the workspace has registration turned off, the login page opens instead. `prompt=none create` is refused with `invalid_request`.
 
 **Logout that actually logs out.** Hitting `/protocol/openid-connect/logout` clears the silent-SSO cookie. Your `userManager.signoutRedirect()` call will fully sign the user out — they will see the login form on their next visit, not silent-auth back into the session.
 

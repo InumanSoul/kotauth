@@ -81,6 +81,10 @@ internal fun Route.apiApplicationRoutes(
                         grantTypes = grantTypes,
                         audience = body.audience,
                         consentRequired = body.consentRequired,
+                        loginTagline = body.loginTagline,
+                        brandColor = body.brandColor,
+                        launcherUrl = body.launcherUrl,
+                        iconUrl = body.iconUrl,
                     )
             ) {
                 is AdminResult.Failure -> call.respondAdminError(result.error)
@@ -122,6 +126,10 @@ internal fun Route.apiApplicationRoutes(
                         audience = body.audience,
                         tokenExpiryOverride = body.tokenExpiryOverride,
                         consentRequired = body.consentRequired,
+                        loginTagline = body.loginTagline,
+                        brandColor = body.brandColor,
+                        launcherUrl = body.launcherUrl,
+                        iconUrl = body.iconUrl,
                     )
             ) {
                 is AdminResult.Success -> call.respond(HttpStatusCode.OK, result.value.toApiDto())

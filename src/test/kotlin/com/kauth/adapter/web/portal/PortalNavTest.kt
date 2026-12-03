@@ -162,15 +162,32 @@ class PortalNavTest {
         }
 
     @Test
-    fun `security parent renders active when security overview child is active`() =
+    fun `the old security overview address goes to the first security page`() =
         testApplication {
             application { installWithSession() }
             val cookie = sessionCookie()
 
-            val resp = client.get("/t/acme/account/security") { header("Cookie", cookie) }
-            val html = resp.bodyAsText()
+            val resp =
+                createClient { followRedirects = false }
+                    .get("/t/acme/account/security") { header("Cookie", cookie) }
 
-            assertContains(html, "portal-nav__group--active")
+            assertEquals(HttpStatusCode.Found, resp.status)
+            assertEquals("/t/acme/account/mfa", resp.headers["Location"])
+        }
+
+    @Test
+    fun `the sidebar's security group collapses, open on its own pages and with no overview entry`() =
+        testApplication {
+            application { installWithSession() }
+            val cookie = sessionCookie()
+
+            val mfa = client.get("/t/acme/account/mfa") { header("Cookie", cookie) }.bodyAsText()
+            val profile = client.get("/t/acme/account/profile") { header("Cookie", cookie) }.bodyAsText()
+
+            assertContains(mfa, Regex("""<details class="portal-nav__group[^"]*"[^>]*open"""))
+            assertContains(profile, Regex("""<details class="portal-nav__group"(?![^>]*open)"""))
+            assertContains(mfa, "<summary")
+            assertFalse(mfa.contains("Overview"), "the overview page is gone")
         }
 
     @Test
@@ -207,21 +224,5 @@ class PortalNavTest {
             assertEquals(HttpStatusCode.OK, resp.status)
             assertContains(html, "Sessions")
             assertContains(html, "portal-session-row")
-        }
-
-    @Test
-    fun `GET account security renders overview cards with links to children`() =
-        testApplication {
-            application { installWithSession() }
-            val cookie = sessionCookie()
-
-            val resp = client.get("/t/acme/account/security") { header("Cookie", cookie) }
-            val html = resp.bodyAsText()
-
-            assertEquals(HttpStatusCode.OK, resp.status)
-            assertContains(html, "Two-Factor Auth")
-            assertContains(html, "Passkeys")
-            assertContains(html, "Sessions")
-            assertFalse(html.contains("portal-session-row"), "Overview must not inline the session list")
         }
 }

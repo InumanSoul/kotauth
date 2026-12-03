@@ -21,6 +21,7 @@ class WorkspacePatchService(
     private val accountService: AdminAccountService,
     private val availableLocales: () -> Set<String>,
     private val transactionRunner: TransactionRunner? = null,
+    private val botCheckSettingsService: BotCheckSettingsService? = null,
 ) {
     fun patch(
         tenantId: TenantId,
@@ -64,6 +65,17 @@ class WorkspacePatchService(
             val update = patch.applyTo(WorkspaceSettingsUpdate.from(tenant))
             tenant =
                 when (val result = workspaceSettingsService.updateWorkspaceSettings(tenant.slug, update)) {
+                    is AdminResult.Success -> result.value
+                    is AdminResult.Failure -> return result
+                }
+        }
+
+        patch.botCheck?.let { botCheck ->
+            val service =
+                botCheckSettingsService
+                    ?: return AdminResult.Failure(AdminError.Validation("The bot check can't be changed here."))
+            tenant =
+                when (val result = service.update(tenant.id, botCheck)) {
                     is AdminResult.Success -> result.value
                     is AdminResult.Failure -> return result
                 }

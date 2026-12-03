@@ -440,4 +440,79 @@ class ApplicationManagementServiceTest {
             assertIs<AdminResult.Success<*>>(service.updateApplication(id, tenantId, tokenExpiryOverride = value))
         }
     }
+
+    // ----- sign-in branding -----
+
+    @Test
+    fun `createApplication stores the sign-in tagline and brand colour, trimmed`() {
+        val result =
+            service.createApplication(
+                tenantId = tenantId,
+                clientId = "cobalto",
+                name = "Cobalto",
+                description = null,
+                accessType = "public",
+                redirectUris = listOf("https://cobalto.example.com/callback"),
+                grantTypes = GrantType.defaultsFor(AccessType.PUBLIC),
+                loginTagline = "  Your plant, in order  ",
+                brandColor = " #0A6EBD ",
+            )
+
+        val app = assertIs<AdminResult.Success<CreatedApplication>>(result).value.application
+        assertEquals("Your plant, in order", app.loginTagline)
+        assertEquals("#0A6EBD", app.brandColor)
+    }
+
+    @Test
+    fun `createApplication refuses a brand colour that is not hex`() {
+        val result =
+            service.createApplication(
+                tenantId = tenantId,
+                clientId = "cobalto",
+                name = "Cobalto",
+                description = null,
+                accessType = "public",
+                redirectUris = listOf("https://cobalto.example.com/callback"),
+                grantTypes = GrantType.defaultsFor(AccessType.PUBLIC),
+                brandColor = "red;background:url(x)",
+            )
+
+        assertIs<AdminError.Validation>(assertIs<AdminResult.Failure>(result).error)
+        assertNull(applicationRepo.findByClientId(tenantId, "cobalto"))
+    }
+
+    @Test
+    fun `updateApplication sets, keeps and clears the sign-in branding`() {
+        val id = m2mApp()
+
+        val set = service.updateApplication(id, tenantId, loginTagline = "Invoices", brandColor = "#fc0")
+        assertIs<AdminResult.Success<*>>(set)
+        assertEquals("Invoices", applicationRepo.findById(id)?.loginTagline)
+        assertEquals("#fc0", applicationRepo.findById(id)?.brandColor)
+
+        assertIs<AdminResult.Success<*>>(service.updateApplication(id, tenantId, name = "Renamed"))
+        assertEquals("Invoices", applicationRepo.findById(id)?.loginTagline)
+        assertEquals("#fc0", applicationRepo.findById(id)?.brandColor)
+
+        assertIs<AdminResult.Success<*>>(service.updateApplication(id, tenantId, loginTagline = "", brandColor = " "))
+        assertNull(applicationRepo.findById(id)?.loginTagline)
+        assertNull(applicationRepo.findById(id)?.brandColor)
+    }
+
+    @Test
+    fun `updateApplication refuses a bad brand colour or an over-long tagline and keeps the stored values`() {
+        val id = m2mApp()
+        service.updateApplication(id, tenantId, loginTagline = "Invoices", brandColor = "#123456")
+
+        listOf("123456", "#12345", "#GGGGGG", "rgb(1,2,3)").forEach { color ->
+            val result = service.updateApplication(id, tenantId, brandColor = color)
+            assertIs<AdminError.Validation>(assertIs<AdminResult.Failure>(result).error, "colour $color")
+        }
+        val longTagline = service.updateApplication(id, tenantId, loginTagline = "x".repeat(201))
+        assertIs<AdminError.Validation>(assertIs<AdminResult.Failure>(longTagline).error)
+
+        assertEquals("Invoices", applicationRepo.findById(id)?.loginTagline)
+        assertEquals("#123456", applicationRepo.findById(id)?.brandColor)
+        assertIs<AdminResult.Success<*>>(service.updateApplication(id, tenantId, loginTagline = "x".repeat(200)))
+    }
 }

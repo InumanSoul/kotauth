@@ -319,6 +319,10 @@ data class ProblemDetail(
     val audience: String? = null,
     /** Show users a consent screen before this application signs them in. */
     val consentRequired: Boolean = true,
+    val loginTagline: String? = null,
+    val brandColor: String? = null,
+    val launcherUrl: String? = null,
+    val iconUrl: String? = null,
 )
 
 @Serializable data class UpdateApplicationRequest(
@@ -332,6 +336,11 @@ data class ProblemDetail(
     /** Access-token lifetime in seconds for this client. Omit to keep it; `0` clears it. */
     val tokenExpiryOverride: Int? = null,
     val consentRequired: Boolean? = null,
+    /** Omit to keep it; an empty string clears it. Same for [brandColor], [launcherUrl] and [iconUrl]. */
+    val loginTagline: String? = null,
+    val brandColor: String? = null,
+    val launcherUrl: String? = null,
+    val iconUrl: String? = null,
 )
 
 @Serializable data class SetDefaultRolesRequest(
@@ -468,6 +477,10 @@ data class ProblemDetail(
     val audience: String? = null,
     val tokenExpiryOverride: Int? = null,
     val consentRequired: Boolean = false,
+    val loginTagline: String? = null,
+    val brandColor: String? = null,
+    val launcherUrl: String? = null,
+    val iconUrl: String? = null,
 )
 
 /**
@@ -560,9 +573,20 @@ data class ProblemDetail(
     val portalLayout: String,
     val loginIdentifierMode: String,
     val usernameChangeEnabled: Boolean,
+    val identifierFirstLogin: Boolean,
     val defaultLocale: String? = null,
     // Whether the workspace can send email (delivery switched on and configured). Never the credentials.
     val emailDeliveryReady: Boolean,
+    val botCheck: WorkspaceBotCheckDto,
+)
+
+/** The register page's bot check. The secret key is never returned; [secretKeySet] says whether one is stored. */
+@Serializable data class WorkspaceBotCheckDto(
+    val enabled: Boolean,
+    val provider: String,
+    val siteKey: String?,
+    val secretKeySet: Boolean,
+    val failOpen: Boolean,
 )
 
 @Serializable data class WorkspaceSignInMethodsDto(
@@ -712,6 +736,10 @@ internal fun com.kauth.domain.model.Application.toApiDto() =
         audience = audience,
         tokenExpiryOverride = tokenExpiryOverride,
         consentRequired = consentRequired,
+        loginTagline = loginTagline,
+        brandColor = brandColor,
+        launcherUrl = launcherUrl,
+        iconUrl = iconUrl,
     )
 
 internal fun com.kauth.domain.model.Session.toApiDto() =
@@ -843,7 +871,16 @@ internal fun com.kauth.domain.model.Tenant.toWorkspaceApiDto(): WorkspaceDto {
         portalLayout = portalConfig.layout.name,
         loginIdentifierMode = sc.loginIdentifierMode.name,
         usernameChangeEnabled = sc.usernameChangeEnabled,
+        identifierFirstLogin = sc.identifierFirstLogin,
         defaultLocale = theme.defaultLocale,
         emailDeliveryReady = isSmtpReady,
+        botCheck =
+            WorkspaceBotCheckDto(
+                enabled = botCheck.enabled,
+                provider = botCheck.provider.name,
+                siteKey = botCheck.siteKey,
+                secretKeySet = !botCheck.secretKey.isNullOrBlank(),
+                failOpen = botCheck.failOpen,
+            ),
     )
 }

@@ -279,6 +279,7 @@ private suspend fun ApplicationCall.allowSocialRequest(
             passwordLoginEnabled = tenant?.securityConfig?.passwordLoginEnabled != false,
             passkeysEnabled = tenant?.passkeysEnabled == true,
             loginIdentifierMode = loginIdentifierMode,
+            identifierFirst = tenant?.securityConfig?.signsInIdentifierFirst == true,
         ),
     )
     return false
@@ -429,6 +430,7 @@ internal fun Route.socialLoginRoutes(
                         // Tenant may be unresolved (unknown slug); USERNAME is the safe fallback.
                         loginIdentifierMode =
                             tenant?.securityConfig?.loginIdentifierMode ?: LoginIdentifierMode.USERNAME,
+                        identifierFirst = tenant?.securityConfig?.signsInIdentifierFirst == true,
                     ),
                 )
             }
@@ -504,6 +506,7 @@ internal fun Route.socialLoginRoutes(
                     passwordLoginEnabled = tenant?.securityConfig?.passwordLoginEnabled != false,
                     passkeysEnabled = tenant?.passkeysEnabled == true,
                     loginIdentifierMode = loginIdentifierMode,
+                    identifierFirst = tenant?.securityConfig?.signsInIdentifierFirst == true,
                 ),
             )
             return@get
@@ -526,6 +529,7 @@ internal fun Route.socialLoginRoutes(
                     passwordLoginEnabled = tenant?.securityConfig?.passwordLoginEnabled != false,
                     passkeysEnabled = tenant?.passkeysEnabled == true,
                     loginIdentifierMode = loginIdentifierMode,
+                    identifierFirst = tenant?.securityConfig?.signsInIdentifierFirst == true,
                 ),
             )
             return@get
@@ -549,6 +553,7 @@ internal fun Route.socialLoginRoutes(
                     passwordLoginEnabled = tenant?.securityConfig?.passwordLoginEnabled != false,
                     passkeysEnabled = tenant?.passkeysEnabled == true,
                     loginIdentifierMode = loginIdentifierMode,
+                    identifierFirst = tenant?.securityConfig?.signsInIdentifierFirst == true,
                 ),
             )
             return@get
@@ -575,6 +580,7 @@ internal fun Route.socialLoginRoutes(
                     passwordLoginEnabled = tenant?.securityConfig?.passwordLoginEnabled != false,
                     passkeysEnabled = tenant?.passkeysEnabled == true,
                     loginIdentifierMode = loginIdentifierMode,
+                    identifierFirst = tenant?.securityConfig?.signsInIdentifierFirst == true,
                 ),
             )
             return@get
@@ -622,6 +628,7 @@ internal fun Route.socialLoginRoutes(
                         passwordLoginEnabled = tenant?.securityConfig?.passwordLoginEnabled != false,
                         passkeysEnabled = tenant?.passkeysEnabled == true,
                         loginIdentifierMode = loginIdentifierMode,
+                        identifierFirst = tenant?.securityConfig?.signsInIdentifierFirst == true,
                     ),
                 )
             }
@@ -696,6 +703,7 @@ internal fun Route.socialLoginRoutes(
                                     passwordLoginEnabled = activeTenant.securityConfig.passwordLoginEnabled,
                                     passkeysEnabled = activeTenant.passkeysEnabled,
                                     loginIdentifierMode = activeTenant.securityConfig.loginIdentifierMode,
+                                    identifierFirst = activeTenant.securityConfig.signsInIdentifierFirst,
                                 ),
                             )
                         },

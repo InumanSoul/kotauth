@@ -14,5 +14,9 @@
   padding: 0 14px;
   font-size: 0.8125rem;
   white-space: nowrap;
-  border: 0.5px solid transparent;
+}
+
+/* Every compact button carries a 1px border, so secondary and plain ones line up */
+.btn:not(.btn--block):not(.btn--ghost):not(.btn--danger) {
+  border: 1px solid transparent;
 }

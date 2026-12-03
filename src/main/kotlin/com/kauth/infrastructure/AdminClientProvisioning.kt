@@ -70,6 +70,8 @@ class AdminClientProvisioning(
                 audience = adminClient.audience,
                 tokenExpiryOverride = adminClient.tokenExpiryOverride,
                 consentRequired = false,
+                loginTagline = adminClient.loginTagline,
+                brandColor = adminClient.brandColor,
             )
         }
     }

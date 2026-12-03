@@ -304,6 +304,7 @@ class WorkspaceSettingsService(
                     emailOtpLoginEnabled = update.emailOtpLoginEnabled,
                     loginIdentifierMode = update.loginIdentifierMode,
                     usernameChangeEnabled = update.usernameChangeEnabled,
+                    identifierFirstLogin = update.identifierFirstLogin,
                 ),
             passkeysEnabled = update.passkeysEnabled,
             maxConcurrentSessions = update.maxConcurrentSessions,
@@ -367,5 +368,8 @@ class WorkspaceSettingsService(
             loginLayout = theme.loginLayout,
             loginBackgroundUrl = theme.loginBackgroundUrl?.trim()?.takeIf { it.isNotBlank() },
             loginTagline = theme.loginTagline?.trim()?.takeIf { it.isNotBlank() },
+            errorColor = theme.errorColor?.trim()?.takeIf { it.isNotBlank() },
+            successColor = theme.successColor?.trim()?.takeIf { it.isNotBlank() },
+            showSignInApp = theme.showSignInApp,
         )
 }

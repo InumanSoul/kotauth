@@ -106,6 +106,7 @@ private const val AUTH_CTX_OTP_EMAIL = 10
 private const val AUTH_CTX_RESOURCES = 11
 private const val AUTH_CTX_ACR_VALUES = 12
 private const val AUTH_CTX_FORCE_CONSENT = 13
+private const val AUTH_CTX_LOGIN_IDENTIFIER = 14
 
 private const val AUTH_CTX_MIN_FIELDS = AUTH_CTX_TIMESTAMP + 1 // base OAuth params
 private const val AUTH_CTX_MIN_OTP_FIELDS = AUTH_CTX_OTP_EMAIL + 1 // OTP context required
@@ -138,6 +139,7 @@ internal fun ApplicationCall.setAuthContextCookie(
             params.resources.joinToString(","),
             params.acrValues.orEmpty(),
             if (params.forceConsent) "1" else "",
+            params.loginIdentifier?.let(::encodeCookieField).orEmpty(),
         ).joinToString("|")
     response.cookies.append(
         name = AUTH_CONTEXT_COOKIE,
@@ -146,6 +148,8 @@ internal fun ApplicationCall.setAuthContextCookie(
         httpOnly = true,
         secure = secure,
         path = "/t/$slug",
+        // Lax: sent when another site links here, never on its form posts (login CSRF).
+        extensions = mapOf("SameSite" to "Lax"),
     )
 }
 
@@ -176,9 +180,29 @@ internal fun ApplicationCall.getAuthContext(encryptionService: EncryptionService
             resources = resources,
             acrValues = parts.getOrNull(AUTH_CTX_ACR_VALUES)?.ifBlank { null },
             forceConsent = parts.getOrNull(AUTH_CTX_FORCE_CONSENT) == "1",
+            loginIdentifier = parts.getOrNull(AUTH_CTX_LOGIN_IDENTIFIER)?.let(::decodeCookieField),
         )
     return if (params.isOAuthFlow) params else null
 }
+
+// An identifier may hold the `|` the payload is split on, so it is carried base64url-encoded.
+private fun encodeCookieField(value: String): String =
+    java.util.Base64
+        .getUrlEncoder()
+        .withoutPadding()
+        .encodeToString(value.toByteArray(Charsets.UTF_8))
+
+private fun decodeCookieField(value: String): String? =
+    value.takeIf { it.isNotEmpty() }?.let {
+        runCatching {
+            String(
+                java.util.Base64
+                    .getUrlDecoder()
+                    .decode(it),
+                Charsets.UTF_8,
+            )
+        }.getOrNull()
+    }
 
 data class OtpFlowContext(
     val challengeId: String,
@@ -196,6 +220,19 @@ internal fun ApplicationCall.getOtpFlowContext(encryptionService: EncryptionServ
     val challengeId = parts[AUTH_CTX_OTP_CHALLENGE_ID].ifBlank { null } ?: return null
     val email = parts[AUTH_CTX_OTP_EMAIL].ifBlank { null } ?: return null
     return OtpFlowContext(challengeId, email)
+}
+
+/**
+ * Writes the open OAuth flow back with a fresh timestamp, so a page that takes a while to fill in
+ * (sign-up, the sign-in after it) does not outlive the flow. Does nothing outside a flow.
+ */
+internal fun ApplicationCall.renewAuthContextCookie(
+    slug: String,
+    encryptionService: EncryptionService,
+    secure: Boolean,
+) {
+    val params = getAuthContext(encryptionService) ?: return
+    setAuthContextCookie(params, slug, encryptionService, secure)
 }
 
 /** Clears the auth context cookie after successful code issuance. */
@@ -375,6 +412,7 @@ internal fun AuthError.toMessage(): String =
         is AuthError.EmailAlreadyExists -> "An account with that email already exists."
         is AuthError.WeakPassword -> "Password must be at least $minLength characters."
         is AuthError.ValidationError -> this.message
+        is AuthError.IdentifierCollision -> this.message
         // Collapsed to the generic message — these states would otherwise let an attacker
         // enumerate accounts (lockout, pending invite, expired/forced-change flags).
         is AuthError.PasswordExpired -> EnglishStrings.LOGIN_INVALID_CREDENTIALS

@@ -78,6 +78,8 @@ class FakeApplicationRepositoryTest {
                 audience = null,
                 tokenExpiryOverride = null,
                 consentRequired = false,
+                loginTagline = null,
+                brandColor = null,
             )
 
         assertEquals(setOf(GrantType.AUTHORIZATION_CODE), updated.grantTypes)

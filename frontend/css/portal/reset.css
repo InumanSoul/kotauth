@@ -18,20 +18,21 @@
   --color-accent-bg: color-mix(in srgb, var(--color-accent) 8%, transparent);
   --color-accent-border: color-mix(in srgb, var(--color-accent) 22%, transparent);
 
-  /* Semantic: success */
-  --color-green: #4ade80;
-  --color-green-bg: rgba(74, 222, 128, 0.09);
-  --color-green-border: rgba(74, 222, 128, 0.22);
+  /* Semantic: success and danger follow the theme's success and error colors, which read on its surface */
+  --color-green: var(--color-success, #4ade80);
+  --color-green-bg: color-mix(in srgb, var(--color-green) 9%, transparent);
+  --color-green-border: color-mix(in srgb, var(--color-green) 22%, transparent);
 
-  /* Semantic: danger */
-  --color-red: #f87171;
-  --color-red-bg: rgba(248, 113, 113, 0.09);
-  --color-red-border: rgba(248, 113, 113, 0.22);
+  --color-red: var(--color-error, #f87171);
+  --color-red-bg: color-mix(in srgb, var(--color-red) 9%, transparent);
+  --color-red-border: color-mix(in srgb, var(--color-red) 22%, transparent);
 
   /* Semantic: warning */
-  --color-amber: #fbbf24;
-  --color-amber-bg: rgba(251, 191, 36, 0.09);
-  --color-amber-border: rgba(251, 191, 36, 0.22);
+  /* Amber has no theme field: pulled toward the text color, it darkens on light themes and
+     lightens on dark ones, reading at 4.5:1 or better on either */
+  --color-amber: color-mix(in srgb, #f59e0b 60%, var(--color-text));
+  --color-amber-bg: color-mix(in srgb, var(--color-amber) 9%, transparent);
+  --color-amber-border: color-mix(in srgb, var(--color-amber) 22%, transparent);
 
   /* Radius — derived small variant for inputs, buttons, badges */
   --radius-sm: calc(var(--radius) / 2);

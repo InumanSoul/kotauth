@@ -210,6 +210,20 @@ class SilentAuthTest {
         }
 
     @Test
+    fun `prompt=create shows the register page even with a valid SSO cookie`() =
+        testApplication {
+            application(appBlock())
+            val noFollow = createClient { followRedirects = false }
+            val response =
+                noFollow.get("$authorizeUrl&prompt=create") {
+                    header("Cookie", "KOTAUTH_SSO=${ssoCookie()}")
+                }
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertEquals("/t/acme/register", response.headers["Location"], "no code is issued silently")
+        }
+
+    @Test
     fun `prompt=none with valid SSO cookie returns code instead of login_required`() =
         testApplication {
             application(appBlock())

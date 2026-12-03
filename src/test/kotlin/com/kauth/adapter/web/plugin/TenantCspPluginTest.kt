@@ -82,4 +82,39 @@ class TenantCspPluginTest {
             assertTrue(csp.contains("script-src 'self'"))
             assertTrue(csp.contains("img-src 'self' data: https:"))
         }
+
+    @Test
+    fun `challenge origins reach only the calls the config names`() =
+        testApplication {
+            application {
+                routing {
+                    route("/t/{slug}") {
+                        install(TenantCspPlugin) {
+                            corsPort = FakeCorsPort()
+                            challengeOrigins = { call, slug ->
+                                if (call.request.local.uri == "/t/$slug/register") {
+                                    setOf("https://challenges.cloudflare.com")
+                                } else {
+                                    emptySet()
+                                }
+                            }
+                        }
+                        get("/register") { call.respondText("register") }
+                        get("/authorize") { call.respondText("login") }
+                    }
+                }
+            }
+
+            val register =
+                client
+                    .get("/t/oriana/register")
+                    .headers
+                    .getAll("Content-Security-Policy")
+                    .orEmpty()
+            val login = client.get("/t/oriana/authorize").headers["Content-Security-Policy"]!!
+
+            assertEquals(1, register.size, "one CSP header")
+            assertTrue(register.single().contains("frame-src 'self' https://challenges.cloudflare.com"))
+            assertTrue(!login.contains("challenges.cloudflare.com"))
+        }
 }

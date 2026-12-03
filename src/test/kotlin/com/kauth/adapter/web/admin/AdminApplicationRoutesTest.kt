@@ -519,6 +519,59 @@ class AdminApplicationRoutesTest {
             assertTrue("placeholder=\"$workspaceSeconds\"" in html)
         }
 
+    @Test
+    fun `the edit form shows and saves the sign-in tagline and brand colour`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            appRepo.create(
+                tenantId = tenantId,
+                clientId = "cobalto",
+                name = "Cobalto",
+                description = null,
+                accessType = "public",
+                redirectUris = listOf("https://cobalto.example.com/callback"),
+                grantTypes = setOf(com.kauth.domain.model.GrantType.AUTHORIZATION_CODE),
+                clientSecretHash = null,
+                audience = null,
+                loginTagline = "Your plant, in order",
+                brandColor = "#0A6EBD",
+            )
+
+            val html = authed.get("/admin/workspaces/$tenantSlug/applications/cobalto/edit").bodyAsText()
+            assertTrue("name=\"loginTagline\"" in html && "value=\"Your plant, in order\"" in html)
+            assertTrue("name=\"brandColor\"" in html && "value=\"#0A6EBD\"" in html)
+
+            suspend fun submit(
+                tagline: String,
+                color: String,
+            ) = authed.submitForm(
+                url = "/admin/workspaces/$tenantSlug/applications/cobalto/edit",
+                formParameters =
+                    Parameters.build {
+                        append("name", "Cobalto")
+                        append("accessType", "public")
+                        append("grantTypes", "authorization_code")
+                        append("redirectUris", "https://cobalto.example.com/callback")
+                        append("loginTagline", tagline)
+                        append("brandColor", color)
+                    },
+            )
+
+            assertEquals(HttpStatusCode.Found, submit("Plan production", "#112233").status)
+            val saved = appRepo.findByClientId(tenantId, "cobalto")!!
+            assertEquals("Plan production", saved.loginTagline)
+            assertEquals("#112233", saved.brandColor)
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, submit("Plan production", "blue").status)
+            assertEquals("#112233", appRepo.findByClientId(tenantId, "cobalto")!!.brandColor)
+
+            assertEquals(HttpStatusCode.Found, submit("", "").status)
+            assertEquals(null, appRepo.findByClientId(tenantId, "cobalto")!!.loginTagline)
+            assertEquals(null, appRepo.findByClientId(tenantId, "cobalto")!!.brandColor)
+        }
+
     // =========================================================================
     // GET /applications/{clientId} — Authorized APIs card
     // =========================================================================

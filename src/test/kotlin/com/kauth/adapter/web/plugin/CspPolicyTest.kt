@@ -36,4 +36,19 @@ class CspPolicyTest {
             directives,
         )
     }
+
+    @Test
+    fun `no challenge origins leaves scripts self-only and adds no frame-src`() {
+        val csp = buildCspPolicy()
+        assertTrue(csp.contains("script-src 'self';"))
+        assertTrue(!csp.contains("frame-src"))
+    }
+
+    @Test
+    fun `challenge origins may serve scripts and frames`() {
+        val csp = buildCspPolicy(challengeOrigins = setOf("https://challenges.cloudflare.com"))
+        assertTrue(csp.contains("script-src 'self' https://challenges.cloudflare.com;"))
+        assertTrue(csp.contains("frame-src 'self' https://challenges.cloudflare.com;"))
+        assertTrue(csp.contains("default-src 'self';"), "the default stays self-only")
+    }
 }

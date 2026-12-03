@@ -358,6 +358,28 @@ components:
         consentRequired:
           type: boolean
           description: Users approve the requested scopes on a consent screen before this client gets a code.
+        loginTagline:
+          type: [string, "null"]
+          description: |
+            Text on the left panel of the split sign-in layout while this application's sign-in is
+            open. Null falls back to the workspace's tagline.
+        brandColor:
+          type: [string, "null"]
+          description: |
+            Hex colour that tints the split sign-in panel and the application's icon on the sign-in
+            pages. Never used for the primary button, which keeps the workspace accent.
+        launcherUrl:
+          type: [string, "null"]
+          format: uri
+          description: |
+            Where the account portal's app launcher sends the person. Its origin matches one of
+            the redirect URIs.
+        iconUrl:
+          type: [string, "null"]
+          format: uri
+          description: |
+            The application's icon, shown on the sign-in pages while its sign-in is open and in the
+            app launcher.
 
     UpdateApplicationRequest:
       type: object
@@ -386,6 +408,28 @@ components:
         consentRequired:
           type: boolean
           description: Omit to keep the current value.
+        loginTagline:
+          type: string
+          maxLength: 200
+          description: |
+            Text on the left panel of the split sign-in layout while this application's sign-in is
+            open. Omit to keep the current value; an empty string clears it.
+        brandColor:
+          type: string
+          pattern: "^(#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8}))?$"
+          description: |
+            Hex colour (`#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`) that tints the split sign-in panel
+            and the application's icon. Omit to keep the current value; an empty string clears it.
+        launcherUrl:
+          type: string
+          description: |
+            http(s) URL the app launcher opens, on the origin of one of the redirect URIs. Omit to
+            keep the current value; an empty string clears it.
+        iconUrl:
+          type: string
+          description: |
+            http(s) URL of the application's icon, shown on the sign-in pages and in the app
+            launcher. Omit to keep the current value; an empty string clears it.
 
     CreateApplicationRequest:
       type: object
@@ -427,6 +471,24 @@ components:
           description: |
             Show users a consent screen before this client signs them in. They see it again only
             when the client asks for a scope they haven't allowed, or sends `prompt=consent`.
+        loginTagline:
+          type: [string, "null"]
+          maxLength: 200
+          description: Text on the left panel of the split sign-in layout during this application's sign-in.
+        brandColor:
+          type: [string, "null"]
+          pattern: "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+          description: |
+            Hex colour that tints the split sign-in panel and the application's icon. Never used for
+            the primary button.
+        launcherUrl:
+          type: [string, "null"]
+          format: uri
+          description: http(s) URL the app launcher opens, on the origin of one of the redirect URIs.
+        iconUrl:
+          type: [string, "null"]
+          format: uri
+          description: http(s) URL of the application's icon, shown on the sign-in pages and in the app launcher.
 
     CreateApplicationResponse:
       type: object
@@ -467,7 +529,8 @@ components:
          signInMethods, passwordPolicy, mfaPolicy, lockoutMaxAttempts,
          lockoutDurationMinutes, magicLinkTtlMinutes, emailOtpSignupEnabled,
          emailOtpLockoutThreshold, corsAllowCredentials, portalLayout,
-         loginIdentifierMode, usernameChangeEnabled, emailDeliveryReady]
+         loginIdentifierMode, usernameChangeEnabled, identifierFirstLogin, emailDeliveryReady,
+         botCheck]
       properties:
         id: { type: integer }
         slug: { type: string }
@@ -498,6 +561,12 @@ components:
         usernameChangeEnabled:
           type: boolean
           description: Users can change their own username in the account portal, once every 30 days.
+        identifierFirstLogin:
+          type: boolean
+          description: |
+            The hosted sign-in page asks for the identifier first and the password on a second
+            step. A workspace with password, email-link and email-code sign-in all off keeps the
+            single page.
         defaultLocale:
           type: [string, "null"]
           description: Locale used when the browser asks for none the workspace has. Null means English.
@@ -506,6 +575,7 @@ components:
           description: |
             True when SMTP is switched on and has a host and a from address. The SMTP
             settings themselves are never returned.
+        botCheck: { $ref: "#/components/schemas/WorkspaceBotCheckDto" }
 
     UpdateWorkspaceRequest:
       type: object
@@ -568,10 +638,16 @@ components:
         usernameChangeEnabled:
           type: boolean
           description: Lets users change their own username in the account portal. Off by default.
+        identifierFirstLogin:
+          type: boolean
+          description: |
+            Splits the hosted sign-in page in two: the identifier first, then the password (or
+            the email link and code the workspace allows). Off by default.
         defaultLocale:
           type: string
           description: One of the locales the server ships or has mounted, e.g. `es`.
         smtp: { $ref: "#/components/schemas/UpdateSmtpRequest" }
+        botCheck: { $ref: "#/components/schemas/UpdateBotCheckRequest" }
         maxConcurrentSessions:
           type: integer
           minimum: 0
@@ -600,6 +676,47 @@ components:
         fromAddress: { type: string, format: email }
         fromName: { type: string }
         tlsEnabled: { type: boolean }
+
+    WorkspaceBotCheckDto:
+      type: object
+      description: The register page's bot check. The secret key is never returned.
+      required: [enabled, provider, siteKey, secretKeySet, failOpen]
+      properties:
+        enabled: { type: boolean }
+        provider: { type: string, enum: [TURNSTILE] }
+        siteKey:
+          type: [string, "null"]
+          description: Public; the register page hands it to the provider's widget.
+        secretKeySet:
+          type: boolean
+          description: Whether a secret key is stored.
+        failOpen:
+          type: boolean
+          description: |
+            True lets a sign-up through when the provider can't be reached. False (the default)
+            refuses it until the provider answers.
+
+    UpdateBotCheckRequest:
+      type: object
+      additionalProperties: false
+      description: |
+        Absent fields keep their current values. Turning the check on needs a site key and a
+        secret key, stored or in the same request. While it is on, the hosted register page
+        shows the provider's widget, and `POST /register` checks its token on the server, and
+        a hidden field only bots fill in, before it creates anything.
+      properties:
+        enabled: { type: boolean }
+        provider: { type: string, enum: [TURNSTILE] }
+        siteKey:
+          type: string
+          maxLength: 255
+          description: An empty string clears it.
+        secretKey:
+          type: string
+          maxLength: 255
+          writeOnly: true
+          description: Never returned. Absent or blank keeps the stored key. Stored encrypted.
+        failOpen: { type: boolean }
 
     WorkspaceSignInMethodsDto:
       type: object

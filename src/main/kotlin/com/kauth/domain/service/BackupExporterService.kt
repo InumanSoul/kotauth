@@ -5,6 +5,7 @@ import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEventBackup
 import com.kauth.domain.model.AuthorizedResourceBackup
 import com.kauth.domain.model.BackupExportV1
+import com.kauth.domain.model.BotCheckBackup
 import com.kauth.domain.model.ClaimMapperBackup
 import com.kauth.domain.model.EmailBrandingBackup
 import com.kauth.domain.model.ExportManifest
@@ -99,6 +100,10 @@ class BackupExporterService(
                 displayName = tenant.displayName,
                 issuerUrl = tenant.issuerUrl,
                 publicBaseUrl = tenant.publicBaseUrl,
+                botCheck =
+                    with(tenant.botCheck) {
+                        BotCheckBackup(enabled = enabled, provider = provider, siteKey = siteKey, failOpen = failOpen)
+                    },
                 tokenExpirySeconds = tenant.tokenExpirySeconds,
                 refreshTokenExpirySeconds = tenant.refreshTokenExpirySeconds,
                 registrationEnabled = tenant.registrationEnabled,
@@ -127,6 +132,7 @@ class BackupExporterService(
                             emailOtpLoginEnabled = emailOtpLoginEnabled,
                             loginIdentifierMode = loginIdentifierMode,
                             usernameChangeEnabled = usernameChangeEnabled,
+                            identifierFirstLogin = identifierFirstLogin,
                         )
                     },
                 theme =
@@ -149,6 +155,9 @@ class BackupExporterService(
                             loginLayout = loginLayout.name,
                             loginBackgroundUrl = loginBackgroundUrl,
                             loginTagline = loginTagline,
+                            errorColor = errorColor,
+                            successColor = successColor,
+                            showSignInApp = showSignInApp,
                         )
                     },
                 portalConfig = PortalConfigBackup(layout = tenant.portalConfig.layout.name),
@@ -205,6 +214,8 @@ class BackupExporterService(
                     launcherVisible = app.launcherVisible,
                     launcherDisplayOrder = app.launcherDisplayOrder,
                     consentRequired = app.consentRequired,
+                    loginTagline = app.loginTagline,
+                    brandColor = app.brandColor,
                     authorizedResources = authorizedResourcesFor(app.id, resourceIdentifiersByPk),
                 )
             }
@@ -336,6 +347,7 @@ class BackupExporterService(
                 "applications.clientSecret",
                 "socialProviders.clientSecret",
                 "tenant.smtpPassword",
+                "tenant.botCheck.secretKey",
                 "users.totpSeed",
                 "users.recoveryCodes",
                 // Passkeys / WebAuthn credentials: excluded from backups. Credentials are
@@ -372,6 +384,7 @@ class BackupExporterService(
                                 "Social-provider client secrets must be re-entered on the destination tenant.",
                                 "Users with mfaEnabled=true must re-enroll MFA after import.",
                                 "SMTP password must be reconfigured on the destination tenant.",
+                                "The register-page bot check is imported off: re-enter its secret key, then turn it on.",
                             ),
                     ),
                 tenant = tenantBackup,

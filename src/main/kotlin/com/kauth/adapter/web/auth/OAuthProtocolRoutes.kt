@@ -3,7 +3,6 @@ package com.kauth.adapter.web.auth
 import com.kauth.adapter.web.admin.resolvedBaseUrl
 import com.kauth.domain.model.AuthMethods
 import com.kauth.domain.model.GrantType
-import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.OidcScopes
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.port.IdentityProviderRepository
@@ -40,8 +39,11 @@ import java.time.Instant
  *   it is treated like `login` for now (server simply re-authenticates).
  * - `select_account`: account picker. Single-account-per-browser today, so
  *   identical to `login` in behavior.
+ * - `create`: OpenID Connect Initiating User Registration 1.0 — open on the
+ *   create-account page. Falls back to the login page when the workspace has
+ *   registration turned off.
  */
-private val OIDC_SUPPORTED_PROMPTS = setOf("none", "login", "consent", "select_account")
+private val OIDC_SUPPORTED_PROMPTS = setOf("none", "login", "consent", "select_account", "create")
 
 /**
  * Best-effort `sub` claim extraction from an OIDC ID token used as
@@ -241,29 +243,18 @@ internal fun Route.oauthProtocolRoutes(
             val existingContext = call.getAuthContext(encryptionService)
             if (existingContext != null) {
                 // OAuth flow in progress via cookie — render login within that context
-                val tenant = ctx.tenant
-                val registered = q["registered"] == "true"
-                val enabledProviders =
-                    if (tenant != null && identityProviderRepository != null) {
-                        identityProviderRepository.findEnabledByTenant(tenant.id).asLoginProviders()
-                    } else {
-                        emptyList()
-                    }
+                call.setAuthContextCookie(
+                    existingContext,
+                    slug,
+                    encryptionService,
+                    baseUrl.startsWith("https://", ignoreCase = true),
+                )
                 call.respondHtml(
                     HttpStatusCode.OK,
-                    AuthView.loginPage(
-                        tenantSlug = slug,
-                        ctx = ctx.viewContext,
-                        success = registered,
+                    ctx.loginPage(
+                        identityProviderRepository,
                         oauthParams = existingContext,
-                        enabledProviders = enabledProviders,
-                        registrationEnabled = tenant?.registrationEnabled ?: true,
-                        magicLinkEnabled = tenant?.securityConfig?.magicLinkEnabled == true,
-                        passwordLoginEnabled = tenant?.securityConfig?.passwordLoginEnabled != false,
-                        emailOtpLoginEnabled = tenant?.securityConfig?.emailOtpLoginEnabled == true,
-                        passkeysEnabled = tenant?.passkeysEnabled == true,
-                        loginIdentifierMode =
-                            tenant?.securityConfig?.loginIdentifierMode ?: LoginIdentifierMode.USERNAME,
+                        success = q["registered"] == "true",
                     ),
                 )
                 return@get
@@ -301,6 +292,8 @@ internal fun Route.oauthProtocolRoutes(
         val isSilentOnly = "none" in promptValues
         // `consent` asks for the consent screen again, not for a new sign-in (OIDC Core §3.1.2.1).
         val forceReauth = promptValues.any { it == "login" || it == "select_account" }
+        // `create` asks for the sign-up page, so an existing session is not reused to skip it.
+        val opensRegistration = "create" in promptValues && tenant.registrationEnabled
 
         // RFC 6749 §3.1.2.4 / §4.1.2.1: an unknown or disabled client, or a redirect_uri the client
         // never registered, is reported to the user and never redirected to. Refusing here, before
@@ -318,7 +311,8 @@ internal fun Route.oauthProtocolRoutes(
                 )
                 return@get
             }
-            return@get call.respondAuthorizeRefusal(target, ctx)
+            // The pages may still carry an earlier flow's application; a refused link shows none.
+            return@get call.respondAuthorizeRefusal(target, ctx.copy(viewContext = ctx.viewContext.copy(app = null)))
         }
 
         // Refuse a client that isn't registered for authorization_code before the login page is
@@ -382,7 +376,7 @@ internal fun Route.oauthProtocolRoutes(
         // gate decide what the session still owes: nothing, and a code is issued without UI; or a
         // second factor (workspace policy, `acr_values`, or a factor enrolled since), and only
         // that is asked for, since the session already proves the first.
-        if (!forceReauth) {
+        if (!forceReauth && !opensRegistration) {
             val sso = call.getSsoCookie(encryptionService)
             if (sso != null && sso.tenantId == tenant.id.value) {
                 val maxAge = q["max_age"]?.toLongOrNull()
@@ -413,7 +407,9 @@ internal fun Route.oauthProtocolRoutes(
                         mfaGate.stepFor(ssoUser, tenant, clientId, oauthParams.requiresMultiFactor)
                     }
 
-                if (withinMaxAge && hintMatches && step == MfaStep.PROCEED) {
+                // An unconfirmed email holds the reuse too; the sign-in below sends them to confirm it.
+                val sessionReusable = step == MfaStep.PROCEED && mfaGate.emailConfirmed(ssoUser, tenant)
+                if (withinMaxAge && hintMatches && sessionReusable) {
                     val codeResult =
                         oauthService.issueAuthorizationCode(
                             tenantSlug = slug,
@@ -521,24 +517,21 @@ internal fun Route.oauthProtocolRoutes(
             baseUrl.startsWith("https://", ignoreCase = true),
         )
 
-        val enabledProviders =
-            identityProviderRepository
-                ?.findEnabledByTenant(tenant.id)
-                ?.asLoginProviders() ?: emptyList()
+        // The register page reads the flow back from the cookie, and after sign-up sends the
+        // browser to /authorize?registered=true, which picks the flow up from there.
+        if (opensRegistration) {
+            call.respondRedirect("/t/$slug/register")
+            return@get
+        }
+
+        val signInApp = oauthService.signInApplication(tenant.id, clientId)?.let(ctx.viewContext::signInApp)
 
         call.respondHtml(
             HttpStatusCode.OK,
-            AuthView.loginPage(
-                tenantSlug = slug,
-                ctx = ctx.viewContext,
+            ctx.loginPage(
+                identityProviderRepository,
                 oauthParams = oauthParams,
-                enabledProviders = enabledProviders,
-                registrationEnabled = tenant.registrationEnabled,
-                magicLinkEnabled = tenant.securityConfig.magicLinkEnabled,
-                passwordLoginEnabled = tenant.securityConfig.passwordLoginEnabled,
-                emailOtpLoginEnabled = tenant.securityConfig.emailOtpLoginEnabled,
-                passkeysEnabled = tenant.passkeysEnabled,
-                loginIdentifierMode = tenant.securityConfig.loginIdentifierMode,
+                viewContext = ctx.viewContext.copy(app = signInApp),
             ),
         )
     }
@@ -550,30 +543,15 @@ internal fun Route.oauthProtocolRoutes(
         val ipAddress = call.request.origin.remoteAddress
         val userAgent = call.request.headers["User-Agent"]
 
-        val enabledProviders =
-            if (tenant != null && identityProviderRepository != null) {
-                identityProviderRepository.findEnabledByTenant(tenant.id).asLoginProviders()
-            } else {
-                emptyList()
-            }
-
         // Rate limit login attempts per IP + tenant
         val rateLimitKey = "login:$ipAddress:$slug"
         if (!loginRateLimiter.isAllowed(rateLimitKey)) {
             return@post call.respondHtml(
                 HttpStatusCode.TooManyRequests,
-                AuthView.loginPage(
-                    slug,
-                    ctx.viewContext,
-                    error = "Too many login attempts. Please wait a moment and try again.",
-                    enabledProviders = enabledProviders,
-                    registrationEnabled = tenant?.registrationEnabled ?: true,
-                    magicLinkEnabled = tenant?.securityConfig?.magicLinkEnabled == true,
-                    passwordLoginEnabled = tenant?.securityConfig?.passwordLoginEnabled != false,
-                    emailOtpLoginEnabled = tenant?.securityConfig?.emailOtpLoginEnabled == true,
-                    passkeysEnabled = tenant?.passkeysEnabled == true,
-                    loginIdentifierMode =
-                        tenant?.securityConfig?.loginIdentifierMode ?: LoginIdentifierMode.USERNAME,
+                ctx.loginPage(
+                    identityProviderRepository,
+                    oauthParams = call.getAuthContext(encryptionService) ?: AuthView.OAuthParams(),
+                    error = ctx.viewContext.t("LOGIN_TOO_MANY_ATTEMPTS"),
                 ),
             )
         }
@@ -587,26 +565,21 @@ internal fun Route.oauthProtocolRoutes(
         }
 
         val params = call.receiveParameters()
-        val username = params["username"]?.trim() ?: ""
+        // On an identifier-first page the identifier was given on the first step and kept in the
+        // auth context; the form's copy is only there for password managers.
+        val identifierFromFirstStep =
+            oauthParams.loginIdentifier?.takeIf { tenant?.securityConfig?.signsInIdentifierFirst == true }
+        val username = identifierFromFirstStep ?: params["username"]?.trim() ?: ""
         val password = params["password"] ?: ""
 
         when (val result = authService.authenticate(slug, username, password, ipAddress, userAgent, baseUrl)) {
             is AuthResult.Failure -> {
                 call.respondHtml(
                     HttpStatusCode.Unauthorized,
-                    AuthView.loginPage(
-                        tenantSlug = slug,
-                        ctx = ctx.viewContext,
-                        error = result.error.toMessage(),
+                    ctx.loginPage(
+                        identityProviderRepository,
                         oauthParams = oauthParams,
-                        enabledProviders = enabledProviders,
-                        registrationEnabled = tenant?.registrationEnabled ?: true,
-                        magicLinkEnabled = tenant?.securityConfig?.magicLinkEnabled == true,
-                        passwordLoginEnabled = tenant?.securityConfig?.passwordLoginEnabled != false,
-                        emailOtpLoginEnabled = tenant?.securityConfig?.emailOtpLoginEnabled == true,
-                        passkeysEnabled = tenant?.passkeysEnabled == true,
-                        loginIdentifierMode =
-                            tenant?.securityConfig?.loginIdentifierMode ?: LoginIdentifierMode.USERNAME,
+                        error = result.error.toLoginMessage(ctx.viewContext),
                     ),
                 )
             }
@@ -616,24 +589,6 @@ internal fun Route.oauthProtocolRoutes(
                     return@post call.respond(HttpStatusCode.NotFound, mapOf("error" to "tenant_not_found"))
                 }
 
-                val renderLoginError: suspend (HttpStatusCode, String) -> Unit = { status, message ->
-                    call.respondHtml(
-                        status,
-                        AuthView.loginPage(
-                            tenantSlug = slug,
-                            ctx = ctx.viewContext,
-                            error = message,
-                            oauthParams = oauthParams,
-                            enabledProviders = enabledProviders,
-                            registrationEnabled = tenant.registrationEnabled,
-                            magicLinkEnabled = tenant.securityConfig.magicLinkEnabled,
-                            passwordLoginEnabled = tenant.securityConfig.passwordLoginEnabled,
-                            emailOtpLoginEnabled = tenant.securityConfig.emailOtpLoginEnabled,
-                            passkeysEnabled = tenant.passkeysEnabled,
-                            loginIdentifierMode = tenant.securityConfig.loginIdentifierMode,
-                        ),
-                    )
-                }
                 call.finishSignIn(
                     gate = mfaGate,
                     slug = slug,
@@ -645,12 +600,24 @@ internal fun Route.oauthProtocolRoutes(
                     secure = baseUrl.startsWith("https://", ignoreCase = true),
                     oauthService = oauthService,
                     encryptionService = encryptionService,
-                    renderError = { renderLoginError(HttpStatusCode.BadRequest, it) },
+                    renderError = { message ->
+                        call.respondHtml(
+                            HttpStatusCode.BadRequest,
+                            ctx.loginPage(identityProviderRepository, oauthParams = oauthParams, error = message),
+                        )
+                    },
                     firstFactor = listOf(AuthMethods.PASSWORD),
                 )
             }
         }
     }
+
+    identifierFirstRoutes(
+        identityProviderRepository = identityProviderRepository,
+        loginRateLimiter = loginRateLimiter,
+        encryptionService = encryptionService,
+        secure = baseUrl.startsWith("https://", ignoreCase = true),
+    )
 
     post("/protocol/openid-connect/token") {
         val slug = call.parameters["slug"] ?: return@post call.respond(HttpStatusCode.BadRequest)
