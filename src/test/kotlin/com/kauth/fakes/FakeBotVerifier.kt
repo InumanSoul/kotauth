@@ -1,6 +1,7 @@
 package com.kauth.fakes
 
 import com.kauth.domain.model.BotCheckProvider
+import com.kauth.domain.port.BotCheckExpectation
 import com.kauth.domain.port.BotVerdict
 import com.kauth.domain.port.BotVerifierPort
 
@@ -13,6 +14,7 @@ class FakeBotVerifier(
         val secretKey: String,
         val token: String,
         val remoteIp: String?,
+        val expected: BotCheckExpectation?,
     )
 
     private val _calls = mutableListOf<Call>()
@@ -22,8 +24,9 @@ class FakeBotVerifier(
         secretKey: String,
         token: String,
         remoteIp: String?,
+        expected: BotCheckExpectation?,
     ): BotVerdict {
-        _calls += Call(secretKey, token, remoteIp)
+        _calls += Call(secretKey, token, remoteIp, expected)
         return verdict
     }
 }

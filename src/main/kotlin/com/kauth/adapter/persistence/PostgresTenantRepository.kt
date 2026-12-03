@@ -17,6 +17,7 @@ import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import org.slf4j.LoggerFactory
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -39,6 +40,8 @@ import java.time.ZoneOffset
 class PostgresTenantRepository(
     private val encryptionService: EncryptionPort,
 ) : TenantRepository {
+    private val log = LoggerFactory.getLogger(PostgresTenantRepository::class.java)
+
     private val tenantJoined =
         TenantsTable
             .join(
@@ -167,7 +170,10 @@ class PostgresTenantRepository(
                 it[botCheckEnabled] = tenant.botCheck.enabled
                 it[botCheckProvider] = tenant.botCheck.provider.name
                 it[botCheckSiteKey] = tenant.botCheck.siteKey
-                it[botCheckSecretKey] = tenant.botCheck.secretKey?.let { s -> encryptionService.encrypt(s) }
+                // An unreadable secret stays as stored, for an operator to recover or replace.
+                if (!tenant.botCheck.secretUnreadable) {
+                    it[botCheckSecretKey] = tenant.botCheck.secretKey?.let { s -> encryptionService.encrypt(s) }
+                }
                 it[botCheckFailOpen] = tenant.botCheck.failOpen
             }
             // Upsert: update if exists, insert if the row was never created
@@ -220,6 +226,15 @@ class PostgresTenantRepository(
     private fun ResultRow.toTenant(): Tenant {
         val encryptedPw = this[TenantsTable.smtpPassword]
         val decryptedPw = encryptedPw?.let { encryptionService.decrypt(it) }
+        val storedBotSecret = this[TenantsTable.botCheckSecretKey]
+        val botCheckSecret = storedBotSecret?.let { encryptionService.decrypt(it) }
+        val botCheckSecretUnreadable = storedBotSecret != null && botCheckSecret == null
+        if (botCheckSecretUnreadable) {
+            log.error(
+                "Bot check secret for workspace {} can't be decrypted; sign-ups are refused",
+                this[TenantsTable.slug],
+            )
+        }
 
         return Tenant(
             id = TenantId(this[TenantsTable.id]),
@@ -250,7 +265,8 @@ class PostgresTenantRepository(
                     enabled = this[TenantsTable.botCheckEnabled],
                     provider = BotCheckProvider.fromStorage(this[TenantsTable.botCheckProvider]),
                     siteKey = this[TenantsTable.botCheckSiteKey],
-                    secretKey = this[TenantsTable.botCheckSecretKey]?.let { encryptionService.decrypt(it) },
+                    secretKey = botCheckSecret,
+                    secretUnreadable = botCheckSecretUnreadable,
                     failOpen = this[TenantsTable.botCheckFailOpen],
                 ),
         )

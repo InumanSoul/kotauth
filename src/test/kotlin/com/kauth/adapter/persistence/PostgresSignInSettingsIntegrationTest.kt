@@ -7,6 +7,7 @@ import com.kauth.infrastructure.EncryptionService
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import org.jetbrains.exposed.v1.jdbc.update
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Tag
@@ -17,6 +18,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** V78 and V79 against a real database, plus the application create path for icon and launcher URLs. */
@@ -75,6 +77,33 @@ class PostgresSignInSettingsIntegrationTest {
         assertNotNull(storedSecret)
         assertNotEquals("secret-456", storedSecret)
         assertFalse(storedSecret.contains("secret-456"))
+    }
+
+    @Test
+    fun `a secret this key can't decrypt reads as unreadable, and saving other settings keeps it`() {
+        val created = tenants.create("rotated-ws", "Rotated")
+        tenants.update(
+            created.copy(botCheck = BotCheckConfig(enabled = true, siteKey = "site", secretKey = "secret-456")),
+        )
+        // As after KAUTH_SECRET_KEY changed: the stored ciphertext is from another key.
+        val foreign = EncryptionService("another-secret-key-for-sign-in-settings").encrypt("secret-456")
+        transaction {
+            TenantsTable.update({ TenantsTable.slug eq "rotated-ws" }) { it[botCheckSecretKey] = foreign }
+        }
+
+        val reloaded = tenants.findBySlug("rotated-ws")!!
+        assertNull(reloaded.botCheck.secretKey)
+        assertTrue(reloaded.botCheck.secretUnreadable)
+
+        tenants.update(reloaded.copy(displayName = "Rotated again"))
+        val stored =
+            transaction {
+                TenantsTable
+                    .selectAll()
+                    .where { TenantsTable.slug eq "rotated-ws" }
+                    .single()[TenantsTable.botCheckSecretKey]
+            }
+        assertEquals(foreign, stored, "an unrelated save must not wipe the secret an operator can still recover")
     }
 
     @Test

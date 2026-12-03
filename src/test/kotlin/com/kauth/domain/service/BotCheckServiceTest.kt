@@ -1,6 +1,7 @@
 package com.kauth.domain.service
 
 import com.kauth.domain.model.BotCheckConfig
+import com.kauth.domain.port.BotCheckExpectation
 import com.kauth.domain.port.BotVerdict
 import com.kauth.fakes.FakeBotVerifier
 import kotlin.test.Test
@@ -33,7 +34,7 @@ class BotCheckServiceTest {
         val result = service.check(active, token = "tok", honeypot = "", remoteIp = "203.0.113.7")
 
         assertEquals(BotCheckResult.Passed, result)
-        assertEquals(listOf(FakeBotVerifier.Call("secret", "tok", "203.0.113.7")), verifier.calls)
+        assertEquals(listOf(FakeBotVerifier.Call("secret", "tok", "203.0.113.7", null)), verifier.calls)
     }
 
     @Test
@@ -41,6 +42,33 @@ class BotCheckServiceTest {
         verifier.verdict = BotVerdict.REJECTED
 
         assertEquals(BotCheckResult.Rejected, service.check(active, "tok", null, null))
+    }
+
+    @Test
+    fun `a misconfigured secret refuses sign-ups even when the workspace fails open`() {
+        verifier.verdict = BotVerdict.MISCONFIGURED
+
+        assertEquals(BotCheckResult.Unavailable, service.check(active, "tok", null, null))
+        assertEquals(BotCheckResult.Unavailable, service.check(active.copy(failOpen = true), "tok", null, null))
+    }
+
+    @Test
+    fun `an enabled check whose stored secret can't be read refuses sign-ups, whatever fail-open says`() {
+        val unreadable = active.copy(secretKey = null, secretUnreadable = true, failOpen = true)
+
+        assertEquals(
+            BotCheckResult.Unavailable,
+            service.check(unreadable, token = null, honeypot = null, remoteIp = null),
+        )
+        assertTrue(verifier.calls.isEmpty())
+    }
+
+    @Test
+    fun `the expected host and action reach the provider`() {
+        val expected = BotCheckExpectation(setOf("auth.acme.com"), "register")
+        service.check(active, "tok", null, null, expected)
+
+        assertEquals(expected, verifier.calls.single().expected)
     }
 
     @Test

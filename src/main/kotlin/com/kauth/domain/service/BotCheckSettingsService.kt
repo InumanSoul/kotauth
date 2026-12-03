@@ -37,6 +37,7 @@ class BotCheckSettingsService(
                 provider = patch.provider ?: current.provider,
                 siteKey = siteKey,
                 secretKey = newSecret ?: current.secretKey,
+                secretUnreadable = current.secretUnreadable && newSecret == null,
                 failOpen = patch.failOpen ?: current.failOpen,
             )
         if (updated.enabled && !updated.isConfigured) {

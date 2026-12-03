@@ -1,5 +1,6 @@
 package com.kauth.adapter.botcheck
 
+import com.kauth.domain.port.BotCheckExpectation
 import com.kauth.domain.port.BotVerdict
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
@@ -45,6 +46,9 @@ class TurnstileBotVerifierTest {
             siteverifyUrl = "http://127.0.0.1:${server.address.port}/siteverify",
         )
 
+    private val expected =
+        BotCheckExpectation(hostnames = setOf("auth.acme.com", "kauth.internal"), action = "register")
+
     @AfterTest
     fun stop() = server.stop(0)
 
@@ -70,15 +74,55 @@ class TurnstileBotVerifierTest {
     }
 
     @Test
-    fun `a wrong secret key is the operator's problem, so it is unavailable`() {
+    fun `a wrong secret key is the operator's problem, never the visitor's`() {
         body = """{"success":false,"error-codes":["invalid-input-secret"]}"""
+        assertEquals(BotVerdict.MISCONFIGURED, verifier.verify("secret", "tok", null))
+    }
+
+    @Test
+    fun `the provider's own internal error is unavailable`() {
+        body = """{"success":false,"error-codes":["internal-error"]}"""
         assertEquals(BotVerdict.UNAVAILABLE, verifier.verify("secret", "tok", null))
     }
 
     @Test
-    fun `a non-200 answer is unavailable`() {
+    fun `a server error or throttling is unavailable`() {
         status = 502
         assertEquals(BotVerdict.UNAVAILABLE, verifier.verify("secret", "tok", null))
+        status = 429
+        assertEquals(BotVerdict.UNAVAILABLE, verifier.verify("secret", "tok", null))
+    }
+
+    @Test
+    fun `any other refusal of the request itself is misconfigured, not unavailable`() {
+        status = 403
+        assertEquals(BotVerdict.MISCONFIGURED, verifier.verify("secret", "tok", null))
+        status = 404
+        assertEquals(BotVerdict.MISCONFIGURED, verifier.verify("secret", "tok", null))
+    }
+
+    @Test
+    fun `a token solved on another site is rejected`() {
+        body = """{"success":true,"hostname":"evil.example","action":"register"}"""
+        assertEquals(BotVerdict.REJECTED, verifier.verify("secret", "tok", null, expected))
+    }
+
+    @Test
+    fun `a token solved for another action is rejected`() {
+        body = """{"success":true,"hostname":"auth.acme.com","action":"login"}"""
+        assertEquals(BotVerdict.REJECTED, verifier.verify("secret", "tok", null, expected))
+    }
+
+    @Test
+    fun `a token solved on one of the workspace's hosts for the register form is human`() {
+        body = """{"success":true,"hostname":"Auth.Acme.com","action":"register"}"""
+        assertEquals(BotVerdict.HUMAN, verifier.verify("secret", "tok", null, expected))
+    }
+
+    @Test
+    fun `Cloudflare's published test secrets skip the host and action checks`() {
+        body = """{"success":true,"hostname":"example.com","action":""}"""
+        assertEquals(BotVerdict.HUMAN, verifier.verify("1x0000000000000000000000000000000AA", "tok", null, expected))
     }
 
     @Test

@@ -158,7 +158,11 @@ class RegisterBotCheckTest {
             assertTrue(body.contains("class=\"cf-turnstile\""))
             assertTrue(body.contains("data-sitekey=\"site-key-123\""))
             assertTrue(body.contains("https://challenges.cloudflare.com/turnstile/v0/api.js"))
-            assertTrue(body.contains("name=\"website\""))
+            assertTrue(body.contains("data-action=\"register\""))
+            val honeypot = assertNotNull(Regex("<input[^>]*name=\"fax\"[^>]*>").find(body)).value
+            assertTrue(honeypot.contains("autocomplete=\"off\""))
+            assertTrue(honeypot.contains("data-1p-ignore"), "password managers leave it alone")
+            assertTrue(honeypot.contains("data-lpignore=\"true\""))
             assertFalse(body.contains("secret-456"), "the secret key never reaches the page")
             assertTrue(csp.contains("script-src 'self' https://challenges.cloudflare.com"))
             assertTrue(csp.contains("frame-src 'self' https://challenges.cloudflare.com"))
@@ -220,10 +224,38 @@ class RegisterBotCheckTest {
             val response =
                 register {
                     append("cf-turnstile-response", "good-token")
-                    append("website", "https://spam.example")
+                    append("fax", "+1 555 0100")
                 }
 
             assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertNull(created())
+            assertTrue(verifier.calls.isEmpty())
+        }
+
+    @Test
+    fun `the provider is asked for a token solved on the register form`() =
+        testApplication {
+            installApp(activeCheck)
+
+            register { append("cf-turnstile-response", "tok") }
+
+            assertEquals(
+                "register",
+                verifier.calls
+                    .single()
+                    .expected
+                    ?.action,
+            )
+        }
+
+    @Test
+    fun `an enabled check whose secret can't be read refuses the sign-up even when failing open`() =
+        testApplication {
+            installApp(activeCheck.copy(secretKey = null, secretUnreadable = true, failOpen = true))
+
+            val response = register { append("cf-turnstile-response", "tok") }
+
+            assertEquals(HttpStatusCode.ServiceUnavailable, response.status)
             assertNull(created())
             assertTrue(verifier.calls.isEmpty())
         }

@@ -17,8 +17,18 @@ interface BotVerifierPort {
         secretKey: String,
         token: String,
         remoteIp: String?,
+        expected: BotCheckExpectation? = null,
     ): BotVerdict
 }
+
+/**
+ * Where a token must have been earned: on one of [hostnames] (empty: not checked) and for
+ * [action], the widget's `data-action`. A token from another site or form is refused.
+ */
+data class BotCheckExpectation(
+    val hostnames: Set<String>,
+    val action: String,
+)
 
 enum class BotVerdict {
     /** The provider vouched for the token. */
@@ -29,4 +39,7 @@ enum class BotVerdict {
 
     /** No usable answer from the provider. */
     UNAVAILABLE,
+
+    /** The provider refused the workspace's own keys or request: no one passes until an operator fixes it. */
+    MISCONFIGURED,
 }

@@ -1,6 +1,7 @@
 package com.kauth.domain.service
 
 import com.kauth.domain.model.BotCheckConfig
+import com.kauth.domain.port.BotCheckExpectation
 import com.kauth.domain.port.BotVerdict
 import com.kauth.domain.port.BotVerifierPort
 
@@ -29,16 +30,21 @@ class BotCheckService(
         token: String?,
         honeypot: String?,
         remoteIp: String?,
+        expected: BotCheckExpectation? = null,
     ): BotCheckResult {
+        // Turned on with a secret nobody can read: refuse rather than quietly drop the check.
+        if (config.enabled && config.secretUnreadable) return BotCheckResult.Unavailable
         if (!config.isActive) return BotCheckResult.Passed
         if (!honeypot.isNullOrEmpty() || token.isNullOrBlank()) return BotCheckResult.Rejected
         val verdict =
-            byProvider[config.provider]?.verify(config.secretKey!!, token, remoteIp)
+            byProvider[config.provider]?.verify(config.secretKey!!, token, remoteIp, expected)
                 ?: BotVerdict.UNAVAILABLE
         return when (verdict) {
             BotVerdict.HUMAN -> BotCheckResult.Passed
             BotVerdict.REJECTED -> BotCheckResult.Rejected
             BotVerdict.UNAVAILABLE -> if (config.failOpen) BotCheckResult.Passed else BotCheckResult.Unavailable
+            // Fail-open is for a provider outage, never for keys the provider refuses.
+            BotVerdict.MISCONFIGURED -> BotCheckResult.Unavailable
         }
     }
 }

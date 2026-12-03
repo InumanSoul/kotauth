@@ -13,6 +13,7 @@ data class BotCheckWidget(
     val widgetClass: String,
     val tokenField: String,
     val origin: String,
+    val action: String = REGISTER_ACTION,
 ) {
     companion object {
         /** The widget for an active check; null when the workspace has none to show. */
@@ -31,6 +32,9 @@ data class BotCheckWidget(
         }
 
         /** A field people never see or fill in; a bot that fills every field gives itself away. */
-        const val HONEYPOT_FIELD = "website"
+        const val HONEYPOT_FIELD = "fax"
+
+        /** The widget's `data-action`; Siteverify echoes it, so a token from another form is refused. */
+        const val REGISTER_ACTION = "register"
     }
 }

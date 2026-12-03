@@ -752,6 +752,7 @@ object AuthView {
             p("bot-check__notice") { +ctx.t("BOT_CHECK_NOTICE") }
             div(botCheck.widgetClass) {
                 attributes["data-sitekey"] = botCheck.siteKey
+                attributes["data-action"] = botCheck.action
                 attributes["data-language"] = ctx.locale
                 attributes["data-theme"] = "auto"
                 attributes["data-size"] = "flexible"
@@ -760,13 +761,16 @@ object AuthView {
         div("hp-field") {
             attributes["aria-hidden"] = "true"
             label {
-                htmlFor = "hp-website"
+                htmlFor = "hp-fax"
                 +ctx.t("BOT_CHECK_HONEYPOT_LABEL")
             }
             input(type = InputType.text, name = BotCheckWidget.HONEYPOT_FIELD) {
-                id = "hp-website"
+                id = "hp-fax"
                 tabIndex = "-1"
                 attributes["autocomplete"] = "off"
+                attributes["data-1p-ignore"] = "true"
+                attributes["data-lpignore"] = "true"
+                attributes["data-bwignore"] = "true"
             }
         }
     }

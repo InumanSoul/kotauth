@@ -28,6 +28,8 @@ data class BotCheckConfig(
     val siteKey: String? = null,
     val secretKey: String? = null,
     val failOpen: Boolean = false,
+    /** A secret is stored but this instance can't decrypt it (e.g. the secret key changed). */
+    val secretUnreadable: Boolean = false,
 ) {
     /** Both keys are set, so the widget can render and the token can be verified. */
     val isConfigured: Boolean get() = !siteKey.isNullOrBlank() && !secretKey.isNullOrBlank()
@@ -37,7 +39,14 @@ data class BotCheckConfig(
 
     override fun toString(): String =
         "BotCheckConfig(enabled=$enabled, provider=$provider, siteKey=$siteKey, " +
-            "secretKey=${if (secretKey.isNullOrBlank()) "unset" else "set"}, failOpen=$failOpen)"
+            "secretKey=${if (secretUnreadable) {
+                "unreadable"
+            } else if (secretKey.isNullOrBlank()) {
+                "unset"
+            } else {
+                "set"
+            }}, " +
+            "failOpen=$failOpen)"
 }
 
 /**

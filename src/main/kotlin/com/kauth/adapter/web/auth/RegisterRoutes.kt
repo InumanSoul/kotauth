@@ -3,6 +3,7 @@ package com.kauth.adapter.web.auth
 import com.kauth.domain.model.AuthMethods
 import com.kauth.domain.model.BotCheckConfig
 import com.kauth.domain.model.SecurityConfig
+import com.kauth.domain.port.BotCheckExpectation
 import com.kauth.domain.port.IdentityProviderRepository
 import com.kauth.domain.port.RateLimiterPort
 import com.kauth.domain.service.AuthResult
@@ -27,6 +28,7 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.net.URI
 
 private const val REGISTER_CSRF_COOKIE = "KOTAUTH_REGISTER_CSRF"
 
@@ -114,7 +116,8 @@ internal fun Route.registerRoutes(
         }
 
         // Before anything is looked up or written: the bot check, when the workspace has one on.
-        call.botCheckRefusal(botCheckService, tenant?.botCheck, params, ipAddress)?.let { (status, key) ->
+        val botHosts = tenant?.let { setOf(baseUrl, it.publicOrigin(baseUrl)) }.orEmpty()
+        call.botCheckRefusal(botCheckService, tenant?.botCheck, params, ipAddress, botHosts)?.let { (status, key) ->
             return@post call.respondForm(status, ctx.viewContext.t(key), prefill)
         }
 
@@ -223,16 +226,20 @@ private suspend fun ApplicationCall.botCheckRefusal(
     config: BotCheckConfig?,
     params: Parameters,
     ipAddress: String,
+    origins: Set<String>,
 ): Pair<HttpStatusCode, String>? {
-    val widget = config?.let { BotCheckWidget.of(it) } ?: return null
+    if (config == null || !config.enabled) return null
+    val widget = BotCheckWidget.of(config)
     val slug = attributes[AuthTenantAttr].slug
+    val hostnames = origins.mapNotNull { runCatching { URI(it).host }.getOrNull() }.toSet()
     val result =
         withContext(Dispatchers.IO) {
             botCheckService.check(
                 config = config,
-                token = params[widget.tokenField],
+                token = widget?.let { params[it.tokenField] },
                 honeypot = params[BotCheckWidget.HONEYPOT_FIELD],
                 remoteIp = ipAddress,
+                expected = BotCheckExpectation(hostnames, BotCheckWidget.REGISTER_ACTION),
             )
         }
     return when (result) {
