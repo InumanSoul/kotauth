@@ -24,9 +24,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A bot check on the register page, per workspace.** A workspace can ask people who sign
   themselves up to pass Cloudflare Turnstile first. Kotauth verifies the widget's token
   server-side on `POST /register` before it looks anything up or writes anything, with a
-  five-second timeout. When Cloudflare can't be reached the sign-up is refused by default, or let
-  through if the workspace chooses to fail open. A hidden honeypot field turns away simple bots
-  without asking Cloudflare. The script loads, and the Content-Security-Policy allows
+  five-second timeout, and accepts only tokens solved on the workspace's own host for the register
+  form. When Cloudflare can't be reached the sign-up is refused by default, or let through if the
+  workspace chooses to fail open; a secret key Cloudflare refuses, or one that can't be decrypted,
+  refuses sign-ups either way. A hidden honeypot field turns away simple bots without asking
+  Cloudflare. The script loads, and the Content-Security-Policy allows
   `challenges.cloudflare.com`, only on the register page and only while the check is on. The
   site key is stored as is; the secret key is encrypted, write-only, and never exported. Off by
   default: turn it on under **Settings → Bot Check on Sign-Up**, or with `botCheck` on
@@ -38,11 +40,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   application's sign-in, with **Send the link again** and **Use another email**. Opening the link in
   that browser finishes the application's sign-in, so the person lands in the application; anywhere
   else it says **Email confirmed** with a sign-in button. Magic-link and email-code sign-ins prove
-  the address and confirm it on the spot. A workspace without SMTP holds nobody. Users who existed
+  the address and confirm it on the spot; changing the email revokes links and codes sent to the
+  old one. A workspace without SMTP holds nobody. Users who existed
   before verification was turned on are held at their next sign-in. The audit log records
   `LOGIN_REJECTED_POLICY` with `reason=email_unconfirmed`. See ADR-29.
-- **Sign-up never says that an email or username is taken.** It creates nothing and shows the same
-  **Check your email** page a new sign-up gets. The owner of the email is told someone tried, with
+- **Sign-up never says that an email or username is taken** in a workspace that holds sign-ins
+  until the email is confirmed. It creates nothing and shows the same **Check your email** page a
+  new sign-up gets. Elsewhere a new sign-up signs straight in, so sign-up says plainly that the
+  email or username is taken. The owner of the email is told someone tried, with
   a sign-in button and a link to reset the password. When only the username was taken, the typed
   address is told to choose another. These notices are limited to three per address per hour.
   `REGISTER_FAILED` records `reason=email_taken` or `reason=username_taken`. New page keys
@@ -113,6 +118,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Another site can no longer post the hosted sign-in form.** The cookie that carries an
+  application's sign-in through the hosted pages is now `SameSite=Lax`: still sent when a site
+  links to `/authorize`, never on another site's form post, so a cross-site `POST /authorize`
+  finds no flow and signs nobody in. This closes the login-CSRF gap the register and invite forms
+  closed with their own tokens.
 - **A slow sign-up no longer loses the application's sign-in.** The OAuth flow behind the hosted
   pages lasted five minutes from `/authorize`, however long the person had been on the
   create-account page, and a sign-up that took longer ended on the account portal's login instead

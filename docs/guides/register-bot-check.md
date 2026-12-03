@@ -40,18 +40,32 @@ While the check is on, the register page:
 On `POST /register`, after the form token and the rate limit and before anything is looked up or
 written, Kotauth sends the widget's token to Turnstile's Siteverify endpoint with a five-second
 timeout. A token Cloudflare refuses, a missing token or a filled-in honeypot gets the form back
-with "We couldn't confirm you're not a robot" (HTTP 422), and no account is created.
+with "We couldn't confirm you're not a robot" (HTTP 422), and no account is created. So does a
+token Cloudflare accepts but that was solved somewhere else: Siteverify reports the hostname and
+action it was solved for, and Kotauth accepts only the host of `KAUTH_BASE_URL` or the workspace's
+public URL, with the action `register`. Cloudflare's published test secret keys answer for
+`example.com` whatever the page, so with those the host and action aren't checked.
+
+The bot check covers the register page only. Sign-in, forgot-password and the email-code pages are
+protected by their rate limits.
 
 ## When Cloudflare can't be reached
 
-By default the check fails closed: if Siteverify times out, errors, or refuses the workspace's
-secret key, the sign-up is refused with HTTP 503 and the person is asked to try again in a few
-minutes. A refused secret key is logged at error level, since nobody can sign up until an
-operator fixes it.
+By default the check fails closed: if Siteverify times out, can't be reached, answers 5xx or 429,
+or reports its own internal error, the sign-up is refused with HTTP 503 and the person is asked to
+try again in a few minutes.
 
 Tick **Let sign-ups through when the provider can't be reached** (`"failOpen": true`) to let
 sign-ups through during an outage instead. It never lets a refused token or a filled-in honeypot
 through.
+
+## When the keys are wrong
+
+Fail-open covers an outage, never a configuration mistake. If Siteverify refuses the workspace's
+secret key, or refuses the request itself (any other 4xx), every sign-up is refused with HTTP 503
+and the error is logged at error level until an operator fixes the keys. The same happens when the
+stored secret key can't be decrypted, for example after `KAUTH_SECRET_KEY` changed: the check stays
+on, sign-ups are refused, and the stored value is kept until someone enters the secret key again.
 
 ## Backups
 
