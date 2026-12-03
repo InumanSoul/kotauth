@@ -586,6 +586,77 @@ class ApiApplicationRoutesTest {
         }
 
     @Test
+    fun `POST applications sets the icon and launcher URLs and returns them`() =
+        testApplication {
+            application { installTestApp() }
+
+            val response =
+                client.post("/t/acme/api/v1/applications") {
+                    bearerAuth(rawApiKey)
+                    contentType(ContentType.Application.Json)
+                    setBody(
+                        """{"clientId":"cobalto","name":"Cobalto","redirectUris":["https://app.example.com/cb"],""" +
+                            """"iconUrl":"https://cdn.example.com/cobalto.svg",""" +
+                            """"launcherUrl":"https://app.example.com/"}""",
+                    )
+                }
+
+            assertEquals(HttpStatusCode.Created, response.status, response.bodyAsText())
+            val app = jsonCodec.parseToJsonElement(response.bodyAsText()).jsonObject["application"]!!.jsonObject
+            assertEquals("https://cdn.example.com/cobalto.svg", app["iconUrl"]!!.jsonPrimitive.content)
+            assertEquals("https://app.example.com/", app["launcherUrl"]!!.jsonPrimitive.content)
+            val stored = appRepo.findByClientId(TenantId(1), "cobalto")!!
+            assertEquals("https://cdn.example.com/cobalto.svg", stored.iconUrl)
+            assertEquals("https://app.example.com/", stored.launcherUrl)
+        }
+
+    @Test
+    fun `POST applications refuses a launcher URL off the redirect origins, and creates nothing`() =
+        testApplication {
+            application { installTestApp() }
+
+            val response =
+                client.post("/t/acme/api/v1/applications") {
+                    bearerAuth(rawApiKey)
+                    contentType(ContentType.Application.Json)
+                    setBody(
+                        """{"clientId":"stray","name":"Stray","redirectUris":["https://app.example.com/cb"],""" +
+                            """"launcherUrl":"https://elsewhere.example.com/"}""",
+                    )
+                }
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertEquals(null, appRepo.findByClientId(TenantId(1), "stray"))
+        }
+
+    @Test
+    fun `PUT applications sets, keeps and clears the icon and launcher URLs`() =
+        testApplication {
+            application { installTestApp() }
+            val app = seedApp(clientId = "launch-app", accessType = "public")
+
+            suspend fun put(body: String) =
+                client.put("/t/acme/api/v1/applications/${app.id.value}") {
+                    bearerAuth(rawApiKey)
+                    contentType(ContentType.Application.Json)
+                    setBody(body)
+                }
+
+            assertEquals(
+                HttpStatusCode.OK,
+                put("""{"iconUrl":"https://x/icon.png","launcherUrl":"https://x/home"}""").status,
+            )
+            assertEquals(HttpStatusCode.UnprocessableEntity, put("""{"iconUrl":"javascript:alert(1)"}""").status)
+            assertEquals(HttpStatusCode.OK, put("""{"name":"Renamed"}""").status)
+            assertEquals("https://x/icon.png", appRepo.findById(app.id)!!.iconUrl)
+            assertEquals("https://x/home", appRepo.findById(app.id)!!.launcherUrl)
+
+            assertEquals(HttpStatusCode.OK, put("""{"iconUrl":"","launcherUrl":""}""").status)
+            assertEquals(null, appRepo.findById(app.id)!!.iconUrl)
+            assertEquals(null, appRepo.findById(app.id)!!.launcherUrl)
+        }
+
+    @Test
     fun `PUT applications with explicit grantTypes replaces the stored set`() =
         testApplication {
             application { installTestApp() }

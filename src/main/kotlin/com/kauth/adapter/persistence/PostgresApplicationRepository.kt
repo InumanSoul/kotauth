@@ -107,6 +107,8 @@ class PostgresApplicationRepository : ApplicationRepository {
         consentRequired: Boolean,
         loginTagline: String?,
         brandColor: String?,
+        launcherUrl: String?,
+        iconUrl: String?,
     ): Application =
         transaction {
             val insertedPk =
@@ -121,6 +123,8 @@ class PostgresApplicationRepository : ApplicationRepository {
                     it[ClientsTable.consentRequired] = consentRequired
                     it[ClientsTable.loginTagline] = loginTagline
                     it[ClientsTable.brandColor] = brandColor
+                    it[ClientsTable.launcherUrl] = launcherUrl
+                    it[ClientsTable.iconUrl] = iconUrl
                 } get ClientsTable.id
 
             if (redirectUris.isNotEmpty()) {

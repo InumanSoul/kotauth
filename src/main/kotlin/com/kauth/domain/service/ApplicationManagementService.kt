@@ -50,6 +50,8 @@ class ApplicationManagementService(
         consentRequired: Boolean = true,
         loginTagline: String? = null,
         brandColor: String? = null,
+        launcherUrl: String? = null,
+        iconUrl: String? = null,
     ): AdminResult<CreatedApplication> {
         if (clientId.isBlank()) {
             return AdminResult.Failure(AdminError.Validation("Client ID is required."))
@@ -71,6 +73,8 @@ class ApplicationManagementService(
             return AdminResult.Failure(AdminError.Validation("Token audience must be 200 characters or fewer."))
         }
         brandingFailure(loginTagline.trimmedOrNull(), brandColor.trimmedOrNull())?.let { return it }
+        launcherFailure(launcherUrl.trimmedOrNull(), redirectUris)?.let { return it }
+        iconFailure(iconUrl.trimmedOrNull())?.let { return it }
         if (applicationRepository.existsByClientId(tenantId, clientId)) {
             return AdminResult.Failure(AdminError.Conflict("Client ID '$clientId' already exists."))
         }
@@ -91,6 +95,8 @@ class ApplicationManagementService(
                 consentRequired = consentRequired,
                 loginTagline = loginTagline.trimmedOrNull(),
                 brandColor = brandColor.trimmedOrNull(),
+                launcherUrl = launcherUrl.trimmedOrNull(),
+                iconUrl = iconUrl.trimmedOrNull(),
             )
 
         invalidateCors(tenantId)
@@ -179,32 +185,8 @@ class ApplicationManagementService(
             )
         }
 
-        if (resolvedLauncherUrl != null) {
-            val launcherOrigin =
-                extractHttpOrigin(resolvedLauncherUrl)
-                    ?: return AdminResult.Failure(
-                        AdminError.Validation("Launcher URL must be a valid http or https URL."),
-                    )
-            val redirectOrigins = resolvedRedirectUris.mapNotNull(::extractHttpOrigin).toSet()
-            if (redirectOrigins.isEmpty()) {
-                return AdminResult.Failure(
-                    AdminError.Validation(
-                        "Add at least one redirect URI on the same origin before setting a launcher URL.",
-                    ),
-                )
-            }
-            if (launcherOrigin !in redirectOrigins) {
-                return AdminResult.Failure(
-                    AdminError.Validation(
-                        "Launcher URL origin '$launcherOrigin' must match one of the registered redirect URI origins.",
-                    ),
-                )
-            }
-        }
-
-        if (resolvedIconUrl != null && extractHttpOrigin(resolvedIconUrl) == null) {
-            return AdminResult.Failure(AdminError.Validation("Icon URL must be a valid http or https URL."))
-        }
+        launcherFailure(resolvedLauncherUrl, resolvedRedirectUris)?.let { return it }
+        iconFailure(resolvedIconUrl)?.let { return it }
         brandingFailure(resolvedTagline, resolvedBrandColor)?.let { return it }
 
         val updated =
@@ -364,6 +346,40 @@ class ApplicationManagementService(
             }
         return problem?.let { AdminResult.Failure(AdminError.Validation(it)) }
     }
+
+    /** A launcher URL must be http(s) and share an origin with one of the redirect URIs. */
+    private fun launcherFailure(
+        launcherUrl: String?,
+        redirectUris: List<String>,
+    ): AdminResult.Failure? {
+        if (launcherUrl == null) return null
+        val launcherOrigin =
+            extractHttpOrigin(launcherUrl)
+                ?: return AdminResult.Failure(AdminError.Validation("Launcher URL must be a valid http or https URL."))
+        val redirectOrigins = redirectUris.mapNotNull(::extractHttpOrigin).toSet()
+        if (redirectOrigins.isEmpty()) {
+            return AdminResult.Failure(
+                AdminError.Validation(
+                    "Add at least one redirect URI on the same origin before setting a launcher URL.",
+                ),
+            )
+        }
+        if (launcherOrigin !in redirectOrigins) {
+            return AdminResult.Failure(
+                AdminError.Validation(
+                    "Launcher URL origin '$launcherOrigin' must match one of the registered redirect URI origins.",
+                ),
+            )
+        }
+        return null
+    }
+
+    private fun iconFailure(iconUrl: String?): AdminResult.Failure? =
+        if (iconUrl != null && extractHttpOrigin(iconUrl) == null) {
+            AdminResult.Failure(AdminError.Validation("Icon URL must be a valid http or https URL."))
+        } else {
+            null
+        }
 
     private fun brandingFailure(
         loginTagline: String?,

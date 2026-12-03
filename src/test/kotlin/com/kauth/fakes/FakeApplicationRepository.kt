@@ -72,6 +72,8 @@ class FakeApplicationRepository : ApplicationRepository {
         consentRequired: Boolean,
         loginTagline: String?,
         brandColor: String?,
+        launcherUrl: String?,
+        iconUrl: String?,
     ): Application {
         val app =
             Application(
@@ -88,6 +90,8 @@ class FakeApplicationRepository : ApplicationRepository {
                 consentRequired = consentRequired,
                 loginTagline = loginTagline,
                 brandColor = brandColor,
+                launcherUrl = launcherUrl,
+                iconUrl = iconUrl,
             )
         store[app.id.value] = app
         if (clientSecretHash != null) secretHashes[app.id.value] = clientSecretHash

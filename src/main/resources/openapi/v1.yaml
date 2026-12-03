@@ -368,6 +368,18 @@ components:
           description: |
             Hex colour that tints the split sign-in panel and the application's icon on the sign-in
             pages. Never used for the primary button, which keeps the workspace accent.
+        launcherUrl:
+          type: [string, "null"]
+          format: uri
+          description: |
+            Where the account portal's app launcher sends the person. Its origin matches one of
+            the redirect URIs.
+        iconUrl:
+          type: [string, "null"]
+          format: uri
+          description: |
+            The application's icon, shown on the sign-in pages while its sign-in is open and in the
+            app launcher.
 
     UpdateApplicationRequest:
       type: object
@@ -408,6 +420,16 @@ components:
           description: |
             Hex colour (`#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`) that tints the split sign-in panel
             and the application's icon. Omit to keep the current value; an empty string clears it.
+        launcherUrl:
+          type: string
+          description: |
+            http(s) URL the app launcher opens, on the origin of one of the redirect URIs. Omit to
+            keep the current value; an empty string clears it.
+        iconUrl:
+          type: string
+          description: |
+            http(s) URL of the application's icon, shown on the sign-in pages and in the app
+            launcher. Omit to keep the current value; an empty string clears it.
 
     CreateApplicationRequest:
       type: object
@@ -459,6 +481,14 @@ components:
           description: |
             Hex colour that tints the split sign-in panel and the application's icon. Never used for
             the primary button.
+        launcherUrl:
+          type: [string, "null"]
+          format: uri
+          description: http(s) URL the app launcher opens, on the origin of one of the redirect URIs.
+        iconUrl:
+          type: [string, "null"]
+          format: uri
+          description: http(s) URL of the application's icon, shown on the sign-in pages and in the app launcher.
 
     CreateApplicationResponse:
       type: object

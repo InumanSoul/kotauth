@@ -321,6 +321,8 @@ data class ProblemDetail(
     val consentRequired: Boolean = true,
     val loginTagline: String? = null,
     val brandColor: String? = null,
+    val launcherUrl: String? = null,
+    val iconUrl: String? = null,
 )
 
 @Serializable data class UpdateApplicationRequest(
@@ -334,9 +336,11 @@ data class ProblemDetail(
     /** Access-token lifetime in seconds for this client. Omit to keep it; `0` clears it. */
     val tokenExpiryOverride: Int? = null,
     val consentRequired: Boolean? = null,
-    /** Omit to keep it; an empty string clears it. Same for [brandColor]. */
+    /** Omit to keep it; an empty string clears it. Same for [brandColor], [launcherUrl] and [iconUrl]. */
     val loginTagline: String? = null,
     val brandColor: String? = null,
+    val launcherUrl: String? = null,
+    val iconUrl: String? = null,
 )
 
 @Serializable data class SetDefaultRolesRequest(
@@ -475,6 +479,8 @@ data class ProblemDetail(
     val consentRequired: Boolean = false,
     val loginTagline: String? = null,
     val brandColor: String? = null,
+    val launcherUrl: String? = null,
+    val iconUrl: String? = null,
 )
 
 /**
@@ -732,6 +738,8 @@ internal fun com.kauth.domain.model.Application.toApiDto() =
         consentRequired = consentRequired,
         loginTagline = loginTagline,
         brandColor = brandColor,
+        launcherUrl = launcherUrl,
+        iconUrl = iconUrl,
     )
 
 internal fun com.kauth.domain.model.Session.toApiDto() =

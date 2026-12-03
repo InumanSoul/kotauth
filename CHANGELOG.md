@@ -32,6 +32,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   default: turn it on under **Settings → Bot Check on Sign-Up**, or with `botCheck` on
   `PATCH /workspace`. Backups carry it without the secret, and an import leaves it off. See
   `docs/guides/register-bot-check.md`. Migration V79 adds the `tenants.bot_check_*` columns.
+- **The REST API sets an application's icon and launcher URLs.** `POST /applications` and
+  `PUT /applications/{id}` accept `iconUrl` and `launcherUrl`, and `ApplicationDto` returns them,
+  so an application can be fully set up for the branded sign-in pages and the app launcher
+  without the console. The checks are the console's: both must be http(s) URLs, and the launcher
+  URL must share an origin with one of the redirect URIs. On `PUT` an omitted field keeps its
+  value and an empty string clears it.
 - **The sign-in pages show which application the person is signing in to.** While an
   application's OAuth flow is open, the login, register, magic-link, email-code, MFA and
   password-reset pages show its icon and name under the workspace logo. Two new optional

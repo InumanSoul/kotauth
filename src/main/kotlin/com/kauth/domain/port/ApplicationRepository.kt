@@ -45,6 +45,8 @@ interface ApplicationRepository {
         consentRequired: Boolean = false,
         loginTagline: String? = null,
         brandColor: String? = null,
+        launcherUrl: String? = null,
+        iconUrl: String? = null,
     ): Application
 
     /** Updates mutable fields. clientId is immutable. */
