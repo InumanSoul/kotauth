@@ -89,7 +89,7 @@ dependencies {
         // webauthn-server-core declares an open range that otherwise resolves to a pre-release.
         implementation("org.apache.httpcomponents.client5:httpclient5:5.6.4")
         implementation("org.apache.httpcomponents.core5:httpcore5:5.4.3")
-        implementation("org.apache.httpcomponents.core5:httpcore5-h2:5.4.3")
+        implementation("org.apache.httpcomponents.core5:httpcore5-h2:5.5")
     }
 
     implementation("ch.qos.logback:logback-classic:$logbackVersion")
