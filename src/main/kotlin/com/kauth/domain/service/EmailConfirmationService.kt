@@ -2,7 +2,6 @@ package com.kauth.domain.service
 
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
-import com.kauth.domain.model.AuthMethods
 import com.kauth.domain.model.SignUpNotice
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.User
@@ -60,11 +59,9 @@ class EmailConfirmationService(
     ): User? {
         if (!isRequired(tenant)) return null
         val user = userRepository.findById(userId, tenant.id) ?: return null
+        // A magic link or email code confirms the address where it is used (CredentialFlowService,
+        // EmailOtpService). A factor carried here, as by a reused SSO session, proves no address.
         if (user.emailVerified) return null
-        if (firstFactor == listOf(AuthMethods.ONE_TIME_CODE)) {
-            confirmByProof(user)
-            return null
-        }
         auditLog.record(
             AuditEvent(
                 tenantId = tenant.id,
@@ -135,20 +132,5 @@ class EmailConfirmationService(
     ) {
         if (!linkLimiter.isAllowed("confirm-email:${tenant.id.value}:${user.id!!.value}")) return
         credentialFlowService.initiateEmailVerification(user.id, tenant.id, baseUrl)
-    }
-
-    private fun confirmByProof(user: User) {
-        userRepository.update(user.copy(emailVerified = true))
-        auditLog.record(
-            AuditEvent(
-                tenantId = user.tenantId,
-                userId = user.id,
-                clientId = null,
-                eventType = AuditEventType.EMAIL_VERIFIED,
-                ipAddress = null,
-                userAgent = null,
-                details = mapOf("method" to "sign_in_code"),
-            ),
-        )
     }
 }

@@ -5,6 +5,7 @@ import com.kauth.domain.model.AccessType
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEventType
+import com.kauth.domain.model.EmailOtpChallenge
 import com.kauth.domain.model.EmailVerificationToken
 import com.kauth.domain.model.PasswordResetToken
 import com.kauth.domain.model.RequiredAction
@@ -18,6 +19,7 @@ import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
 import com.kauth.fakes.FakeApplicationRepository
 import com.kauth.fakes.FakeAuditLogPort
+import com.kauth.fakes.FakeEmailOtpChallengeRepository
 import com.kauth.fakes.FakeEmailPort
 import com.kauth.fakes.FakeEmailVerificationTokenRepository
 import com.kauth.fakes.FakePasswordHasher
@@ -46,6 +48,7 @@ class AccountSelfServiceTest {
     private val auditLog = FakeAuditLogPort()
     private val evTokenRepo = FakeEmailVerificationTokenRepository()
     private val prTokenRepo = FakePasswordResetTokenRepository()
+    private val otpChallenges = FakeEmailOtpChallengeRepository()
     private val emailPort = FakeEmailPort()
     private val passwordPolicy = FakePasswordPolicyPort()
     private val apps = FakeApplicationRepository()
@@ -91,6 +94,9 @@ class AccountSelfServiceTest {
             emailPort = emailPort,
             passwordPolicy = passwordPolicy,
             emailScope = testEmailScope,
+            prTokenRepo = prTokenRepo,
+            evTokenRepo = evTokenRepo,
+            otpChallengeRepo = otpChallenges,
         )
 
     private val accountSvcNoPolicy =
@@ -726,6 +732,63 @@ class AccountSelfServiceTest {
             "Email change should reset verification",
         )
         assertEquals("newemail@example.com", result.value.email)
+    }
+
+    @Test
+    fun `updateProfile - email change revokes links and codes sent to the old address`() {
+        val soon = Instant.now().plusSeconds(600)
+        prTokenRepo.create(
+            PasswordResetToken(
+                userId = UserId(11),
+                tenantId = TenantId(1),
+                tokenHash = "ml",
+                expiresAt = soon,
+                purpose = TokenPurpose.MAGIC_LINK,
+            ),
+        )
+        prTokenRepo.create(
+            PasswordResetToken(userId = UserId(11), tenantId = TenantId(1), tokenHash = "pr", expiresAt = soon),
+        )
+        evTokenRepo.create(
+            EmailVerificationToken(userId = UserId(11), tenantId = TenantId(1), tokenHash = "ev", expiresAt = soon),
+        )
+        otpChallenges.create(
+            EmailOtpChallenge(
+                userId = UserId(11),
+                tenantId = TenantId(1),
+                challengeId = "c1",
+                codeHash = "h",
+                expiresAt = soon,
+            ),
+        )
+
+        accountSvc.updateProfile(UserId(11), TenantId(1), "newemail@example.com", "Verified Alice")
+
+        assertNull(
+            prTokenRepo.findByTokenHash("ml"),
+            "a magic link sent to the old address must not confirm the new one",
+        )
+        assertNull(evTokenRepo.findByTokenHash("ev"), "nor may a verification link")
+        assertNull(otpChallenges.findByChallengeId("c1"), "nor an email code")
+        assertNotNull(prTokenRepo.findByTokenHash("pr"), "a password reset is not about the address")
+    }
+
+    @Test
+    fun `updateProfile - keeping the email keeps outstanding links`() {
+        val soon = Instant.now().plusSeconds(600)
+        prTokenRepo.create(
+            PasswordResetToken(
+                userId = UserId(11),
+                tenantId = TenantId(1),
+                tokenHash = "ml",
+                expiresAt = soon,
+                purpose = TokenPurpose.MAGIC_LINK,
+            ),
+        )
+
+        accountSvc.updateProfile(UserId(11), TenantId(1), "verified@example.com", "New Name")
+
+        assertNotNull(prTokenRepo.findByTokenHash("ml"))
     }
 
     @Test

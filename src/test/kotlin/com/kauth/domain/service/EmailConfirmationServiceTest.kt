@@ -113,13 +113,13 @@ class EmailConfirmationServiceTest {
     }
 
     @Test
-    fun `a sign-in with a code sent to the address confirms it instead of holding`() {
+    fun `a carried code sign-in is no proof of the address the account has now`() {
+        // An SSO session from a magic link, reused after the email changed, passes amr=["otp"].
         val held = service().holdFor(alice.id!!, tenant, listOf(AuthMethods.ONE_TIME_CODE))
 
-        assertNull(held)
-        assertTrue(users.findById(alice.id!!, tenant.id)!!.emailVerified)
-        assertTrue(email.sent.isEmpty())
-        assertTrue(auditLog.events.any { it.eventType == AuditEventType.EMAIL_VERIFIED })
+        assertNotNull(held)
+        assertFalse(users.findById(alice.id!!, tenant.id)!!.emailVerified)
+        assertFalse(auditLog.events.any { it.eventType == AuditEventType.EMAIL_VERIFIED })
     }
 
     @Test

@@ -373,6 +373,9 @@ data class ServiceGraph(
                     emailPort = emailAdapter,
                     passwordPolicy = passwordPolicyAdapter,
                     emailScope = applicationScope,
+                    prTokenRepo = prTokenRepository,
+                    evTokenRepo = evTokenRepository,
+                    otpChallengeRepo = emailOtpChallengeRepository,
                 )
             val identifierResolver = UserIdentifierResolver(userRepository)
             val identifierCollisionCheck = IdentifierCollisionCheck(userRepository)

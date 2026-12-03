@@ -5,12 +5,16 @@ import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.Session
 import com.kauth.domain.model.SessionId
 import com.kauth.domain.model.TenantId
+import com.kauth.domain.model.TokenPurpose
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
 import com.kauth.domain.port.AuditLogPort
+import com.kauth.domain.port.EmailOtpChallengeRepository
 import com.kauth.domain.port.EmailPort
+import com.kauth.domain.port.EmailVerificationTokenRepository
 import com.kauth.domain.port.PasswordHasher
 import com.kauth.domain.port.PasswordPolicyPort
+import com.kauth.domain.port.PasswordResetTokenRepository
 import com.kauth.domain.port.SessionRepository
 import com.kauth.domain.port.TenantRepository
 import com.kauth.domain.port.UserRepository
@@ -32,6 +36,10 @@ class AccountSelfService(
     private val passwordPolicy: PasswordPolicyPort? = null,
     private val emailScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val collisionCheck: IdentifierCollisionCheck = IdentifierCollisionCheck(userRepository),
+    // Links and codes sent to the old address are revoked when it changes, so none can confirm the new one.
+    private val prTokenRepo: PasswordResetTokenRepository? = null,
+    private val evTokenRepo: EmailVerificationTokenRepository? = null,
+    private val otpChallengeRepo: EmailOtpChallengeRepository? = null,
 ) {
     private val log = LoggerFactory.getLogger(AccountSelfService::class.java)
 
@@ -87,6 +95,11 @@ class AccountSelfService(
                     emailVerified = if (emailChanged) false else user.emailVerified,
                 ),
             )
+        if (emailChanged) {
+            prTokenRepo?.deleteByUserAndPurpose(userId, TokenPurpose.MAGIC_LINK)
+            evTokenRepo?.deleteUnusedByUser(userId)
+            otpChallengeRepo?.deleteActiveByUser(userId)
+        }
 
         auditLog.record(
             AuditEvent(
