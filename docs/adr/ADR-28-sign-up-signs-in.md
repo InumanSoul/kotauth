@@ -1,6 +1,7 @@
 # ADR-28 — Signing up inside an application's sign-in signs the person in
 
-**Status:** Accepted
+**Status:** Accepted. Amended by ADR-29: in a workspace that requires email verification, sign-up
+shows "Check your email" and the sign-in finishes when the link is opened.
 
 ## Context
 

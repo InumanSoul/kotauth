@@ -407,7 +407,9 @@ internal fun Route.oauthProtocolRoutes(
                         mfaGate.stepFor(ssoUser, tenant, clientId, oauthParams.requiresMultiFactor)
                     }
 
-                if (withinMaxAge && hintMatches && step == MfaStep.PROCEED) {
+                // An unconfirmed email holds the reuse too; the sign-in below sends them to confirm it.
+                val sessionReusable = step == MfaStep.PROCEED && mfaGate.emailConfirmed(ssoUser, tenant)
+                if (withinMaxAge && hintMatches && sessionReusable) {
                     val codeResult =
                         oauthService.issueAuthorizationCode(
                             tenantSlug = slug,

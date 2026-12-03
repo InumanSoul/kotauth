@@ -3,8 +3,10 @@ package com.kauth.adapter.web.auth
 import com.kauth.adapter.web.EnglishStrings
 import com.kauth.domain.model.AuthMethods
 import com.kauth.domain.model.Tenant
+import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
 import com.kauth.domain.port.RoleRepository
+import com.kauth.domain.service.EmailConfirmationService
 import com.kauth.domain.service.MfaService
 import com.kauth.domain.service.OAuthService
 import com.kauth.infrastructure.EncryptionService
@@ -25,7 +27,21 @@ internal enum class MfaStep { PROCEED, CHALLENGE, ENROLLMENT_REQUIRED }
 internal class MfaGate(
     private val mfaService: MfaService?,
     private val roleRepository: RoleRepository?,
+    private val emailConfirmation: EmailConfirmationService? = null,
 ) {
+    /** The user whose sign-in waits for their email to be confirmed, or null to go on. */
+    fun heldForEmail(
+        userId: UserId,
+        tenant: Tenant,
+        firstFactor: List<String>,
+    ): User? = emailConfirmation?.holdFor(userId, tenant, firstFactor)
+
+    /** An SSO session may skip the sign-in page only for a user whose email needs nothing more. */
+    fun emailConfirmed(
+        userId: UserId,
+        tenant: Tenant,
+    ): Boolean = emailConfirmation?.hasConfirmed(userId, tenant) != false
+
     /** [multiFactorRequested] is a client asking for a multi-factor sign-in through `acr_values`. */
     fun stepFor(
         userId: UserId,
@@ -75,6 +91,15 @@ internal suspend fun ApplicationCall.signInRedirectUrl(
     if (!oauthService.userBelongsToTenant(userId, tenant.id)) {
         renderError(EnglishStrings.SIGN_IN_WRONG_WORKSPACE)
         return null
+    }
+    // A workspace that requires a confirmed email issues nothing until the person has confirmed it.
+    gate.heldForEmail(userId, tenant, firstFactor)?.let { user ->
+        return holdForEmailConfirmation(
+            slug,
+            ConfirmPending(userId, user.email, ConfirmOrigin.SIGN_IN, firstFactor, oauthParams),
+            encryptionService,
+            secure,
+        )
     }
     if (!AuthMethods.isMultiFactor(firstFactor)) {
         when (gate.stepFor(userId, tenant, oauthParams.clientId, oauthParams.requiresMultiFactor)) {

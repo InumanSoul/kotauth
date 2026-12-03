@@ -15,6 +15,7 @@ import com.kauth.domain.service.AuthService
 import com.kauth.domain.service.BotCheckService
 import com.kauth.domain.service.CorsService
 import com.kauth.domain.service.CredentialFlowService
+import com.kauth.domain.service.EmailConfirmationService
 import com.kauth.domain.service.MfaService
 import com.kauth.domain.service.OAuthService
 import com.kauth.domain.service.SocialLoginService
@@ -56,6 +57,7 @@ fun Route.authRoutes(
     auditLogPort: com.kauth.domain.port.AuditLogPort? = null,
     consentService: com.kauth.domain.service.ConsentService? = null,
     botCheckService: BotCheckService = BotCheckService(emptyList()),
+    emailConfirmationService: EmailConfirmationService? = null,
 ) {
     route("/t/{slug}") {
         if (corsService != null) {
@@ -120,7 +122,7 @@ fun Route.authRoutes(
                     )
                 }
             }
-        val mfaGate = MfaGate(mfaService, roleRepository)
+        val mfaGate = MfaGate(mfaService, roleRepository, emailConfirmationService)
         install(authTenantPlugin)
 
         registerRoutes(
@@ -134,11 +136,28 @@ fun Route.authRoutes(
             encryptionService = encryptionService,
             ssoTtlSeconds = ssoTtlSeconds,
             botCheckService = botCheckService,
+            emailConfirmationService = emailConfirmationService,
         )
 
         selfServiceRoutes(
             credentialFlowService = credentialFlowService,
             registerRateLimiter = registerRateLimiter,
+        )
+
+        checkEmailRoutes(
+            emailConfirmationService = emailConfirmationService,
+            resendIpLimiter = registerRateLimiter,
+            encryptionService = encryptionService,
+            secure = baseUrl.startsWith("https://", ignoreCase = true),
+        )
+
+        verifyEmailLinkRoute(
+            credentialFlowService = credentialFlowService,
+            mfaGate = mfaGate,
+            oauthService = oauthService,
+            encryptionService = encryptionService,
+            ssoTtlSeconds = ssoTtlSeconds,
+            secure = baseUrl.startsWith("https://", ignoreCase = true),
         )
 
         acceptInviteRoutes(

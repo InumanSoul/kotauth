@@ -503,6 +503,7 @@ fun Application.module(
             auditLogPort = s.auditLogPort,
             consentService = s.consentService,
             botCheckService = s.botCheckService,
+            emailConfirmationService = s.emailConfirmationService,
         )
 
         portalRoutes(

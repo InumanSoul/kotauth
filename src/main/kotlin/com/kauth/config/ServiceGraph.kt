@@ -80,6 +80,7 @@ import com.kauth.domain.service.BotCheckService
 import com.kauth.domain.service.BotCheckSettingsService
 import com.kauth.domain.service.CorsService
 import com.kauth.domain.service.CredentialFlowService
+import com.kauth.domain.service.EmailConfirmationService
 import com.kauth.domain.service.EmailOtpService
 import com.kauth.domain.service.FactorChangeNotifier
 import com.kauth.domain.service.IdentifierCollisionCheck
@@ -210,6 +211,7 @@ data class ServiceGraph(
     val linkedIdentityService: com.kauth.domain.service.LinkedIdentityService,
     val usernameChangeService: com.kauth.domain.service.UsernameChangeService,
     val botCheckService: BotCheckService,
+    val emailConfirmationService: EmailConfirmationService,
     val botCheckSettingsService: BotCheckSettingsService,
     val consentService: com.kauth.domain.service.ConsentService,
     val webAuthnCredentialRepository: com.kauth.domain.port.WebAuthnCredentialRepository,
@@ -700,6 +702,15 @@ data class ServiceGraph(
             val socialLoginLimiter = buildRateLimiter(max = 10, windowSecs = 60, prefix = "social_login")
             val botCheckService =
                 BotCheckService(listOf(TurnstileBotVerifier()))
+            val emailConfirmationService =
+                EmailConfirmationService(
+                    userRepository = userRepository,
+                    credentialFlowService = credentialFlowService,
+                    auditLog = auditLogAdapter,
+                    // One confirmation link per user every five minutes, however often they sign in.
+                    linkLimiter = buildRateLimiter(max = 1, windowSecs = 300, prefix = "confirm_email"),
+                    baseUrl = config.baseUrl,
+                )
             val usernameChangeService =
                 com.kauth.domain.service.UsernameChangeService(
                     users = userRepository,
@@ -850,6 +861,7 @@ data class ServiceGraph(
                 linkedIdentityService = linkedIdentityService,
                 usernameChangeService = usernameChangeService,
                 botCheckService = botCheckService,
+                emailConfirmationService = emailConfirmationService,
                 botCheckSettingsService = botCheckSettingsService,
                 consentService = consentService,
                 webAuthnCredentialRepository = webAuthnCredentialRepository,

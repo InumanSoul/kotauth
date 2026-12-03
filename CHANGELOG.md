@@ -32,6 +32,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   default: turn it on under **Settings → Bot Check on Sign-Up**, or with `botCheck` on
   `PATCH /workspace`. Backups carry it without the secret, and an import leaves it off. See
   `docs/guides/register-bot-check.md`. Migration V79 adds the `tenants.bot_check_*` columns.
+- **A workspace that requires email verification holds sign-in until the email is confirmed.**
+  An unconfirmed user who signs in with a password, a passkey or a social account, or who has just
+  signed up, gets no session and no code. They see **Check your email** in the same shell as the
+  application's sign-in, with **Send the link again** and **Use another email**. Opening the link in
+  that browser finishes the application's sign-in, so the person lands in the application; anywhere
+  else it says **Email confirmed** with a sign-in button. Magic-link and email-code sign-ins prove
+  the address and confirm it on the spot. A workspace without SMTP holds nobody. Users who existed
+  before verification was turned on are held at their next sign-in. The audit log records
+  `LOGIN_REJECTED_POLICY` with `reason=email_unconfirmed`. New page keys `CHECK_EMAIL_*`,
+  `VERIFY_EMAIL_CONFIRMED_TITLE`, `VERIFY_EMAIL_CONFIRMED` and `VERIFY_EMAIL_LINK_*`. See ADR-29.
 - **The REST API sets an application's icon and launcher URLs.** `POST /applications` and
   `PUT /applications/{id}` accept `iconUrl` and `launcherUrl`, and `ApplicationDto` returns them,
   so an application can be fully set up for the branded sign-in pages and the app launcher
@@ -85,8 +95,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and the browser returns to the application with a code. The audit log records the sign-in as
   `LOGIN_SUCCESS` with `method=register`, and both it and `REGISTER_SUCCESS` now carry the IP
   address and user agent. Sign-up outside an application still ends on the account portal's login,
-  and a passwordless workspace still sends the magic link. Email verification works as before: the
-  email goes out and the ID token says `email_verified: false` until it is clicked. See ADR-28.
+  and a passwordless workspace still sends the magic link. A workspace that requires email
+  verification shows **Check your email** instead and signs the person in when the link is opened
+  (see above). See ADR-28 and ADR-29.
 - **The register form carries a per-browser token**, like the invite form since 1.35.0, because
   submitting it can now sign the browser in. A form this browser never loaded, or one more than an
   hour old, comes back with "This form expired" instead of creating the account.

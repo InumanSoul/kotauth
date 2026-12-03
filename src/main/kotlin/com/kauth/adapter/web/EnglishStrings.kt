@@ -906,6 +906,16 @@ object EnglishStrings {
     const val VERIFY_EMAIL_TITLE = "Email verification"
     const val VERIFY_EMAIL_PROBLEM = "There was a problem with your verification link."
     const val VERIFY_EMAIL_SIGN_IN = "Sign in to your account"
+    const val CHECK_EMAIL_TITLE = "Check your email"
+    const val CHECK_EMAIL_BODY = "We sent a link to {0}. Open it to confirm your email and continue."
+    const val CHECK_EMAIL_HINT = "Can't find it? Look in your spam folder, or send it again."
+    const val CHECK_EMAIL_RESEND = "Send the link again"
+    const val CHECK_EMAIL_RESENT = "If there's a link to send, it's on its way. It can take a minute to arrive."
+    const val CHECK_EMAIL_USE_ANOTHER = "Use another email"
+    const val VERIFY_EMAIL_CONFIRMED_TITLE = "Email confirmed"
+    const val VERIFY_EMAIL_CONFIRMED = "Your email is confirmed. You can sign in now."
+    const val VERIFY_EMAIL_LINK_INVALID = "This confirmation link isn't valid. Sign in to get a new one."
+    const val VERIFY_EMAIL_LINK_EXPIRED = "This confirmation link has expired. Sign in to get a new one."
 
     // Social registration page
     const val SOCIAL_REG_TITLE = "One last step"

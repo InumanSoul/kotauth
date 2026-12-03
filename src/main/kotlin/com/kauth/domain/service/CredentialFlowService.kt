@@ -119,7 +119,8 @@ class CredentialFlowService(
         return SelfServiceResult.Success(Unit)
     }
 
-    fun confirmEmailVerification(rawToken: String): SelfServiceResult<Unit> {
+    /** Confirms the address the link was sent to; the result is the user it belongs to. */
+    fun confirmEmailVerification(rawToken: String): SelfServiceResult<UserId> {
         val hash = sha256Hex(rawToken)
         val token =
             evTokenRepo.findByTokenHash(hash)
@@ -153,7 +154,7 @@ class CredentialFlowService(
             ),
         )
 
-        return SelfServiceResult.Success(Unit)
+        return SelfServiceResult.Success(user.id!!)
     }
 
     fun initiateForgotPassword(

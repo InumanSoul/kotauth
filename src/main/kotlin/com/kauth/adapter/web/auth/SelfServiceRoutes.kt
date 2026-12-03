@@ -124,47 +124,6 @@ internal fun Route.selfServiceRoutes(
                 }
         }
     }
-
-    get("/verify-email") {
-        val ctx = call.attributes[AuthTenantAttr]
-        val slug = ctx.slug
-        val token = call.request.queryParameters["token"] ?: ""
-
-        if (token.isBlank()) {
-            return@get call.respondHtml(
-                HttpStatusCode.BadRequest,
-                AuthView.verifyEmailPage(
-                    slug,
-                    ctx.viewContext,
-                    success = false,
-                    message = "Verification link is missing or invalid.",
-                ),
-            )
-        }
-
-        when (val result = credentialFlowService.confirmEmailVerification(token)) {
-            is SelfServiceResult.Success ->
-                call.respondHtml(
-                    HttpStatusCode.OK,
-                    AuthView.verifyEmailPage(
-                        slug,
-                        ctx.viewContext,
-                        success = true,
-                        message = "Your email address has been verified successfully.",
-                    ),
-                )
-            is SelfServiceResult.Failure ->
-                call.respondHtml(
-                    HttpStatusCode.BadRequest,
-                    AuthView.verifyEmailPage(
-                        slug,
-                        ctx.viewContext,
-                        success = false,
-                        message = result.error.message,
-                    ),
-                )
-        }
-    }
 }
 
 private suspend fun ApplicationCall.respondResetLinkError(

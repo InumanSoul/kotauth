@@ -1619,6 +1619,44 @@ object AuthView {
      * @param success  True when verification succeeded, false on any error.
      * @param message  Shown to the user — success confirmation or error reason.
      */
+    /**
+     * "Check your email": the link is on its way to [email]. It reads the same whether an account
+     * was created, a sign-in is waiting, or the sign-up hit a taken email or username.
+     */
+    fun checkEmailPage(
+        tenantSlug: String,
+        ctx: ViewContext,
+        email: String,
+        resent: Boolean = false,
+    ): HTML.() -> Unit =
+        {
+            head { authHead(ctx.t("AUTH_PAGE_TITLE_VERIFY_EMAIL", ctx.workspaceName), ctx.theme) }
+            body {
+                demoBanner()
+                authShell(ctx.workspaceName, ctx.theme, ctx.app) {
+                    div("card") {
+                        h1("card-title") { +ctx.t("CHECK_EMAIL_TITLE") }
+                        p("card-subtitle") { +ctx.t("CHECK_EMAIL_BODY", email) }
+                        if (resent) {
+                            div("alert alert-success") { +ctx.t("CHECK_EMAIL_RESENT") }
+                        } else {
+                            p("hint") { +ctx.t("CHECK_EMAIL_HINT") }
+                        }
+                        form(
+                            action = "/t/$tenantSlug/verify-email/resend",
+                            encType = FormEncType.applicationXWwwFormUrlEncoded,
+                            method = FormMethod.post,
+                        ) {
+                            button(type = ButtonType.submit, classes = "btn") { +ctx.t("CHECK_EMAIL_RESEND") }
+                        }
+                        div("footer-link") {
+                            a(href = "/t/$tenantSlug/verify-email/change") { +ctx.t("CHECK_EMAIL_USE_ANOTHER") }
+                        }
+                    }
+                }
+            }
+        }
+
     fun verifyEmailPage(
         tenantSlug: String,
         ctx: ViewContext,
@@ -1633,7 +1671,9 @@ object AuthView {
                     appBrandVars(ctx.app)
                     brandBlock(ctx.theme, ctx.workspaceName, app = ctx.app)
                     div("card") {
-                        h1("card-title") { +ctx.t("VERIFY_EMAIL_TITLE") }
+                        h1("card-title") {
+                            +ctx.t(if (success) "VERIFY_EMAIL_CONFIRMED_TITLE" else "VERIFY_EMAIL_TITLE")
+                        }
 
                         if (success) {
                             div("alert alert-success") { +message }

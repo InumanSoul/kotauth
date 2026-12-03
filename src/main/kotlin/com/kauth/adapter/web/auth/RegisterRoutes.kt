@@ -10,6 +10,7 @@ import com.kauth.domain.service.AuthService
 import com.kauth.domain.service.BotCheckResult
 import com.kauth.domain.service.BotCheckService
 import com.kauth.domain.service.CredentialFlowService
+import com.kauth.domain.service.EmailConfirmationService
 import com.kauth.domain.service.OAuthService
 import com.kauth.infrastructure.EncryptionService
 import io.ktor.http.HttpStatusCode
@@ -40,6 +41,7 @@ internal fun Route.registerRoutes(
     encryptionService: EncryptionService,
     ssoTtlSeconds: Long,
     botCheckService: BotCheckService,
+    emailConfirmationService: EmailConfirmationService?,
 ) {
     val secureCookies = baseUrl.startsWith("https://", ignoreCase = true)
 
@@ -117,8 +119,24 @@ internal fun Route.registerRoutes(
         }
 
         val oauthParams = call.getAuthContext(encryptionService)
+        // A workspace that requires a confirmed email signs nobody in until the link is opened.
+        val confirmsFirst = tenant != null && emailConfirmationService?.isRequired(tenant) == true
         // A passwordless workspace signs in through the magic link sent below instead.
-        val signsIn = tenant != null && oauthParams != null && !passwordlessTenant
+        val signsIn = tenant != null && oauthParams != null && !passwordlessTenant && !confirmsFirst
+
+        fun checkEmail(userId: com.kauth.domain.model.UserId) =
+            call.holdForEmailConfirmation(
+                slug,
+                ConfirmPending(
+                    userId = userId,
+                    email = email.trim().lowercase(),
+                    origin = ConfirmOrigin.REGISTER,
+                    firstFactor = listOf(AuthMethods.PASSWORD),
+                    oauthParams = oauthParams ?: AuthView.OAuthParams(),
+                ),
+                encryptionService,
+                secureCookies,
+            )
 
         when (
             val result =
@@ -149,6 +167,8 @@ internal fun Route.registerRoutes(
                         )
                         call.respondRedirect("/t/$slug/magic-link?sent=true")
                     }
+                    // The confirmation link went out with the account.
+                    confirmsFirst -> call.respondRedirect(checkEmail(result.value.id!!))
                     signsIn ->
                         call.finishSignIn(
                             gate = mfaGate,

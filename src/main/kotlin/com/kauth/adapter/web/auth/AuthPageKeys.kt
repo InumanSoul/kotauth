@@ -193,6 +193,16 @@ object AuthPageKeys {
             "SOCIAL_REG_USERNAME_PLACEHOLDER",
             "VERIFY_EMAIL_PROBLEM",
             "VERIFY_EMAIL_SIGN_IN",
+            "CHECK_EMAIL_TITLE",
+            "CHECK_EMAIL_BODY",
+            "CHECK_EMAIL_HINT",
+            "CHECK_EMAIL_RESEND",
+            "CHECK_EMAIL_RESENT",
+            "CHECK_EMAIL_USE_ANOTHER",
+            "VERIFY_EMAIL_CONFIRMED_TITLE",
+            "VERIFY_EMAIL_CONFIRMED",
+            "VERIFY_EMAIL_LINK_INVALID",
+            "VERIFY_EMAIL_LINK_EXPIRED",
             "VERIFY_EMAIL_TITLE",
         )
 }

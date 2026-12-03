@@ -51,6 +51,9 @@ curl -sS -X POST "$KAUTH_BASE_URL/admin/api/v1/tenants" \
 | `registrationEnabled` | no | `true` |
 | `emailVerificationRequired` | no | `false` |
 
+With `emailVerificationRequired` on and SMTP set up, nobody signs in until their email is confirmed.
+See ADR-29.
+
 The workspace is created the same way the console creates one, in a single transaction. It has an
 active signing key, the built-in `kotauth-portal` client and the `admin` and `user` roles. Its
 discovery document, JWKS and token endpoint work straight away, with no restart.

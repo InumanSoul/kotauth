@@ -204,4 +204,25 @@ class SignInAppBrandingViewTest {
         assertContains(shell(TenantTheme.DEFAULT, ctx.signInApp(app)), "brand-app__name\">to continue to Cobalto<")
         assertContains(shell(TenantTheme.DEFAULT, spanish.signInApp(app)), "brand-app__name\">para seguir a Cobalto<")
     }
+
+    @Test
+    fun `the check-email page keeps the app's shell and speaks voseo`() {
+        val spanish =
+            ViewContext(
+                theme = TenantTheme.DEFAULT,
+                workspaceName = "Oriana",
+                locale = "es",
+                translator = BundleTranslation(Path.of("docs/i18n")),
+                app = cobalto.copy(continueLabel = "para seguir a Cobalto"),
+            )
+
+        val page = render(AuthView.checkEmailPage("oriana", spanish, email = "ana@example.com"))
+
+        assertContains(page, "Revisá tu correo")
+        assertContains(page, "ana@example.com")
+        assertContains(page, "Mandar el enlace de nuevo")
+        assertContains(page, "Usar otro correo")
+        assertContains(page, "para seguir a Cobalto")
+        assertContains(page, "https://cdn.oriana.example/cobalto.svg")
+    }
 }
