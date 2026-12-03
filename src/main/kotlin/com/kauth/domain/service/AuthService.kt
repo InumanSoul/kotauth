@@ -2,6 +2,8 @@ package com.kauth.domain.service
 
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
+import com.kauth.domain.model.LoginIdentifierMode
+import com.kauth.domain.model.PersonName
 import com.kauth.domain.model.RequiredAction
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.User
@@ -42,6 +44,7 @@ class AuthService(
     private val roleRepository: RoleRepository? = null,
     private val identifierResolver: UserIdentifierResolver,
     private val collisionCheck: IdentifierCollisionCheck,
+    private val usernameGenerator: UsernameGenerator = UsernameGenerator(userRepository),
 ) {
     // Equalises latency so wrong-password vs. user-not-found / disabled / locked / pending-setup
     // are indistinguishable timing-wise — closes the bcrypt-skipped enumeration vector.
@@ -277,7 +280,8 @@ class AuthService(
 
     /**
      * Registers a new user within the given tenant.
-     * Respects the tenant's registration policy and password requirements.
+     * Respects the tenant's registration policy, name format and password requirements.
+     * In a workspace that signs in by email alone [username] is ignored and an opaque one assigned.
      * [baseUrl] is used to construct the verification email link.
      */
     fun register(
@@ -286,8 +290,9 @@ class AuthService(
         email: String,
         fullName: String,
         rawPassword: String,
-        confirmPassword: String,
         baseUrl: String,
+        givenName: String? = null,
+        familyName: String? = null,
         /**
          * The `client_id` of the OAuth client whose `/authorize` flow this
          * registration originated from. When set, that client's configured
@@ -315,10 +320,11 @@ class AuthService(
             return AuthResult.Failure(AuthError.PasswordLoginDisabled)
         }
 
-        val coreFieldsBlank = username.isBlank() || email.isBlank() || fullName.isBlank()
-        if (coreFieldsBlank || (!passwordlessMode && rawPassword.isBlank())) {
-            return AuthResult.Failure(AuthError.ValidationError("All fields are required."))
-        }
+        val emailOnly = tenant.securityConfig.loginIdentifierMode == LoginIdentifierMode.EMAIL
+        val allRequired = AuthResult.Failure(AuthError.ValidationError("All fields are required."))
+        val name = PersonName.from(tenant.nameFormat, fullName, givenName, familyName) ?: return allRequired
+        val coreFieldsBlank = (!emailOnly && username.isBlank()) || email.isBlank()
+        if (coreFieldsBlank || (!passwordlessMode && rawPassword.isBlank())) return allRequired
 
         if (!email.contains("@")) {
             return AuthResult.Failure(AuthError.ValidationError("Please enter a valid email address."))
@@ -327,7 +333,14 @@ class AuthService(
         // Normalize FIRST, then validate — "Dave" becomes "dave" and is accepted, while
         // "john doe" is rejected rather than silently rewritten. This was previously the only
         // write path with no username format validation at all.
-        val normalizedUsername = UsernamePolicy.normalize(username)
+        val normalizedUsername =
+            if (emailOnly) {
+                usernameGenerator.opaque(
+                    tenant.id,
+                )
+            } else {
+                UsernamePolicy.normalize(username)
+            }
         val normalizedEmail = email.trim().lowercase()
 
         when (UsernamePolicy.validate(normalizedUsername)) {
@@ -357,9 +370,6 @@ class AuthService(
                 } else if (passwordPolicy == null && rawPassword.length < tenant.passwordPolicyMinLength) {
                     return AuthResult.Failure(AuthError.WeakPassword(tenant.passwordPolicyMinLength))
                 }
-                if (rawPassword != confirmPassword) {
-                    return AuthResult.Failure(AuthError.ValidationError("Passwords do not match."))
-                }
                 rawPassword
             }
 
@@ -387,7 +397,9 @@ class AuthService(
                 tenantId = tenant.id,
                 username = normalizedUsername,
                 email = normalizedEmail,
-                fullName = fullName.trim(),
+                fullName = name.fullName,
+                givenName = name.givenName,
+                familyName = name.familyName,
                 passwordHash = passwordHash,
             )
 

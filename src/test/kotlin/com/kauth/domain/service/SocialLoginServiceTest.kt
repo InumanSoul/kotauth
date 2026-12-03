@@ -3,7 +3,10 @@ package com.kauth.domain.service
 import com.kauth.config.StaticSocialProviderResolver
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.IdentityProvider
+import com.kauth.domain.model.LoginIdentifierMode
+import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.ProviderKey
+import com.kauth.domain.model.SecurityConfig
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.User
@@ -460,6 +463,47 @@ class SocialLoginServiceTest {
         assertEquals("brandnew", users.findById(newSocialAccount.userId, TenantId(1))?.username)
         assertTrue(auditLog.hasEvent(AuditEventType.LOGIN_SUCCESS))
         assertEquals(0, sessions.all().size, "No session before the second factor; the code exchange opens it")
+    }
+
+    private fun completeAs(
+        chosenUsername: String = "",
+        givenName: String? = null,
+        familyName: String? = null,
+    ) = svc.completeSocialRegistration(
+        tenantSlug = "acme",
+        provider = ProviderKey.GOOGLE,
+        providerUserId = "named-uid",
+        email = "grace@example.com",
+        providerName = "Grace H",
+        avatarUrl = null,
+        emailVerified = true,
+        chosenUsername = chosenUsername,
+        givenName = givenName,
+        familyName = familyName,
+    )
+
+    @Test
+    fun `completeSocialRegistration - an email workspace assigns an opaque username`() {
+        tenants.add(tenant.copy(securityConfig = SecurityConfig(loginIdentifierMode = LoginIdentifierMode.EMAIL)))
+
+        val user = assertIs<SocialLoginResult.Success<SocialLoginSuccess>>(completeAs()).value.user
+        assertTrue(Regex("user\\.[a-z2-9]{12}").matches(user.username), user.username)
+        assertEquals("Grace H", user.fullName, "the provider's name stands when none is typed")
+    }
+
+    @Test
+    fun `completeSocialRegistration - first and last name take both parts or neither`() {
+        tenants.add(tenant.copy(nameFormat = NameFormat.GIVEN_FAMILY))
+
+        val half = completeAs("grace", givenName = "Grace", familyName = " ")
+        assertIs<SocialLoginError.InvalidName>(assertIs<SocialLoginResult.Failure>(half).error)
+
+        val user =
+            assertIs<SocialLoginResult.Success<SocialLoginSuccess>>(
+                completeAs("grace", "Grace", "Hopper"),
+            ).value.user
+        assertEquals("Grace Hopper", user.fullName)
+        assertEquals("Hopper", user.familyName)
     }
 
     @Test

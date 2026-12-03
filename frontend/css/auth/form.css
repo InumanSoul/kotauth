@@ -43,3 +43,18 @@ input {
   padding: 0.75rem 1rem;
   font-size: 0.95rem;
 }
+
+/* What a field expects, shown before anything is typed; an input names it with aria-describedby. */
+.field-hint {
+  margin-top: 0.35rem;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--color-muted);
+}
+
+/* First and last name side by side, stacked when the card is narrow. */
+.field-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  column-gap: 0.75rem;
+}

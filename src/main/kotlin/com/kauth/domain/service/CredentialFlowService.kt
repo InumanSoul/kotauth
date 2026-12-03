@@ -1,11 +1,14 @@
 package com.kauth.domain.service
 
 import com.kauth.domain.model.AcceptedInvite
+import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.EmailVerificationToken
+import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.PasswordResetToken
+import com.kauth.domain.model.PersonName
 import com.kauth.domain.model.RequiredAction
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
@@ -238,7 +241,6 @@ class CredentialFlowService(
     fun confirmPasswordReset(
         rawToken: String,
         newPassword: String,
-        confirmPassword: String,
     ): SelfServiceResult<Unit> {
         val hash = sha256Hex(rawToken)
         val token =
@@ -266,9 +268,6 @@ class CredentialFlowService(
 
         if (newPassword.isBlank()) {
             return SelfServiceResult.Failure(SelfServiceError.Validation("Password cannot be empty."))
-        }
-        if (newPassword != confirmPassword) {
-            return SelfServiceResult.Failure(SelfServiceError.Validation("Passwords do not match."))
         }
 
         if (tenant != null) {
@@ -444,15 +443,31 @@ class CredentialFlowService(
         prTokenRepo.deleteByUserAndPurpose(userId, TokenPurpose.INVITE)
     }
 
-    /** Accepting an invite also signs the user in, so a success records LOGIN_SUCCESS too. */
+    /**
+     * True when [rawToken] is a live invite to [tenantId] whose account has no name yet, so the
+     * page asks for one. Admins may invite by address alone.
+     */
+    fun inviteNeedsName(
+        rawToken: String,
+        tenantId: TenantId,
+    ): Boolean {
+        val token = prTokenRepo.findByTokenHash(sha256Hex(rawToken)) ?: return false
+        if (token.purpose != TokenPurpose.INVITE || inviteRefusal(token, tenantId) != null) return false
+        return userRepository.findById(token.userId, token.tenantId)?.fullName?.isBlank() == true
+    }
+
+    /**
+     * Accepting an invite also signs the user in, so a success records LOGIN_SUCCESS too. [name] is
+     * read only when the account has none, and is then required.
+     */
     fun confirmAcceptInvite(
         rawToken: String,
         newPassword: String,
-        confirmPassword: String,
         ipAddress: String? = null,
         userAgent: String? = null,
         // The workspace whose page the invite was posted to; an invite from another one is refused.
         tenantId: TenantId? = null,
+        name: InviteeName = InviteeName(),
     ): SelfServiceResult<AcceptedInvite> {
         val hash = sha256Hex(rawToken)
         val token =
@@ -464,23 +479,28 @@ class CredentialFlowService(
         }
 
         val tenant = tenantRepository.findById(token.tenantId)
-        if (tenant != null && !tenant.securityConfig.passwordLoginEnabled) {
+        if (tenant?.securityConfig?.passwordLoginEnabled == false) {
             return SelfServiceResult.Failure(SelfServiceError.PasswordLoginDisabled())
         }
 
         inviteRefusal(token, tenantId)?.let { return SelfServiceResult.Failure(it) }
 
-        if (newPassword.isBlank()) {
-            return SelfServiceResult.Failure(SelfServiceError.Validation("Password cannot be empty."))
-        }
-        if (newPassword != confirmPassword) {
-            return SelfServiceResult.Failure(SelfServiceError.Validation("Passwords do not match."))
-        }
+        val invitee =
+            userRepository.findById(token.userId, token.tenantId)
+                ?: return SelfServiceResult.Failure(SelfServiceError.NotFound("User not found."))
+        val chosenName =
+            if (invitee.fullName.isBlank()) {
+                PersonName.from(
+                    tenant?.nameFormat ?: NameFormat.FULL_NAME,
+                    name.fullName,
+                    name.givenName,
+                    name.familyName,
+                ) ?: return SelfServiceResult.Failure(SelfServiceError.Validation("Your name is required."))
+            } else {
+                null
+            }
 
-        if (tenant != null) {
-            validatePasswordPolicy(newPassword, tenant, passwordPolicy)
-                ?.let { return SelfServiceResult.Failure(it) }
-        }
+        invitePasswordRefusal(newPassword, tenant)?.let { return SelfServiceResult.Failure(it) }
 
         val now = Instant.now()
         val hashedPassword = passwordHasher.hash(newPassword)
@@ -495,20 +515,49 @@ class CredentialFlowService(
                 emailVerified = true,
                 requiredActions =
                     freshUser.requiredActions - RequiredAction.SET_PASSWORD - RequiredAction.CHANGE_PASSWORD,
+                fullName = chosenName?.fullName ?: freshUser.fullName,
+                givenName = chosenName?.givenName ?: freshUser.givenName,
+                familyName = chosenName?.familyName ?: freshUser.familyName,
             ),
         )
 
         prTokenRepo.markUsed(token.id!!, now)
 
-        if (tenant != null && passwordPolicy != null && tenant.passwordPolicyHistoryCount > 0) {
-            passwordPolicy.recordPasswordHistory(token.userId, token.tenantId, hashedPassword)
+        if ((tenant?.passwordPolicyHistoryCount ?: 0) > 0) {
+            passwordPolicy?.recordPasswordHistory(token.userId, token.tenantId, hashedPassword)
         }
 
-        val application =
-            token.applicationId
-                ?.let { applicationRepository?.findById(it) }
-                ?.takeIf { it.tenantId == token.tenantId && it.enabled }
+        val application = inviteApplication(token)
 
+        recordInviteAccepted(token, application, ipAddress, userAgent)
+        return SelfServiceResult.Success(
+            AcceptedInvite(userRepository.findById(token.userId, token.tenantId)!!, application),
+        )
+    }
+
+    /** The application the invite named, if it is still enabled and in the invite's workspace. */
+    private fun inviteApplication(token: PasswordResetToken): Application? =
+        token.applicationId
+            ?.let { applicationRepository?.findById(it) }
+            ?.takeIf { it.tenantId == token.tenantId && it.enabled }
+
+    private fun invitePasswordRefusal(
+        newPassword: String,
+        tenant: Tenant?,
+    ): SelfServiceError? =
+        if (newPassword.isBlank()) {
+            SelfServiceError.Validation("Password cannot be empty.")
+        } else {
+            tenant?.let { validatePasswordPolicy(newPassword, it, passwordPolicy) }
+        }
+
+    /** Accepting signs the invitee in, so it is recorded as both an acceptance and a sign-in. */
+    private fun recordInviteAccepted(
+        token: PasswordResetToken,
+        application: Application?,
+        ipAddress: String?,
+        userAgent: String?,
+    ) {
         auditLog.record(
             AuditEvent(
                 tenantId = token.tenantId,
@@ -529,9 +578,6 @@ class CredentialFlowService(
                 userAgent = userAgent,
                 details = mapOf("method" to "invite"),
             ),
-        )
-        return SelfServiceResult.Success(
-            AcceptedInvite(userRepository.findById(token.userId, token.tenantId)!!, application),
         )
     }
 
@@ -586,7 +632,6 @@ class CredentialFlowService(
     fun confirmForcedPasswordChange(
         rawToken: String,
         newPassword: String,
-        confirmPassword: String,
     ): SelfServiceResult<Unit> {
         val hash = sha256Hex(rawToken)
         val token =
@@ -614,9 +659,6 @@ class CredentialFlowService(
 
         if (newPassword.isBlank()) {
             return SelfServiceResult.Failure(SelfServiceError.Validation("Password cannot be empty."))
-        }
-        if (newPassword != confirmPassword) {
-            return SelfServiceResult.Failure(SelfServiceError.Validation("Passwords do not match."))
         }
 
         if (tenant != null) {
@@ -829,3 +871,10 @@ class CredentialFlowService(
             else -> "$minutes minutes"
         }
 }
+
+/** What an invite form submitted for the name; blank fields are read as missing. */
+data class InviteeName(
+    val fullName: String? = null,
+    val givenName: String? = null,
+    val familyName: String? = null,
+)

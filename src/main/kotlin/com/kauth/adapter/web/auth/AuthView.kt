@@ -7,6 +7,7 @@ import com.kauth.adapter.web.JsIntegrity
 import com.kauth.adapter.web.ViewContext
 import com.kauth.adapter.web.demoBanner
 import com.kauth.adapter.web.inlineSvgIcon
+import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.IdentityProvider
 import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.SecurityConfig
@@ -515,14 +516,7 @@ object AuthView {
                     required = true
                     if (autofocus) attributes["autofocus"] = "true"
                 }
-                button(type = ButtonType.button, classes = "field__toggle-pw") {
-                    attributes["data-toggle-password"] = "password"
-                    attributes["aria-label"] = ctx.t("AUTH_SHOW_PASSWORD")
-                    attributes["aria-pressed"] = "false"
-                    attributes["data-visible"] = "false"
-                    inlineSvgIcon("eye", ctx.t("AUTH_ICON_SHOW"), cssClass = "icon-eye")
-                    inlineSvgIcon("eye-off", ctx.t("AUTH_ICON_HIDE"), cssClass = "icon-eye-off")
-                }
+                passwordToggle(ctx, "password")
             }
             if (forgotHref != null) {
                 a(href = forgotHref, classes = "field__aside") { +ctx.t("LOGIN_FORGOT_PASSWORD") }
@@ -568,6 +562,11 @@ object AuthView {
         botCheck: BotCheckWidget? = null,
         /** The open flow, carried on the provider links as the login page does. */
         oauthParams: OAuthParams = OAuthParams(),
+        /** EMAIL workspaces never ask for a username; one is assigned that says nothing about the person. */
+        loginIdentifierMode: LoginIdentifierMode = LoginIdentifierMode.USERNAME,
+        nameFormat: NameFormat = NameFormat.FULL_NAME,
+        /** A passwordless sign-up ends with a link; with codes on too, the button reads as the login page's. */
+        emailCodeEnabled: Boolean = false,
     ): HTML.() -> Unit =
         {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_REGISTER", ctx.workspaceName), ctx.theme) }
@@ -584,25 +583,29 @@ object AuthView {
                             div("alert alert-error") { +error }
                         }
 
+                        // The login page's providers; the callback finishes a new account's sign-up.
+                        signInMethods(
+                            tenantSlug,
+                            ctx,
+                            afterPrimary = false,
+                            providers = enabledProviders,
+                            oauthParams = oauthParams,
+                        )
+                        if (enabledProviders.isNotEmpty()) {
+                            div("auth-divider") { span { +ctx.t("AUTH_OR") } }
+                        }
+
                         form(
                             action = "/t/$tenantSlug/register",
                             encType = FormEncType.applicationXWwwFormUrlEncoded,
                             method = FormMethod.post,
                         ) {
                             input(type = InputType.hidden, name = "csrf") { value = csrf }
-                            div("field") {
-                                label {
-                                    htmlFor = "fullName"
-                                    +ctx.t("REGISTER_FULL_NAME")
-                                }
-                                input(type = InputType.text, name = "fullName") {
-                                    id = "fullName"
-                                    placeholder = ctx.t("REGISTER_FULL_NAME_PLACEHOLDER")
-                                    attributes["autocomplete"] = "name"
-                                    value = prefill.fullName
-                                    required = true
-                                }
-                            }
+                            nameFields(
+                                ctx,
+                                nameFormat,
+                                NamePrefill(prefill.fullName, prefill.givenName, prefill.familyName),
+                            )
                             div("field") {
                                 label {
                                     htmlFor = "email"
@@ -610,100 +613,39 @@ object AuthView {
                                 }
                                 input(type = InputType.email, name = "email") {
                                     id = "email"
-                                    placeholder = ctx.t("REGISTER_EMAIL_PLACEHOLDER")
                                     attributes["autocomplete"] = "email"
                                     value = prefill.email
                                     required = true
                                 }
                             }
-                            div("field") {
-                                label {
-                                    htmlFor = "username"
-                                    +ctx.t("REGISTER_USERNAME")
-                                }
-                                input(type = InputType.text, name = "username") {
-                                    id = "username"
-                                    placeholder = ctx.t("REGISTER_USERNAME_PLACEHOLDER")
-                                    attributes["autocomplete"] = "username"
-                                    value = prefill.username
-                                    required = true
+                            if (loginIdentifierMode != LoginIdentifierMode.EMAIL) {
+                                div("field") {
+                                    label {
+                                        htmlFor = "username"
+                                        +ctx.t("REGISTER_USERNAME")
+                                    }
+                                    input(type = InputType.text, name = "username") {
+                                        id = "username"
+                                        attributes["autocomplete"] = "username"
+                                        value = prefill.username
+                                        required = true
+                                    }
                                 }
                             }
                             if (passwordLoginEnabled) {
-                                div("divider") {}
-                                div("field") {
-                                    label {
-                                        htmlFor = "password"
-                                        +ctx.t("PASSWORD")
-                                    }
-                                    div("field__input-wrap") {
-                                        input(type = InputType.password, name = "password") {
-                                            id = "password"
-                                            placeholder =
-                                                ctx.t(
-                                                    "PASSWORD_MIN_PLACEHOLDER",
-                                                    passwordPolicy.passwordMinLength,
-                                                )
-                                            attributes["autocomplete"] = "new-password"
-                                            required = true
-                                            attributes["data-pw-min-length"] =
-                                                passwordPolicy.passwordMinLength.toString()
-                                            if (passwordPolicy.passwordRequireUppercase) {
-                                                attributes["data-pw-require-upper"] = "true"
-                                            }
-                                            if (passwordPolicy.passwordRequireNumber) {
-                                                attributes["data-pw-require-number"] = "true"
-                                            }
-                                            if (passwordPolicy.passwordRequireSpecial) {
-                                                attributes["data-pw-require-special"] = "true"
-                                            }
-                                        }
-                                        button(type = ButtonType.button, classes = "field__toggle-pw") {
-                                            attributes["data-toggle-password"] = "password"
-                                            attributes["aria-label"] = ctx.t("AUTH_SHOW_PASSWORD")
-                                            attributes["aria-pressed"] = "false"
-                                            attributes["data-visible"] = "false"
-                                            inlineSvgIcon("eye", ctx.t("AUTH_ICON_SHOW"), cssClass = "icon-eye")
-                                            inlineSvgIcon("eye-off", ctx.t("AUTH_ICON_HIDE"), cssClass = "icon-eye-off")
-                                        }
-                                    }
-                                }
-                                div("field") {
-                                    label {
-                                        htmlFor = "confirmPassword"
-                                        +ctx.t("CONFIRM_PASSWORD")
-                                    }
-                                    div("field__input-wrap") {
-                                        input(type = InputType.password, name = "confirmPassword") {
-                                            id = "confirmPassword"
-                                            placeholder = ctx.t("CONFIRM_PASSWORD_PLACEHOLDER")
-                                            attributes["autocomplete"] = "new-password"
-                                            attributes["data-pw-mismatch-msg"] = ctx.t("PASSWORDS_DO_NOT_MATCH")
-                                            required = true
-                                        }
-                                        button(type = ButtonType.button, classes = "field__toggle-pw") {
-                                            attributes["data-toggle-password"] = "confirmPassword"
-                                            attributes["aria-label"] = ctx.t("AUTH_SHOW_PASSWORD")
-                                            attributes["aria-pressed"] = "false"
-                                            attributes["data-visible"] = "false"
-                                            inlineSvgIcon("eye", ctx.t("AUTH_ICON_SHOW"), cssClass = "icon-eye")
-                                            inlineSvgIcon("eye-off", ctx.t("AUTH_ICON_HIDE"), cssClass = "icon-eye-off")
-                                        }
-                                    }
-                                }
+                                newPasswordField(ctx, "password", ctx.t("PASSWORD"), passwordPolicy)
                             }
                             if (botCheck != null) botCheckFields(ctx, botCheck)
-                            button(type = ButtonType.submit, classes = "btn") { +ctx.t("REGISTER_SUBMIT") }
+                            button(type = ButtonType.submit, classes = "btn") {
+                                +ctx.t(
+                                    when {
+                                        passwordLoginEnabled -> "REGISTER_SUBMIT"
+                                        emailCodeEnabled -> "LOGIN_EMAIL_CONTINUE"
+                                        else -> "LOGIN_EMAIL_LINK"
+                                    },
+                                )
+                            }
                         }
-
-                        // The login page's providers; the callback finishes a new account's sign-up.
-                        signInMethods(
-                            tenantSlug,
-                            ctx,
-                            afterPrimary = true,
-                            providers = enabledProviders,
-                            oauthParams = oauthParams,
-                        )
                     }
                     authSwitch(ctx.t("REGISTER_HAS_ACCOUNT"), ctx.t("REGISTER_SIGN_IN"), signInHref(tenantSlug))
                     p("copyright") {
@@ -874,65 +816,7 @@ object AuthView {
                             ) {
                                 input(type = InputType.hidden, name = "token") { value = token }
 
-                                div("field") {
-                                    label {
-                                        htmlFor = "new_password"
-                                        +ctx.t("NEW_PASSWORD")
-                                    }
-                                    div("field__input-wrap") {
-                                        input(type = InputType.password, name = "new_password") {
-                                            id = "new_password"
-                                            placeholder =
-                                                ctx.t("PASSWORD_MIN_PLACEHOLDER", passwordPolicy.passwordMinLength)
-                                            attributes["autocomplete"] = "new-password"
-                                            required = true
-                                            attributes["autofocus"] = "true"
-                                            attributes["data-pw-min-length"] =
-                                                passwordPolicy.passwordMinLength.toString()
-                                            if (passwordPolicy.passwordRequireUppercase) {
-                                                attributes["data-pw-require-upper"] = "true"
-                                            }
-                                            if (passwordPolicy.passwordRequireNumber) {
-                                                attributes["data-pw-require-number"] = "true"
-                                            }
-                                            if (passwordPolicy.passwordRequireSpecial) {
-                                                attributes["data-pw-require-special"] = "true"
-                                            }
-                                        }
-                                        button(type = ButtonType.button, classes = "field__toggle-pw") {
-                                            attributes["data-toggle-password"] = "new_password"
-                                            attributes["aria-label"] = ctx.t("AUTH_SHOW_PASSWORD")
-                                            attributes["aria-pressed"] = "false"
-                                            attributes["data-visible"] = "false"
-                                            inlineSvgIcon("eye", ctx.t("AUTH_ICON_SHOW"), cssClass = "icon-eye")
-                                            inlineSvgIcon("eye-off", ctx.t("AUTH_ICON_HIDE"), cssClass = "icon-eye-off")
-                                        }
-                                    }
-                                }
-                                div("field") {
-                                    label {
-                                        htmlFor = "confirm_password"
-                                        +ctx.t("CONFIRM_NEW_PASSWORD")
-                                    }
-                                    div("field__input-wrap") {
-                                        input(type = InputType.password, name = "confirm_password") {
-                                            id = "confirm_password"
-                                            placeholder = ctx.t("CONFIRM_PASSWORD_PLACEHOLDER")
-                                            attributes["autocomplete"] = "new-password"
-                                            attributes["data-pw-mismatch-msg"] =
-                                                ctx.t("PASSWORDS_DO_NOT_MATCH")
-                                            required = true
-                                        }
-                                        button(type = ButtonType.button, classes = "field__toggle-pw") {
-                                            attributes["data-toggle-password"] = "confirm_password"
-                                            attributes["aria-label"] = ctx.t("AUTH_SHOW_PASSWORD")
-                                            attributes["aria-pressed"] = "false"
-                                            attributes["data-visible"] = "false"
-                                            inlineSvgIcon("eye", ctx.t("AUTH_ICON_SHOW"), cssClass = "icon-eye")
-                                            inlineSvgIcon("eye-off", ctx.t("AUTH_ICON_HIDE"), cssClass = "icon-eye-off")
-                                        }
-                                    }
-                                }
+                                newPasswordField(ctx, "new_password", ctx.t("NEW_PASSWORD"), passwordPolicy, autofocus = true)
                                 button(type = ButtonType.submit, classes = "btn") { +ctx.t("RESET_CHANGE_BUTTON") }
                             }
                         }
@@ -963,6 +847,10 @@ object AuthView {
         passwordPolicy: SecurityConfig = SecurityConfig(),
         continueUrl: String = "/t/$tenantSlug/account/login",
         continueAppName: String? = null,
+        /** True when the admin invited without a name, so the invitee gives one here. */
+        askName: Boolean = false,
+        nameFormat: NameFormat = NameFormat.FULL_NAME,
+        namePrefill: NamePrefill = NamePrefill(),
     ): HTML.() -> Unit =
         {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_INVITE", ctx.workspaceName), ctx.theme) }
@@ -997,65 +885,8 @@ object AuthView {
                                 input(type = InputType.hidden, name = "token") { value = token }
                                 input(type = InputType.hidden, name = "csrf") { value = csrf }
 
-                                div("field") {
-                                    label {
-                                        htmlFor = "new_password"
-                                        +ctx.t("NEW_PASSWORD")
-                                    }
-                                    div("field__input-wrap") {
-                                        input(type = InputType.password, name = "new_password") {
-                                            id = "new_password"
-                                            placeholder =
-                                                ctx.t("PASSWORD_MIN_PLACEHOLDER", passwordPolicy.passwordMinLength)
-                                            attributes["autocomplete"] = "new-password"
-                                            required = true
-                                            attributes["autofocus"] = "true"
-                                            attributes["data-pw-min-length"] =
-                                                passwordPolicy.passwordMinLength.toString()
-                                            if (passwordPolicy.passwordRequireUppercase) {
-                                                attributes["data-pw-require-upper"] = "true"
-                                            }
-                                            if (passwordPolicy.passwordRequireNumber) {
-                                                attributes["data-pw-require-number"] = "true"
-                                            }
-                                            if (passwordPolicy.passwordRequireSpecial) {
-                                                attributes["data-pw-require-special"] = "true"
-                                            }
-                                        }
-                                        button(type = ButtonType.button, classes = "field__toggle-pw") {
-                                            attributes["data-toggle-password"] = "new_password"
-                                            attributes["aria-label"] = ctx.t("AUTH_SHOW_PASSWORD")
-                                            attributes["aria-pressed"] = "false"
-                                            attributes["data-visible"] = "false"
-                                            inlineSvgIcon("eye", ctx.t("AUTH_ICON_SHOW"), cssClass = "icon-eye")
-                                            inlineSvgIcon("eye-off", ctx.t("AUTH_ICON_HIDE"), cssClass = "icon-eye-off")
-                                        }
-                                    }
-                                }
-                                div("field") {
-                                    label {
-                                        htmlFor = "confirm_password"
-                                        +ctx.t("CONFIRM_NEW_PASSWORD")
-                                    }
-                                    div("field__input-wrap") {
-                                        input(type = InputType.password, name = "confirm_password") {
-                                            id = "confirm_password"
-                                            placeholder = ctx.t("CONFIRM_PASSWORD_PLACEHOLDER")
-                                            attributes["autocomplete"] = "new-password"
-                                            attributes["data-pw-mismatch-msg"] =
-                                                ctx.t("PASSWORDS_DO_NOT_MATCH")
-                                            required = true
-                                        }
-                                        button(type = ButtonType.button, classes = "field__toggle-pw") {
-                                            attributes["data-toggle-password"] = "confirm_password"
-                                            attributes["aria-label"] = ctx.t("AUTH_SHOW_PASSWORD")
-                                            attributes["aria-pressed"] = "false"
-                                            attributes["data-visible"] = "false"
-                                            inlineSvgIcon("eye", ctx.t("AUTH_ICON_SHOW"), cssClass = "icon-eye")
-                                            inlineSvgIcon("eye-off", ctx.t("AUTH_ICON_HIDE"), cssClass = "icon-eye-off")
-                                        }
-                                    }
-                                }
+                                if (askName) nameFields(ctx, nameFormat, namePrefill, autofocus = true)
+                                newPasswordField(ctx, "new_password", ctx.t("NEW_PASSWORD"), passwordPolicy, autofocus = !askName)
                                 button(type = ButtonType.submit, classes = "btn") {
                                     +ctx.t("INVITE_ACCEPT_SUBMIT")
                                 }
@@ -1508,67 +1339,7 @@ object AuthView {
                             ) {
                                 input(type = InputType.hidden, name = "token") { value = token }
 
-                                div("field") {
-                                    label {
-                                        htmlFor = "new_password"
-                                        +ctx.t("NEW_PASSWORD")
-                                    }
-                                    div("field__input-wrap") {
-                                        input(type = InputType.password, name = "new_password") {
-                                            id = "new_password"
-                                            placeholder =
-                                                ctx.t(
-                                                    "PASSWORD_MIN_PLACEHOLDER",
-                                                    passwordPolicy.passwordMinLength,
-                                                )
-                                            attributes["autocomplete"] = "new-password"
-                                            required = true
-                                            attributes["autofocus"] = "true"
-                                            attributes["data-pw-min-length"] =
-                                                passwordPolicy.passwordMinLength.toString()
-                                            if (passwordPolicy.passwordRequireUppercase) {
-                                                attributes["data-pw-require-upper"] = "true"
-                                            }
-                                            if (passwordPolicy.passwordRequireNumber) {
-                                                attributes["data-pw-require-number"] = "true"
-                                            }
-                                            if (passwordPolicy.passwordRequireSpecial) {
-                                                attributes["data-pw-require-special"] = "true"
-                                            }
-                                        }
-                                        button(type = ButtonType.button, classes = "field__toggle-pw") {
-                                            attributes["data-toggle-password"] = "new_password"
-                                            attributes["aria-label"] = ctx.t("AUTH_SHOW_PASSWORD")
-                                            attributes["aria-pressed"] = "false"
-                                            attributes["data-visible"] = "false"
-                                            inlineSvgIcon("eye", ctx.t("AUTH_ICON_SHOW"), cssClass = "icon-eye")
-                                            inlineSvgIcon("eye-off", ctx.t("AUTH_ICON_HIDE"), cssClass = "icon-eye-off")
-                                        }
-                                    }
-                                }
-                                div("field") {
-                                    label {
-                                        htmlFor = "confirm_password"
-                                        +ctx.t("CONFIRM_NEW_PASSWORD")
-                                    }
-                                    div("field__input-wrap") {
-                                        input(type = InputType.password, name = "confirm_password") {
-                                            id = "confirm_password"
-                                            placeholder = ctx.t("CONFIRM_PASSWORD_PLACEHOLDER")
-                                            attributes["autocomplete"] = "new-password"
-                                            attributes["data-pw-mismatch-msg"] = ctx.t("PASSWORDS_DO_NOT_MATCH")
-                                            required = true
-                                        }
-                                        button(type = ButtonType.button, classes = "field__toggle-pw") {
-                                            attributes["data-toggle-password"] = "confirm_password"
-                                            attributes["aria-label"] = ctx.t("AUTH_SHOW_PASSWORD")
-                                            attributes["aria-pressed"] = "false"
-                                            attributes["data-visible"] = "false"
-                                            inlineSvgIcon("eye", ctx.t("AUTH_ICON_SHOW"), cssClass = "icon-eye")
-                                            inlineSvgIcon("eye-off", ctx.t("AUTH_ICON_HIDE"), cssClass = "icon-eye-off")
-                                        }
-                                    }
-                                }
+                                newPasswordField(ctx, "new_password", ctx.t("NEW_PASSWORD"), passwordPolicy, autofocus = true)
                                 button(type = ButtonType.submit, classes = "btn") { +ctx.t("FORCE_CHANGE_SUBMIT") }
                             }
                         }
@@ -1698,8 +1469,10 @@ object AuthView {
         providerName: String,
         email: String,
         prefillUsername: String = "",
-        prefillFullName: String = "",
+        prefillName: NamePrefill = NamePrefill(),
         error: String? = null,
+        loginIdentifierMode: LoginIdentifierMode = LoginIdentifierMode.USERNAME,
+        nameFormat: NameFormat = NameFormat.FULL_NAME,
     ): HTML.() -> Unit =
         {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_REGISTER", ctx.workspaceName), ctx.theme) }
@@ -1736,31 +1509,23 @@ object AuthView {
                                     disabled = true
                                 }
                             }
-                            div("field") {
-                                label {
-                                    htmlFor = "full_name"
-                                    +ctx.t("REGISTER_FULL_NAME")
-                                }
-                                input(type = InputType.text, name = "full_name") {
-                                    id = "full_name"
-                                    placeholder = ctx.t("SOCIAL_REG_FULL_NAME_PLACEHOLDER")
-                                    value = prefillFullName
-                                    attributes["autocomplete"] = "name"
-                                }
-                            }
-                            div("field") {
-                                label {
-                                    htmlFor = "username"
-                                    +ctx.t("REGISTER_USERNAME")
-                                }
-                                input(type = InputType.text, name = "username") {
-                                    id = "username"
-                                    placeholder = ctx.t("SOCIAL_REG_USERNAME_PLACEHOLDER")
-                                    value = prefillUsername
-                                    attributes["autocomplete"] = "username"
-                                    attributes["autofocus"] = "true"
-                                    attributes["pattern"] = "[a-zA-Z0-9_]+"
-                                    required = true
+                            // Optional here: left blank, the provider's name is kept.
+                            nameFields(ctx, nameFormat, prefillName, required = false)
+                            if (loginIdentifierMode != LoginIdentifierMode.EMAIL) {
+                                div("field") {
+                                    label {
+                                        htmlFor = "username"
+                                        +ctx.t("REGISTER_USERNAME")
+                                    }
+                                    input(type = InputType.text, name = "username") {
+                                        id = "username"
+                                        placeholder = ctx.t("SOCIAL_REG_USERNAME_PLACEHOLDER")
+                                        value = prefillUsername
+                                        attributes["autocomplete"] = "username"
+                                        attributes["autofocus"] = "true"
+                                        attributes["pattern"] = "[a-zA-Z0-9_]+"
+                                        required = true
+                                    }
                                 }
                             }
                             button(type = ButtonType.submit, classes = "btn") { +ctx.t("SOCIAL_REG_SUBMIT") }
@@ -2096,6 +1861,8 @@ data class RegisterPrefill(
     val username: String = "",
     val email: String = "",
     val fullName: String = "",
+    val givenName: String = "",
+    val familyName: String = "",
 )
 
 /**

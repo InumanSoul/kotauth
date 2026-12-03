@@ -117,7 +117,6 @@ class ClientDefaultRolesRegistrationTest {
             email = "newuser@acme.test",
             fullName = "New User",
             rawPassword = "Sufficiently-long-pass-1",
-            confirmPassword = "Sufficiently-long-pass-1",
             baseUrl = "https://acme.test",
             originatingClientId = originatingClientId,
         )

@@ -38,6 +38,20 @@ class UsernameGenerator(
         return "$NEUTRAL_STEM.${randomSuffix()}${randomSuffix()}"
     }
 
+    /**
+     * A username that says nothing about the person: `user.` and 12 random characters. For
+     * workspaces that sign in by email, where the username still goes out as `preferred_username`
+     * and would otherwise hand every application the address or part of it.
+     */
+    fun opaque(tenantId: TenantId): String {
+        repeat(MAX_ATTEMPTS) {
+            val candidate = "$NEUTRAL_STEM.${randomSuffix()}${randomSuffix()}"
+            if (isAvailable(tenantId, candidate)) return candidate
+        }
+        // 32^12 candidates; as above, the caller's uniqueness check answers a residual collision.
+        return "$NEUTRAL_STEM.${randomSuffix()}${randomSuffix()}"
+    }
+
     /** Checks BOTH namespaces so generation cannot manufacture the collision we reject elsewhere. */
     private fun isAvailable(
         tenantId: TenantId,

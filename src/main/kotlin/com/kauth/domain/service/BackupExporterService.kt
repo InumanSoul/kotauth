@@ -108,6 +108,7 @@ class BackupExporterService(
                 refreshTokenExpirySeconds = tenant.refreshTokenExpirySeconds,
                 registrationEnabled = tenant.registrationEnabled,
                 emailVerificationRequired = tenant.emailVerificationRequired,
+                nameFormat = tenant.nameFormat,
                 maxConcurrentSessions = tenant.maxConcurrentSessions,
                 securityConfig =
                     with(tenant.securityConfig) {

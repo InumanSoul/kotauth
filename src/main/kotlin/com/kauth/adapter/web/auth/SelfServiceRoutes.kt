@@ -79,7 +79,6 @@ internal fun Route.selfServiceRoutes(
         val params = call.receiveParameters()
         val token = params["token"] ?: ""
         val newPassword = params["new_password"] ?: ""
-        val confirmPassword = params["confirm_password"] ?: ""
 
         val rateLimitKey = "reset:$ipAddress:$slug"
         if (!registerRateLimiter.isAllowed(rateLimitKey)) {
@@ -95,7 +94,7 @@ internal fun Route.selfServiceRoutes(
             )
         }
 
-        when (val result = credentialFlowService.confirmPasswordReset(token, newPassword, confirmPassword)) {
+        when (val result = credentialFlowService.confirmPasswordReset(token, newPassword)) {
             is SelfServiceResult.Success ->
                 call.respondHtml(
                     HttpStatusCode.OK,

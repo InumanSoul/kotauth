@@ -2,9 +2,11 @@ package com.kauth.adapter.web.auth
 
 import com.kauth.domain.model.AcceptedInvite
 import com.kauth.domain.model.AuthMethods
+import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.SecurityConfig
 import com.kauth.domain.port.RateLimiterPort
 import com.kauth.domain.service.CredentialFlowService
+import com.kauth.domain.service.InviteeName
 import com.kauth.domain.service.SelfServiceError
 import com.kauth.domain.service.SelfServiceResult
 import com.kauth.domain.util.isHttpUrl
@@ -44,6 +46,7 @@ internal fun Route.acceptInviteRoutes(
             token,
             policy,
             csrf = call.issueFormCsrf(INVITE_CSRF_COOKIE, ctx.slug, encryptionService, secure),
+            askName = ctx.tenant?.let { credentialFlowService.inviteNeedsName(token, it.id) } == true,
         )
     }
 
@@ -65,7 +68,9 @@ private suspend fun ApplicationCall.acceptInvite(
     val params = receiveParameters()
     val token = params["token"] ?: ""
     val newPassword = params["new_password"] ?: ""
-    val confirmPassword = params["confirm_password"] ?: ""
+    val name = NamePrefill(params["fullName"].orEmpty(), params["givenName"].orEmpty(), params["familyName"].orEmpty())
+    // Asked again on every render, so a refused form keeps the name fields it was posted with.
+    val askName = ctx.tenant?.let { credentialFlowService.inviteNeedsName(token, it.id) } == true
 
     // Accepting signs the browser in, so the form must come from a page this browser loaded.
     val csrf = params["csrf"].orEmpty()
@@ -77,6 +82,8 @@ private suspend fun ApplicationCall.acceptInvite(
             policy,
             csrf = issueFormCsrf(INVITE_CSRF_COOKIE, ctx.slug, encryptionService, secure),
             error = ctx.viewContext.t("INVITE_ACCEPT_FORM_EXPIRED"),
+            askName = askName,
+            namePrefill = name,
         )
     }
 
@@ -89,6 +96,8 @@ private suspend fun ApplicationCall.acceptInvite(
             policy,
             csrf = csrf,
             error = "Too many attempts. Please wait a few minutes.",
+            askName = askName,
+            namePrefill = name,
         )
     }
 
@@ -97,10 +106,10 @@ private suspend fun ApplicationCall.acceptInvite(
             credentialFlowService.confirmAcceptInvite(
                 token,
                 newPassword,
-                confirmPassword,
                 ipAddress = ipAddress,
                 userAgent = request.headers["User-Agent"],
                 tenantId = tenant.id,
+                name = InviteeName(name.fullName, name.givenName, name.familyName),
             )
         } ?: SelfServiceResult.Failure(SelfServiceError.TokenInvalid("Invite link is invalid."))
     when (result) {
@@ -127,6 +136,8 @@ private suspend fun ApplicationCall.acceptInvite(
                 policy,
                 csrf = csrf,
                 error = result.error.message,
+                askName = askName,
+                namePrefill = name,
             )
     }
 }
@@ -141,6 +152,8 @@ private suspend fun ApplicationCall.respondInvitePage(
     success: Boolean = false,
     continueUrl: String = "/t/${ctx.slug}/account/login",
     continueAppName: String? = null,
+    askName: Boolean = false,
+    namePrefill: NamePrefill = NamePrefill(),
 ) = respondHtml(
     status,
     AuthView.acceptInvitePage(
@@ -153,6 +166,9 @@ private suspend fun ApplicationCall.respondInvitePage(
         passwordPolicy = policy,
         continueUrl = continueUrl,
         continueAppName = continueAppName,
+        askName = askName,
+        nameFormat = ctx.tenant?.nameFormat ?: NameFormat.FULL_NAME,
+        namePrefill = namePrefill,
     ),
 )
 

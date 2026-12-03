@@ -3,6 +3,9 @@ package com.kauth.domain.service
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.IdentityProvider
+import com.kauth.domain.model.LoginIdentifierMode
+import com.kauth.domain.model.NameFormat
+import com.kauth.domain.model.PersonName
 import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.model.SocialAccount
 import com.kauth.domain.model.Tenant
@@ -61,6 +64,7 @@ class SocialLoginService(
     private val roleRepository: RoleRepository? = null,
     /** Null wires no gate at all, which is JIT switched off for every provider. */
     private val jitProvisioning: JitProvisioningService? = null,
+    private val usernameGenerator: UsernameGenerator = UsernameGenerator(userRepository),
 ) {
     /**
      * Builds the provider authorization URL that the browser should be redirected to.
@@ -188,6 +192,32 @@ class SocialLoginService(
         }
     }
 
+    /** Under GIVEN_FAMILY a name is optional, but one part alone is refused. */
+    private fun socialNameRefusal(
+        tenant: Tenant,
+        givenName: String?,
+        familyName: String?,
+    ): SocialLoginError? {
+        val anyPart = !givenName.isNullOrBlank() || !familyName.isNullOrBlank()
+        val bothParts = PersonName.from(NameFormat.GIVEN_FAMILY, null, givenName, familyName) != null
+        return if (tenant.nameFormat == NameFormat.GIVEN_FAMILY && anyPart && !bothParts) {
+            SocialLoginError.InvalidName("Enter both a first and a last name.")
+        } else {
+            null
+        }
+    }
+
+    private fun usernameRefusal(username: String): SocialLoginError? =
+        when {
+            username.length !in 3..50 ->
+                SocialLoginError.InvalidUsername("Username must be between 3 and 50 characters.")
+            !username.matches(UsernamePolicy.USERNAME_PATTERN) ->
+                SocialLoginError.InvalidUsername(
+                    "Username may only contain letters, digits, dots, underscores, hyphens, @, and +.",
+                )
+            else -> null
+        }
+
     /**
      * Completes a social login registration after the user has chosen their username
      * on the registration completion page.
@@ -214,6 +244,9 @@ class SocialLoginService(
          * to the new user. Mirrors [AuthService.register].
          */
         originatingClientId: String? = null,
+        /** Under GIVEN_FAMILY, both or neither; neither keeps the provider's name with no parts. */
+        givenName: String? = null,
+        familyName: String? = null,
     ): SocialLoginResult<SocialLoginSuccess> {
         val tenant =
             tenantRepository.findBySlug(tenantSlug)
@@ -223,20 +256,19 @@ class SocialLoginService(
             return SocialLoginResult.Failure(SocialLoginError.RegistrationDisabled)
         }
 
+        socialNameRefusal(tenant, givenName, familyName)?.let { return SocialLoginResult.Failure(it) }
+        val nameParts =
+            if (tenant.nameFormat == NameFormat.GIVEN_FAMILY) {
+                PersonName.from(NameFormat.GIVEN_FAMILY, null, givenName, familyName)
+            } else {
+                null
+            }
+
+        // A workspace that signs in by email never asks for a username; it gets one that says nothing.
+        val emailOnly = tenant.securityConfig.loginIdentifierMode == LoginIdentifierMode.EMAIL
         // Normalize FIRST, then validate — "Dave" becomes "dave" and is accepted.
-        val username = UsernamePolicy.normalize(chosenUsername)
-        if (username.length < 3 || username.length > 50) {
-            return SocialLoginResult.Failure(
-                SocialLoginError.InvalidUsername("Username must be between 3 and 50 characters."),
-            )
-        }
-        if (!username.matches(UsernamePolicy.USERNAME_PATTERN)) {
-            return SocialLoginResult.Failure(
-                SocialLoginError.InvalidUsername(
-                    "Username may only contain letters, digits, dots, underscores, hyphens, @, and +.",
-                ),
-            )
-        }
+        val username = if (emailOnly) usernameGenerator.opaque(tenant.id) else UsernamePolicy.normalize(chosenUsername)
+        usernameRefusal(username)?.let { return SocialLoginResult.Failure(it) }
 
         // Race-condition guards: another request may have linked or created this user
         // between the callback and this completion call.
@@ -286,7 +318,9 @@ class SocialLoginService(
                     tenantId = tenant.id,
                     username = username,
                     email = normalizedEmail,
-                    fullName = providerName?.trim()?.ifBlank { null } ?: username,
+                    fullName = nameParts?.fullName ?: providerName?.trim()?.ifBlank { null } ?: username,
+                    givenName = nameParts?.givenName,
+                    familyName = nameParts?.familyName,
                     passwordHash = passwordHasher.hash(generateRandomPassword()),
                     emailVerified = emailVerified,
                 ),
@@ -487,6 +521,10 @@ sealed class SocialLoginError {
     object LinkRequiresEmailVerification : SocialLoginError()
 
     data class InvalidUsername(
+        val reason: String,
+    ) : SocialLoginError()
+
+    data class InvalidName(
         val reason: String,
     ) : SocialLoginError()
 

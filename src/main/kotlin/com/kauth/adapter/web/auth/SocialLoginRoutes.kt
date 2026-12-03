@@ -751,7 +751,9 @@ internal fun Route.socialLoginRoutes(
                 providerName = providerLabel(identityProviderRepository, tenant, pending.provider),
                 email = pending.email,
                 prefillUsername = suggestedUsername,
-                prefillFullName = pending.name ?: "",
+                prefillName = NamePrefill(fullName = pending.name.orEmpty()),
+                loginIdentifierMode = tenant.securityConfig.loginIdentifierMode,
+                nameFormat = tenant.nameFormat,
             ),
         )
     }
@@ -778,7 +780,9 @@ internal fun Route.socialLoginRoutes(
 
         val params = call.receiveParameters()
         val chosenUsername = params["username"]?.trim() ?: ""
-        val chosenFullName = params["full_name"]?.trim()
+        val chosenFullName = params["fullName"]?.trim()
+        val chosenName =
+            NamePrefill(chosenFullName.orEmpty(), params["givenName"].orEmpty(), params["familyName"].orEmpty())
         val ipAddress = call.request.origin.remoteAddress
         val userAgent = call.request.headers["User-Agent"]
         val originatingClientId =
@@ -798,6 +802,8 @@ internal fun Route.socialLoginRoutes(
                     ipAddress = ipAddress,
                     userAgent = userAgent,
                     originatingClientId = originatingClientId,
+                    givenName = chosenName.givenName,
+                    familyName = chosenName.familyName,
                 )
         ) {
             is SocialLoginResult.Failure -> {
@@ -809,8 +815,10 @@ internal fun Route.socialLoginRoutes(
                         providerName = providerLabel(identityProviderRepository, tenant, pending.provider),
                         email = pending.email,
                         prefillUsername = chosenUsername,
-                        prefillFullName = chosenFullName ?: pending.name ?: "",
+                        prefillName = chosenName.copy(fullName = chosenFullName ?: pending.name.orEmpty()),
                         error = result.error.toMessage(),
+                        loginIdentifierMode = tenant.securityConfig.loginIdentifierMode,
+                        nameFormat = tenant.nameFormat,
                     ),
                 )
             }
@@ -823,6 +831,8 @@ internal fun Route.socialLoginRoutes(
                         providerName = providerLabel(identityProviderRepository, tenant, pending.provider),
                         email = pending.email,
                         error = "An unexpected error occurred. Please try again.",
+                        loginIdentifierMode = tenant.securityConfig.loginIdentifierMode,
+                        nameFormat = tenant.nameFormat,
                     ),
                 )
             }

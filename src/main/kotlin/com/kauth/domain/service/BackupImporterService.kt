@@ -157,6 +157,7 @@ class BackupImporterService(
                 refreshTokenExpirySeconds = tb.refreshTokenExpirySeconds,
                 registrationEnabled = tb.registrationEnabled,
                 emailVerificationRequired = tb.emailVerificationRequired,
+                nameFormat = tb.nameFormat,
                 maxConcurrentSessions = tb.maxConcurrentSessions,
                 securityConfig =
                     with(tb.securityConfig) {

@@ -321,7 +321,6 @@ class PromptParamTest {
                             append("email", "bob@acme.com")
                             append("fullName", "Bob")
                             append("password", "Correct-Horse-9-Battery")
-                            append("confirmPassword", "Correct-Horse-9-Battery")
                         },
                 )
             assertEquals(HttpStatusCode.Found, signUp.status)
@@ -367,8 +366,7 @@ class PromptParamTest {
                             append("username", "bob")
                             append("email", "bob@acme.com")
                             append("fullName", "Bob")
-                            append("password", "Correct-Horse-9-Battery")
-                            append("confirmPassword", "does-not-match")
+                            append("password", "short")
                         },
                 ) { cookie("KOTAUTH_AUTH_CONTEXT", agedFlowCookie(fourMinutes)) }
             assertEquals(HttpStatusCode.UnprocessableEntity, rejected.status)

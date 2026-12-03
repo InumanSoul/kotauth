@@ -134,17 +134,17 @@ class PasswordPolicyRenderTest {
     }
 
     @Test
-    fun `registerPage placeholder reflects passwordMinLength`() {
+    fun `registerPage hint reflects passwordMinLength`() {
         val html = render(AuthView.registerPage(tenantSlug = "acme", ctx = viewContext, passwordPolicy = strictPolicy))
 
-        assertTrue(html.contains("Minimum 12 characters"), "Placeholder must embed configured minimum length")
+        assertTrue(html.contains("At least 12 characters"), "The hint must embed configured minimum length")
     }
 
     @Test
-    fun `registerPage placeholder uses default minimum length when policy is default`() {
+    fun `registerPage hint uses default minimum length when policy is default`() {
         val html = render(AuthView.registerPage(tenantSlug = "acme", ctx = viewContext, passwordPolicy = defaultPolicy))
 
-        assertTrue(html.contains("Minimum 8 characters"), "Placeholder must embed default minimum length")
+        assertTrue(html.contains("At least 8 characters."), "The hint must embed default minimum length")
     }
 
     // -------------------------------------------------------------------------
@@ -216,7 +216,7 @@ class PasswordPolicyRenderTest {
     }
 
     @Test
-    fun `resetPasswordPage placeholder reflects passwordMinLength`() {
+    fun `resetPasswordPage hint reflects passwordMinLength`() {
         val html =
             render(
                 AuthView.resetPasswordPage(
@@ -228,7 +228,7 @@ class PasswordPolicyRenderTest {
             )
 
         assertTrue(
-            html.contains("Minimum 12 characters"),
+            html.contains("At least 12 characters"),
             "Reset page placeholder must embed configured minimum length",
         )
     }

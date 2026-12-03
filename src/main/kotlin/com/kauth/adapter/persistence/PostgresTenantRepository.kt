@@ -4,6 +4,7 @@ import com.kauth.domain.model.BotCheckConfig
 import com.kauth.domain.model.BotCheckProvider
 import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.LoginLayout
+import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.PortalConfig
 import com.kauth.domain.model.PortalLayout
 import com.kauth.domain.model.SecurityConfig
@@ -158,6 +159,7 @@ class PostgresTenantRepository(
                 it[refreshTokenExpirySeconds] = tenant.refreshTokenExpirySeconds.toInt()
                 it[registrationEnabled] = tenant.registrationEnabled
                 it[emailVerificationRequired] = tenant.emailVerificationRequired
+                it[nameFormat] = tenant.nameFormat.name
                 it[smtpHost] = tenant.smtpHost
                 it[smtpPort] = tenant.smtpPort
                 it[smtpUsername] = tenant.smtpUsername
@@ -247,6 +249,7 @@ class PostgresTenantRepository(
             refreshTokenExpirySeconds = this[TenantsTable.refreshTokenExpirySeconds].toLong(),
             registrationEnabled = this[TenantsTable.registrationEnabled],
             emailVerificationRequired = this[TenantsTable.emailVerificationRequired],
+            nameFormat = NameFormat.fromStorage(this[TenantsTable.nameFormat]),
             securityConfig = toSecurityConfig(),
             theme = toTheme(),
             smtpHost = this[TenantsTable.smtpHost],

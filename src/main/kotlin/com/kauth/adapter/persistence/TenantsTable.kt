@@ -23,6 +23,7 @@ object TenantsTable : Table("tenants") {
     val refreshTokenExpirySeconds = integer("refresh_token_expiry_seconds").default(86400)
     val registrationEnabled = bool("registration_enabled").default(true)
     val emailVerificationRequired = bool("email_verification_required").default(false)
+    val nameFormat = varchar("name_format", 20).default("FULL_NAME")
 
     // SMTP columns
     // smtp_password stores AES-256-GCM encrypted ciphertext (see EncryptionService)

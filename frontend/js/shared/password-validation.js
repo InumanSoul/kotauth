@@ -57,11 +57,6 @@
     let isListVisible = false;
     let hasBlurred    = false;
 
-    // Confirm-match state — populated below if a confirm field exists
-    let matchErrorElement = null;
-    let confirmInput      = null;
-    let matchErrorShown   = false;
-
     passwordInput.addEventListener('input', () => {
       const currentValue = passwordInput.value;
 
@@ -91,49 +86,12 @@
           ruleElement.setAttribute('aria-label', rule.label + ': not met');
         }
       }
-
-      // Sync confirm-match error when the primary field is edited
-      if (matchErrorShown && confirmInput && confirmInput.value.length > 0) {
-        matchErrorElement.style.display = confirmInput.value === currentValue ? 'none' : '';
-      }
     });
 
     passwordInput.addEventListener('blur', () => {
       if (passwordInput.value.length > 0) {
         hasBlurred = true;
         passwordInput.dispatchEvent(new Event('input'));
-      }
-    });
-
-    // Confirm password match check
-    const form = passwordInput.closest('form');
-    if (!form) return;
-
-    confirmInput = form.querySelector('input[name="confirmPassword"], input[name="confirm_password"]');
-    if (!confirmInput) return;
-
-    matchErrorElement = document.createElement('div');
-    matchErrorElement.className = 'pw-match-error';
-    matchErrorElement.setAttribute('aria-live', 'polite');
-    matchErrorElement.setAttribute('role', 'alert');
-    matchErrorElement.style.display = 'none';
-    matchErrorElement.textContent = confirmInput.getAttribute('data-pw-mismatch-msg') || 'Passwords do not match';
-
-    const confirmWrapper = confirmInput.closest('.field') || confirmInput.closest('.edit-field') || confirmInput.closest('.edit-row') || confirmInput.parentElement;
-    confirmWrapper.parentElement.insertBefore(matchErrorElement, confirmWrapper.nextSibling);
-
-    confirmInput.addEventListener('blur', () => {
-      if (confirmInput.value.length > 0 && confirmInput.value !== passwordInput.value) {
-        matchErrorElement.style.display = '';
-        matchErrorShown = true;
-      } else {
-        matchErrorElement.style.display = 'none';
-      }
-    });
-
-    confirmInput.addEventListener('input', () => {
-      if (matchErrorShown) {
-        matchErrorElement.style.display = confirmInput.value === passwordInput.value ? 'none' : '';
       }
     });
   }

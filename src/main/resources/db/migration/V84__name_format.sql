@@ -1,0 +1,2 @@
+ALTER TABLE tenants ADD COLUMN name_format VARCHAR(20) NOT NULL DEFAULT 'FULL_NAME'
+    CHECK (name_format IN ('FULL_NAME', 'GIVEN_FAMILY'));

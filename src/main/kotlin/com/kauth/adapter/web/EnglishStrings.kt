@@ -11,14 +11,11 @@ object EnglishStrings {
     const val PASSWORD = "Password"
     const val NEW_PASSWORD = "New password"
     const val CONFIRM_PASSWORD = "Confirm Password"
-    const val CONFIRM_NEW_PASSWORD = "Confirm new password"
-    const val CONFIRM_PASSWORD_PLACEHOLDER = "Repeat your new password"
     const val PASSWORD_HINT_USER_CAN_CHANGE = "The user can change it after login."
 
     fun passwordMinPlaceholder(minLength: Int) = "Minimum $minLength characters"
 
     // Password validation (client-side — mirrored in password-validation.js)
-    const val PASSWORDS_DO_NOT_MATCH = "Passwords do not match"
 
     // Toast messages — success feedback after form saves
     const val TOAST_SETTINGS_SAVED = "Settings saved."
@@ -601,6 +598,15 @@ object EnglishStrings {
         "Off (recommended): sign-up waits until the provider answers. On: an outage lets sign-ups in unchecked."
     const val ADMIN_BOT_CHECK_SAVE = "Save Bot Check"
 
+    const val ADMIN_NAME_FORMAT_SECTION = "Name Fields"
+    const val ADMIN_NAME_FORMAT_FULL_LABEL = "Full name"
+    const val ADMIN_NAME_FORMAT_FULL_DESC = "One field for the whole name. This is the default."
+    const val ADMIN_NAME_FORMAT_GIVEN_FAMILY_LABEL = "First and last name"
+    const val ADMIN_NAME_FORMAT_GIVEN_FAMILY_DESC =
+        "Two fields on sign-up, invite and profile forms. Both are stored and sent to applications " +
+            "as given_name and family_name. Existing users keep their names until they edit them."
+    const val ADMIN_NAME_FORMAT_INVALID = "Not a recognised name format."
+
     const val ADMIN_SIGN_IN_FLOW_SECTION = "Sign-In Flow"
     const val ADMIN_SIGN_IN_FLOW_SINGLE_PAGE_LABEL = "One page"
     const val ADMIN_SIGN_IN_FLOW_SINGLE_PAGE_DESC =
@@ -724,6 +730,15 @@ object EnglishStrings {
     const val AUTH_BACK_TO_SIGN_IN = "Back to sign in"
     const val AUTH_CONTINUE_TO_APP = "to continue to {0}"
     const val AUTH_SHOW_PASSWORD = "Show password"
+    const val AUTH_HIDE_PASSWORD = "Hide password"
+    const val PASSWORD_HINT_LENGTH = "At least {0} characters."
+    const val PASSWORD_HINT_LENGTH_INCLUDING = "At least {0} characters, including {1}."
+    const val PASSWORD_HINT_UPPERCASE = "an uppercase letter"
+    const val PASSWORD_HINT_NUMBER = "a number"
+    const val PASSWORD_HINT_SPECIAL = "a special character"
+    const val PASSWORD_HINT_AND = "and"
+    const val NAME_GIVEN = "First name"
+    const val NAME_FAMILY = "Last name"
     const val AUTH_ICON_SHOW = "show"
     const val AUTH_ICON_HIDE = "hide"
     const val PASSWORD_MIN_PLACEHOLDER = "Minimum {0} characters"
@@ -796,11 +811,8 @@ object EnglishStrings {
     const val REGISTER_FORM_EXPIRED = "This form expired. Enter your password again to create your account."
     const val REGISTER_PASSWORDLESS_SUBTITLE = "Fill in your details and we'll email you a sign-in link to finish."
     const val REGISTER_FULL_NAME = "Full Name"
-    const val REGISTER_FULL_NAME_PLACEHOLDER = "Your full name"
     const val REGISTER_EMAIL = "Email Address"
-    const val REGISTER_EMAIL_PLACEHOLDER = "you@example.com"
     const val REGISTER_USERNAME = "Username"
-    const val REGISTER_USERNAME_PLACEHOLDER = "Choose a username"
     const val REGISTER_SUBMIT = "Create Account"
     const val REGISTER_HAS_ACCOUNT = "Already have an account? "
     const val REGISTER_SIGN_IN = "Sign in"
@@ -931,7 +943,6 @@ object EnglishStrings {
     const val SOCIAL_REG_TITLE = "One last step"
     const val SOCIAL_REG_SUBTITLE = "You're signing in with {0}. Choose a username to complete your account."
     const val SOCIAL_REG_EMAIL_FROM = "Email (from {0})"
-    const val SOCIAL_REG_FULL_NAME_PLACEHOLDER = "Your display name"
     const val SOCIAL_REG_USERNAME_PLACEHOLDER = "letters, numbers, underscores"
     const val SOCIAL_REG_SUBMIT = "Create account"
 

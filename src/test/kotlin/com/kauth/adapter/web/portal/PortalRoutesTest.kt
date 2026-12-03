@@ -154,7 +154,6 @@ class PortalRoutesTest {
                         Parameters.build {
                             append("current_password", "secret")
                             append("new_password", "new-secret")
-                            append("confirm_password", "new-secret")
                         },
                 )
 

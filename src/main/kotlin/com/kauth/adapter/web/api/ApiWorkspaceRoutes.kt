@@ -4,6 +4,7 @@ import com.kauth.domain.model.ApiScope
 import com.kauth.domain.model.BotCheckPatch
 import com.kauth.domain.model.BotCheckProvider
 import com.kauth.domain.model.LoginIdentifierMode
+import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.SignInFlow
 import com.kauth.domain.model.SmtpPatch
 import com.kauth.domain.model.WorkspacePatch
@@ -57,17 +58,7 @@ internal fun Route.apiWorkspaceRoutes(
                         ?: return@patch call.respondProblem(
                             HttpStatusCode.UnprocessableEntity,
                             "Validation Error",
-                            if (body.loginIdentifierMode?.let(LoginIdentifierMode::parseOrNull) == null &&
-                                body.loginIdentifierMode != null
-                            ) {
-                                "loginIdentifierMode must be one of: " +
-                                    LoginIdentifierMode.entries.joinToString(", ") { it.name } + "."
-                            } else if (body.signInFlow != null && SignInFlow.parseOrNull(body.signInFlow) == null) {
-                                "signInFlow must be one of: " + SignInFlow.entries.joinToString(", ") { it.name } + "."
-                            } else {
-                                "botCheck.provider must be one of: " +
-                                    BotCheckProvider.entries.joinToString(", ") { it.name } + "."
-                            },
+                            body.unknownValueMessage(),
                         )
                 when (val result = workspacePatchService.patch(call.attributes[TenantIdAttr], patch)) {
                     is AdminResult.Success -> call.respond(HttpStatusCode.OK, result.value.toWorkspaceApiDto())
@@ -89,6 +80,7 @@ internal data class UpdateWorkspaceRequest(
     val refreshTokenExpirySeconds: Long? = null,
     val registrationEnabled: Boolean? = null,
     val emailVerificationRequired: Boolean? = null,
+    val nameFormat: String? = null,
     val signInMethods: UpdateSignInMethodsRequest? = null,
     val passwordPolicy: UpdatePasswordPolicyRequest? = null,
     val mfaPolicy: String? = null,
@@ -107,11 +99,29 @@ internal data class UpdateWorkspaceRequest(
     val maxConcurrentSessions: Int? = null,
     val botCheck: UpdateBotCheckRequest? = null,
 ) {
-    /** Null when [loginIdentifierMode], [signInFlow] or the bot-check provider names nothing known. */
+    /** The 422 text for the first named value [toDomain] could not read. */
+    fun unknownValueMessage(): String {
+        fun oneOf(
+            field: String,
+            names: List<String>,
+        ) = "$field must be one of: ${names.joinToString(", ")}."
+        return when {
+            loginIdentifierMode != null && LoginIdentifierMode.parseOrNull(loginIdentifierMode) == null ->
+                oneOf("loginIdentifierMode", LoginIdentifierMode.entries.map { it.name })
+            signInFlow != null && SignInFlow.parseOrNull(signInFlow) == null ->
+                oneOf("signInFlow", SignInFlow.entries.map { it.name })
+            nameFormat != null && NameFormat.parseOrNull(nameFormat) == null ->
+                oneOf("nameFormat", NameFormat.entries.map { it.name })
+            else -> oneOf("botCheck.provider", BotCheckProvider.entries.map { it.name })
+        }
+    }
+
+    /** Null when [loginIdentifierMode], [signInFlow], [nameFormat] or the bot-check provider names nothing known. */
     fun toDomain(): WorkspacePatch? {
         val mode =
             loginIdentifierMode?.let { LoginIdentifierMode.parseOrNull(it) ?: return null }
         val flow = signInFlow?.let { SignInFlow.parseOrNull(it) ?: return null }
+        val names = nameFormat?.let { NameFormat.parseOrNull(it) ?: return null }
         val botCheckProvider =
             botCheck?.provider?.let { BotCheckProvider.parseOrNull(it) ?: return null }
         return WorkspacePatch(
@@ -122,6 +132,7 @@ internal data class UpdateWorkspaceRequest(
             refreshTokenExpirySeconds = refreshTokenExpirySeconds,
             registrationEnabled = registrationEnabled,
             emailVerificationRequired = emailVerificationRequired,
+            nameFormat = names,
             passwordLoginEnabled = signInMethods?.password,
             passkeysEnabled = signInMethods?.passkey,
             magicLinkEnabled = signInMethods?.magicLink,

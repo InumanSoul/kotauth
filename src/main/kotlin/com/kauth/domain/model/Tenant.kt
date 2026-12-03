@@ -21,6 +21,8 @@ data class Tenant(
     val refreshTokenExpirySeconds: Long = 86400L,
     val registrationEnabled: Boolean = true,
     val emailVerificationRequired: Boolean = false,
+    /** How sign-up, invite and profile forms ask for a name. */
+    val nameFormat: NameFormat = NameFormat.FULL_NAME,
     val securityConfig: SecurityConfig = SecurityConfig(),
     val theme: TenantTheme = TenantTheme.DEFAULT,
     // SMTP fields

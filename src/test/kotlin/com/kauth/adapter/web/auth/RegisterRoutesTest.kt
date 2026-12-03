@@ -1,5 +1,8 @@
 package com.kauth.adapter.web.auth
 
+import com.kauth.domain.model.LoginIdentifierMode
+import com.kauth.domain.model.NameFormat
+import com.kauth.domain.model.SecurityConfig
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
@@ -57,10 +60,13 @@ class RegisterRoutesTest {
             registrationEnabled = registrationEnabled,
         )
 
-    private fun ApplicationTestBuilder.installApp(registrationEnabled: Boolean) {
+    private fun ApplicationTestBuilder.installApp(
+        registrationEnabled: Boolean,
+        workspace: Tenant = tenant(registrationEnabled),
+    ) {
         tenantRepo.clear()
         userRepo.clear()
-        tenantRepo.add(tenant(registrationEnabled))
+        tenantRepo.add(workspace)
         application {
             install(ContentNegotiation) { json() }
             routing {
@@ -107,7 +113,6 @@ class RegisterRoutesTest {
                     append("email", "mallory@example.com")
                     append("fullName", "Mallory")
                     append("password", "Str0ng-Passw0rd!")
-                    append("confirmPassword", "Str0ng-Passw0rd!")
                 },
         )
 
@@ -148,5 +153,41 @@ class RegisterRoutesTest {
 
             assertEquals(HttpStatusCode.Forbidden, response.status)
             assertEquals(null, userRepo.findByUsername(TenantId(1), "mallory"))
+        }
+
+    @Test
+    fun `an email workspace with first and last names signs up without a username`() =
+        testApplication {
+            installApp(
+                registrationEnabled = true,
+                workspace =
+                    tenant(true).copy(
+                        nameFormat = NameFormat.GIVEN_FAMILY,
+                        securityConfig = SecurityConfig(loginIdentifierMode = LoginIdentifierMode.EMAIL),
+                    ),
+            )
+            val noFollow = createClient { followRedirects = false }
+
+            val page = noFollow.get("/t/acme/register").bodyAsText()
+            assertFalse(page.contains("name=\"username\""))
+            assertTrue(page.contains("name=\"givenName\"") && page.contains("name=\"familyName\""))
+
+            val response =
+                noFollow.submitRegisterForm(
+                    url = "/t/acme/register",
+                    formParameters =
+                        Parameters.build {
+                            append("givenName", "Ada")
+                            append("familyName", "Lovelace")
+                            append("email", "ada@example.com")
+                            append("password", "Str0ng-Passw0rd!")
+                        },
+                )
+
+            assertEquals(HttpStatusCode.Found, response.status, response.bodyAsText())
+            val user = userRepo.findByEmail(TenantId(1), "ada@example.com")!!
+            assertTrue(Regex("user\\.[a-z2-9]{12}").matches(user.username), user.username)
+            assertEquals("Ada Lovelace", user.fullName)
+            assertEquals("Lovelace", user.familyName)
         }
 }

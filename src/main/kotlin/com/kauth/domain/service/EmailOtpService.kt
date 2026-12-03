@@ -178,7 +178,7 @@ class EmailOtpService(
         return userRepository.save(
             User(
                 tenantId = tenant.id,
-                username = usernameFor(tenant.id, normalizedEmail),
+                username = usernameFor(tenant.id),
                 email = normalizedEmail,
                 fullName = normalizedEmail.substringBefore("@"),
                 passwordHash = User.SENTINEL_PASSWORD_HASH,
@@ -535,11 +535,8 @@ class EmailOtpService(
 
     private fun generateSixDigitCode(): String = "%06d".format(SECURE_RANDOM.nextInt(1_000_000))
 
-    /** The address itself when it is username-shaped; otherwise a generated handle. */
-    private fun usernameFor(
-        tenantId: TenantId,
-        email: String,
-    ): String = if (UsernamePolicy.isValid(email)) email else usernameGenerator.generate(tenantId, null, email)
+    /** Never the address: the username goes out as `preferred_username` to every application. */
+    private fun usernameFor(tenantId: TenantId): String = usernameGenerator.opaque(tenantId)
 
     private fun generateChallengeHandle(): String {
         val bytes = ByteArray(32)

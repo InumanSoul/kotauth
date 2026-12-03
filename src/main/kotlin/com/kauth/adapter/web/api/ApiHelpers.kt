@@ -559,6 +559,7 @@ data class ProblemDetail(
     val refreshTokenExpirySeconds: Long,
     val registrationEnabled: Boolean,
     val emailVerificationRequired: Boolean,
+    val nameFormat: String,
     val passkeysEnabled: Boolean,
     val maxConcurrentSessions: Int? = null,
     val signInMethods: WorkspaceSignInMethodsDto,
@@ -841,6 +842,7 @@ internal fun com.kauth.domain.model.Tenant.toWorkspaceApiDto(): WorkspaceDto {
         refreshTokenExpirySeconds = refreshTokenExpirySeconds,
         registrationEnabled = registrationEnabled,
         emailVerificationRequired = emailVerificationRequired,
+        nameFormat = nameFormat.name,
         passkeysEnabled = passkeysEnabled,
         maxConcurrentSessions = maxConcurrentSessions,
         signInMethods =

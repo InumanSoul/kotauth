@@ -201,7 +201,6 @@ class ResetPasswordLinkTest {
                         Parameters.build {
                             append("token", "late")
                             append("new_password", "N3w-Passw0rd!")
-                            append("confirm_password", "N3w-Passw0rd!")
                         },
                 )
 

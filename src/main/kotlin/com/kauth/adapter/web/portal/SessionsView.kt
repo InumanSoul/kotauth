@@ -26,7 +26,7 @@ fun HTML.portalSessionsPage(
             if (successMsg != null) {
                 attributes["data-toast-msg"] = EnglishStrings.TOAST_USER_SESSIONS_REVOKED
             }
-            portalShell(tenant.slug, ctx, portalSession.username, "security/sessions", layout) {
+            portalShell(tenant.slug, ctx, portalSession.account, "security/sessions", layout) {
                 div(classes = "page-header") {
                     h1(classes = "page-header__title") { +ctx.t("PORTAL_SECURITY_ACTIVE_SESSIONS") }
                     p(classes = "page-header__subtitle") { +ctx.t("PORTAL_SECURITY_SESSIONS_SUBTITLE") }

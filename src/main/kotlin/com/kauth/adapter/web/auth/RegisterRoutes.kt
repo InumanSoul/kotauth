@@ -2,6 +2,8 @@ package com.kauth.adapter.web.auth
 
 import com.kauth.domain.model.AuthMethods
 import com.kauth.domain.model.BotCheckConfig
+import com.kauth.domain.model.LoginIdentifierMode
+import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.SecurityConfig
 import com.kauth.domain.port.BotCheckExpectation
 import com.kauth.domain.port.IdentityProviderRepository
@@ -73,6 +75,9 @@ internal fun Route.registerRoutes(
                 csrf = issueFormCsrf(REGISTER_CSRF_COOKIE, ctx.slug, encryptionService, secureCookies),
                 botCheck = tenant?.let { BotCheckWidget.of(it.botCheck) },
                 oauthParams = getAuthContext(encryptionService) ?: AuthView.OAuthParams(),
+                loginIdentifierMode = tenant?.securityConfig?.loginIdentifierMode ?: LoginIdentifierMode.USERNAME,
+                nameFormat = tenant?.nameFormat ?: NameFormat.FULL_NAME,
+                emailCodeEnabled = tenant?.securityConfig?.emailOtpLoginEnabled == true,
             ),
         )
     }
@@ -99,9 +104,10 @@ internal fun Route.registerRoutes(
         val username = params["username"]?.trim() ?: ""
         val email = params["email"]?.trim() ?: ""
         val fullName = params["fullName"]?.trim() ?: ""
+        val givenName = params["givenName"]?.trim() ?: ""
+        val familyName = params["familyName"]?.trim() ?: ""
         val password = params["password"] ?: ""
-        val confirmPassword = params["confirmPassword"] ?: ""
-        val prefill = RegisterPrefill(username = username, email = email, fullName = fullName)
+        val prefill = RegisterPrefill(username, email, fullName, givenName, familyName)
 
         // Signing up inside a flow signs the browser in, so the form must come from a page this browser loaded.
         if (!call.hasFormCsrf(REGISTER_CSRF_COOKIE, params["csrf"].orEmpty(), encryptionService)) {
@@ -150,8 +156,9 @@ internal fun Route.registerRoutes(
                     email = email,
                     fullName = fullName,
                     rawPassword = password,
-                    confirmPassword = confirmPassword,
                     baseUrl = baseUrl,
+                    givenName = givenName,
+                    familyName = familyName,
                     originatingClientId = oauthParams?.clientId,
                     ipAddress = ipAddress,
                     userAgent = userAgent,

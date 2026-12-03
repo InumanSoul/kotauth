@@ -8,6 +8,7 @@ import com.kauth.domain.model.DEFAULT_OIDC_SCOPES
 import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.LoginLayout
 import com.kauth.domain.model.MethodKey
+import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.PortalLayout
 import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.model.ProviderKind
@@ -90,7 +91,18 @@ fun Route.adminSettingsRoutes(
                 registrationEnabled = params["registrationEnabled"] == "true",
                 emailVerificationRequired = params["emailVerificationRequired"] == "true",
             )
-        when (val result = workspaceSettingsService.updateWorkspaceSettings(slug, update)) {
+        val nameFormatRaw = params["nameFormat"]
+        val nameFormat = NameFormat.parseOrNull(nameFormatRaw)
+        val result =
+            if (nameFormatRaw != null && nameFormat == null) {
+                AdminResult.Failure(AdminError.Validation(EnglishStrings.ADMIN_NAME_FORMAT_INVALID))
+            } else {
+                workspaceSettingsService.updateWorkspaceSettings(
+                    slug,
+                    update.copy(nameFormat = nameFormat ?: workspace.nameFormat),
+                )
+            }
+        when (result) {
             is AdminResult.Success -> {
                 val portalLayout =
                     params["portalLayout"]?.let { runCatching { PortalLayout.valueOf(it) }.getOrNull() }

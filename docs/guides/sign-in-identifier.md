@@ -98,6 +98,17 @@ This applies to the admin API and admin UI only. SCIM's `userName` is
 REQUIRED per RFC 7643, so a SCIM push omitting it is rejected rather than
 generated.
 
+### Email-only workspaces
+
+A workspace that signs in by email never asks anyone for a username: not on
+the register page, not when finishing a sign-up through a social provider,
+and not when an email code opens a new account. Each new account gets
+`user.` followed by 12 random characters. The username still goes out as
+`preferred_username`, so it is deliberately opaque: it carries nothing of the
+address. The account portal shows the email address instead (in the account
+menu, and as what to type to delete the account) and hides the `@username`
+line. Accounts created before keep their usernames.
+
 Usernames are no longer immutable. An administrator can rename a user's
 username from the admin UI or the admin API, subject to the same collision
 check. Renaming validates only the new value — a stored username that

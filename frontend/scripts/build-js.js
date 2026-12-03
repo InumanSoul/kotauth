@@ -32,6 +32,7 @@ const bundles = [
     name: 'kotauth-auth.min.js',
     files: [
       src('auth/auth.js'),
+      src('shared/password-toggle.js'),
       src('shared/confirm-dialog.js'),
       src('shared/password-validation.js'),
     ],
@@ -41,6 +42,7 @@ const bundles = [
     files: [
       src('vendor/qrcode.min.js'),
       src('shared/confirm-dialog.js'),
+      src('shared/password-toggle.js'),
       src('shared/password-validation.js'),
       src('shared/toast.js'),
       src('portal/mfa.js'),
