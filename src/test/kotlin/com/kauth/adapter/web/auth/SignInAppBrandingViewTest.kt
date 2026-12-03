@@ -2,15 +2,21 @@ package com.kauth.adapter.web.auth
 
 import com.kauth.adapter.web.SignInApp
 import com.kauth.adapter.web.ViewContext
+import com.kauth.domain.model.AccessType
+import com.kauth.domain.model.Application
+import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.LoginLayout
+import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
+import com.kauth.infrastructure.BundleTranslation
 import com.kauth.infrastructure.EnglishOnlyTranslation
 import kotlinx.html.HTML
 import kotlinx.html.body
 import kotlinx.html.div
 import kotlinx.html.html
 import kotlinx.html.stream.createHTML
+import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -171,5 +177,31 @@ class SignInAppBrandingViewTest {
                 assertFalse(html.contains("brand-app"), "$name without an application")
                 assertFalse(html.contains("--app-brand"), "$name without an application")
             }
+    }
+
+    @Test
+    fun `the badge reads "to continue to" the application, in the page's language`() {
+        val app =
+            Application(
+                id = ApplicationId(1),
+                tenantId = TenantId(1),
+                clientId = "cobalto",
+                name = "Cobalto",
+                description = null,
+                accessType = AccessType.PUBLIC,
+                enabled = true,
+                redirectUris = emptyList(),
+            )
+        val spanish =
+            ViewContext(
+                theme = TenantTheme.DEFAULT,
+                workspaceName = "Oriana",
+                locale = "es",
+                translator =
+                    BundleTranslation(Path.of("docs/i18n")),
+            )
+
+        assertContains(shell(TenantTheme.DEFAULT, ctx.signInApp(app)), "brand-app__name\">to continue to Cobalto<")
+        assertContains(shell(TenantTheme.DEFAULT, spanish.signInApp(app)), "brand-app__name\">para seguir a Cobalto<")
     }
 }

@@ -121,6 +121,6 @@ internal fun FlowContent.appBadge(app: SignInApp) {
                 +app.initial
             }
         }
-        span("brand-app__name") { +app.name }
+        span("brand-app__name") { +(app.continueLabel ?: app.name) }
     }
 }

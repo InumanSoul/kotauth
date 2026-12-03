@@ -1,5 +1,6 @@
 package com.kauth.adapter.web.auth
 
+import com.kauth.domain.service.ResetLinkState
 import com.kauth.adapter.web.AppInfo
 import com.kauth.adapter.web.EnglishStrings
 import com.kauth.adapter.web.JsIntegrity
@@ -552,7 +553,7 @@ object AuthView {
                         h1("card-title") { +ctx.t("REGISTER_CLOSED_TITLE") }
                         p("card-subtitle") { +ctx.t("REGISTER_CLOSED_BODY", ctx.workspaceName) }
                         div("footer-link") {
-                            a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                            a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
                         }
                     }
                 }
@@ -701,7 +702,7 @@ object AuthView {
 
                         div("footer-link") {
                             +ctx.t("REGISTER_HAS_ACCOUNT")
-                            a(href = "/t/$tenantSlug/account/login") { +ctx.t("REGISTER_SIGN_IN") }
+                            a(href = signInHref(tenantSlug)) { +ctx.t("REGISTER_SIGN_IN") }
                         }
 
                         // Social login buttons — same providers as the login page.
@@ -795,7 +796,7 @@ object AuthView {
                         if (sent) {
                             p("card-subtitle") { +ctx.t("FORGOT_SENT_MESSAGE") }
                             div("footer-link") {
-                                a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                                a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
                             }
                         } else {
                             p("card-subtitle") { +ctx.t("FORGOT_SUBTITLE") }
@@ -826,7 +827,7 @@ object AuthView {
                             }
 
                             div("footer-link") {
-                                a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                                a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
                             }
                         }
                     }
@@ -871,7 +872,7 @@ object AuthView {
                         if (success) {
                             div("alert alert-success") { +ctx.t("RESET_SUCCESS") }
                             div("footer-link") {
-                                a(href = "/t/$tenantSlug/account/login") { +ctx.t("RESET_SIGN_IN_NEW") }
+                                a(href = signInHref(tenantSlug)) { +ctx.t("RESET_SIGN_IN_NEW") }
                             }
                         } else {
                             p("card-subtitle") { +ctx.t("RESET_SUBTITLE") }
@@ -1114,7 +1115,7 @@ object AuthView {
                         if (sent) {
                             p("card-subtitle") { +ctx.t("MAGIC_LINK_SUBTITLE_SENT", linkTtlMinutes) }
                             div("footer-link") {
-                                a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                                a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
                             }
                         } else {
                             p("card-subtitle") { +ctx.t("MAGIC_LINK_SUBTITLE_FORM") }
@@ -1145,7 +1146,7 @@ object AuthView {
                             }
 
                             div("footer-link") {
-                                a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                                a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
                             }
                         }
                     }
@@ -1200,7 +1201,7 @@ object AuthView {
                             button(type = ButtonType.submit, classes = "btn") { +ctx.t("EMAIL_OTP_SEND_SUBMIT") }
                         }
                         div("footer-link") {
-                            a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                            a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
                         }
                     }
                     p("copyright") {
@@ -1310,7 +1311,7 @@ object AuthView {
                             a(href = "/t/$tenantSlug/email-otp") { +ctx.t("EMAIL_OTP_USE_DIFFERENT_EMAIL") }
                         }
                         div("footer-link") {
-                            a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                            a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
                         }
                     }
                     p("copyright") {
@@ -1349,6 +1350,41 @@ object AuthView {
             }
         }
 
+    /** A password-reset link that can't be used, said before the person types a new password. */
+    fun resetLinkErrorPage(
+        tenantSlug: String,
+        ctx: ViewContext,
+        state: ResetLinkState,
+    ): HTML.() -> Unit =
+        {
+            head { authHead(ctx.t("AUTH_PAGE_TITLE_RESET", ctx.workspaceName), ctx.theme) }
+            body {
+                demoBanner()
+                div("shell") {
+                    appBrandVars(ctx.app)
+                    brandBlock(ctx.theme, ctx.workspaceName, app = ctx.app)
+                    div("card") {
+                        h1("card-title") {
+                            +ctx.t(if (state == ResetLinkState.EXPIRED) "RESET_LINK_EXPIRED_TITLE" else "RESET_TITLE")
+                        }
+                        div("alert alert-error") {
+                            +ctx.t(
+                                when (state) {
+                                    ResetLinkState.EXPIRED -> "RESET_LINK_EXPIRED"
+                                    ResetLinkState.USED -> "RESET_LINK_USED"
+                                    else -> "RESET_LINK_INVALID"
+                                },
+                            )
+                        }
+                        a(href = "/t/$tenantSlug/forgot-password", classes = "btn") { +ctx.t("RESET_REQUEST_NEW") }
+                        div("footer-link") {
+                            a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                        }
+                    }
+                }
+            }
+        }
+
     fun magicLinkErrorPage(
         tenantSlug: String,
         ctx: ViewContext,
@@ -1368,7 +1404,7 @@ object AuthView {
                             a(href = "/t/$tenantSlug/magic-link") { +ctx.t("MAGIC_LINK_REQUEST_NEW") }
                         }
                         div("footer-link") {
-                            a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                            a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
                         }
                     }
                     p("copyright") {
@@ -1435,7 +1471,7 @@ object AuthView {
                         }
                         p("card-subtitle") { +ctx.t("JIT_REFUSED_REFERENCE", reference) }
                         div("footer-link") {
-                            a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                            a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
                         }
                     }
                     p("copyright") {
@@ -1479,7 +1515,7 @@ object AuthView {
                         if (success) {
                             div("alert alert-success") { +ctx.t("FORCE_CHANGE_SUCCESS") }
                             div("footer-link") {
-                                a(href = "/t/$tenantSlug/account/login") { +ctx.t("FORCE_CHANGE_GO_SIGN_IN") }
+                                a(href = signInHref(tenantSlug)) { +ctx.t("FORCE_CHANGE_GO_SIGN_IN") }
                             }
                         } else {
                             p("card-subtitle") {
@@ -1602,13 +1638,13 @@ object AuthView {
                         if (success) {
                             div("alert alert-success") { +message }
                             div("footer-link") {
-                                a(href = "/t/$tenantSlug/account/login") { +ctx.t("VERIFY_EMAIL_SIGN_IN") }
+                                a(href = signInHref(tenantSlug)) { +ctx.t("VERIFY_EMAIL_SIGN_IN") }
                             }
                         } else {
                             p("card-subtitle") { +ctx.t("VERIFY_EMAIL_PROBLEM") }
                             div("alert alert-error") { +message }
                             div("footer-link") {
-                                a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                                a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
                             }
                         }
                     }
@@ -1713,7 +1749,7 @@ object AuthView {
 
                         div("footer-link") {
                             +ctx.t("REGISTER_HAS_ACCOUNT")
-                            a(href = "/t/$tenantSlug/account/login") { +ctx.t("REGISTER_SIGN_IN") }
+                            a(href = signInHref(tenantSlug)) { +ctx.t("REGISTER_SIGN_IN") }
                         }
                     }
                     p("copyright") {
@@ -1854,7 +1890,7 @@ object AuthView {
                         }
 
                         div("footer-link") {
-                            a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
+                            a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
                         }
                     }
                     p("copyright") {
@@ -1907,7 +1943,7 @@ object AuthView {
         tenantSlug: String,
         ctx: ViewContext,
     ) {
-        div("footer-link") { a(href = "/t/$tenantSlug/account/login") { +ctx.t("AUTH_BACK_TO_SIGN_IN") } }
+        div("footer-link") { a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") } }
     }
 
     fun mfaEnrollIntroPage(
@@ -2083,3 +2119,10 @@ data class RegisterPrefill(
     val email: String = "",
     val fullName: String = "",
 )
+
+/**
+ * Where "sign in" links on the hosted pages go. GET /authorize resumes the application's sign-in
+ * from the auth-context cookie while one is open, and sends the browser to the account portal's
+ * sign-in otherwise, so the link never drops an application's flow.
+ */
+internal fun signInHref(tenantSlug: String): String = "/t/$tenantSlug/authorize"

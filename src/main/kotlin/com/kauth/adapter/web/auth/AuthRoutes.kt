@@ -1,6 +1,5 @@
 package com.kauth.adapter.web.auth
 
-import com.kauth.adapter.web.SignInApp
 import com.kauth.adapter.web.ViewContext
 import com.kauth.adapter.web.plugin.TenantCorsPlugin
 import com.kauth.adapter.web.plugin.TenantCspPlugin
@@ -94,13 +93,20 @@ fun Route.authRoutes(
                     val workspaceName = tenant?.displayName ?: "KotAuth"
                     val locale = call.resolveLocale(tenant, translationPort)
                     // The flow's application brands the pages; GET /authorize swaps in the one it was asked for.
+                    val viewContext =
+                        ViewContext(
+                            theme = theme,
+                            workspaceName = workspaceName,
+                            locale = locale,
+                            translator = translationPort,
+                        )
                     val signInApp =
                         tenant?.let { t ->
                             call
                                 .getAuthContext(encryptionService)
                                 ?.clientId
                                 ?.let { oauthService.signInApplication(t.id, it) }
-                                ?.let(SignInApp::of)
+                                ?.let(viewContext::signInApp)
                         }
                     call.attributes.put(
                         AuthTenantAttr,
@@ -109,14 +115,7 @@ fun Route.authRoutes(
                             tenant = tenant,
                             theme = theme,
                             workspaceName = workspaceName,
-                            viewContext =
-                                ViewContext(
-                                    theme = theme,
-                                    workspaceName = workspaceName,
-                                    locale = locale,
-                                    translator = translationPort,
-                                    app = signInApp,
-                                ),
+                            viewContext = viewContext.copy(app = signInApp),
                         ),
                     )
                 }

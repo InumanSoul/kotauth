@@ -25,6 +25,8 @@ data class SignInApp(
     val loginTagline: String?,
     /** Already checked to be a hex colour, so it is safe to inline into a style attribute. */
     val brandColor: String?,
+    /** "to continue to <name>", in the page's language; the badge shows the bare name without it. */
+    val continueLabel: String? = null,
 ) {
     /** Black or white, whichever reads better on [brandColor]. Null when there is no brand colour. */
     val brandForeground: String? get() = brandColor?.let(::readableForeground)
@@ -32,12 +34,16 @@ data class SignInApp(
     val initial: String get() = name.trim().firstOrNull()?.uppercase() ?: "?"
 
     companion object {
-        fun of(app: Application): SignInApp =
+        fun of(
+            app: Application,
+            continueLabel: String? = null,
+        ): SignInApp =
             SignInApp(
                 name = app.name,
                 iconUrl = app.iconUrl,
                 loginTagline = app.loginTagline,
                 brandColor = app.brandColor?.takeIf(::isHexColor),
+                continueLabel = continueLabel,
             )
 
         private const val LUMINANCE_THRESHOLD = 0.5
@@ -70,6 +76,9 @@ data class ViewContext(
         key: String,
         vararg args: Any?,
     ): String = translator.t(key, locale, *args)
+
+    /** The application this page's sign-in is for, labelled in the page's language. */
+    fun signInApp(app: Application): SignInApp = SignInApp.of(app, t("AUTH_CONTINUE_TO_APP", app.name))
 
     companion object {
         fun englishOnly(

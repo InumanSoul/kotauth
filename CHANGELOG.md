@@ -57,6 +57,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The application badge reads "to continue to ‹app›".** While an application's sign-in is open,
+  the line under the workspace logo names it as the place the person is headed ("para seguir a
+  ‹app›" in the Spanish bundle), on every hosted page that shows the badge. New key
+  `AUTH_CONTINUE_TO_APP`.
+- **"Sign in" and "Back to sign in" links on the hosted pages keep the application's flow.** They
+  pointed at the account portal's sign-in, so going from the register, forgot-password,
+  magic-link, email-code, MFA or error pages back to sign-in dropped the application the person
+  came from. They now point at `/t/{slug}/authorize`, which resumes the open flow from the
+  auth-context cookie and sends the browser to the portal sign-in when there is none.
+- **A password-reset link that can't be used says so when it is opened.** `GET /reset-password`
+  checks the link without spending it. An expired or already-used link answers 410 and an unknown
+  one 400, with a page that says which and a **Request a new link** button, instead of a form the
+  person fills in before learning the link is dead. A link that expires while the form is open gets
+  the same page on submit. New keys `RESET_LINK_EXPIRED_TITLE`, `RESET_LINK_EXPIRED`,
+  `RESET_LINK_USED`, `RESET_LINK_INVALID` and `RESET_REQUEST_NEW`.
+
 - **The generic sign-in failure and the too-many-attempts message are translated** on the hosted
   sign-in page. Bundles gain `LOGIN_INVALID_CREDENTIALS` and `LOGIN_TOO_MANY_ATTEMPTS`, and the
   identifier-first keys `LOGIN_CONTINUE`, `LOGIN_CHANGE_IDENTIFIER`,

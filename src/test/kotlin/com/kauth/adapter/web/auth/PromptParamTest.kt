@@ -310,7 +310,7 @@ class PromptParamTest {
             )
             val registerPage = browser.get("/t/acme/register")
             assertEquals(HttpStatusCode.OK, registerPage.status)
-            assertTrue(registerPage.bodyAsText().contains("<span class=\"brand-app__name\">SPA</span>"))
+            assertTrue(registerPage.bodyAsText().contains("<span class=\"brand-app__name\">to continue to SPA</span>"))
 
             val signUp =
                 browser.submitRegisterForm(

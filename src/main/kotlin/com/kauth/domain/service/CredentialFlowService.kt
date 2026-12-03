@@ -216,6 +216,20 @@ class CredentialFlowService(
         return SelfServiceResult.Success(Unit)
     }
 
+    /**
+     * What a password-reset link is worth before anyone types a password: it reads the token and
+     * changes nothing, so the page can say up front that a link expired or was used.
+     */
+    fun checkPasswordResetLink(rawToken: String): ResetLinkState {
+        val token = prTokenRepo.findByTokenHash(sha256Hex(rawToken))
+        return when {
+            token == null || token.purpose != TokenPurpose.PASSWORD_RESET -> ResetLinkState.INVALID
+            token.isValid -> ResetLinkState.USABLE
+            token.isExpired -> ResetLinkState.EXPIRED
+            else -> ResetLinkState.USED
+        }
+    }
+
     fun confirmPasswordReset(
         rawToken: String,
         newPassword: String,

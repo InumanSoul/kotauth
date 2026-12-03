@@ -168,7 +168,7 @@ class SignInAppBrandingRoutesTest {
             "&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback" +
             "&scope=openid"
 
-    private val badge = "<span class=\"brand-app__name\">SPA</span>"
+    private val badge = "<span class=\"brand-app__name\">to continue to SPA</span>"
 
     @Test
     fun `the login page opened by authorize names the application`() =
@@ -194,6 +194,39 @@ class SignInAppBrandingRoutesTest {
         }
 
     @Test
+    fun `sign-in links on the flow's pages lead back into the same flow`() =
+        testApplication {
+            application(appBlock())
+            val browser =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            browser.get(authorizeUrl)
+
+            listOf("/t/acme/register", "/t/acme/forgot-password", "/t/acme/magic-link").forEach { path ->
+                val html = browser.get(path).bodyAsText()
+                assertTrue(html.contains("href=\"/t/acme/authorize\""), "$path links back to the flow")
+                assertFalse(html.contains("href=\"/t/acme/account/login\""), "$path must not drop the flow")
+            }
+            val back = browser.get("/t/acme/authorize")
+            assertEquals(HttpStatusCode.OK, back.status)
+            assertTrue(back.bodyAsText().contains(badge), "the resumed sign-in is still the application's")
+        }
+
+    @Test
+    fun `without a flow the sign-in link still reaches the portal sign-in`() =
+        testApplication {
+            application(appBlock())
+            val browser = createClient { followRedirects = false }
+
+            val response = browser.get("/t/acme/authorize")
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertEquals("/t/acme/account/login", response.headers["Location"])
+        }
+
+    @Test
     fun `without an OAuth flow the pages carry only the workspace branding`() =
         testApplication {
             application(appBlock())
@@ -216,7 +249,7 @@ class SignInAppBrandingRoutesTest {
                         "/t/acme/authorize?response_type=code&client_id=other-app" +
                             "&redirect_uri=https%3A%2F%2Fother.example.com%2Fcallback&scope=openid",
                     ).bodyAsText()
-            assertTrue(other.contains("<span class=\"brand-app__name\">Other</span>"))
+            assertTrue(other.contains("<span class=\"brand-app__name\">to continue to Other</span>"))
             assertFalse(other.contains(badge))
             assertFalse(other.contains("--app-brand"), "Other has no brand colour")
         }

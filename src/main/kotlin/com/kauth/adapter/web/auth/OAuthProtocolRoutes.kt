@@ -1,6 +1,5 @@
 package com.kauth.adapter.web.auth
 
-import com.kauth.adapter.web.SignInApp
 import com.kauth.adapter.web.admin.resolvedBaseUrl
 import com.kauth.domain.model.AuthMethods
 import com.kauth.domain.model.GrantType
@@ -523,7 +522,7 @@ internal fun Route.oauthProtocolRoutes(
             return@get
         }
 
-        val signInApp = oauthService.signInApplication(tenant.id, clientId)?.let(SignInApp::of)
+        val signInApp = oauthService.signInApplication(tenant.id, clientId)?.let(ctx.viewContext::signInApp)
 
         call.respondHtml(
             HttpStatusCode.OK,

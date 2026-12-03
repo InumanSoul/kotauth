@@ -720,6 +720,7 @@ object EnglishStrings {
     const val AUTH_COPYRIGHT_TEMPLATE = "© {0} {1}. All rights reserved. Powered by"
     const val AUTH_KOTAUTH_LINK = "KotAuth"
     const val AUTH_BACK_TO_SIGN_IN = "Back to sign in"
+    const val AUTH_CONTINUE_TO_APP = "to continue to {0}"
     const val AUTH_SHOW_PASSWORD = "Show password"
     const val AUTH_ICON_SHOW = "show"
     const val AUTH_ICON_HIDE = "hide"
@@ -810,6 +811,11 @@ object EnglishStrings {
 
     // Reset password page
     const val RESET_TITLE = "Reset password"
+    const val RESET_LINK_EXPIRED_TITLE = "This link has expired"
+    const val RESET_LINK_EXPIRED = "Password reset links only work for a short time. Ask for a new one."
+    const val RESET_LINK_USED = "This reset link has already been used. Ask for a new one if you still need it."
+    const val RESET_LINK_INVALID = "This reset link isn't valid. Ask for a new one."
+    const val RESET_REQUEST_NEW = "Request a new link"
     const val RESET_SUCCESS = "Password changed successfully."
     const val RESET_SIGN_IN_NEW = "Sign in with your new password"
     const val RESET_SUBTITLE = "Enter your new password below."
