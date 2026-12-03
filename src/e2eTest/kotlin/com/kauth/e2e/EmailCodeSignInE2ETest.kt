@@ -160,6 +160,7 @@ class EmailCodeSignInE2ETest {
                                     tenantRepository = tenants,
                                     userRepository = users,
                                     challengeRepository = challenges,
+                                    lockoutRepository = com.kauth.fakes.FakeEmailOtpLockoutRepository(),
                                     applicationRepository = apps,
                                     authorizationCodeRepository = authCodes,
                                     emailPort = emails,

@@ -19,6 +19,7 @@ import com.kauth.domain.port.EmailVerificationTokenRepository
 import com.kauth.domain.port.PasswordHasher
 import com.kauth.domain.port.PasswordPolicyPort
 import com.kauth.domain.port.PasswordResetTokenRepository
+import com.kauth.domain.port.RateLimiterPort
 import com.kauth.domain.port.SessionRepository
 import com.kauth.domain.port.TenantRepository
 import com.kauth.domain.port.UserRepository
@@ -44,6 +45,9 @@ class CredentialFlowService(
     private val passwordPolicy: PasswordPolicyPort? = null,
     private val emailScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val applicationRepository: ApplicationRepository? = null,
+    // Caps links sent per account, whatever address asks. Null: no cap, as in tests.
+    private val magicLinkAccountLimiter: RateLimiterPort? = null,
+    private val identifierResolver: UserIdentifierResolver = UserIdentifierResolver(userRepository),
 ) {
     private val log = LoggerFactory.getLogger(CredentialFlowService::class.java)
 
@@ -665,18 +669,40 @@ class CredentialFlowService(
         baseUrl: String,
         ipAddress: String?,
     ): SelfServiceResult<Unit> {
-        val tenant =
-            tenantRepository.findBySlug(tenantSlug)
-                ?: return SelfServiceResult.Success(Unit)
+        val tenant = tenantRepository.findBySlug(tenantSlug) ?: return SelfServiceResult.Success(Unit)
+        val user = userRepository.findByEmail(tenant.id, email.trim().lowercase())
+        return sendMagicLink(tenant, user, baseUrl, ipAddress)
+    }
 
+    /**
+     * Sends a sign-in link to the account [identifier] names, matched by the workspace's sign-in
+     * identifier rules as password sign-in matches it. The answer never says whether one matched.
+     */
+    fun initiateMagicLinkForIdentifier(
+        identifier: String,
+        tenantSlug: String,
+        baseUrl: String,
+        ipAddress: String?,
+    ): SelfServiceResult<Unit> {
+        val tenant = tenantRepository.findBySlug(tenantSlug) ?: return SelfServiceResult.Success(Unit)
+        val mode = tenant.securityConfig.loginIdentifierMode
+        val user = (identifierResolver.resolve(tenant.id, mode, identifier) as? IdentifierResolution.Found)?.user
+        return sendMagicLink(tenant, user, baseUrl, ipAddress)
+    }
+
+    private fun sendMagicLink(
+        tenant: Tenant,
+        user: User?,
+        baseUrl: String,
+        ipAddress: String?,
+    ): SelfServiceResult<Unit> {
         if (!tenant.securityConfig.magicLinkEnabled) return SelfServiceResult.Success(Unit)
         if (!tenant.isSmtpReady) return SelfServiceResult.Success(Unit)
-
-        val user =
-            userRepository.findByEmail(tenant.id, email.trim().lowercase())
-                ?: return SelfServiceResult.Success(Unit)
-
-        if (!user.enabled) return SelfServiceResult.Success(Unit)
+        if (user == null || !user.enabled) return SelfServiceResult.Success(Unit)
+        if (magicLinkAccountLimiter?.isAllowed("magic-link:${tenant.id.value}:user:${user.id!!.value}") == false) {
+            log.info("Magic link throttled: tenant={} userId={}", tenant.slug, user.id.value)
+            return SelfServiceResult.Success(Unit)
+        }
 
         val (rawToken, tokenHash) = generateToken()
 

@@ -1,6 +1,7 @@
 # ADR-15: Email OTP as a passwordless primitive
 
-**Status:** Accepted (v1.12.0)
+**Status:** Accepted (v1.12.0). The cross-challenge lockout is amended by ADR-30: it now locks the
+requesting IP address, never the account.
 **Date:** 2026-05-25
 **Supersedes:** —
 **Related:** ADR-10 (magic-link passwordless), ADR-14 (impersonation session model)

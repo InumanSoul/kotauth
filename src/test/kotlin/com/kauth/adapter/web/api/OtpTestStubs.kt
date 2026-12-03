@@ -18,6 +18,7 @@ internal fun stubEmailOtpService(): EmailOtpService =
         tenantRepository = FakeTenantRepository(),
         userRepository = FakeUserRepository(),
         challengeRepository = FakeEmailOtpChallengeRepository(),
+        lockoutRepository = com.kauth.fakes.FakeEmailOtpLockoutRepository(),
         applicationRepository = FakeApplicationRepository(),
         authorizationCodeRepository = FakeAuthorizationCodeRepository(),
         emailPort = FakeEmailPort(),

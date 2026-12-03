@@ -6,18 +6,20 @@ import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.AuthMethods
 import com.kauth.domain.model.AuthorizationCode
 import com.kauth.domain.model.EmailOtpChallenge
+import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.RequiredAction
 import com.kauth.domain.model.ResourceServer
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
-import com.kauth.domain.model.workspacePageUrl
 import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.AuthorizationCodeRepository
 import com.kauth.domain.port.EmailOtpChallengeRepository
+import com.kauth.domain.port.EmailOtpLockoutRepository
 import com.kauth.domain.port.EmailPort
+import com.kauth.domain.port.RateLimiterPort
 import com.kauth.domain.port.ResourceServerRepository
 import com.kauth.domain.port.RoleRepository
 import com.kauth.domain.port.TenantRepository
@@ -50,11 +52,16 @@ import java.util.UUID
  * Constant-time padding is a route-layer concern (the route wraps the call with `delay()`). The
  * code is mailed on [emailScope], off the request path, so the padding covers every branch: a
  * synchronous SMTP round-trip outlasts it and would tell a known address from an unknown one.
+ *
+ * Whatever was asked for, a send stores a challenge: a decoy (no user) when nothing will be sent,
+ * so verification can't tell an unknown or throttled request from a real one. Failed codes lock
+ * out the IP address they came from, not the account (ADR-30).
  */
 class EmailOtpService(
     private val tenantRepository: TenantRepository,
     private val userRepository: UserRepository,
     private val challengeRepository: EmailOtpChallengeRepository,
+    private val lockoutRepository: EmailOtpLockoutRepository,
     private val applicationRepository: ApplicationRepository,
     private val authorizationCodeRepository: AuthorizationCodeRepository,
     private val emailPort: EmailPort,
@@ -64,12 +71,14 @@ class EmailOtpService(
     private val clock: Clock = Clock.systemUTC(),
     private val usernameGenerator: UsernameGenerator = UsernameGenerator(userRepository),
     private val emailScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-    // KAUTH_BASE_URL, for links into a workspace that has no public domain of its own.
-    private val instanceBaseUrl: String = "",
+    // Caps codes sent per account (or per unknown identifier). Null: no cap, as in tests.
+    private val accountSendLimiter: RateLimiterPort? = null,
+    private val identifierResolver: UserIdentifierResolver = UserIdentifierResolver(userRepository),
 ) {
     private val log = LoggerFactory.getLogger(EmailOtpService::class.java)
 
     companion object {
+        private const val RETENTION_SECONDS = 24 * 3600L
         const val OTP_TTL_MINUTES: Long = 10
         const val MAX_ATTEMPTS_PER_CHALLENGE: Int = 5
         const val AUTH_CODE_TTL_SECONDS: Long = 60
@@ -82,6 +91,11 @@ class EmailOtpService(
         private val SECURE_RANDOM = SecureRandom()
     }
 
+    /**
+     * Sends a code to [email], creating the account first when the workspace allows email-code
+     * sign-up. [replacing] is the challenge the asking browser held before, which this one supersedes.
+     */
+    @Suppress("LongParameterList")
     fun sendOtp(
         tenantSlug: String,
         email: String,
@@ -89,59 +103,104 @@ class EmailOtpService(
         resources: List<String> = emptyList(),
         ipAddress: String? = null,
         scope: String? = null,
+        replacing: String? = null,
     ): OtpSendResult {
         val tenant =
             tenantRepository.findBySlug(tenantSlug)
                 ?: return OtpSendResult.Failure(OtpError.TenantNotFound)
-
+        val request = SendRequest(originatingClientId, resources, ipAddress, scope, replacing, lockoutKeyFor(email))
         val normalizedEmail = email.trim().lowercase()
-        val existing = userRepository.findByEmail(tenant.id, normalizedEmail)
-        val now = clock.instant()
-        val expiresAt = now.plusSeconds(OTP_TTL_MINUTES * 60)
+        val user = userRepository.findByEmail(tenant.id, normalizedEmail) ?: signUp(tenant, normalizedEmail)
+        return if (user == null) decoy(tenant, request) else send(tenant, user, request)
+    }
 
+    /**
+     * Sends a code to the account [identifier] names, matched by the workspace's sign-in identifier
+     * rules exactly as password sign-in matches it. The code goes to the account's address, which
+     * is never returned. An identifier that names no account, or a disabled one, gets a decoy and
+     * nothing is sent; an unmatched email address may still start a sign-up where the workspace
+     * allows it, as [sendOtp] does.
+     */
+    @Suppress("LongParameterList")
+    fun sendOtpForIdentifier(
+        tenantSlug: String,
+        identifier: String,
+        originatingClientId: String? = null,
+        resources: List<String> = emptyList(),
+        ipAddress: String? = null,
+        scope: String? = null,
+        replacing: String? = null,
+    ): OtpSendResult {
+        val tenant =
+            tenantRepository.findBySlug(tenantSlug)
+                ?: return OtpSendResult.Failure(OtpError.TenantNotFound)
+        val request =
+            SendRequest(originatingClientId, resources, ipAddress, scope, replacing, lockoutKeyFor(identifier))
+        val mode = tenant.securityConfig.loginIdentifierMode
         val user =
-            existing ?: run {
-                // Signup disabled, or this exact address is already someone ELSE's username (a
-                // cross-namespace collision `IdentifierCollisionCheck` guards elsewhere). Either
-                // way: uniform success with a handle that never resolves, so this endpoint stays a
-                // non-oracle for both cases alike.
-                if (!tenant.securityConfig.emailOtpSignupEnabled) {
-                    return OtpSendResult.Success(generateChallengeHandle(), expiresAt)
-                }
-                if (userRepository.existsByUsername(tenant.id, normalizedEmail)) {
-                    log.info("OTP sign-up skipped: tenant={} reason=address_is_another_username", tenant.slug)
-                    return OtpSendResult.Success(generateChallengeHandle(), expiresAt)
-                }
-                userRepository.save(
-                    User(
-                        tenantId = tenant.id,
-                        username = usernameFor(tenant.id, normalizedEmail),
-                        email = normalizedEmail,
-                        fullName = normalizedEmail.substringBefore("@"),
-                        passwordHash = User.SENTINEL_PASSWORD_HASH,
-                        emailVerified = false,
-                        requiredActions = emptySet<RequiredAction>(),
-                    ),
-                )
+            when (val resolution = identifierResolver.resolve(tenant.id, mode, identifier)) {
+                is IdentifierResolution.Found -> resolution.user.takeIf { it.enabled }
+                IdentifierResolution.Ambiguous -> null
+                // Only an address can open an account; a username that matches nothing never does.
+                IdentifierResolution.NotFound ->
+                    identifier
+                        .trim()
+                        .lowercase()
+                        .takeIf { mode != LoginIdentifierMode.USERNAME && it.contains('@') }
+                        ?.let { signUp(tenant, it) }
             }
+        return if (user == null) decoy(tenant, request) else send(tenant, user, request)
+    }
 
-        val invalidated = challengeRepository.deleteActiveByUser(user.id!!)
+    /** What a send was asked with, beyond who for. */
+    private data class SendRequest(
+        val originatingClientId: String?,
+        val resources: List<String>,
+        val ipAddress: String?,
+        val scope: String?,
+        val replacing: String?,
+        val lockoutKey: String,
+    )
+
+    /** The account email-code sign-up opens for [normalizedEmail], or null where it opens none. */
+    private fun signUp(
+        tenant: Tenant,
+        normalizedEmail: String,
+    ): User? {
+        // Signup disabled, or this exact address is already someone ELSE's username (a
+        // cross-namespace collision `IdentifierCollisionCheck` guards elsewhere). Either way the
+        // caller answers with a decoy, so this stays a non-oracle for both cases alike.
+        if (!tenant.securityConfig.emailOtpSignupEnabled) return null
+        if (userRepository.existsByUsername(tenant.id, normalizedEmail)) {
+            log.info("OTP sign-up skipped: tenant={} reason=address_is_another_username", tenant.slug)
+            return null
+        }
+        return userRepository.save(
+            User(
+                tenantId = tenant.id,
+                username = usernameFor(tenant.id, normalizedEmail),
+                email = normalizedEmail,
+                fullName = normalizedEmail.substringBefore("@"),
+                passwordHash = User.SENTINEL_PASSWORD_HASH,
+                emailVerified = false,
+                requiredActions = emptySet<RequiredAction>(),
+            ),
+        )
+    }
+
+    private fun send(
+        tenant: Tenant,
+        user: User,
+        request: SendRequest,
+    ): OtpSendResult {
+        // Over the account's cap the request is answered exactly like one for no account.
+        val userId = requireNotNull(user.id)
+        if (accountSendLimiter?.isAllowed("otp-send:${tenant.id.value}:user:${userId.value}") == false) {
+            log.info("OTP send throttled: tenant={} userId={}", tenant.slug, userId.value)
+            return decoy(tenant, request)
+        }
         val rawCode = generateSixDigitCode()
-        val challenge =
-            challengeRepository.create(
-                EmailOtpChallenge(
-                    userId = user.id,
-                    tenantId = tenant.id,
-                    challengeId = generateChallengeHandle(),
-                    codeHash = sha256Hex(rawCode),
-                    originatingClientId = originatingClientId,
-                    resources = resources.normalizedResources(),
-                    scope = scope?.normalizedScope(),
-                    resendCount = if (invalidated > 0) 1 else 0,
-                    expiresAt = expiresAt,
-                    createdAt = now,
-                ),
-            )
+        val challenge = store(tenant, userId, sha256Hex(rawCode), request)
 
         emailScope.launch {
             val deliveryFailure =
@@ -159,7 +218,7 @@ class EmailOtpService(
                 log.warn(
                     "OTP email delivery failed: tenantId={} userId={} reason={}",
                     tenant.id.value,
-                    user.id?.value,
+                    userId.value,
                     deliveryFailure.message,
                 )
             }
@@ -168,21 +227,66 @@ class EmailOtpService(
         auditLog.record(
             AuditEvent(
                 tenantId = tenant.id,
-                userId = user.id,
+                userId = userId,
                 clientId = null,
                 eventType = AuditEventType.EMAIL_OTP_SENT,
-                ipAddress = ipAddress,
+                ipAddress = request.ipAddress,
                 userAgent = null,
                 details =
                     mapOf(
                         "resend_count" to challenge.resendCount.toString(),
-                        "originating_client_id" to (originatingClientId ?: ""),
+                        "originating_client_id" to (request.originatingClientId ?: ""),
                         "resources" to Json.encodeToString(challenge.resources),
                     ),
             ),
         )
 
         return OtpSendResult.Success(challenge.challengeId, challenge.expiresAt)
+    }
+
+    /** A challenge no code can satisfy, for a send that mails nothing. Its count still applies. */
+    private fun decoy(
+        tenant: Tenant,
+        request: SendRequest,
+    ): OtpSendResult {
+        val challenge = store(tenant, null, sha256Hex(generateChallengeHandle()), request)
+        return OtpSendResult.Success(challenge.challengeId, challenge.expiresAt)
+    }
+
+    private fun store(
+        tenant: Tenant,
+        userId: UserId?,
+        codeHash: String,
+        request: SendRequest,
+    ): EmailOtpChallenge {
+        // Only the asking browser's previous code is superseded; a code another browser holds,
+        // perhaps the account owner's, keeps working.
+        val replaced = request.replacing?.let { challengeRepository.deleteActive(it) } ?: 0
+        val now = clock.instant()
+        return challengeRepository.create(
+            EmailOtpChallenge(
+                userId = userId,
+                tenantId = tenant.id,
+                challengeId = generateChallengeHandle(),
+                codeHash = codeHash,
+                originatingClientId = request.originatingClientId,
+                resources = request.resources.normalizedResources(),
+                scope = request.scope?.normalizedScope(),
+                resendCount = if (replaced > 0) 1 else 0,
+                expiresAt = now.plusSeconds(OTP_TTL_MINUTES * 60),
+                createdAt = now,
+                lockoutKey = request.lockoutKey,
+            ),
+        )
+    }
+
+    /**
+     * Deletes challenges, decoys included, and lockout counts a day past their use. The day's margin
+     * keeps a verified challenge for a sign-in still waiting on its second factor.
+     */
+    fun purgeExpired(): Int {
+        val before = clock.instant().minusSeconds(RETENTION_SECONDS)
+        return challengeRepository.deleteExpired(before) + lockoutRepository.purgeStale(before)
     }
 
     fun verifyOtp(
@@ -200,46 +304,45 @@ class EmailOtpService(
             return reject(tenant.id, null, null, OtpError.InvalidOtp, ipAddress)
         }
 
-        val user = userRepository.findById(challenge.userId, tenant.id)
-        if (user == null) {
-            return reject(tenant.id, challenge.userId, null, OtpError.InvalidOtp, ipAddress)
-        }
-
-        if (isLocked(user)) {
-            return reject(tenant.id, user.id, null, OtpError.TooManyAttempts, ipAddress)
+        // Every step from here runs alike for a decoy and a real challenge.
+        val address = ipAddress.orEmpty()
+        val now = clock.instant()
+        val lockedUntil = lockoutRepository.lockedUntil(tenant.id, challenge.lockoutKey, address)
+        if (lockedUntil != null && lockedUntil.isAfter(now)) {
+            return reject(tenant.id, challenge.userId, null, OtpError.TooManyAttempts, ipAddress)
         }
 
         if (challenge.isConsumed || challenge.attemptCount >= MAX_ATTEMPTS_PER_CHALLENGE) {
-            return reject(tenant.id, user.id, null, OtpError.TooManyAttempts, ipAddress)
+            return reject(tenant.id, challenge.userId, null, OtpError.TooManyAttempts, ipAddress)
         }
 
-        if (clock.instant().isAfter(challenge.expiresAt)) {
-            return reject(tenant.id, user.id, null, OtpError.ChallengeExpired, ipAddress)
+        if (now.isAfter(challenge.expiresAt)) {
+            return reject(tenant.id, challenge.userId, null, OtpError.ChallengeExpired, ipAddress)
         }
 
         val attempts = challengeRepository.incrementAttempts(challenge.id!!)
         val expectedDigest = challenge.codeHash.toByteArray(Charsets.UTF_8)
         val providedDigest = sha256Hex(code.trim()).toByteArray(Charsets.UTF_8)
-        val matches = MessageDigest.isEqual(expectedDigest, providedDigest)
+        val user = challenge.userId?.let { userRepository.findById(it, tenant.id) }
 
-        if (!matches) {
+        if (user == null || !MessageDigest.isEqual(expectedDigest, providedDigest)) {
             return if (attempts >= MAX_ATTEMPTS_PER_CHALLENGE) {
-                trackCrossChallengeFailure(tenant, user, ipAddress)
-                reject(tenant.id, user.id, null, OtpError.TooManyAttempts, ipAddress)
+                recordFailedChallenge(tenant, challenge, address, ipAddress)
+                reject(tenant.id, challenge.userId, null, OtpError.TooManyAttempts, ipAddress)
             } else {
-                reject(tenant.id, user.id, null, OtpError.InvalidOtp, ipAddress)
+                reject(tenant.id, challenge.userId, null, OtpError.InvalidOtp, ipAddress)
             }
         }
 
-        challengeRepository.markConsumed(challenge.id, clock.instant())
+        challengeRepository.markConsumed(challenge.id, now)
         if (!user.emailVerified) {
             userRepository.update(user.copy(emailVerified = true))
         }
-        userRepository.resetFailedOtpChallenges(user.id!!)
+        lockoutRepository.clear(tenant.id, challenge.lockoutKey, address)
 
         applyClientDefaultRolesGrant(
             tenant.id,
-            user.id,
+            user.id!!,
             challenge.originatingClientId,
             applicationRepository,
             roleRepository,
@@ -288,39 +391,33 @@ class EmailOtpService(
         return issueAuthorizationCodeFor(tenant, userId, challenge, secondFactorDone)
     }
 
-    private fun trackCrossChallengeFailure(
+    /**
+     * A challenge spent on wrong codes counts against the IP address that spent it, for whoever the
+     * code was asked for. At the workspace's threshold that address is refused for the lockout
+     * duration; the account itself, and every other address, carry on.
+     */
+    private fun recordFailedChallenge(
         tenant: Tenant,
-        user: User,
+        challenge: EmailOtpChallenge,
+        address: String,
         ipAddress: String?,
     ) {
         val threshold = tenant.securityConfig.emailOtpLockoutThreshold
         if (threshold <= 0) return
-
-        val newCount = user.failedOtpChallenges + 1
-        if (newCount < threshold) {
-            userRepository.recordFailedOtpChallenge(user.id!!, newCount, null)
-            return
-        }
-
         val lockMinutes = tenant.securityConfig.lockoutDurationMinutes.coerceAtLeast(1)
-        val lockUntil = clock.instant().plusSeconds(lockMinutes * 60L)
-        userRepository.recordFailedOtpChallenge(user.id!!, 0, lockUntil)
-
-        runCatching {
-            emailPort.sendAccountLockedEmail(
-                to = user.email,
-                toName = user.fullName,
-                resetUrl = passwordResetUrl(tenant),
-                workspaceName = tenant.emailBranding?.brandName ?: tenant.displayName,
-                lockoutDuration = "$lockMinutes minutes",
-                tenant = tenant,
+        val locked =
+            lockoutRepository.recordFailedChallenge(
+                tenantId = tenant.id,
+                lockoutKey = challenge.lockoutKey,
+                ipAddress = address,
+                threshold = threshold,
+                lockUntil = clock.instant().plusSeconds(lockMinutes * 60L),
             )
-        }
-
+        if (!locked) return
         auditLog.record(
             AuditEvent(
                 tenantId = tenant.id,
-                userId = user.id,
+                userId = challenge.userId,
                 clientId = null,
                 eventType = AuditEventType.EMAIL_OTP_LOCKOUT,
                 ipAddress = ipAddress,
@@ -328,6 +425,7 @@ class EmailOtpService(
                 details =
                     mapOf(
                         "reason" to "verify_otp_abuse",
+                        "scope" to "ip_address",
                         "threshold" to threshold.toString(),
                         "lockout_minutes" to lockMinutes.toString(),
                     ),
@@ -432,7 +530,8 @@ class EmailOtpService(
         return OtpVerifyResult.Failure(error)
     }
 
-    private fun isLocked(user: User): Boolean = user.lockedUntil?.isAfter(clock.instant()) == true
+    /** Who a code was asked for, as stored: a hash, so an unknown identifier is never kept in clear. */
+    private fun lockoutKeyFor(typed: String): String = sha256Hex(typed.trim().lowercase())
 
     private fun generateSixDigitCode(): String = "%06d".format(SECURE_RANDOM.nextInt(1_000_000))
 
@@ -449,9 +548,6 @@ class EmailOtpService(
     }
 
     private fun generateAuthCode(): String = "${UUID.randomUUID()}${UUID.randomUUID()}".replace("-", "")
-
-    private fun passwordResetUrl(tenant: Tenant): String =
-        workspacePageUrl(tenant, instanceBaseUrl, "/account/forgot-password")
 }
 
 sealed class OtpSendResult {

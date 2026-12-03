@@ -13,6 +13,7 @@ import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
 import com.kauth.domain.service.AuthService
 import com.kauth.domain.service.CredentialFlowService
+import com.kauth.domain.service.EmailOtpService
 import com.kauth.domain.service.IdentifierCollisionCheck
 import com.kauth.domain.service.MfaService
 import com.kauth.domain.service.OAuthService
@@ -20,8 +21,13 @@ import com.kauth.domain.service.UserIdentifierResolver
 import com.kauth.fakes.FakeApplicationRepository
 import com.kauth.fakes.FakeAuditLogPort
 import com.kauth.fakes.FakeAuthorizationCodeRepository
+import com.kauth.fakes.FakeEmailOtpChallengeRepository
+import com.kauth.fakes.FakeEmailOtpLockoutRepository
+import com.kauth.fakes.FakeEmailPort
 import com.kauth.fakes.FakeMfaRepository
 import com.kauth.fakes.FakePasswordHasher
+import com.kauth.fakes.FakeResourceServerRepository
+import com.kauth.fakes.FakeRoleRepository
 import com.kauth.fakes.FakeSessionRepository
 import com.kauth.fakes.FakeTenantRepository
 import com.kauth.fakes.FakeTokenPort
@@ -44,6 +50,8 @@ import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -102,6 +110,8 @@ class IdentifierFirstLoginTest {
         sessions.clear()
         auditLog.clear()
         tokenPort.reset()
+        challenges.clear()
+        emails.clear()
         tenants.add(acme())
         users.add(alice)
         apps.add(
@@ -118,6 +128,24 @@ class IdentifierFirstLoginTest {
             ),
         )
     }
+
+    private val challenges = FakeEmailOtpChallengeRepository()
+    private val emails = FakeEmailPort()
+
+    private fun emailCodes() =
+        EmailOtpService(
+            tenantRepository = tenants,
+            userRepository = users,
+            challengeRepository = challenges,
+            lockoutRepository = FakeEmailOtpLockoutRepository(),
+            applicationRepository = apps,
+            authorizationCodeRepository = authCodes,
+            emailPort = emails,
+            auditLog = auditLog,
+            resourceServerRepository = FakeResourceServerRepository(),
+            roleRepository = FakeRoleRepository(),
+            emailScope = CoroutineScope(Dispatchers.Unconfined),
+        )
 
     private fun ApplicationTestBuilder.setUp(loginLimiter: InMemoryRateLimiter = generous()) {
         application {
@@ -152,6 +180,8 @@ class IdentifierFirstLoginTest {
                     encryptionService = encryptionService,
                     translationPort = EnglishOnlyTranslation(),
                     mfaService = MfaService(FakeMfaRepository(), users, tenants, hasher, auditLog),
+                    emailOtpService = emailCodes(),
+                    otpIpRateLimiter = generous(),
                 )
             }
         }
@@ -391,15 +421,40 @@ class IdentifierFirstLoginTest {
             setUp()
             val browser = startFlow()
             val step1 = browser.get("/t/acme/authorize").bodyAsText()
-            assertContains(step1, """type="email" name="identifier"""")
+            assertContains(step1, """type="text" name="identifier"""", message = "the workspace's identifier")
 
             browser.giveIdentifier("alice@acme.com")
             val step2 = browser.get("/t/acme/authorize").bodyAsText()
 
             assertContains(step2, """action="/t/acme/magic-link/send"""")
             assertContains(step2, """action="/t/acme/email-otp/send"""")
-            assertContains(step2, """<input type="hidden" name="email" value="alice@acme.com">""")
+            assertContains(step2, """<input type="hidden" name="identifier" value="alice@acme.com">""")
             assertFalse(step2.contains("""name="password""""))
+        }
+
+    @Test
+    fun `a username given at the first step gets its email code and signs in`() =
+        testApplication {
+            tenants.update(acme(identifierFirst.copy(passwordLoginEnabled = false, emailOtpLoginEnabled = true)))
+            setUp()
+            val browser = startFlow()
+            browser.giveIdentifier("alice")
+            val step2 = browser.get("/t/acme/authorize").bodyAsText()
+            assertContains(step2, """<input type="hidden" name="identifier" value="alice">""")
+
+            // Step 2 posted the username as an address before, which matched nobody and sent nothing.
+            val send = browser.post("/t/acme/email-otp/send", mapOf("identifier" to "alice"))
+            assertEquals("/t/acme/email-otp/verify", send.headers["Location"])
+            assertEquals("alice@acme.com", emails.otps.single().to)
+            val page = browser.get("/t/acme/email-otp/verify").bodyAsText()
+            assertFalse(page.contains("alice@acme.com"), "the account's address is never shown")
+
+            val verify = browser.post("/t/acme/email-otp/verify", mapOf("code" to emails.otps.single().code))
+            assertEquals(HttpStatusCode.Found, verify.status)
+            assertTrue(
+                verify.headers["Location"]!!.startsWith("https://app.example.com/callback?code="),
+                "got ${verify.headers["Location"]}",
+            )
         }
 
     @Test

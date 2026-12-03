@@ -3,6 +3,7 @@ package com.kauth.adapter.web.auth
 import com.kauth.domain.model.AccessType
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
+import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.MfaEnrollment
 import com.kauth.domain.model.SecurityConfig
 import com.kauth.domain.model.Tenant
@@ -51,6 +52,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -113,6 +115,7 @@ class EmailOtpLoginRoutesTest {
             tenantRepository = tenants,
             userRepository = users,
             challengeRepository = challenges,
+            lockoutRepository = com.kauth.fakes.FakeEmailOtpLockoutRepository(),
             applicationRepository = apps,
             authorizationCodeRepository = authCodes,
             emailPort = emails,
@@ -120,7 +123,10 @@ class EmailOtpLoginRoutesTest {
             resourceServerRepository = resources,
             roleRepository = roles,
             emailScope = CoroutineScope(Dispatchers.Unconfined),
+            accountSendLimiter = accountCap,
         )
+
+    private var accountCap: InMemoryRateLimiter? = null
 
     private fun selfService() =
         CredentialFlowService(
@@ -370,5 +376,98 @@ class EmailOtpLoginRoutesTest {
             val both = client.get("/t/acme/email-otp").bodyAsText()
             assertTrue("formaction=\"/t/acme/magic-link/send\"" in both)
             assertTrue("Sign in with email</h1>" in both)
+        }
+
+    /** Asks for a code by [identifier] in a fresh browser, then fails one guess; returns both pages. */
+    private suspend fun io.ktor.server.testing.ApplicationTestBuilder.askAndGuess(
+        identifier: String,
+    ): Pair<String, String> {
+        val noFollow = createClient { followRedirects = false }
+        val send =
+            noFollow.submitForm(
+                url = "/t/acme/email-otp/send",
+                formParameters = Parameters.build { append("identifier", identifier) },
+            )
+        assertEquals(HttpStatusCode.Found, send.status)
+        assertEquals("/t/acme/email-otp/verify", send.headers["Location"])
+        val cookie = send.headers["Set-Cookie"]!!.substringAfter("KOTAUTH_AUTH_CONTEXT=").substringBefore(";")
+        val page = noFollow.get("/t/acme/email-otp/verify") { header("Cookie", "KOTAUTH_AUTH_CONTEXT=$cookie") }
+        val guess =
+            noFollow.submitForm(
+                url = "/t/acme/email-otp/verify",
+                formParameters = Parameters.build { append("code", "000000") },
+            ) { header("Cookie", "KOTAUTH_AUTH_CONTEXT=$cookie") }
+        assertEquals(HttpStatusCode.OK, guess.status)
+        return page.bodyAsText().replace(identifier, "{typed}") to guess.bodyAsText().replace(identifier, "{typed}")
+    }
+
+    private fun usernameWorkspace() {
+        tenants.clear()
+        tenants.add(
+            tenant.copy(
+                securityConfig = tenant.securityConfig.copy(loginIdentifierMode = LoginIdentifierMode.USERNAME),
+            ),
+        )
+    }
+
+    @Test
+    fun `an unknown username gets the same code page and the same wrong-code answer as a real one`() =
+        testApplication {
+            usernameWorkspace()
+            application(appBlock())
+
+            val real = askAndGuess("alice")
+            val unknown = askAndGuess("nobody")
+
+            assertEquals(real.first, unknown.first)
+            assertEquals(real.second, unknown.second)
+            assertFalse(real.first.contains("alice@acme.com"), "the account's address is never shown")
+            assertContains(real.first, "If an account matches {typed}")
+            assertContains(
+                real.first,
+                """name="identifier" value="{typed}"""",
+                message = "resend asks by the same identifier",
+            )
+        }
+
+    @Test
+    fun `a throttled send answers with the same page and sends nothing`() =
+        testApplication {
+            usernameWorkspace()
+            accountCap = InMemoryRateLimiter(maxRequests = 1, windowSeconds = 900)
+            application(appBlock())
+
+            val first = askAndGuess("alice")
+            val throttled = askAndGuess("alice")
+
+            assertEquals(first, throttled)
+            assertEquals(1, emails.otps.size)
+        }
+
+    @Test
+    fun `a code asked for by username goes through the same MFA gate`() =
+        testApplication {
+            usernameWorkspace()
+            mfaRepository.clear()
+            mfaRepository.saveEnrollment(
+                MfaEnrollment(userId = alice.id!!, tenantId = tenant.id, secret = "secret", verified = true),
+            )
+            application(appBlock(MfaService(mfaRepository, users, tenants, hasher, auditLog)))
+            val noFollow = createClient { followRedirects = false }
+            val send =
+                noFollow.submitForm(
+                    url = "/t/acme/email-otp/send",
+                    formParameters = Parameters.build { append("identifier", "alice") },
+                ) { header("Cookie", "KOTAUTH_AUTH_CONTEXT=${oauthContextCookie()}") }
+            val cookie = send.headers["Set-Cookie"]!!.substringAfter("KOTAUTH_AUTH_CONTEXT=").substringBefore(";")
+
+            val verify =
+                noFollow.submitForm(
+                    url = "/t/acme/email-otp/verify",
+                    formParameters = Parameters.build { append("code", emails.otps.single().code) },
+                ) { header("Cookie", "KOTAUTH_AUTH_CONTEXT=$cookie") }
+
+            assertEquals("/t/acme/mfa-challenge", verify.headers["Location"])
+            assertTrue(authCodes.all().isEmpty(), "No authorization code before the second factor")
         }
 }

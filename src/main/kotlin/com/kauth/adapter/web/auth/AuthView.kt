@@ -278,7 +278,7 @@ object AuthView {
                 )
             }
             email != null -> {
-                emailPrimaryForm(tenantSlug, ctx, email, passkeysEnabled)
+                emailPrimaryForm(tenantSlug, ctx, email, loginIdentifierMode, passkeysEnabled)
                 signInMethods(
                     tenantSlug,
                     ctx,
@@ -306,6 +306,7 @@ object AuthView {
         tenantSlug: String,
         ctx: ViewContext,
         email: EmailSignIn,
+        loginIdentifierMode: LoginIdentifierMode,
         passkeysEnabled: Boolean,
     ) {
         form {
@@ -313,7 +314,7 @@ object AuthView {
             action = "/t/$tenantSlug${email.sendPath}"
             encType = FormEncType.applicationXWwwFormUrlEncoded
             method = FormMethod.post
-            passwordlessEmailField(ctx, name = "email", passkeysEnabled = passkeysEnabled)
+            emailSignInField(ctx, loginIdentifierMode, passkeysEnabled)
             button(type = ButtonType.submit, classes = "btn") { +ctx.t(email.labelKey) }
         }
     }
@@ -331,12 +332,8 @@ object AuthView {
             encType = FormEncType.applicationXWwwFormUrlEncoded,
             method = FormMethod.post,
         ) {
-            // Without passwords the second step sends email, so only an address will do.
-            if (passwordLoginEnabled) {
-                identifierField(ctx, loginIdentifierMode, passkeysEnabled, name = "identifier")
-            } else {
-                passwordlessEmailField(ctx, name = "identifier", passkeysEnabled = passkeysEnabled)
-            }
+            // The second step sends email to the account this names, so it takes the workspace's identifier.
+            identifierField(ctx, loginIdentifierMode, passkeysEnabled, name = "identifier")
             button(type = ButtonType.submit, classes = "btn") { +ctx.t("LOGIN_CONTINUE") }
         }
     }
@@ -405,7 +402,7 @@ object AuthView {
             method = FormMethod.post,
             classes = "form-step",
         ) {
-            input(type = InputType.hidden, name = "email") { value = identifier }
+            input(type = InputType.hidden, name = "identifier") { value = identifier }
             button(type = ButtonType.submit, classes = buttonClasses) { label() }
         }
     }
@@ -451,19 +448,39 @@ object AuthView {
         }
     }
 
+    /**
+     * What an email sign-in form asks for. A workspace that signs in with either identifier takes
+     * either here too, posted as `identifier`; the others ask for the address, posted as `email`.
+     */
+    private fun FlowContent.emailSignInField(
+        ctx: ViewContext,
+        loginIdentifierMode: LoginIdentifierMode,
+        passkeysEnabled: Boolean = false,
+        labelKey: String = "LOGIN_PASSWORDLESS_EMAIL_LABEL",
+        placeholderKey: String = "LOGIN_PASSWORDLESS_EMAIL_PLACEHOLDER",
+    ) {
+        if (loginIdentifierMode == LoginIdentifierMode.EITHER) {
+            identifierField(ctx, loginIdentifierMode, passkeysEnabled, name = "identifier")
+        } else {
+            passwordlessEmailField(ctx, name = "email", passkeysEnabled, labelKey, placeholderKey)
+        }
+    }
+
     private fun FlowContent.passwordlessEmailField(
         ctx: ViewContext,
         name: String,
         passkeysEnabled: Boolean,
+        labelKey: String = "LOGIN_PASSWORDLESS_EMAIL_LABEL",
+        placeholderKey: String = "LOGIN_PASSWORDLESS_EMAIL_PLACEHOLDER",
     ) {
         div("field") {
             label {
                 htmlFor = "email"
-                +ctx.t("LOGIN_PASSWORDLESS_EMAIL_LABEL")
+                +ctx.t(labelKey)
             }
             input(type = InputType.email, name = name) {
                 id = "email"
-                placeholder = ctx.t("LOGIN_PASSWORDLESS_EMAIL_PLACEHOLDER")
+                placeholder = ctx.t(placeholderKey)
                 attributes["autocomplete"] = if (passkeysEnabled) "email webauthn" else "email"
                 required = true
                 attributes["autofocus"] = "true"
@@ -1067,6 +1084,7 @@ object AuthView {
         error: String? = null,
         sent: Boolean = false,
         linkTtlMinutes: Int = SecurityConfig().magicLinkTtlMinutes,
+        loginIdentifierMode: LoginIdentifierMode = LoginIdentifierMode.USERNAME,
     ): HTML.() -> Unit =
         {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_MAGIC_LINK", ctx.workspaceName), ctx.theme) }
@@ -1093,19 +1111,12 @@ object AuthView {
                                 encType = FormEncType.applicationXWwwFormUrlEncoded,
                                 method = FormMethod.post,
                             ) {
-                                div("field") {
-                                    label {
-                                        htmlFor = "email"
-                                        +ctx.t("MAGIC_LINK_EMAIL_LABEL")
-                                    }
-                                    input(type = InputType.email, name = "email") {
-                                        id = "email"
-                                        placeholder = ctx.t("MAGIC_LINK_EMAIL_PLACEHOLDER")
-                                        attributes["autocomplete"] = "email"
-                                        required = true
-                                        attributes["autofocus"] = "true"
-                                    }
-                                }
+                                emailSignInField(
+                                    ctx,
+                                    loginIdentifierMode,
+                                    labelKey = "MAGIC_LINK_EMAIL_LABEL",
+                                    placeholderKey = "MAGIC_LINK_EMAIL_PLACEHOLDER",
+                                )
                                 button(type = ButtonType.submit, classes = "btn") { +ctx.t("MAGIC_LINK_SUBMIT") }
                             }
 
@@ -1132,6 +1143,7 @@ object AuthView {
         error: String? = null,
         /** Offer "email me a link instead" as a second submit of the same form. */
         magicLinkEnabled: Boolean = false,
+        loginIdentifierMode: LoginIdentifierMode = LoginIdentifierMode.USERNAME,
     ): HTML.() -> Unit =
         {
             val titleKey = if (magicLinkEnabled) "EMAIL_SIGN_IN_TITLE" else "EMAIL_OTP_TITLE"
@@ -1151,19 +1163,12 @@ object AuthView {
                             action = "/t/$tenantSlug/email-otp/send"
                             encType = FormEncType.applicationXWwwFormUrlEncoded
                             method = FormMethod.post
-                            div("field") {
-                                label {
-                                    htmlFor = "email"
-                                    +ctx.t("EMAIL_OTP_EMAIL_LABEL")
-                                }
-                                input(type = InputType.email, name = "email") {
-                                    id = "email"
-                                    placeholder = ctx.t("EMAIL_OTP_EMAIL_PLACEHOLDER")
-                                    attributes["autocomplete"] = "email"
-                                    required = true
-                                    attributes["autofocus"] = "true"
-                                }
-                            }
+                            emailSignInField(
+                                ctx,
+                                loginIdentifierMode,
+                                labelKey = "EMAIL_OTP_EMAIL_LABEL",
+                                placeholderKey = "EMAIL_OTP_EMAIL_PLACEHOLDER",
+                            )
                             button(type = ButtonType.submit, classes = "btn") { +ctx.t("EMAIL_OTP_SEND_SUBMIT") }
                             // Inside the form, so the typed address posts to the link endpoint without script.
                             if (magicLinkEnabled) {
@@ -1192,6 +1197,8 @@ object AuthView {
         email: String,
         error: String? = null,
         resent: Boolean = false,
+        /** The code was asked for by sign-in identifier: [email] is what was typed, not an address. */
+        byIdentifier: Boolean = false,
     ): HTML.() -> Unit =
         {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_EMAIL_OTP", ctx.workspaceName), ctx.theme) }
@@ -1201,9 +1208,14 @@ object AuthView {
                     div("card") {
                         h1("card-title") { +ctx.t("EMAIL_OTP_VERIFY_TITLE") }
                         p("card-subtitle") {
-                            +ctx.t("EMAIL_OTP_VERIFY_SUBTITLE")
-                            +" "
-                            span { style = "font-weight:500;"; +email }
+                            if (byIdentifier) {
+                                // Whether an account matched is never said, nor where the code went.
+                                +ctx.t("EMAIL_OTP_VERIFY_SUBTITLE_IDENTIFIER", email)
+                            } else {
+                                +ctx.t("EMAIL_OTP_VERIFY_SUBTITLE")
+                                +" "
+                                span { style = "font-weight:500;"; +email }
+                            }
                         }
                         if (resent) {
                             div("alert alert-success") { +ctx.t("EMAIL_OTP_VERIFY_RESENT") }
@@ -1225,12 +1237,16 @@ object AuthView {
                             method = FormMethod.post,
                         ) {
                             style = "margin-top:16px;text-align:center;"
-                            input(type = InputType.hidden, name = "email") { value = email }
+                            input(type = InputType.hidden, name = if (byIdentifier) "identifier" else "email") {
+                                value = email
+                            }
                             input(type = InputType.hidden, name = "resend") { value = "true" }
                             button(type = ButtonType.submit, classes = "btn-link") { +ctx.t("EMAIL_OTP_RESEND") }
                         }
                         div("footer-link") {
-                            a(href = "/t/$tenantSlug/email-otp") { +ctx.t("EMAIL_OTP_USE_DIFFERENT_EMAIL") }
+                            a(href = "/t/$tenantSlug/email-otp") {
+                                +ctx.t(if (byIdentifier) "EMAIL_OTP_USE_DIFFERENT_ACCOUNT" else "EMAIL_OTP_USE_DIFFERENT_EMAIL")
+                            }
                         }
                     }
                     p("copyright") {

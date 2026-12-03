@@ -59,6 +59,7 @@ internal fun Route.magicLinkRoutes(
                 ctx = ctx.viewContext,
                 sent = sent,
                 linkTtlMinutes = tenant.securityConfig.magicLinkTtlMinutes,
+                loginIdentifierMode = tenant.securityConfig.loginIdentifierMode,
             ),
         )
     }
@@ -78,16 +79,15 @@ internal fun Route.magicLinkRoutes(
         }
 
         val params = call.receiveParameters()
-        val email = params["email"]?.trim().orEmpty()
         val baseUrl = call.resolvedBaseUrl()
 
-        // Service never fails externally — user enumeration is handled inside
-        credentialFlowService.initiateMagicLink(
-            email = email,
-            tenantSlug = ctx.slug,
-            baseUrl = baseUrl,
-            ipAddress = ipAddress,
-        )
+        // Never fails externally, and answers alike whether or not anything was sent.
+        val identifier = params["identifier"]?.trim()
+        if (identifier != null) {
+            credentialFlowService.initiateMagicLinkForIdentifier(identifier, ctx.slug, baseUrl, ipAddress)
+        } else {
+            credentialFlowService.initiateMagicLink(params["email"]?.trim().orEmpty(), ctx.slug, baseUrl, ipAddress)
+        }
 
         // Refresh the OAuth context cookie's timestamp so the user gets a full
         // fresh 5-minute window to click the link from their inbox.

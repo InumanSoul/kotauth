@@ -16,7 +16,7 @@ import java.time.ZoneOffset
 
 object EmailOtpChallengesTable : Table("email_otp_challenges") {
     val id = integer("id").autoIncrement()
-    val userId = integer("user_id") references UsersTable.id
+    val userId = (integer("user_id") references UsersTable.id).nullable()
     val tenantId = integer("tenant_id") references TenantsTable.id
     val challengeId = varchar("challenge_id", 64)
     val codeHash = varchar("code_hash", 64)
@@ -28,6 +28,7 @@ object EmailOtpChallengesTable : Table("email_otp_challenges") {
     val expiresAt = timestampWithTimeZone("expires_at")
     val consumedAt = timestampWithTimeZone("consumed_at").nullable()
     val createdAt = timestampWithTimeZone("created_at")
+    val lockoutKey = varchar("lockout_key", 64).default("")
 
     override val primaryKey = PrimaryKey(id)
 }
@@ -37,7 +38,7 @@ class PostgresEmailOtpChallengeRepository : EmailOtpChallengeRepository {
         transaction {
             val insertedId =
                 EmailOtpChallengesTable.insert {
-                    it[userId] = challenge.userId.value
+                    it[userId] = challenge.userId?.value
                     it[tenantId] = challenge.tenantId.value
                     it[challengeId] = challenge.challengeId
                     it[codeHash] = challenge.codeHash
@@ -49,6 +50,7 @@ class PostgresEmailOtpChallengeRepository : EmailOtpChallengeRepository {
                     it[expiresAt] = challenge.expiresAt.toOffsetDateTime()
                     it[consumedAt] = challenge.consumedAt?.toOffsetDateTime()
                     it[createdAt] = challenge.createdAt.toOffsetDateTime()
+                    it[lockoutKey] = challenge.lockoutKey
                 } get EmailOtpChallengesTable.id
             challenge.copy(id = insertedId)
         }
@@ -91,6 +93,14 @@ class PostgresEmailOtpChallengeRepository : EmailOtpChallengeRepository {
             }
         }
 
+    override fun deleteActive(challengeId: String): Int =
+        transaction {
+            EmailOtpChallengesTable.deleteWhere {
+                (EmailOtpChallengesTable.challengeId eq challengeId) and
+                    EmailOtpChallengesTable.consumedAt.isNull()
+            }
+        }
+
     override fun deleteExpired(now: Instant): Int =
         transaction {
             EmailOtpChallengesTable.deleteWhere {
@@ -101,7 +111,7 @@ class PostgresEmailOtpChallengeRepository : EmailOtpChallengeRepository {
     private fun ResultRow.toChallenge() =
         EmailOtpChallenge(
             id = this[EmailOtpChallengesTable.id],
-            userId = UserId(this[EmailOtpChallengesTable.userId]),
+            userId = this[EmailOtpChallengesTable.userId]?.let(::UserId),
             tenantId = TenantId(this[EmailOtpChallengesTable.tenantId]),
             challengeId = this[EmailOtpChallengesTable.challengeId],
             codeHash = this[EmailOtpChallengesTable.codeHash],
@@ -113,6 +123,7 @@ class PostgresEmailOtpChallengeRepository : EmailOtpChallengeRepository {
             expiresAt = this[EmailOtpChallengesTable.expiresAt].toInstant(),
             consumedAt = this[EmailOtpChallengesTable.consumedAt]?.toInstant(),
             createdAt = this[EmailOtpChallengesTable.createdAt].toInstant(),
+            lockoutKey = this[EmailOtpChallengesTable.lockoutKey],
         )
 
     private fun Instant.toOffsetDateTime(): OffsetDateTime = OffsetDateTime.ofInstant(this, ZoneOffset.UTC)

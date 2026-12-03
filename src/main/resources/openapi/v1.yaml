@@ -3204,10 +3204,10 @@ paths:
         `redirectUri`.
 
         Per-challenge attempt cap is 5; over the cap the challenge is killed.
-        N consecutive failed challenges (per-tenant
-        `email_otp_lockout_threshold`, default 5) lock the user using the
-        tenant's existing lockout window. The lock never leaks back —
-        locked users always get `too_many_attempts`.
+        N failed challenges for one address from one caller (per-tenant
+        `email_otp_lockout_threshold`, default 5) refuse that caller for the
+        tenant's lockout window. The account itself is never locked, and an
+        unknown address answers exactly like a real one (ADR-30).
 
         **Second factor.** When the user has TOTP enrolled, no authorization
         code is issued here. The response is `403` with `error: mfa_required`,

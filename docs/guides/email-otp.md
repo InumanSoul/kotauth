@@ -68,5 +68,13 @@ pages (or the account portal), which walk them through setting up an authenticat
 This mirrors Auth0's `mfa_required` / `mfa_token` exchange, so the second factor
 can never be skipped by signing in through the API instead of the hosted pages.
 
+## Failed codes
+
+Each code allows five guesses. Codes used up on wrong guesses are counted for the
+address and the calling backend's IP; at the workspace's
+`emailOtpLockoutThreshold` that pair gets `too_many_attempts` for the lockout
+duration, even with the right code. The account is never locked, and an unknown
+address answers exactly like a real one ([ADR-30](../adr/ADR-30-email-code-by-identifier.md)).
+
 See [ADR-15](../adr/ADR-15-email-otp-passwordless-primitive.md) for the Email
 OTP security model and challenge lifecycle.
