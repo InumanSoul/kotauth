@@ -747,6 +747,7 @@ object EnglishStrings {
     const val LOGIN_SUBMIT = "Sign In"
     const val LOGIN_FORGOT_PASSWORD = "Forgot password?"
     const val AUTH_OR = "or"
+    const val AUTH_CODE_CHECKING = "Checking your code…"
     const val AUTH_EMAIL_LINK_INSTEAD = "Email me a sign-in link instead"
     const val LOGIN_EMAIL_LINK = "Email me a sign-in link"
     const val LOGIN_EMAIL_CODE = "Email me a sign-in code"

@@ -11,6 +11,7 @@ object AuthPageKeys {
             "AUTHORIZE_ERROR_DETAIL",
             "AUTHORIZE_ERROR_TITLE",
             "AUTH_BACK_TO_SIGN_IN",
+            "AUTH_CODE_CHECKING",
             "EMAIL_SIGN_IN_TITLE",
             "LOGIN_CREATE_ACCOUNT",
             "LOGIN_NEW_TO",

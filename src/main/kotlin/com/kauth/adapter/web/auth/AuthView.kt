@@ -1223,22 +1223,7 @@ object AuthView {
                             encType = FormEncType.applicationXWwwFormUrlEncoded,
                             method = FormMethod.post,
                         ) {
-                            div("field") {
-                                label {
-                                    htmlFor = "code"
-                                    +ctx.t("EMAIL_OTP_CODE_LABEL")
-                                }
-                                input(type = InputType.text, name = "code") {
-                                    id = "code"
-                                    placeholder = ctx.t("EMAIL_OTP_CODE_PLACEHOLDER")
-                                    attributes["autocomplete"] = "one-time-code"
-                                    attributes["inputmode"] = "numeric"
-                                    attributes["pattern"] = "\\d{6}"
-                                    attributes["maxlength"] = "6"
-                                    required = true
-                                    attributes["autofocus"] = "true"
-                                }
-                            }
+                            oneTimeCodeField(ctx, "EMAIL_OTP_CODE_LABEL", "EMAIL_OTP_CODE_PLACEHOLDER")
                             button(type = ButtonType.submit, classes = "btn") { +ctx.t("EMAIL_OTP_VERIFY_SUBMIT") }
                         }
                         form(
