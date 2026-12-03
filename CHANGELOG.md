@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.36.0] - 2026-12-03
+
 ### Added
 
 - **Error and success colors on the workspace theme.** Messages on the hosted pages and the
@@ -17,16 +19,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   preview), tinted into the surface. Left unset, each defaults to a shade that reads on the
   theme's surface. Backups carry them. Migration V80 adds `workspace_theme.error_color` and
   `success_color`.
-- **Identifier-first sign-in, per workspace.** The hosted sign-in page can ask for the
-  identifier on its own first, then show it as a chip with a **Change** link above the password
-  and **Forgot password?**. A workspace without passwords gets the email link and email code it
-  allows on that second step instead. Every identifier reaches the second step and a wrong
-  password fails with the same generic message, so the page never says whether an account
+- **Identifier-first sign-in, as a named sign-in flow per workspace.** The hosted sign-in page
+  can ask for the identifier on its own first, then show it as a chip with a **Change** link above
+  the password and **Forgot password?**. Where the workspace allows email sign-in, that step also
+  offers **Email me a sign-in code instead** (or a link, when only links are on), sent to the
+  account the identifier names without asking for an address again. A workspace without passwords
+  gets its email methods on the second step instead. Every identifier reaches the second step and a
+  wrong password fails with the same generic message, so the page never says whether an account
   exists. The identifier is kept in the signed auth-context cookie, never in a URL, and each step
-  has its own rate-limit bucket. Off by default: turn it on under **Security → Sign-In
-  Identifier**, or with `identifierFirstLogin` on `PATCH /workspace`; backups carry it. See
-  `docs/guides/sign-in-identifier.md`. Migration V78 adds
-  `tenant_security_config.identifier_first_login`.
+  has its own rate-limit bucket. The flow is a choice, `SINGLE_PAGE` (the default) or
+  `IDENTIFIER_FIRST`: **Security → Sign-In Flow** in the console, or `signInFlow` on
+  `PATCH /workspace`; backups carry it, and an unknown value gets a 422. A workspace that signs in
+  only with passkeys or providers keeps the single page. See `docs/guides/sign-in-identifier.md`
+  and ADR-31. Migrations V78 and V83 add `tenant_security_config.sign_in_flow`.
 - **A bot check on the register page, per workspace.** A workspace can ask people who sign
   themselves up to pass Cloudflare Turnstile first. Kotauth verifies the widget's token
   server-side on `POST /register` before it looks anything up or writes anything, with a
@@ -84,6 +89,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   sign-up it is back in the application, signed in. An existing SSO session doesn't skip the page. With
   registration turned off, the login page opens instead. `prompt=none` combined with `create` is
   still refused. The discovery document lists `create` in `prompt_values_supported`.
+- **Email codes and sign-in links can be asked for by username.** The email-code and magic-link
+  pages, and identifier-first's second step, take the workspace's sign-in identifier: a username,
+  an email address or either, resolved exactly as password sign-in resolves it. The code or link
+  goes to the account's address, which is never shown, masked or not. The code page repeats what
+  was typed ("If an account matches …") and offers **Use a different account**. Forms that take the
+  identifier post `identifier`; address-only forms keep posting `email`. The REST API's
+  `send-otp` still sends by address. See ADR-30.
+- **Name fields follow a workspace setting.** **Settings → Name Fields** (or `nameFormat` on
+  `PATCH /workspace`) chooses **Full name** (`FULL_NAME`, the default) or **First and last name**
+  (`GIVEN_FAMILY`). The second asks for both parts on the register page, social sign-up, invite
+  acceptance and the account portal's profile, stores both, and builds the full name as "First
+  Last". A full name is never split, and switching changes no stored user. Backups carry it; one
+  without it imports as `FULL_NAME`. See `docs/guides/name-fields.md` and ADR-33. Migration V84
+  adds `tenants.name_format`.
+- **`given_name` and `family_name` claims.** The ID token and the userinfo response carry them
+  when the user has them, under the same rule as `name`, and discovery lists both in
+  `claims_supported`. Parts set by an administrator or by SCIM are emitted too.
+- **An invite sent without a name asks the invitee for one**, in the workspace's name format,
+  before they set a password. An invite that carries a name asks for nothing more.
+- **The email sign-in code is six cells** that accept a pasted code and submit on the last digit.
+  Without JavaScript it is one ordinary field.
+- **The account portal's passkey, session and security pages, and the sign-in refusal pages, are
+  in the sample Spanish bundle.**
 
 ### Changed
 
@@ -92,8 +120,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Two-Factor Auth. The group opens on its own pages and can be toggled anywhere else.
 - **Long sign-in pages scroll on small screens.** With many sign-in options on a phone, the hosted
   pages were clipped at the top and bottom and could not scroll; they now grow with their content.
-  The passkey and provider buttons sit together under one "or continue with", right after the form,
-  ahead of the text links.
+- **The sign-in page has three levels: one primary form, one "or", one list of equal
+  alternatives.** The passkey, email and provider buttons share one list in a fixed order; two or
+  more providers share a grid labelled by name. **Forgot password?** follows the password field,
+  and **New to {workspace}? Create an account** sits under the card. The register page offers its
+  providers through the same list, above the form, with **Already have an account?** under the
+  card. The email-code pages use the same shell, so they follow the split layout.
+- **The register page asks only for what the workspace uses.** The username field appears only
+  where people sign in by username; a workspace that signs in by email gives each new account an
+  opaque `user.` + 12-character username instead, on the register page, social sign-up and
+  email-code sign-up alike, and the account portal shows the email address in its place. Existing
+  usernames are untouched. See `docs/guides/sign-in-identifier.md`.
+- **New passwords are typed once.** Sign-up, password reset, forced change, invite acceptance and
+  the portal's change-password have one field with a show/hide toggle and a line stating the
+  workspace's rules, such as "At least 8 characters, including an uppercase letter and a number."
+  The live checklist stays. Forms no longer read `confirm_password` or `confirm_new_password`, and
+  the register and social sign-up forms post `fullName` (or `givenName` and `familyName`) instead
+  of `full_name`.
+- **A workspace's minimum password length can't be set below 8.** The console and the API refuse
+  a lower value when it is set or changed. A workspace that stored a lower minimum keeps it, and
+  keeps saving its other settings, until someone raises it.
+- **The light and dark presets' muted text meets WCAG AA contrast.** Stored themes keep their
+  colours.
 - **Secondary buttons follow the theme.** On the hosted pages and the portal they have a 1px border
   in the theme's border color and take its page background on hover.
 - **Danger, warning and success colors in the portal follow the theme**, so the danger zone,
@@ -136,6 +184,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   submitting it can now sign the browser in. A form this browser never loaded, or one more than an
   hour old, comes back with "This form expired" instead of creating the account.
 
+### Security
+
+- **Email codes no longer reveal whether an account exists.** Every send stores a challenge, and
+  when nothing is sent (an unknown identifier, a disabled account, sign-up off, a throttled
+  account) it stores a decoy with no user that runs the same verify steps and gives the same
+  messages. The hosted send and verify routes take the same time either way. Migration V82 lets
+  `email_otp_challenges.user_id` be empty.
+- **A stranger can no longer lock someone's account through email codes.** Codes spent on wrong
+  guesses count against the pair of what was typed and the IP address, in `email_otp_lockouts`.
+  At `emailOtpLockoutThreshold` that pair is refused for `lockoutDurationMinutes`, even with the
+  right code; the account itself is never locked from this path, and the account-locked email is
+  not sent from it.
+- **At most three email codes, and separately three sign-in links, per account per 15 minutes**,
+  across IP addresses, on top of the per-IP limit. A send replaces only the code the asking
+  browser held, so another browser's pending code keeps working.
+
 ### Fixed
 
 - **Another site can no longer post the hosted sign-in form.** The cookie that carries an
@@ -148,6 +212,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   create-account page, and a sign-up that took longer ended on the account portal's login instead
   of back in the application. The register page, and the sign-in page it leads to, now restart that
   clock each time they open or a form is sent back to fix.
+- **The provider buttons on the register page dropped the application's sign-in.** Signing up
+  with Google or GitHub from the register page ended on the account portal instead of back in the
+  application. They now carry the open flow, as the sign-in page's buttons do.
+- **Sending a magic link re-set the sign-in flow cookie without `Secure`** behind HTTPS.
+- **The console's Open Login button on an application answered `unsupported_response_type`.** It
+  sent only the client ID to `/authorize`. It now opens a complete authorization request to the
+  application's first redirect URI, with `prompt=login` so the page shows even when the browser
+  already has a session, and it's hidden for an application with no redirect URI or that is
+  disabled.
+- **Expired email-code challenges were never deleted.** The hourly cleanup now removes them, and
+  stale lockout counts, a day after they expire.
+
+### Migrations
+
+- `V77__application_signin_branding.sql` — `clients.login_tagline` and `clients.brand_color`.
+- `V78__identifier_first_login.sql` — an interim identifier-first flag, replaced by V83 in this
+  release.
+- `V79__register_bot_check.sql` — the `tenants.bot_check_*` columns.
+- `V80__theme_feedback_colors.sql` — `workspace_theme.error_color` and `success_color`.
+- `V81__theme_show_sign_in_app.sql` — `workspace_theme.show_sign_in_app`.
+- `V82__email_otp_decoys_and_lockouts.sql` — nullable `email_otp_challenges.user_id` and the
+  `email_otp_lockouts` table.
+- `V83__sign_in_flow.sql` — `tenant_security_config.sign_in_flow`, carrying V78's flag over, and
+  drops the flag.
+- `V84__name_format.sql` — `tenants.name_format`, `FULL_NAME` for every existing workspace.
+
+### Notes
+
+- The OpenAPI document is now version 1.4.0 (`signInFlow`, `nameFormat`, `botCheck` on the
+  workspace; `iconUrl`, `launcherUrl`, `loginTagline` and `brandColor` on applications).
+- New translation keys: 87, among them `AUTH_OR`, `AUTH_EMAIL_CODE_INSTEAD`,
+  `AUTH_EMAIL_LINK_INSTEAD`, `AUTH_HIDE_PASSWORD`, `PASSWORD_HINT_*`, `NAME_GIVEN`, `NAME_FAMILY`,
+  `LOGIN_EMAIL_*`, `LOGIN_NEW_TO`, `EMAIL_OTP_*`, `BOT_CHECK_*`, `CHECK_EMAIL_*` and
+  `RESET_LINK_*`. `docs/i18n/es.json` covers all of them. Fourteen keys are no longer used,
+  including `CONFIRM_NEW_PASSWORD`, `PASSWORDS_DO_NOT_MATCH`, `LOGIN_OR_CONTINUE_WITH` and the
+  register placeholders.
+
+### Chore
+
+- Dependency bumps: Kotlin 2.4.21, Logback 1.6.8, httpcore5-h2 5.5.
 
 ## [1.35.0] - 2026-11-29
 
