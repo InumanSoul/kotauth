@@ -2,7 +2,9 @@
  *
  * Miscellaneous auth page utilities that don't belong to a named component.
  *
- * .footer-link  — "Don't have an account? Sign up" link row below the card
+ * .footer-link    — a centred link row inside the card ("Back to sign in")
+ * .auth-switch    — under the card: "New to …? Create an account" / "Already have an account? Sign in"
+ * .btn-link       — a submit button that reads as a link
  * .divider      — simple 1px horizontal rule for visual separation
  */
 
@@ -17,13 +19,30 @@
 .footer-link a            { color: var(--color-accent); text-decoration: none; }
 .footer-link a:hover      { text-decoration: underline; }
 
-.passwordless-options {
-  margin-top: 0.75rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--color-border);
+/* A form's submit drawn as a link ("Resend code", "Use another email"): a POST, so not an <a> */
+.btn-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
 }
-.passwordless-options .footer-link { margin-top: 0.6rem; }
-.passwordless-options .footer-link:first-child { margin-top: 0.5rem; }
+
+.btn-link:hover         { text-decoration: underline; }
+.btn-link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+/* Under the card: the line that switches between signing in and signing up */
+.auth-switch {
+  margin: 1.25rem 0 0;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.auth-switch a       { color: var(--color-accent); text-decoration: none; }
+.auth-switch a:hover { text-decoration: underline; }
 
 /* Horizontal divider */
 .divider {

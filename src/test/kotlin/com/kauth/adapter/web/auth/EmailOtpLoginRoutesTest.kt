@@ -52,6 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class EmailOtpLoginRoutesTest {
@@ -354,5 +355,20 @@ class EmailOtpLoginRoutesTest {
                 }
             assertEquals(HttpStatusCode.OK, verify.status)
             assertTrue("Wrong code" in verify.bodyAsText())
+        }
+
+    @Test
+    fun `GET email-otp offers a link instead only when the workspace has magic links on`() =
+        testApplication {
+            application(appBlock())
+            val codeOnly = client.get("/t/acme/email-otp").bodyAsText()
+            assertFalse("formaction=\"/t/acme/magic-link/send\"" in codeOnly)
+
+            tenants.update(
+                tenant.copy(securityConfig = SecurityConfig(emailOtpLoginEnabled = true, magicLinkEnabled = true)),
+            )
+            val both = client.get("/t/acme/email-otp").bodyAsText()
+            assertTrue("formaction=\"/t/acme/magic-link/send\"" in both)
+            assertTrue("Sign in with email</h1>" in both)
         }
 }

@@ -1,0 +1,65 @@
+/* frontend/css/auth/code-field.css
+ *
+ * A six-digit one-time code. Without script it is a plain input. auth.js adds
+ * .code-field--cells and six cells; the real input stays on top, transparent, so focus,
+ * paste and one-time-code autofill still go to it.
+ *
+ * .code-field          — the field (data-code-cells)
+ * .code-field__box     — positions the input over the cells
+ * .code-field__cells   — the six cells, drawn by auth.js, hidden from screen readers
+ * .code-field__status  — live region: "Checking your code…"
+ */
+
+.code-field__box { position: relative; }
+
+.code-field--cells .code-field__cells {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.code-field__cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  background: var(--color-input);
+  border: 1px solid var(--color-border);
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--color-text);
+  font-size: 1.4rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.code-field--cells .code-field__box:focus-within .code-field__cell--active {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
+}
+
+.code-field--cells input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: 16px; /* no zoom-on-focus on iOS */
+}
+
+.code-field--cells input:focus        { outline: none; box-shadow: none; }
+.code-field--cells input::selection   { background: transparent; }
+.code-field--cells input::placeholder { color: transparent; }
+
+.code-field__status {
+  min-height: 1.25rem;
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.code-field__status:empty { min-height: 0; margin: 0; }

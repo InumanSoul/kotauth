@@ -41,6 +41,7 @@ internal fun Route.emailOtpLoginRoutes(
             AuthView.emailOtpEnterEmailPage(
                 tenantSlug = ctx.slug,
                 ctx = ctx.viewContext,
+                magicLinkEnabled = ctx.tenant.securityConfig.magicLinkEnabled,
             ),
         )
     }
@@ -98,6 +99,7 @@ private suspend fun handleSendOtp(
             AuthView.emailOtpEnterEmailPage(
                 tenantSlug = ctx.slug,
                 ctx = ctx.viewContext,
+                magicLinkEnabled = ctx.tenant.securityConfig.magicLinkEnabled,
                 error = "Enter a valid email address.",
             ),
         )
@@ -139,6 +141,7 @@ private suspend fun handleSendOtp(
                 AuthView.emailOtpEnterEmailPage(
                     tenantSlug = ctx.slug,
                     ctx = ctx.viewContext,
+                    magicLinkEnabled = ctx.tenant.securityConfig.magicLinkEnabled,
                     error = "Could not send the code. Try again in a moment.",
                 ),
             )

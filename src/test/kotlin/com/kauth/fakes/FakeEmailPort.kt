@@ -29,6 +29,7 @@ class FakeEmailPort : EmailPort {
 
     fun clear() {
         _sent.clear()
+        _otps.clear()
         shouldFail = false
     }
 

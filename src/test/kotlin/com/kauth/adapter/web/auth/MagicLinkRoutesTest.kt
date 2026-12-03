@@ -253,7 +253,10 @@ class MagicLinkRoutesTest {
         )
     }
 
-    private fun appBlock(mfa: MfaService? = null): io.ktor.server.application.Application.() -> Unit =
+    private fun appBlock(
+        mfa: MfaService? = null,
+        baseUrl: String = "",
+    ): io.ktor.server.application.Application.() -> Unit =
         {
             install(ContentNegotiation) { json() }
             routing {
@@ -268,6 +271,7 @@ class MagicLinkRoutesTest {
                     encryptionService = encryptionService,
                     translationPort = EnglishOnlyTranslation(),
                     mfaService = mfa,
+                    baseUrl = baseUrl,
                 )
             }
         }
@@ -601,5 +605,24 @@ class MagicLinkRoutesTest {
             assertEquals(HttpStatusCode.Found, unknownResponse.status)
             assertTrue(knownResponse.headers["Location"]?.contains("?sent=true") == true)
             assertTrue(unknownResponse.headers["Location"]?.contains("?sent=true") == true)
+        }
+
+    @Test
+    fun `sending a link over https keeps the flow cookie Secure`() =
+        testApplication {
+            application(appBlock(baseUrl = "https://auth.example.com"))
+
+            val response =
+                createClient { followRedirects = false }.submitForm(
+                    url = "/t/acme/magic-link/send",
+                    formParameters = Parameters.build { append("email", "alice@acme.com") },
+                ) { header("Cookie", "KOTAUTH_AUTH_CONTEXT=${buildAuthContextCookie()}") }
+
+            val renewed =
+                response.headers
+                    .getAll("Set-Cookie")
+                    .orEmpty()
+                    .single { it.startsWith("KOTAUTH_AUTH_CONTEXT=") }
+            assertTrue(renewed.contains("Secure"), "was: $renewed")
         }
 }

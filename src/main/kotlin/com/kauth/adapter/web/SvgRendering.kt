@@ -30,16 +30,21 @@ object SvgRendering {
         iconName: String,
         ariaLabel: String,
         cssClass: String = "",
+        decorative: Boolean = false,
     ): String {
         val resourcePath = "$RESOURCE_BASE_PATH/$iconName.svg"
         val rawSvg = loadSvgResource(resourcePath)
         if (rawSvg.isBlank()) return ""
 
         val classAttribute = if (cssClass.isBlank()) "" else " class=\"${cssClass.escapeHtmlAttribute()}\""
-        return rawSvg.replaceFirst(
-            "<svg",
-            "<svg$classAttribute role=\"img\" aria-label=\"${ariaLabel.escapeHtmlAttribute()}\" focusable=\"false\"",
-        )
+        // Beside visible text an icon says nothing new, so it is hidden rather than labelled twice.
+        val a11y =
+            if (decorative) {
+                "aria-hidden=\"true\""
+            } else {
+                "role=\"img\" aria-label=\"${ariaLabel.escapeHtmlAttribute()}\""
+            }
+        return rawSvg.replaceFirst("<svg", "<svg$classAttribute $a11y focusable=\"false\"")
     }
 }
 
@@ -61,8 +66,9 @@ fun HTMLTag.inlineSvgIcon(
     iconName: String,
     ariaLabel: String,
     cssClass: String = "",
+    decorative: Boolean = false,
 ) {
-    val svgMarkup = SvgRendering.inlineSvgIconMarkup(iconName = iconName, ariaLabel = ariaLabel, cssClass = cssClass)
+    val svgMarkup = SvgRendering.inlineSvgIconMarkup(iconName, ariaLabel, cssClass, decorative)
     if (svgMarkup.isBlank()) return
     unsafe {
         +svgMarkup

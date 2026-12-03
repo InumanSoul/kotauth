@@ -72,6 +72,7 @@ internal fun Route.registerRoutes(
                 passwordLoginEnabled = tenant?.securityConfig?.passwordLoginEnabled != false,
                 csrf = issueFormCsrf(REGISTER_CSRF_COOKIE, ctx.slug, encryptionService, secureCookies),
                 botCheck = tenant?.let { BotCheckWidget.of(it.botCheck) },
+                oauthParams = getAuthContext(encryptionService) ?: AuthView.OAuthParams(),
             ),
         )
     }

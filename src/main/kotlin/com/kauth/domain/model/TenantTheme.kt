@@ -127,7 +127,7 @@ data class TenantTheme(
                 borderColor = "#2E2E36",
                 borderRadius = "8px",
                 textPrimary = "#EDEDEF",
-                textMuted = "#6B6B75",
+                textMuted = "#9494A0",
             )
 
         /** A light theme preset for tenants that want a clean white login page. */
@@ -142,7 +142,7 @@ data class TenantTheme(
                 borderColor = "#E0E1E4",
                 borderRadius = "8px",
                 textPrimary = "#111114",
-                textMuted = "#7A7A85",
+                textMuted = "#6B6B75",
             )
     }
 }

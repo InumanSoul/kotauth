@@ -33,16 +33,12 @@
   "LOGIN_PASSWORD_PLACEHOLDER": "Introduce tu contraseña",
   "LOGIN_SUBMIT": "Iniciar sesión",
   "LOGIN_FORGOT_PASSWORD": "¿Olvidaste tu contraseña?",
-  "LOGIN_MAGIC_LINK_LINK": "Inicia sesión con un enlace por correo",
-  "LOGIN_NO_ACCOUNT": "¿No tienes una cuenta? ",
-  "LOGIN_CREATE_ONE": "Crear una",
-  "LOGIN_OR_CONTINUE_WITH": "o continúa con",
   "LOGIN_CONTINUE_GOOGLE": "Continuar con Google",
   "LOGIN_CONTINUE_GITHUB": "Continuar con GitHub",
   "LOGIN_PROVIDER_GOOGLE": "Google",
   "LOGIN_PROVIDER_GITHUB": "GitHub",
 
-  "LOGIN_PASSWORDLESS_SUBTITLE": "Inicia sesión con un enlace por correo",
+  "LOGIN_PASSWORDLESS_SUBTITLE": "Inicia sesión con tu correo",
   "LOGIN_PASSWORDLESS_EMAIL_LABEL": "Correo electrónico",
   "LOGIN_PASSWORDLESS_EMAIL_PLACEHOLDER": "tu@ejemplo.com",
   "LOGIN_PASSWORDLESS_SUBMIT": "Enviar enlace de inicio de sesión",
@@ -77,7 +73,6 @@
   "REGISTER_SUBMIT": "Crear cuenta",
   "REGISTER_HAS_ACCOUNT": "¿Ya tienes una cuenta? ",
   "REGISTER_SIGN_IN": "Iniciar sesión",
-  "REGISTER_OR_SIGN_UP_WITH": "o regístrate con",
   "BOT_CHECK_NOTICE": "Verificamos que no sos un robot.",
   "BOT_CHECK_FAILED": "No pudimos verificar que no sos un robot. Completá la verificación y probá de nuevo.",
   "BOT_CHECK_UNAVAILABLE": "No podemos hacer la verificación en este momento. Probá de nuevo en unos minutos.",
@@ -384,13 +379,13 @@
   "PORTAL_APP_ACCESS_REVOKED": "Acceso quitado.",
 
   "AUTH_PAGE_TITLE_EMAIL_OTP": "{0} | Inicia sesión con un código por correo",
+  "AUTH_PAGE_TITLE_EMAIL_SIGN_IN": "{0} | Inicia sesión con tu correo",
   "AUTH_PAGE_TITLE_ACCESS_REFUSED": "{0} | Acceso no concedido",
 
   "LOGIN_IDENTIFIER_EITHER": "Usuario o correo electrónico",
   "LOGIN_IDENTIFIER_EITHER_PLACEHOLDER": "Usuario o dirección de correo electrónico",
   "LOGIN_IDENTIFIER_EMAIL": "Correo electrónico",
   "LOGIN_IDENTIFIER_EMAIL_PLACEHOLDER": "Introduce tu dirección de correo electrónico",
-  "LOGIN_EMAIL_OTP_LINK": "Inicia sesión con un código por correo",
   "LOGIN_CONTINUE_GENERIC": "Continuar con {provider}",
   "AUTH_LOGIN_PASSKEY_BUTTON": "Inicia sesión con una llave de acceso",
 
@@ -452,5 +447,14 @@
   "PORTAL_PASSKEYS_RENAME": "Cambiar nombre",
   "PORTAL_PASSKEYS_REVOKE": "Quitar",
   "PORTAL_SESSIONS_REVOKE_CONFIRM": "¿Cerrar esta sesión? Se cerrará de inmediato.",
-  "PORTAL_SESSIONS_REVOKE_OTHERS_CONFIRM": "¿Cerrar todas las demás sesiones? Solo seguirá activa tu sesión actual."
+  "PORTAL_SESSIONS_REVOKE_OTHERS_CONFIRM": "¿Cerrar todas las demás sesiones? Solo seguirá activa tu sesión actual.",
+  "AUTH_OR": "o",
+  "AUTH_CODE_CHECKING": "Comprobando tu código…",
+  "AUTH_EMAIL_LINK_INSTEAD": "Mejor envíame un enlace",
+  "LOGIN_EMAIL_LINK": "Envíame un enlace para iniciar sesión",
+  "LOGIN_EMAIL_CODE": "Envíame un código para iniciar sesión",
+  "LOGIN_EMAIL_CONTINUE": "Continuar con tu correo",
+  "LOGIN_NEW_TO": "¿Primera vez en {0}? ",
+  "LOGIN_CREATE_ACCOUNT": "Crea una cuenta",
+  "EMAIL_SIGN_IN_TITLE": "Inicia sesión con tu correo"
 }

@@ -109,7 +109,8 @@ project-root/
 │           ├── form.css               ← input, label, .field (auth sizing)
 │           ├── button.css             ← .btn (full-width auth primary)
 │           ├── alert.css              ← .alert, .alert-error, .alert-success
-│           ├── social.css             ← .social-divider, .social-buttons, .btn-social
+│           ├── methods.css            ← .auth-divider, .auth-methods, .btn-method
+│           ├── code-field.css         ← .code-field (six-cell one-time code)
 │           └── misc.css               ← .footer-link, .divider
 │
 └── src/
@@ -382,7 +383,8 @@ Most existing classes in the admin console use a single-dash modifier convention
 | `auth/form.css` | Auth | Auth form inputs (larger sizing) |
 | `auth/button.css` | Auth | Full-width primary button |
 | `auth/alert.css` | Auth | Auth feedback banners (hardcoded functional colors) |
-| `auth/social.css` | Auth | Social login divider and provider buttons |
+| `auth/methods.css` | Auth | Sign-in alternatives: the "or" divider and the method buttons |
+| `auth/code-field.css` | Auth | Six-cell one-time code input (enhanced by `auth.js`) |
 | `auth/misc.css` | Auth | Footer links and dividers |
 
 > **Known issue — `components/form.css` global bleed:** This file has global `label { text-transform: uppercase }` and `input { width: 100%; padding: 0.6rem }` rules that infect BEM components using `<label>` and `<input>` elements. BEM components (check-row, radio-row, toggle, scope-chip) include explicit resets to counteract this. A future cleanup should scope these rules to `.field label` or similar.

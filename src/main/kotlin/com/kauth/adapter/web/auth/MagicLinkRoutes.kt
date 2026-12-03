@@ -93,7 +93,7 @@ internal fun Route.magicLinkRoutes(
         // fresh 5-minute window to click the link from their inbox.
         val oauthParams = call.getAuthContext(encryptionService)
         if (oauthParams != null) {
-            call.setAuthContextCookie(oauthParams, ctx.slug, encryptionService)
+            call.setAuthContextCookie(oauthParams, ctx.slug, encryptionService, secure)
         }
 
         call.respondRedirect("/t/${ctx.slug}/magic-link?sent=true")
