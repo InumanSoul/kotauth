@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   API's application create and update. The colour must be hex, as in the workspace theme, and a
   backup carrying anything else is refused. See `docs/THEMING.md`. Migration V77 adds
   `clients.login_tagline` and `clients.brand_color`.
+- **`prompt=create` opens the create-account page** (OpenID Connect Initiating User Registration
+  1.0). An application's "Sign up" link can send the browser to `/authorize` with
+  `prompt=create`, and it lands on the hosted register page with the OAuth flow kept; after
+  sign-up it is back on that flow's login page. An existing SSO session doesn't skip the page. With
+  registration turned off, the login page opens instead. `prompt=none` combined with `create` is
+  still refused. The discovery document lists `create` in `prompt_values_supported`.
 
 ## [1.35.0] - 2026-11-29
 

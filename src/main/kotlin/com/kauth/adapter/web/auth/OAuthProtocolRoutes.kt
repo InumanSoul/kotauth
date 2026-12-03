@@ -41,8 +41,11 @@ import java.time.Instant
  *   it is treated like `login` for now (server simply re-authenticates).
  * - `select_account`: account picker. Single-account-per-browser today, so
  *   identical to `login` in behavior.
+ * - `create`: OpenID Connect Initiating User Registration 1.0 — open on the
+ *   create-account page. Falls back to the login page when the workspace has
+ *   registration turned off.
  */
-private val OIDC_SUPPORTED_PROMPTS = setOf("none", "login", "consent", "select_account")
+private val OIDC_SUPPORTED_PROMPTS = setOf("none", "login", "consent", "select_account", "create")
 
 /**
  * Best-effort `sub` claim extraction from an OIDC ID token used as
@@ -302,6 +305,8 @@ internal fun Route.oauthProtocolRoutes(
         val isSilentOnly = "none" in promptValues
         // `consent` asks for the consent screen again, not for a new sign-in (OIDC Core §3.1.2.1).
         val forceReauth = promptValues.any { it == "login" || it == "select_account" }
+        // `create` asks for the sign-up page, so an existing session is not reused to skip it.
+        val opensRegistration = "create" in promptValues && tenant.registrationEnabled
 
         // RFC 6749 §3.1.2.4 / §4.1.2.1: an unknown or disabled client, or a redirect_uri the client
         // never registered, is reported to the user and never redirected to. Refusing here, before
@@ -384,7 +389,7 @@ internal fun Route.oauthProtocolRoutes(
         // gate decide what the session still owes: nothing, and a code is issued without UI; or a
         // second factor (workspace policy, `acr_values`, or a factor enrolled since), and only
         // that is asked for, since the session already proves the first.
-        if (!forceReauth) {
+        if (!forceReauth && !opensRegistration) {
             val sso = call.getSsoCookie(encryptionService)
             if (sso != null && sso.tenantId == tenant.id.value) {
                 val maxAge = q["max_age"]?.toLongOrNull()
@@ -522,6 +527,13 @@ internal fun Route.oauthProtocolRoutes(
             encryptionService,
             baseUrl.startsWith("https://", ignoreCase = true),
         )
+
+        // The register page reads the flow back from the cookie, and after sign-up sends the
+        // browser to /authorize?registered=true, which picks the flow up from there.
+        if (opensRegistration) {
+            call.respondRedirect("/t/$slug/register")
+            return@get
+        }
 
         val enabledProviders =
             identityProviderRepository

@@ -27,9 +27,12 @@ import com.kauth.fakes.FakeUserRepository
 import com.kauth.infrastructure.EncryptionService
 import com.kauth.infrastructure.EnglishOnlyTranslation
 import com.kauth.infrastructure.InMemoryRateLimiter
+import io.ktor.client.plugins.cookies.HttpCookies
+import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Parameters
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.install
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
@@ -39,6 +42,7 @@ import io.mockk.mockk
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -266,5 +270,88 @@ class PromptParamTest {
             )
             assertTrue(body.contains("\"none\""), "Must include 'none' in prompt_values_supported")
             assertTrue(body.contains("\"login\""), "Must include 'login' in prompt_values_supported")
+        }
+
+    @Test
+    fun `prompt=create opens the register page with the OAuth flow kept`() =
+        testApplication {
+            application(appBlock())
+            val noFollow = createClient { followRedirects = false }
+            val response = noFollow.get("$authorizeUrl&state=xyz&prompt=create")
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertEquals("/t/acme/register", response.headers["Location"])
+            val setCookie = response.headers.getAll("Set-Cookie").orEmpty()
+            assertTrue(
+                setCookie.any { it.startsWith("KOTAUTH_AUTH_CONTEXT=") && !it.startsWith("KOTAUTH_AUTH_CONTEXT=;") },
+                "the flow must travel to the register page in the auth-context cookie, was: $setCookie",
+            )
+        }
+
+    @Test
+    fun `after signing up through prompt=create the browser returns to authorize for the same flow`() =
+        testApplication {
+            application(appBlock())
+            val browser =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+
+            assertEquals("/t/acme/register", browser.get("$authorizeUrl&prompt=create").headers["Location"])
+            val registerPage = browser.get("/t/acme/register")
+            assertEquals(HttpStatusCode.OK, registerPage.status)
+            assertTrue(registerPage.bodyAsText().contains("<span class=\"brand-app__name\">SPA</span>"))
+
+            val signUp =
+                browser.submitForm(
+                    url = "/t/acme/register",
+                    formParameters =
+                        Parameters.build {
+                            append("username", "bob")
+                            append("email", "bob@acme.com")
+                            append("fullName", "Bob")
+                            append("password", "Correct-Horse-9-Battery")
+                            append("confirmPassword", "Correct-Horse-9-Battery")
+                        },
+                )
+            assertEquals(HttpStatusCode.Found, signUp.status)
+            assertEquals("/t/acme/authorize?registered=true", signUp.headers["Location"])
+
+            val back = browser.get("/t/acme/authorize?registered=true")
+            assertEquals(HttpStatusCode.OK, back.status)
+            assertTrue(back.bodyAsText().contains("action=\"/t/acme/authorize\""), "login form for the same flow")
+        }
+
+    @Test
+    fun `prompt=create falls back to the login page when registration is off`() =
+        testApplication {
+            tenantRepo.update(tenant.copy(registrationEnabled = false))
+            application(appBlock())
+            val noFollow = createClient { followRedirects = false }
+            val response = noFollow.get("$authorizeUrl&prompt=create")
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            assertTrue(response.bodyAsText().contains("action=\"/t/acme/authorize\""))
+            assertFalse(response.bodyAsText().contains("/t/acme/register\""), "no sign-up link when it is off")
+        }
+
+    @Test
+    fun `prompt=none cannot be combined with create`() =
+        testApplication {
+            application(appBlock())
+            val noFollow = createClient { followRedirects = false }
+            val response = noFollow.get("$authorizeUrl&prompt=none%20create")
+
+            assertEquals(HttpStatusCode.BadRequest, response.status)
+        }
+
+    @Test
+    fun `discovery doc advertises create in prompt_values_supported`() =
+        testApplication {
+            application(appBlock())
+            val body = client.get("/t/acme/.well-known/openid-configuration").bodyAsText()
+
+            assertTrue(body.contains("\"create\""), "Must include 'create' in prompt_values_supported")
         }
 }
