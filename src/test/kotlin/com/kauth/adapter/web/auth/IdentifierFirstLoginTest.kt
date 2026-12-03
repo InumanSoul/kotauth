@@ -320,6 +320,35 @@ class IdentifierFirstLoginTest {
         }
 
     @Test
+    fun `a refused first step forgets the identifier given before`() =
+        testApplication {
+            setUp()
+            val browser = startFlow()
+            browser.giveIdentifier("alice")
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, browser.giveIdentifier("   ").status)
+
+            val page = browser.get("/t/acme/authorize").bodyAsText()
+            assertContains(page, """action="/t/acme/authorize/identifier"""", message = "back on the first step")
+            assertFalse(page.contains("alice"))
+        }
+
+    @Test
+    fun `the sign-in flow cookie is kept off other sites' form posts`() =
+        testApplication {
+            setUp()
+            val response = Browser(createClient { followRedirects = false }).get(AUTHORIZE_URL)
+            val cookie =
+                response.headers
+                    .getAll(
+                        "Set-Cookie",
+                    ).orEmpty()
+                    .single { it.startsWith("KOTAUTH_AUTH_CONTEXT=") }
+
+            assertTrue(cookie.contains("SameSite=Lax", ignoreCase = true))
+        }
+
+    @Test
     fun `the first step is rate limited on its own bucket`() =
         testApplication {
             setUp(loginLimiter = InMemoryRateLimiter(maxRequests = 1, windowSeconds = 60))
@@ -329,9 +358,10 @@ class IdentifierFirstLoginTest {
             val second = browser.giveIdentifier("alice")
             assertEquals(HttpStatusCode.TooManyRequests, second.status)
             assertEquals("60", second.headers["Retry-After"])
-            // The password step's bucket is untouched by the first step.
+            // The password step's bucket is untouched by the first step: it answers, not 429. (The
+            // refused first step dropped the identifier, so there is no one to sign in.)
             val signIn = browser.post("/t/acme/authorize", mapOf("password" to "correct-horse"))
-            assertEquals(HttpStatusCode.Found, signIn.status)
+            assertEquals(HttpStatusCode.Unauthorized, signIn.status)
         }
 
     @Test

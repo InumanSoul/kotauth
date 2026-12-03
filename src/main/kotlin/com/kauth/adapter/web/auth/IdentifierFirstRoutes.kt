@@ -82,6 +82,11 @@ internal fun Route.identifierFirstRoutes(
             return@post call.respondRedirect("/t/$slug/authorize")
         }
 
+        // Whatever this step answers, an identifier given earlier no longer stands.
+        if (oauthParams.loginIdentifier != null) {
+            call.setAuthContextCookie(oauthParams.copy(loginIdentifier = null), slug, encryptionService, secure)
+        }
+
         val ipAddress = call.request.origin.remoteAddress
         if (!loginRateLimiter.isAllowed("login-identifier:$ipAddress:$slug")) {
             call.response.headers.append("Retry-After", "60")

@@ -148,6 +148,8 @@ internal fun ApplicationCall.setAuthContextCookie(
         httpOnly = true,
         secure = secure,
         path = "/t/$slug",
+        // Lax: sent when another site links here, never on its form posts (login CSRF).
+        extensions = mapOf("SameSite" to "Lax"),
     )
 }
 
