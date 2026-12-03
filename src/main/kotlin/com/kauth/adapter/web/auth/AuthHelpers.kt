@@ -107,6 +107,7 @@ private const val AUTH_CTX_RESOURCES = 11
 private const val AUTH_CTX_ACR_VALUES = 12
 private const val AUTH_CTX_FORCE_CONSENT = 13
 private const val AUTH_CTX_LOGIN_IDENTIFIER = 14
+private const val AUTH_CTX_OTP_BY_IDENTIFIER = 15
 
 private const val AUTH_CTX_MIN_FIELDS = AUTH_CTX_TIMESTAMP + 1 // base OAuth params
 private const val AUTH_CTX_MIN_OTP_FIELDS = AUTH_CTX_OTP_EMAIL + 1 // OTP context required
@@ -122,6 +123,7 @@ internal fun ApplicationCall.setAuthContextCookie(
     secure: Boolean = false,
     otpChallengeId: String? = null,
     otpEmail: String? = null,
+    otpByIdentifier: Boolean = false,
 ) {
     val payload =
         listOf(
@@ -135,11 +137,12 @@ internal fun ApplicationCall.setAuthContextCookie(
             params.nonce ?: "",
             System.currentTimeMillis().toString(),
             otpChallengeId ?: "",
-            otpEmail ?: "",
+            otpEmail?.let(::encodeCookieField).orEmpty(),
             params.resources.joinToString(","),
             params.acrValues.orEmpty(),
             if (params.forceConsent) "1" else "",
             params.loginIdentifier?.let(::encodeCookieField).orEmpty(),
+            if (otpByIdentifier) "1" else "",
         ).joinToString("|")
     response.cookies.append(
         name = AUTH_CONTEXT_COOKIE,
@@ -204,9 +207,11 @@ private fun decodeCookieField(value: String): String? =
         }.getOrNull()
     }
 
+/** The pending email code: its challenge, and what was typed to ask for it (an address or an identifier). */
 data class OtpFlowContext(
     val challengeId: String,
     val email: String,
+    val byIdentifier: Boolean = false,
 )
 
 /** Reads the OTP challenge ID + email carried alongside OAuth params in the auth-context cookie. */
@@ -218,8 +223,8 @@ internal fun ApplicationCall.getOtpFlowContext(encryptionService: EncryptionServ
     val timestamp = parts[AUTH_CTX_TIMESTAMP].toLongOrNull() ?: return null
     if (System.currentTimeMillis() - timestamp > 300_000) return null
     val challengeId = parts[AUTH_CTX_OTP_CHALLENGE_ID].ifBlank { null } ?: return null
-    val email = parts[AUTH_CTX_OTP_EMAIL].ifBlank { null } ?: return null
-    return OtpFlowContext(challengeId, email)
+    val email = decodeCookieField(parts[AUTH_CTX_OTP_EMAIL]) ?: return null
+    return OtpFlowContext(challengeId, email, parts.getOrNull(AUTH_CTX_OTP_BY_IDENTIFIER) == "1")
 }
 
 /**

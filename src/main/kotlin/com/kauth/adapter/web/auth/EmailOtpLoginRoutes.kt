@@ -42,6 +42,7 @@ internal fun Route.emailOtpLoginRoutes(
                 tenantSlug = ctx.slug,
                 ctx = ctx.viewContext,
                 magicLinkEnabled = ctx.tenant.securityConfig.magicLinkEnabled,
+                loginIdentifierMode = ctx.tenant.securityConfig.loginIdentifierMode,
             ),
         )
     }
@@ -67,6 +68,7 @@ internal fun Route.emailOtpLoginRoutes(
                 ctx = ctx.viewContext,
                 email = otp.email,
                 resent = resent,
+                byIdentifier = otp.byIdentifier,
             ),
         )
     }
@@ -89,20 +91,15 @@ private suspend fun handleSendOtp(
     }
 
     val params = call.receiveParameters()
-    val email = params["email"]?.trim()?.lowercase().orEmpty()
+    // `identifier`: forms taking the workspace's sign-in identifier. `email`: address-only forms.
+    val identifier = params["identifier"]?.trim()
+    val typed = identifier ?: params["email"]?.trim()?.lowercase().orEmpty()
     val isResend = params["resend"] == "true"
     val ipAddress = call.request.origin.remoteAddress
 
-    if (email.isBlank() || "@" !in email) {
-        return call.respondHtml(
-            HttpStatusCode.OK,
-            AuthView.emailOtpEnterEmailPage(
-                tenantSlug = ctx.slug,
-                ctx = ctx.viewContext,
-                magicLinkEnabled = ctx.tenant.securityConfig.magicLinkEnabled,
-                error = "Enter a valid email address.",
-            ),
-        )
+    if (typed.isBlank() || (identifier == null && "@" !in typed)) {
+        val key = if (identifier == null) "EMAIL_OTP_INVALID_EMAIL" else "LOGIN_IDENTIFIER_REQUIRED"
+        return call.respondEmailPage(ctx, ctx.viewContext.t(key))
     }
 
     if (!perIpLimiter.isAllowed("$PER_IP_RATE_PREFIX:$ipAddress")) {
@@ -110,18 +107,29 @@ private suspend fun handleSendOtp(
     }
 
     val oauthParams = call.getAuthContext(encryptionService) ?: AuthView.OAuthParams()
+    // Only this browser's previous code is replaced; one another browser holds keeps working.
+    val replacing = call.getOtpFlowContext(encryptionService)?.challengeId
 
-    val start = System.nanoTime()
     val result =
-        emailOtpService.sendOtp(
-            tenantSlug = ctx.slug,
-            email = email,
-            originatingClientId = oauthParams.clientId,
-            ipAddress = ipAddress,
-        )
-    val elapsedMs = (System.nanoTime() - start) / 1_000_000
-    val remaining = CONSTANT_TIME_TARGET_MS - elapsedMs
-    if (remaining > 0) delay(remaining)
+        paddedTo(CONSTANT_TIME_TARGET_MS) {
+            if (identifier != null) {
+                emailOtpService.sendOtpForIdentifier(
+                    tenantSlug = ctx.slug,
+                    identifier = identifier,
+                    originatingClientId = oauthParams.clientId,
+                    ipAddress = ipAddress,
+                    replacing = replacing,
+                )
+            } else {
+                emailOtpService.sendOtp(
+                    tenantSlug = ctx.slug,
+                    email = typed,
+                    originatingClientId = oauthParams.clientId,
+                    ipAddress = ipAddress,
+                    replacing = replacing,
+                )
+            }
+        }
 
     when (result) {
         is OtpSendResult.Success -> {
@@ -131,21 +139,42 @@ private suspend fun handleSendOtp(
                 encryptionService = encryptionService,
                 secure = secure,
                 otpChallengeId = result.challengeId,
-                otpEmail = email,
+                otpEmail = typed,
+                otpByIdentifier = identifier != null,
             )
             call.respondRedirect("/t/${ctx.slug}/email-otp/verify${if (isResend) "?resent=true" else ""}")
         }
-        is OtpSendResult.Failure ->
-            call.respondHtml(
-                HttpStatusCode.OK,
-                AuthView.emailOtpEnterEmailPage(
-                    tenantSlug = ctx.slug,
-                    ctx = ctx.viewContext,
-                    magicLinkEnabled = ctx.tenant.securityConfig.magicLinkEnabled,
-                    error = "Could not send the code. Try again in a moment.",
-                ),
-            )
+        is OtpSendResult.Failure -> call.respondEmailPage(ctx, "Could not send the code. Try again in a moment.")
     }
+}
+
+private suspend fun ApplicationCall.respondEmailPage(
+    ctx: AuthTenantContext,
+    error: String,
+) {
+    val security = ctx.tenant?.securityConfig ?: return respondRedirect("/t/${ctx.slug}/account/login")
+    respondHtml(
+        HttpStatusCode.OK,
+        AuthView.emailOtpEnterEmailPage(
+            tenantSlug = ctx.slug,
+            ctx = ctx.viewContext,
+            magicLinkEnabled = security.magicLinkEnabled,
+            loginIdentifierMode = security.loginIdentifierMode,
+            error = error,
+        ),
+    )
+}
+
+/** Runs [block], then waits out whatever is left of [targetMs], so fast and slow branches answer alike. */
+private suspend fun <T> paddedTo(
+    targetMs: Long,
+    block: () -> T,
+): T {
+    val start = System.nanoTime()
+    val result = block()
+    val remaining = targetMs - (System.nanoTime() - start) / 1_000_000
+    if (remaining > 0) delay(remaining)
+    return result
 }
 
 private suspend fun handleVerifyOtp(
@@ -178,19 +207,23 @@ private suspend fun handleVerifyOtp(
                 tenantSlug = ctx.slug,
                 ctx = ctx.viewContext,
                 email = otp.email,
+                byIdentifier = otp.byIdentifier,
                 error = "Enter the 6-digit code from your email.",
             ),
         )
     }
 
+    // Padded so a decoy, a locked-out address and a real account take the same time to refuse.
     when (
         val result =
-            emailOtpService.verifyOtp(
-                tenantSlug = ctx.slug,
-                challengeId = otp.challengeId,
-                code = code,
-                ipAddress = ipAddress,
-            )
+            paddedTo(CONSTANT_TIME_TARGET_MS) {
+                emailOtpService.verifyOtp(
+                    tenantSlug = ctx.slug,
+                    challengeId = otp.challengeId,
+                    code = code,
+                    ipAddress = ipAddress,
+                )
+            }
     ) {
         is OtpVerifyResult.Failure ->
             call.respondHtml(
@@ -199,6 +232,7 @@ private suspend fun handleVerifyOtp(
                     tenantSlug = ctx.slug,
                     ctx = ctx.viewContext,
                     email = otp.email,
+                    byIdentifier = otp.byIdentifier,
                     error = otp.errorMessageFor(result.error),
                 ),
             )

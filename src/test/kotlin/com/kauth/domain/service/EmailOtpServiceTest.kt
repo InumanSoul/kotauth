@@ -61,6 +61,7 @@ class EmailOtpServiceTest {
             tenantRepository = tenants,
             userRepository = users,
             challengeRepository = challenges,
+            lockoutRepository = com.kauth.fakes.FakeEmailOtpLockoutRepository(),
             applicationRepository = apps,
             authorizationCodeRepository = authCodes,
             emailPort = email,
@@ -193,6 +194,7 @@ class EmailOtpServiceTest {
                 tenantRepository = tenants,
                 userRepository = users,
                 challengeRepository = challenges,
+                lockoutRepository = com.kauth.fakes.FakeEmailOtpLockoutRepository(),
                 applicationRepository = apps,
                 authorizationCodeRepository = authCodes,
                 emailPort = email,
@@ -219,7 +221,7 @@ class EmailOtpServiceTest {
 
         assertTrue(result is OtpSendResult.Success)
         assertNull(users.findByEmail(locked.id, "ghost@acme.test"))
-        assertEquals(0, challenges.all().size)
+        assertNull(challenges.all().single().userId, "a decoy, so the code page behaves as for an account")
         assertEquals(0, email.otps.size)
         assertTrue(audit.events.isEmpty(), "no audit event when nothing actually happened")
     }
@@ -243,13 +245,13 @@ class EmailOtpServiceTest {
         val result = newService().sendOtp(tenant.slug, "claimed@acme.test", clientApp.clientId)
 
         assertTrue(result is OtpSendResult.Success)
-        assertEquals(0, challenges.all().size)
+        assertNull(challenges.all().single().userId)
         assertEquals(0, email.otps.size)
         assertTrue(audit.events.isEmpty(), "no audit event when nothing actually happened")
     }
 
     @Test
-    fun `sendOtp resend invalidates the prior challenge for the same user`() {
+    fun `a resend replaces the code the asking browser held`() {
         users.add(
             User(
                 tenantId = tenant.id,
@@ -261,7 +263,8 @@ class EmailOtpServiceTest {
         )
         val service = newService()
         val first = service.sendOtp(tenant.slug, "alice@acme.test") as OtpSendResult.Success
-        val second = service.sendOtp(tenant.slug, "alice@acme.test") as OtpSendResult.Success
+        val second =
+            service.sendOtp(tenant.slug, "alice@acme.test", replacing = first.challengeId) as OtpSendResult.Success
 
         assertNotEquals(first.challengeId, second.challengeId)
         assertNull(challenges.findByChallengeId(first.challengeId))
@@ -328,7 +331,7 @@ class EmailOtpServiceTest {
         )
         val service = newService()
         val first = service.sendOtp(tenant.slug, "alice@acme.test") as OtpSendResult.Success
-        service.sendOtp(tenant.slug, "alice@acme.test")
+        service.sendOtp(tenant.slug, "alice@acme.test", replacing = first.challengeId)
 
         val result = service.verifyOtp(tenant.slug, first.challengeId, "123456")
 
@@ -603,6 +606,7 @@ class EmailOtpServiceTest {
                 tenantRepository = tenants,
                 userRepository = users,
                 challengeRepository = challenges,
+                lockoutRepository = com.kauth.fakes.FakeEmailOtpLockoutRepository(),
                 applicationRepository = apps,
                 authorizationCodeRepository = authCodes,
                 emailPort = email,
@@ -645,48 +649,23 @@ class EmailOtpServiceTest {
     // ----- defensive lockout -----
 
     @Test
-    fun `cross-challenge failures trip account lockout at the configured threshold`() {
-        val service = newService()
-        val (user, _) = seedChallenge()
-        // Burn through the per-challenge cap to fire the cross-challenge counter once.
-        repeat(EmailOtpService.MAX_ATTEMPTS_PER_CHALLENGE) {
-            service.verifyOtp(tenant.slug, "handle-1", "999999")
-        }
-        // Counter is now 1 after the first cycle; reissue for the same user and burn again.
-        val threshold = tenant.securityConfig.emailOtpLockoutThreshold
-        repeat(threshold - 1) { round ->
-            challenges.clear()
-            challenges.create(
-                com.kauth.domain.model.EmailOtpChallenge(
-                    userId = user.id!!,
-                    tenantId = tenant.id,
-                    challengeId = "handle-extra-$round",
-                    codeHash = sha256Hex("123456"),
-                    expiresAt = fixedClock.instant().plusSeconds(600),
-                ),
-            )
-            repeat(EmailOtpService.MAX_ATTEMPTS_PER_CHALLENGE) {
-                service.verifyOtp(tenant.slug, "handle-extra-$round", "999999")
-            }
-        }
-
-        val locked = users.findById(user.id!!, tenant.id)!!
-        assertNotNull(locked.lockedUntil, "lockout timestamp should be set after $threshold cycles")
-        assertEquals(0, locked.failedOtpChallenges, "counter resets when lockout fires")
-        assertTrue(audit.events.any { it.eventType == AuditEventType.EMAIL_OTP_LOCKOUT })
-    }
-
-    @Test
-    fun `locked user is rejected with too_many_attempts and never leaks lock status`() {
-        val (user, _) = seedChallenge()
-        users.recordFailedOtpChallenge(
-            user.id!!,
-            0,
-            lockedUntil = fixedClock.instant().plusSeconds(600),
+    fun `a stranger's send leaves a code another browser holds working`() {
+        users.add(
+            User(
+                tenantId = tenant.id,
+                username = "alice",
+                email = "alice@acme.test",
+                fullName = "Alice",
+                passwordHash = "x",
+            ),
         )
-        val result = newService().verifyOtp(tenant.slug, "handle-1", "123456")
+        val service = newService()
+        val owners = service.sendOtp(tenant.slug, "alice@acme.test") as OtpSendResult.Success
+        val ownersCode = email.otps.last().code
+        service.sendOtp(tenant.slug, "alice@acme.test", ipAddress = "203.0.113.9")
 
-        assertTrue(result is OtpVerifyResult.Failure)
-        assertEquals(OtpError.TooManyAttempts, result.error)
+        val result = service.verifyOtp(tenant.slug, owners.challengeId, ownersCode)
+
+        assertTrue(result is OtpVerifyResult.Success, "got $result")
     }
 }

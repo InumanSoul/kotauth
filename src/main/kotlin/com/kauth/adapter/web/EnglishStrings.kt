@@ -574,8 +574,8 @@ object EnglishStrings {
             "Either way the response looks the same, so it never reveals which addresses have accounts."
     const val ADMIN_SECURITY_EMAIL_OTP_LOCKOUT_LABEL = "Lock after failed codes"
     const val ADMIN_SECURITY_EMAIL_OTP_LOCKOUT_HINT =
-        "Wrong codes, counted across separate requests, before the account locks for the " +
-            "Lockout duration above. 0 turns this off. Maximum 50."
+        "Codes used up on wrong guesses before the IP address that sent them is refused for the " +
+            "Lockout duration above. The account itself is never locked. 0 turns this off. Maximum 50."
 
     // Admin — sign-in identifier (workspace security policy)
     const val ADMIN_USERNAME_CHANGE_LABEL = "Users can change their own username"
@@ -860,9 +860,12 @@ object EnglishStrings {
     const val EMAIL_OTP_EMAIL_LABEL = "Email address"
     const val EMAIL_OTP_EMAIL_PLACEHOLDER = "you@example.com"
     const val EMAIL_OTP_SEND_SUBMIT = "Send code"
+    const val EMAIL_OTP_INVALID_EMAIL = "Enter a valid email address."
     const val EMAIL_OTP_VERIFY_TITLE = "Enter your sign-in code"
     const val EMAIL_OTP_VERIFY_SUBTITLE =
         "Check your inbox for a 6-digit code. It expires in 10 minutes."
+    const val EMAIL_OTP_VERIFY_SUBTITLE_IDENTIFIER =
+        "If an account matches {0}, we sent a 6-digit code to its email address. It expires in 10 minutes."
     const val EMAIL_OTP_VERIFY_RESENT =
         "A new code has been sent. The previous code is no longer valid."
     const val EMAIL_OTP_CODE_LABEL = "Sign-in code"
@@ -870,6 +873,7 @@ object EnglishStrings {
     const val EMAIL_OTP_VERIFY_SUBMIT = "Sign in"
     const val EMAIL_OTP_RESEND = "Resend code"
     const val EMAIL_OTP_USE_DIFFERENT_EMAIL = "Use a different email"
+    const val EMAIL_OTP_USE_DIFFERENT_ACCOUNT = "Use a different account"
     const val EMAIL_OTP_ERROR_TITLE = "Sign-in code unavailable"
 
     // A brokered sign-in the workspace refused after the provider had already signed the person in

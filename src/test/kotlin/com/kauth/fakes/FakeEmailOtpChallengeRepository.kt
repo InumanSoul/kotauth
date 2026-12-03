@@ -45,6 +45,12 @@ class FakeEmailOtpChallengeRepository : EmailOtpChallengeRepository {
         return matches.size
     }
 
+    override fun deleteActive(challengeId: String): Int {
+        val matches = store.values.filter { it.challengeId == challengeId && it.consumedAt == null }
+        matches.forEach { store.remove(it.id) }
+        return matches.size
+    }
+
     override fun deleteExpired(now: Instant): Int {
         val expired = store.values.filter { now.isAfter(it.expiresAt) }
         expired.forEach { store.remove(it.id) }

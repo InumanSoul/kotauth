@@ -153,7 +153,7 @@ fun main(args: Array<String> = emptyArray()) {
             module(services, appInfo, config, startTime, versionCheckService)
         }
 
-    // Background cleanup: purge expired sessions every hour
+    // Background cleanup: purge expired sessions and email codes every hour
     services.applicationScope.launch {
         while (isActive) {
             delay(1.hours)
@@ -161,6 +161,10 @@ fun main(args: Array<String> = emptyArray()) {
                 val deleted = services.sessionRepository.deleteExpired()
                 if (deleted > 0) {
                     startupLog.info("Session cleanup: deleted {} expired rows", deleted)
+                }
+                val otpRows = services.emailOtpService.purgeExpired()
+                if (otpRows > 0) {
+                    startupLog.info("Email code cleanup: deleted {} expired rows", otpRows)
                 }
             } catch (e: Exception) {
                 startupLog.warn("Session cleanup failed: {}", e.message)

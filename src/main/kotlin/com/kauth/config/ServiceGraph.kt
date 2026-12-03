@@ -9,6 +9,7 @@ import com.kauth.adapter.persistence.PostgresAuditLogRepository
 import com.kauth.adapter.persistence.PostgresAuthorizationCodeRepository
 import com.kauth.adapter.persistence.PostgresCorsAdapter
 import com.kauth.adapter.persistence.PostgresEmailOtpChallengeRepository
+import com.kauth.adapter.persistence.PostgresEmailOtpLockoutRepository
 import com.kauth.adapter.persistence.PostgresEmailVerificationTokenRepository
 import com.kauth.adapter.persistence.PostgresGroupRepository
 import com.kauth.adapter.persistence.PostgresIdentityProviderRepository
@@ -349,6 +350,23 @@ data class ServiceGraph(
                     emailPort = emailAdapter,
                     emailScope = applicationScope,
                 )
+
+            fun buildRateLimiter(
+                max: Int,
+                windowSecs: Long,
+                prefix: String,
+                failOpen: Boolean = false,
+            ): RateLimiterPort =
+                redisClientHolder?.let {
+                    RedisRateLimiter(
+                        commands = it.commands,
+                        maxRequests = max,
+                        windowSeconds = windowSecs,
+                        keyPrefix = prefix,
+                        failOpen = failOpen,
+                    )
+                } ?: InMemoryRateLimiter(maxRequests = max, windowSeconds = windowSecs)
+
             val credentialFlowService =
                 CredentialFlowService(
                     userRepository = userRepository,
@@ -362,6 +380,12 @@ data class ServiceGraph(
                     passwordPolicy = passwordPolicyAdapter,
                     emailScope = applicationScope,
                     applicationRepository = applicationRepository,
+                    magicLinkAccountLimiter =
+                        buildRateLimiter(
+                            max = 3,
+                            windowSecs = 900,
+                            prefix = "magic_link_account",
+                        ),
                 )
             val accountSelfService =
                 AccountSelfService(
@@ -429,20 +453,6 @@ data class ServiceGraph(
                     userAttributeRepository = userAttributeRepository,
                     claimMappersFor = claimMapperService::list,
                     consentService = consentService,
-                )
-            val emailOtpService =
-                EmailOtpService(
-                    tenantRepository = tenantRepository,
-                    userRepository = userRepository,
-                    challengeRepository = emailOtpChallengeRepository,
-                    applicationRepository = applicationRepository,
-                    authorizationCodeRepository = authCodeRepository,
-                    emailPort = emailAdapter,
-                    auditLog = auditLogAdapter,
-                    resourceServerRepository = resourceServerRepository,
-                    roleRepository = roleRepository,
-                    emailScope = applicationScope,
-                    instanceBaseUrl = config.baseUrl,
                 )
             val apiKeyBootstrapService =
                 ApiKeyBootstrapService(apiKeyRepository, tenantRepository)
@@ -678,21 +688,6 @@ data class ServiceGraph(
             }
 
             // -- Rate limiters ------------------------------------------------
-            fun buildRateLimiter(
-                max: Int,
-                windowSecs: Long,
-                prefix: String,
-                failOpen: Boolean = false,
-            ): RateLimiterPort =
-                redisClientHolder?.let {
-                    RedisRateLimiter(
-                        commands = it.commands,
-                        maxRequests = max,
-                        windowSeconds = windowSecs,
-                        keyPrefix = prefix,
-                        failOpen = failOpen,
-                    )
-                } ?: InMemoryRateLimiter(maxRequests = max, windowSeconds = windowSecs)
 
             val loginLimiter = buildRateLimiter(max = 5, windowSecs = 60, prefix = "login")
             val registerLimiter = buildRateLimiter(max = 3, windowSecs = 300, prefix = "register")
@@ -700,6 +695,21 @@ data class ServiceGraph(
             val mfaLimiter = buildRateLimiter(max = 5, windowSecs = 300, prefix = "mfa")
             val otpEmailLimiter = buildRateLimiter(max = 3, windowSecs = 900, prefix = "otp_email")
             val otpIpLimiter = buildRateLimiter(max = 10, windowSecs = 900, prefix = "otp_ip")
+            val emailOtpService =
+                EmailOtpService(
+                    tenantRepository = tenantRepository,
+                    userRepository = userRepository,
+                    challengeRepository = emailOtpChallengeRepository,
+                    lockoutRepository = PostgresEmailOtpLockoutRepository(),
+                    applicationRepository = applicationRepository,
+                    authorizationCodeRepository = authCodeRepository,
+                    emailPort = emailAdapter,
+                    auditLog = auditLogAdapter,
+                    resourceServerRepository = resourceServerRepository,
+                    roleRepository = roleRepository,
+                    emailScope = applicationScope,
+                    accountSendLimiter = buildRateLimiter(max = 3, windowSecs = 900, prefix = "otp_account"),
+                )
             val passkeyAuthLimiter = buildRateLimiter(max = 10, windowSecs = 60, prefix = "passkey_auth")
             // Two requests per sign-in attempt, both of which reach an issuer over the network.
             val socialLoginLimiter = buildRateLimiter(max = 10, windowSecs = 60, prefix = "social_login")
