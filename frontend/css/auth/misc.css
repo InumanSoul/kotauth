@@ -2,7 +2,8 @@
  *
  * Miscellaneous auth page utilities that don't belong to a named component.
  *
- * .footer-link  — "Don't have an account? Sign up" link row below the card
+ * .footer-link    — a centred link row inside the card ("Already have an account? Sign in")
+ * .auth-register  — the sign-in page's "New to …? Create an account", outside the card
  * .divider      — simple 1px horizontal rule for visual separation
  */
 
@@ -17,13 +18,16 @@
 .footer-link a            { color: var(--color-accent); text-decoration: none; }
 .footer-link a:hover      { text-decoration: underline; }
 
-.passwordless-options {
-  margin-top: 0.75rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--color-border);
+/* Sign-in page: the register line, outside the card */
+.auth-register {
+  margin: 1.25rem 0 0;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+  text-align: center;
 }
-.passwordless-options .footer-link { margin-top: 0.6rem; }
-.passwordless-options .footer-link:first-child { margin-top: 0.5rem; }
+
+.auth-register a       { color: var(--color-accent); text-decoration: none; }
+.auth-register a:hover { text-decoration: underline; }
 
 /* Horizontal divider */
 .divider {

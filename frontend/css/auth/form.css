@@ -6,6 +6,29 @@
 
 .field { margin-bottom: 1rem; }
 
+/* A link in the label row ("Forgot password?") that follows the input in the page, so Tab
+   reaches it after the input. The grid draws it beside the label. */
+.field--with-aside {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 0.75rem;
+  align-items: baseline;
+}
+
+.field--with-aside > label             { grid-column: 1; grid-row: 1; }
+.field--with-aside > .field__input-wrap { grid-column: 1 / -1; grid-row: 2; }
+
+.field--with-aside > .field__aside {
+  grid-column: 2;
+  grid-row: 1;
+  margin-bottom: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--color-accent);
+  text-decoration: none;
+}
+
+.field--with-aside > .field__aside:hover { text-decoration: underline; }
+
 label {
   display: block;
   font-size: 0.8rem;

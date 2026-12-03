@@ -53,6 +53,7 @@ class LoginPagePasskeyRenderTest {
                     ctx = viewContext,
                     passkeysEnabled = true,
                     passwordLoginEnabled = false,
+                    magicLinkEnabled = true,
                     loginIdentifierMode = LoginIdentifierMode.USERNAME,
                 ),
             )

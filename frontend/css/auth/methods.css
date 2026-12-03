@@ -1,0 +1,95 @@
+/* frontend/css/auth/methods.css
+ *
+ * The alternatives to a sign-in page's primary block: one "or", then one list of equal buttons.
+ *
+ * .auth-divider        — rule with "or" in the middle, rendered once, only after a primary block
+ * .auth-methods        — the list: passkey, email, then providers, stacked
+ * .auth-methods__grid  — two or more providers, two per row; an odd last one spans the row
+ * .btn-method          — every alternative: 44px, 1px theme border, 18px icon, label at 500
+ * .btn-method__icon    — the icon slot
+ *
+ * .passkey-signin-btn is the passkey script's hook only; it has no styles.
+ */
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1.5rem 0 1rem;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--color-border);
+}
+
+.auth-methods {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.auth-methods__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+
+.auth-methods__grid > .btn-method:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.btn-method {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0.5rem 1rem;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.btn-method:hover        { background: var(--color-bg); text-decoration: none; }
+.btn-method:active       { transform: scale(0.98); }
+.btn-method:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* A long provider name in a half-width cell is cut rather than wrapped. */
+.btn-method > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.btn-method__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  line-height: 0;
+}
+
+.btn-method__icon svg {
+  width: 18px;
+  height: 18px;
+}

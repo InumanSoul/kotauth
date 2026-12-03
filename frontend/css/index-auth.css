@@ -29,7 +29,7 @@
 @import "./auth/form.css";
 @import "./auth/button.css";
 @import "./auth/alert.css";
-@import "./auth/social.css";
+@import "./auth/methods.css";
 @import "./auth/misc.css";
 @import "./auth/mfa-setup.css";
 @import "./auth/consent.css";
