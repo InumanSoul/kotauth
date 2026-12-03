@@ -6,7 +6,7 @@
  * "demo mode" semantics for assistive technology.
  *
  * Rendered by DemoBanner.kt — only present when DemoConfig.enabled is true.
- * Layout impact: every shell shrinks by 2px, and the auth body picks up a
+ * Layout impact: fixed-height shells shrink by 2px, and the auth body picks up a
  * 2px padding-top so nothing sits under the strip.
  */
 
@@ -23,8 +23,12 @@
 
 /* ── Layout offsets ──────────────────────────────────────────────────────── */
 
-.demo-banner ~ .shell {
-  height: calc(100dvh - 2px);
+/* The centered auth shell needs no offset: the auth body is a full-height column it fills. The
+   split layout is a fixed-height grid on wide screens only; on narrow ones it grows and scrolls. */
+@media (min-width: 641px) {
+  .demo-banner ~ .shell--split {
+    height: calc(100dvh - 2px);
+  }
 }
 
 /* Centered portal — offset sticky topbar + tabnav */

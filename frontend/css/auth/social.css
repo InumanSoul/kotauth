@@ -33,6 +33,11 @@
   gap: 0.6rem;
 }
 
+/* Under the passkey button, the provider stack keeps the same rhythm as its own buttons. */
+.passkey-signin-btn + .social-buttons {
+  margin-top: 0.6rem;
+}
+
 .btn-social {
   display: flex;
   align-items: center;

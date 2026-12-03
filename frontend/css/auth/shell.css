@@ -11,6 +11,10 @@ body {
   color: var(--color-text);
   font-family: var(--font-sans, 'Inter'), system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-size: 16px;
+  /* A full-height column: the shell fills what a banner above it (demo mode) leaves. */
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
 }
 
 .shell {
@@ -19,8 +23,10 @@ body {
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  height: 100dvh;
-  overflow: hidden;
+  /* Grows, never a fixed height: a page taller than the screen (many sign-in options, a phone)
+     scrolls instead of being clipped at both ends. */
+  flex: 1 0 auto;
+  overflow-x: clip;
   view-transition-name: auth-card;
 }
 

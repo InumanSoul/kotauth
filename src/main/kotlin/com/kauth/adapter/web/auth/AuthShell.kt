@@ -101,7 +101,7 @@ internal fun FlowContent.brandBlock(
         } else {
             div("brand-name") { +workspaceName }
         }
-        if (app != null) appBadge(app)
+        if (app != null && theme.showSignInApp) appBadge(app)
         extra()
     }
 }

@@ -339,6 +339,7 @@ class PostgresTenantRepository(
             loginTagline = this[WorkspaceThemeTable.loginTagline],
             errorColor = this[WorkspaceThemeTable.errorColor],
             successColor = this[WorkspaceThemeTable.successColor],
+            showSignInApp = this[WorkspaceThemeTable.showSignInApp],
         )
     }
 

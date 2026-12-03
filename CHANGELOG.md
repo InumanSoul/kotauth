@@ -68,7 +68,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   value and an empty string clears it.
 - **The sign-in pages show which application the person is signing in to.** While an
   application's OAuth flow is open, the login, register, magic-link, email-code, MFA and
-  password-reset pages show its icon and name under the workspace logo. Two new optional
+  password-reset pages can show its icon and name ("to continue to …") under the workspace logo.
+  That badge is a workspace choice, off by default: **Settings → Branding → Show the application
+  being signed in to** (`workspace_theme.show_sign_in_app`, V81; carried in backups). Two new optional
   application fields go further on the split layout: a **sign-in tagline** for the left panel,
   and a **brand colour** that tints the panel and the icon. Buttons keep the workspace accent.
   With no flow, or neither field set, the pages look as before. Set them in the console under
@@ -88,6 +90,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The account portal's Security section is a collapsible group in the sidebar.** The Security
   overview page, which only repeated the group's links, is gone; `/account/security` opens
   Two-Factor Auth. The group opens on its own pages and can be toggled anywhere else.
+- **Long sign-in pages scroll on small screens.** With many sign-in options on a phone, the hosted
+  pages were clipped at the top and bottom and could not scroll; they now grow with their content.
+  The passkey and provider buttons sit together under one "or continue with", right after the form,
+  ahead of the text links.
 - **Secondary buttons follow the theme.** On the hosted pages and the portal they have a 1px border
   in the theme's border color and take its page background on hover.
 - **Danger, warning and success colors in the portal follow the theme**, so the danger zone,

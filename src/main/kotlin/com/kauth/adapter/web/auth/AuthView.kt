@@ -192,7 +192,7 @@ object AuthView {
                                     passwordLoginEnabled = passwordLoginEnabled,
                                     passkeysEnabled = passkeysEnabled,
                                 )
-                            passwordLoginEnabled -> {
+                            passwordLoginEnabled ->
                                 form(
                                     action = "/t/$tenantSlug/authorize",
                                     encType = FormEncType.applicationXWwwFormUrlEncoded,
@@ -202,14 +202,7 @@ object AuthView {
                                     passwordField(ctx, autofocus = false)
                                     button(type = ButtonType.submit, classes = "btn") { +ctx.t("LOGIN_SUBMIT") }
                                 }
-
-                                if (passkeysEnabled) passkeyButton(ctx, withDivider = true)
-                                div("footer-link") {
-                                    a(href = "/t/$tenantSlug/forgot-password") { +ctx.t("LOGIN_FORGOT_PASSWORD") }
-                                }
-                                passwordlessLinks(tenantSlug, ctx, magicLinkEnabled, emailOtpLoginEnabled)
-                            }
-                            else -> {
+                            else ->
                                 form(
                                     action = "/t/$tenantSlug/magic-link/send",
                                     encType = FormEncType.applicationXWwwFormUrlEncoded,
@@ -220,15 +213,24 @@ object AuthView {
                                         +ctx.t("LOGIN_PASSWORDLESS_SUBMIT")
                                     }
                                 }
-                                if (passkeysEnabled) passkeyButton(ctx, withDivider = false)
-                                if (emailOtpLoginEnabled) {
-                                    div("footer-link") {
-                                        a(href = "/t/$tenantSlug/email-otp") { +ctx.t("LOGIN_EMAIL_OTP_LINK") }
-                                    }
-                                }
-                            }
                         }
 
+                        // Passkey and providers sit together under one divider, right after the form.
+                        // Passwordless drops the divider: email, passkey and providers are co-equal.
+                        if (!secondStep) {
+                            otherWaysToSignIn(
+                                tenantSlug = tenantSlug,
+                                ctx = ctx,
+                                passkeysEnabled = passkeysEnabled,
+                                providers = enabledProviders,
+                                oauthParams = oauthParams,
+                                withDivider = passwordLoginEnabled || identifierFirst,
+                            )
+                        }
+
+                        if (!secondStep && !identifierFirst) {
+                            singleStepLinks(tenantSlug, ctx, passwordLoginEnabled, magicLinkEnabled, emailOtpLoginEnabled)
+                        }
                         // The second step is about the account already named; signing up or
                         // switching to a provider starts over from the first.
                         if (registrationEnabled && !secondStep) {
@@ -236,19 +238,6 @@ object AuthView {
                                 +ctx.t("LOGIN_NO_ACCOUNT")
                                 a(href = "/t/$tenantSlug/register") { +ctx.t("LOGIN_CREATE_ONE") }
                             }
-                        }
-
-                        // Social login buttons — only shown when providers are configured.
-                        // Drop the "or continue with" divider in passwordless mode: magic-link
-                        // and social are co-equal primaries, not a fallback to a password form.
-                        if (!secondStep) {
-                            socialSignIn(
-                                tenantSlug = tenantSlug,
-                                ctx = ctx,
-                                providers = enabledProviders,
-                                oauthParams = oauthParams,
-                                withDivider = passwordLoginEnabled || identifierFirst,
-                            )
                         }
                     }
                     p("copyright") {
@@ -288,19 +277,41 @@ object AuthView {
             else -> "LOGIN_PASSWORDLESS_SUBTITLE"
         }
 
-    private fun FlowContent.socialSignIn(
+    private fun FlowContent.singleStepLinks(
         tenantSlug: String,
         ctx: ViewContext,
+        passwordLoginEnabled: Boolean,
+        magicLinkEnabled: Boolean,
+        emailOtpLoginEnabled: Boolean,
+    ) {
+        if (passwordLoginEnabled) {
+            div("footer-link") {
+                a(href = "/t/$tenantSlug/forgot-password") { +ctx.t("LOGIN_FORGOT_PASSWORD") }
+            }
+            passwordlessLinks(tenantSlug, ctx, magicLinkEnabled, emailOtpLoginEnabled)
+        } else if (emailOtpLoginEnabled) {
+            div("footer-link") {
+                a(href = "/t/$tenantSlug/email-otp") { +ctx.t("LOGIN_EMAIL_OTP_LINK") }
+            }
+        }
+    }
+
+    private fun FlowContent.otherWaysToSignIn(
+        tenantSlug: String,
+        ctx: ViewContext,
+        passkeysEnabled: Boolean,
         providers: List<LoginProvider>,
         oauthParams: OAuthParams,
         withDivider: Boolean,
     ) {
-        if (providers.isEmpty()) return
+        if (!passkeysEnabled && providers.isEmpty()) return
         if (withDivider) {
             div("social-divider") {
                 span { +ctx.t("LOGIN_OR_CONTINUE_WITH") }
             }
         }
+        if (passkeysEnabled) passkeyButton(ctx)
+        if (providers.isEmpty()) return
         div("social-buttons") {
             val qs = oauthParams.toQueryString()
             for (prov in providers) {
@@ -332,7 +343,6 @@ object AuthView {
             }
             button(type = ButtonType.submit, classes = "btn") { +ctx.t("LOGIN_CONTINUE") }
         }
-        if (passkeysEnabled) passkeyButton(ctx, withDivider = true)
     }
 
     /**
@@ -496,15 +506,7 @@ object AuthView {
         }
     }
 
-    private fun FlowContent.passkeyButton(
-        ctx: ViewContext,
-        withDivider: Boolean,
-    ) {
-        if (withDivider) {
-            div("social-divider") {
-                span { +ctx.t("LOGIN_OR_CONTINUE_WITH") }
-            }
-        }
+    private fun FlowContent.passkeyButton(ctx: ViewContext) {
         div("alert alert-error") {
             id = "passkey-error"
             attributes["hidden"] = "hidden"
@@ -1739,7 +1741,7 @@ object AuthView {
                     appBrandVars(ctx.app)
                     div("brand") {
                         div("brand-name") { +ctx.workspaceName }
-                        ctx.app?.let { appBadge(it) }
+                        ctx.app?.takeIf { ctx.theme.showSignInApp }?.let { appBadge(it) }
                     }
                     div("card") {
                         h1("card-title") { +ctx.t("SOCIAL_REG_TITLE") }

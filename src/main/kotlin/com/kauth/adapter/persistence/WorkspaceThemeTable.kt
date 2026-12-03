@@ -30,6 +30,7 @@ object WorkspaceThemeTable : Table("workspace_theme") {
     val loginTagline = varchar("login_tagline", 200).nullable()
     val errorColor = varchar("error_color", 30).nullable()
     val successColor = varchar("success_color", 30).nullable()
+    val showSignInApp = bool("show_sign_in_app").default(false)
     val createdAt = timestampWithTimeZone("created_at")
     val updatedAt = timestampWithTimeZone("updated_at")
 

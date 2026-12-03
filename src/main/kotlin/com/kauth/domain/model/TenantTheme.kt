@@ -44,6 +44,8 @@ data class TenantTheme(
     val errorColor: String? = null,
     /** Success alert text and accent. Null: a shade that reads on [surface] ([resolvedSuccessColor]). */
     val successColor: String? = null,
+    /** Name the application being signed in to ("to continue to …") on the hosted pages. Off by default. */
+    val showSignInApp: Boolean = false,
 ) {
     /** True when [surface] is light, so feedback colors need to be dark to read on it. */
     val hasLightSurface: Boolean get() = relativeLuminance(surface)?.let { it > LIGHT_SURFACE_LUMINANCE } ?: false

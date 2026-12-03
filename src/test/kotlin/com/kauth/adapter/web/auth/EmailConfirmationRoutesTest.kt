@@ -80,7 +80,7 @@ class EmailConfirmationRoutesTest {
             slug = "acme",
             displayName = "Acme",
             issuerUrl = null,
-            theme = TenantTheme.DEFAULT,
+            theme = TenantTheme.DEFAULT.copy(showSignInApp = true),
             emailVerificationRequired = required,
             smtpEnabled = true,
             smtpHost = "smtp.example.com",

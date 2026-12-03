@@ -75,7 +75,7 @@ class PromptParamTest {
             slug = "acme",
             displayName = "Acme",
             issuerUrl = null,
-            theme = TenantTheme.DEFAULT,
+            theme = TenantTheme.DEFAULT.copy(showSignInApp = true),
             securityConfig = SecurityConfig(magicLinkEnabled = true),
         )
 

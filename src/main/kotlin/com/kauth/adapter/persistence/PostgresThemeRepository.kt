@@ -56,6 +56,7 @@ class PostgresThemeRepository : ThemeRepository {
                     it[loginTagline] = theme.loginTagline
                     it[errorColor] = theme.errorColor
                     it[successColor] = theme.successColor
+                    it[showSignInApp] = theme.showSignInApp
                     it[updatedAt] = OffsetDateTime.now()
                 }
             } else {
@@ -80,6 +81,7 @@ class PostgresThemeRepository : ThemeRepository {
                     it[loginTagline] = theme.loginTagline
                     it[errorColor] = theme.errorColor
                     it[successColor] = theme.successColor
+                    it[showSignInApp] = theme.showSignInApp
                     it[createdAt] = OffsetDateTime.now()
                     it[updatedAt] = OffsetDateTime.now()
                 }
@@ -110,5 +112,6 @@ class PostgresThemeRepository : ThemeRepository {
             loginTagline = this[WorkspaceThemeTable.loginTagline],
             errorColor = this[WorkspaceThemeTable.errorColor],
             successColor = this[WorkspaceThemeTable.successColor],
+            showSignInApp = this[WorkspaceThemeTable.showSignInApp],
         )
 }

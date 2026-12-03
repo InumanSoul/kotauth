@@ -1358,6 +1358,14 @@ internal fun brandingPageImpl(
                                     div("edit-row__hint") { +EnglishStrings.BRANDING_LOGIN_LAYOUT_DESC }
                                 }
                             }
+                            label("check-row") {
+                                input(type = InputType.checkBox, name = "themeShowSignInApp") {
+                                    attributes["value"] = "true"
+                                    if (t.showSignInApp) checked = true
+                                }
+                                span("check-row__label") { +EnglishStrings.BRANDING_SHOW_SIGN_IN_APP }
+                                span("check-row__hint") { +EnglishStrings.BRANDING_SHOW_SIGN_IN_APP_HINT }
+                            }
                             div("edit-col") {
                                 label("edit-row__label") {
                                     htmlFor = "field-login-tagline"

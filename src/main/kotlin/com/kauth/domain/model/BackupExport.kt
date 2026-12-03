@@ -148,6 +148,7 @@ data class ThemeBackup(
     val loginTagline: String? = null,
     val errorColor: String? = null,
     val successColor: String? = null,
+    val showSignInApp: Boolean = false,
 )
 
 @Serializable

@@ -1130,6 +1130,9 @@ object EnglishStrings {
     const val BRANDING_LOGIN_LAYOUT_DESC =
         "Choose how the auth pages (login, register, MFA) are structured. Split adds a branded left panel."
     const val BRANDING_LOGIN_LAYOUT_FIELD = "Layout"
+    const val BRANDING_SHOW_SIGN_IN_APP = "Show the application being signed in to"
+    const val BRANDING_SHOW_SIGN_IN_APP_HINT =
+        "Adds \"to continue to\" and the application's name and icon under your logo on the sign-in pages."
     const val BRANDING_LOGIN_TAGLINE_FIELD = "Tagline (split layout)"
     const val BRANDING_LOGIN_TAGLINE_HINT =
         "Shown on the left panel when using the Split layout. Falls back to the workspace name if empty."

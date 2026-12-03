@@ -157,6 +157,7 @@ class BackupExporterService(
                             loginTagline = loginTagline,
                             errorColor = errorColor,
                             successColor = successColor,
+                            showSignInApp = showSignInApp,
                         )
                     },
                 portalConfig = PortalConfigBackup(layout = tenant.portalConfig.layout.name),

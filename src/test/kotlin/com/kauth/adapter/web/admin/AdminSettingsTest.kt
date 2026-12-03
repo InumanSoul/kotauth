@@ -1190,6 +1190,38 @@ class AdminSettingsTest {
         }
 
     @Test
+    fun `POST branding turns naming the application on, and off when the box is left unticked`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+            val url = "/admin/workspaces/acme/settings/branding"
+
+            authed.submitForm(url = url, formParameters = Parameters.build { append("themeShowSignInApp", "true") })
+            assertEquals(true, themeRepo.findByTenantId(workspace.id)?.showSignInApp)
+
+            authed.submitForm(url = url, formParameters = Parameters.build { append("themeLoginLayout", "CENTERED") })
+            assertEquals(false, themeRepo.findByTenantId(workspace.id)?.showSignInApp)
+        }
+
+    @Test
+    fun `GET branding offers the show-application checkbox, unticked by default`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val body = authed.get("/admin/workspaces/acme/settings/branding").bodyAsText()
+
+            val box = assertNotNull(Regex("<input[^>]*name=\"themeShowSignInApp\"[^>]*>").find(body)).value
+            assertFalse(box.contains("checked"))
+        }
+
+    @Test
     fun `GET branding offers error and success color pickers`() =
         testApplication {
             application { installTestApp() }

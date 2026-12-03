@@ -858,6 +858,7 @@ class BackupExportImportTest {
                         loginBackgroundUrl = "https://acme.example.com/hero.jpg",
                         errorColor = "#9A1B1B",
                         successColor = "#1B5E20",
+                        showSignInApp = true,
                     ),
             ),
         )
@@ -873,6 +874,7 @@ class BackupExportImportTest {
         assertEquals("https://acme.example.com/hero.jpg", restoredTheme.loginBackgroundUrl)
         assertEquals("#9A1B1B", restoredTheme.errorColor)
         assertEquals("#1B5E20", restoredTheme.successColor)
+        assertTrue(restoredTheme.showSignInApp)
     }
 
     @Test

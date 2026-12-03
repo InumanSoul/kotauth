@@ -701,6 +701,8 @@ fun Route.adminSettingsRoutes(
                 loginTagline = params["themeLoginTagline"]?.trim()?.takeIf { it.isNotBlank() },
                 errorColor = params["themeErrorColor"]?.trim() ?: workspace.theme.errorColor,
                 successColor = params["themeSuccessColor"]?.trim() ?: workspace.theme.successColor,
+                // A checkbox: absent from the form means off.
+                showSignInApp = params["themeShowSignInApp"] == "true",
             )
         when (val result = workspaceSettingsService.updateTheme(slug, theme)) {
             is AdminResult.Success -> {

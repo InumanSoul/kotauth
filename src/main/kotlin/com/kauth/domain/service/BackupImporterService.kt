@@ -229,6 +229,7 @@ class BackupImporterService(
                     loginTagline = loginTagline,
                     errorColor = errorColor,
                     successColor = successColor,
+                    showSignInApp = showSignInApp,
                 )
             }
         validateTenantTheme(importedTheme)?.let { error("theme: $it") }

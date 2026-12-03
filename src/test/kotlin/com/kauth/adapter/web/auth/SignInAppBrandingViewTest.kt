@@ -34,11 +34,12 @@ class SignInAppBrandingViewTest {
             brandColor = "#0A6EBD",
         )
 
-    private val split = TenantTheme.DEFAULT.copy(loginLayout = LoginLayout.SPLIT, loginTagline = "Oriana")
+    private val shown = TenantTheme.DEFAULT.copy(showSignInApp = true)
+    private val split = shown.copy(loginLayout = LoginLayout.SPLIT, loginTagline = "Oriana")
 
     private val ctx =
         ViewContext.englishOnly(
-            theme = TenantTheme.DEFAULT,
+            theme = shown,
             workspaceName = "Oriana",
             translator = EnglishOnlyTranslation(),
         )
@@ -69,8 +70,15 @@ class SignInAppBrandingViewTest {
     }
 
     @Test
+    fun `the application stays unnamed unless the workspace turns it on`() {
+        assertFalse(TenantTheme.DEFAULT.showSignInApp)
+        assertFalse(shell(TenantTheme.DEFAULT.copy(showSignInApp = false), cobalto).contains("brand-app"))
+        assertContains(shell(TenantTheme.DEFAULT.copy(showSignInApp = true), cobalto), "class=\"brand-app\"")
+    }
+
+    @Test
     fun `the brand block names the application with its icon`() {
-        val html = shell(TenantTheme.DEFAULT, cobalto)
+        val html = shell(shown, cobalto)
 
         assertContains(html, "class=\"brand-app\"")
         assertContains(html, "src=\"https://cdn.oriana.example/cobalto.svg\"")
@@ -79,7 +87,7 @@ class SignInAppBrandingViewTest {
 
     @Test
     fun `an application without an icon shows its first letter`() {
-        val html = shell(TenantTheme.DEFAULT, cobalto.copy(name = "factura", iconUrl = null))
+        val html = shell(shown, cobalto.copy(name = "factura", iconUrl = null))
 
         assertContains(html, "brand-app__icon--letter")
         assertContains(html, ">F</span>")
@@ -87,7 +95,7 @@ class SignInAppBrandingViewTest {
 
     @Test
     fun `an icon URL that is not http or https is not rendered`() {
-        val html = shell(TenantTheme.DEFAULT, cobalto.copy(iconUrl = "javascript:alert(1)"))
+        val html = shell(shown, cobalto.copy(iconUrl = "javascript:alert(1)"))
 
         assertFalse(html.contains("javascript:"))
         assertContains(html, "brand-app__icon--letter")
@@ -194,22 +202,22 @@ class SignInAppBrandingViewTest {
             )
         val spanish =
             ViewContext(
-                theme = TenantTheme.DEFAULT,
+                theme = shown,
                 workspaceName = "Oriana",
                 locale = "es",
                 translator =
                     BundleTranslation(Path.of("docs/i18n")),
             )
 
-        assertContains(shell(TenantTheme.DEFAULT, ctx.signInApp(app)), "brand-app__name\">to continue to Cobalto<")
-        assertContains(shell(TenantTheme.DEFAULT, spanish.signInApp(app)), "brand-app__name\">para seguir a Cobalto<")
+        assertContains(shell(shown, ctx.signInApp(app)), "brand-app__name\">to continue to Cobalto<")
+        assertContains(shell(shown, spanish.signInApp(app)), "brand-app__name\">para seguir a Cobalto<")
     }
 
     @Test
     fun `the check-email page keeps the app's shell and speaks voseo`() {
         val spanish =
             ViewContext(
-                theme = TenantTheme.DEFAULT,
+                theme = shown,
                 workspaceName = "Oriana",
                 locale = "es",
                 translator = BundleTranslation(Path.of("docs/i18n")),

@@ -200,8 +200,11 @@ One workspace can serve several applications, and its theme stays the same for a
 While an application's OAuth flow is open, the hosted pages also say which application the
 person is signing in to:
 
-- The brand block shows the application's **icon** (the launcher icon URL; the first letter of
-  its name when there is none) and its **name**, under the workspace logo.
+- When the workspace turns on **Show the application being signed in to** (Settings → Branding,
+  `showSignInApp`, off by default), the brand block shows the application's **icon** (the launcher
+  icon URL; the first letter of its name when there is none) and "to continue to" its **name**,
+  under the workspace logo. Off, the logo stands alone, which suits a workspace whose sign-in
+  serves one product, such as the admin console's own.
 - On the `SPLIT` layout, the left panel shows the application's **sign-in tagline** instead of
   the workspace's, and its **brand colour** tints the panel (multiplied over the background
   image, if there is one) and the icon's frame. Text on the panel switches to black or white,

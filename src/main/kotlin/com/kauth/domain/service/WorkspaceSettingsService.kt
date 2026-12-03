@@ -370,5 +370,6 @@ class WorkspaceSettingsService(
             loginTagline = theme.loginTagline?.trim()?.takeIf { it.isNotBlank() },
             errorColor = theme.errorColor?.trim()?.takeIf { it.isNotBlank() },
             successColor = theme.successColor?.trim()?.takeIf { it.isNotBlank() },
+            showSignInApp = theme.showSignInApp,
         )
 }
