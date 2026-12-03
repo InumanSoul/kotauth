@@ -574,6 +574,8 @@ object AuthView {
         csrf: String = "",
         /** The bot check's widget, when the workspace has one on. */
         botCheck: BotCheckWidget? = null,
+        /** The open flow, carried on the provider links as the login page does. */
+        oauthParams: OAuthParams = OAuthParams(),
     ): HTML.() -> Unit =
         {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_REGISTER", ctx.workspaceName), ctx.theme) }
@@ -717,7 +719,9 @@ object AuthView {
                             div("social-buttons") {
                                 for (prov in enabledProviders) {
                                     a(
-                                        href = "/t/$tenantSlug/auth/social/${prov.key.value}/redirect",
+                                        href =
+                                            "/t/$tenantSlug/auth/social/${prov.key.value}/redirect" +
+                                                oauthParams.toQueryString(),
                                         classes = "btn-social",
                                     ) {
                                         socialProviderButton(prov, ctx)

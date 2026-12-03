@@ -5,6 +5,9 @@ import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.GrantType
+import com.kauth.domain.model.IdentityProvider
+import com.kauth.domain.model.ProviderKey
+import com.kauth.domain.model.ProviderKind
 import com.kauth.domain.model.SecurityConfig
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
@@ -18,6 +21,7 @@ import com.kauth.domain.service.UserIdentifierResolver
 import com.kauth.fakes.FakeApplicationRepository
 import com.kauth.fakes.FakeAuditLogPort
 import com.kauth.fakes.FakeAuthorizationCodeRepository
+import com.kauth.fakes.FakeIdentityProviderRepository
 import com.kauth.fakes.FakePasswordHasher
 import com.kauth.fakes.FakeSessionRepository
 import com.kauth.fakes.FakeTenantRepository
@@ -60,6 +64,7 @@ class RegisterSignInRoutesTest {
     private val hasher = FakePasswordHasher()
     private val auditLog = FakeAuditLogPort()
     private val tokenPort = FakeTokenPort()
+    private val identityProviders = FakeIdentityProviderRepository()
     private val limiter = InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60)
     private val mfaService = mockk<MfaService>(relaxed = true)
     private val credentialFlowService = mockk<CredentialFlowService>(relaxed = true)
@@ -102,6 +107,7 @@ class RegisterSignInRoutesTest {
         sessionRepo.clear()
         auditLog.clear()
         tokenPort.reset()
+        identityProviders.clear()
         tenantRepo.add(tenant)
         appRepo.add(spaApp)
     }
@@ -139,6 +145,7 @@ class RegisterSignInRoutesTest {
                     mfaService = mfaService,
                     encryptionService = encryptionService,
                     translationPort = EnglishOnlyTranslation(),
+                    identityProviderRepository = identityProviders,
                 )
             }
         }
@@ -290,5 +297,31 @@ class RegisterSignInRoutesTest {
 
             assertEquals("/t/acme/magic-link?sent=true", response.headers["Location"])
             assertFalse(response.setsCookie("KOTAUTH_SSO"))
+        }
+
+    @Test
+    fun `provider buttons on the register page keep the application's flow`() =
+        testApplication {
+            identityProviders.add(
+                IdentityProvider(
+                    tenantId = TenantId(1),
+                    provider = ProviderKey.GOOGLE,
+                    clientId = "client",
+                    clientSecret = "secret",
+                    kind = ProviderKind.OAUTH2,
+                ),
+            )
+            installApp()
+            val browser = browser()
+            browser.get(authorizeUrl)
+
+            val page = browser.get("/t/acme/register").bodyAsText()
+
+            val href =
+                assertNotNull(
+                    Regex("href=\"(/t/acme/auth/social/google/redirect[^\"]*)\"").find(page),
+                ).groupValues[1]
+            assertTrue(href.contains("oauth_client_id=spa-app"), "was: $href")
+            assertTrue(href.contains("state=xyz"), "was: $href")
         }
 }
