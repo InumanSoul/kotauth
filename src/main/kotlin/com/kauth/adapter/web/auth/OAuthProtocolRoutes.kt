@@ -245,6 +245,12 @@ internal fun Route.oauthProtocolRoutes(
             val existingContext = call.getAuthContext(encryptionService)
             if (existingContext != null) {
                 // OAuth flow in progress via cookie — render login within that context
+                call.setAuthContextCookie(
+                    existingContext,
+                    slug,
+                    encryptionService,
+                    baseUrl.startsWith("https://", ignoreCase = true),
+                )
                 val tenant = ctx.tenant
                 val registered = q["registered"] == "true"
                 val enabledProviders =

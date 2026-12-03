@@ -26,11 +26,14 @@ internal fun Route.registerRoutes(
     baseUrl: String,
     encryptionService: EncryptionService,
 ) {
+    val secureCookies = baseUrl.startsWith("https://", ignoreCase = true)
+
     get("/register") {
         val ctx = call.attributes[AuthTenantAttr]
         val slug = ctx.slug
         val tenant = ctx.tenant
         if (tenant != null && !tenant.registrationEnabled) return@get call.respondRegistrationClosed(ctx)
+        call.renewAuthContextCookie(slug, encryptionService, secureCookies)
         val enabledProviders =
             if (tenant != null && identityProviderRepository != null) {
                 identityProviderRepository.findEnabledByTenant(tenant.id).asLoginProviders()
@@ -54,6 +57,7 @@ internal fun Route.registerRoutes(
         val slug = ctx.slug
         val tenant = ctx.tenant
         if (tenant != null && !tenant.registrationEnabled) return@post call.respondRegistrationClosed(ctx)
+        call.renewAuthContextCookie(slug, encryptionService, secureCookies)
         val passwordlessTenant = tenant?.securityConfig?.passwordLoginEnabled == false
         val enabledProviders =
             if (tenant != null && identityProviderRepository != null) {

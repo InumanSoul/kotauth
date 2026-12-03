@@ -28,11 +28,14 @@ import com.kauth.infrastructure.EncryptionService
 import com.kauth.infrastructure.EnglishOnlyTranslation
 import com.kauth.infrastructure.InMemoryRateLimiter
 import io.ktor.client.plugins.cookies.HttpCookies
+import io.ktor.client.request.cookie
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
+import io.ktor.http.parseServerSetCookieHeader
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.install
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
@@ -321,6 +324,75 @@ class PromptParamTest {
             val back = browser.get("/t/acme/authorize?registered=true")
             assertEquals(HttpStatusCode.OK, back.status)
             assertTrue(back.bodyAsText().contains("action=\"/t/acme/authorize\""), "login form for the same flow")
+        }
+
+    /** An auth-context cookie for spa-app's flow, signed as /authorize would have, [ageMillis] ago. */
+    private fun agedFlowCookie(ageMillis: Long): String =
+        encryptionService.signCookie(
+            "code|spa-app|https://app.example.com/callback|openid|xyz||||" +
+                "${System.currentTimeMillis() - ageMillis}|||||",
+        )
+
+    /** The timestamp of the auth-context cookie [response] writes, or null when it writes none. */
+    private fun renewedFlowTimestamp(response: HttpResponse): Long? =
+        response.headers
+            .getAll("Set-Cookie")
+            .orEmpty()
+            .map(::parseServerSetCookieHeader)
+            .firstOrNull { it.name == "KOTAUTH_AUTH_CONTEXT" && it.value.isNotEmpty() }
+            ?.let { encryptionService.verifyCookie(it.value) }
+            ?.split("|")
+            ?.get(8)
+            ?.toLong()
+
+    @Test
+    fun `the register page renews the flow so a slow sign-up does not lose it`() =
+        testApplication {
+            application(appBlock())
+            val noFollow = createClient { followRedirects = false }
+            val fourMinutes = 240_000L
+            val before = System.currentTimeMillis()
+
+            val page = noFollow.get("/t/acme/register") { cookie("KOTAUTH_AUTH_CONTEXT", agedFlowCookie(fourMinutes)) }
+            assertTrue((renewedFlowTimestamp(page) ?: 0) >= before, "opening the page restarts the flow's clock")
+
+            val rejected =
+                noFollow.submitForm(
+                    url = "/t/acme/register",
+                    formParameters =
+                        Parameters.build {
+                            append("username", "bob")
+                            append("email", "bob@acme.com")
+                            append("fullName", "Bob")
+                            append("password", "Correct-Horse-9-Battery")
+                            append("confirmPassword", "does-not-match")
+                        },
+                ) { cookie("KOTAUTH_AUTH_CONTEXT", agedFlowCookie(fourMinutes)) }
+            assertEquals(HttpStatusCode.UnprocessableEntity, rejected.status)
+            assertTrue((renewedFlowTimestamp(rejected) ?: 0) >= before, "a form sent back to fix also restarts it")
+        }
+
+    @Test
+    fun `the login page after sign-up renews the flow`() =
+        testApplication {
+            application(appBlock())
+            val noFollow = createClient { followRedirects = false }
+            val before = System.currentTimeMillis()
+
+            val back =
+                noFollow.get("/t/acme/authorize?registered=true") {
+                    cookie("KOTAUTH_AUTH_CONTEXT", agedFlowCookie(240_000L))
+                }
+            assertEquals(HttpStatusCode.OK, back.status)
+            assertTrue((renewedFlowTimestamp(back) ?: 0) >= before)
+        }
+
+    @Test
+    fun `the register page outside a flow sets no auth context`() =
+        testApplication {
+            application(appBlock())
+            val page = createClient { followRedirects = false }.get("/t/acme/register")
+            assertEquals(null, renewedFlowTimestamp(page))
         }
 
     @Test

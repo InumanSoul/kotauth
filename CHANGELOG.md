@@ -28,6 +28,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   registration turned off, the login page opens instead. `prompt=none` combined with `create` is
   still refused. The discovery document lists `create` in `prompt_values_supported`.
 
+### Fixed
+
+- **A slow sign-up no longer loses the application's sign-in.** The OAuth flow behind the hosted
+  pages lasted five minutes from `/authorize`, however long the person had been on the
+  create-account page, and a sign-up that took longer ended on the account portal's login instead
+  of back in the application. The register page, and the sign-in page it leads to, now restart that
+  clock each time they open or a form is sent back to fix.
+
 ## [1.35.0] - 2026-11-29
 
 ### Added

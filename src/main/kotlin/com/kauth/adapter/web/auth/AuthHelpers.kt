@@ -198,6 +198,19 @@ internal fun ApplicationCall.getOtpFlowContext(encryptionService: EncryptionServ
     return OtpFlowContext(challengeId, email)
 }
 
+/**
+ * Writes the open OAuth flow back with a fresh timestamp, so a page that takes a while to fill in
+ * (sign-up, the sign-in after it) does not outlive the flow. Does nothing outside a flow.
+ */
+internal fun ApplicationCall.renewAuthContextCookie(
+    slug: String,
+    encryptionService: EncryptionService,
+    secure: Boolean,
+) {
+    val params = getAuthContext(encryptionService) ?: return
+    setAuthContextCookie(params, slug, encryptionService, secure)
+}
+
 /** Clears the auth context cookie after successful code issuance. */
 internal fun ApplicationCall.clearAuthContextCookie(slug: String) {
     response.cookies.append(
