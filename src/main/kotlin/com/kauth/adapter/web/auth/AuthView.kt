@@ -1181,9 +1181,7 @@ object AuthView {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_EMAIL_OTP", ctx.workspaceName), ctx.theme) }
             body {
                 demoBanner()
-                div("shell") {
-                    appBrandVars(ctx.app)
-                    brandBlock(ctx.theme, ctx.workspaceName, app = ctx.app)
+                authShell(ctx.workspaceName, ctx.theme, ctx.app) {
                     div("card") {
                         h1("card-title") { +ctx.t("EMAIL_OTP_TITLE") }
                         p("card-subtitle") { +ctx.t("EMAIL_OTP_SUBTITLE_FORM") }
@@ -1237,9 +1235,7 @@ object AuthView {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_EMAIL_OTP", ctx.workspaceName), ctx.theme) }
             body {
                 demoBanner()
-                div("shell") {
-                    appBrandVars(ctx.app)
-                    brandBlock(ctx.theme, ctx.workspaceName, app = ctx.app)
+                authShell(ctx.workspaceName, ctx.theme, ctx.app) {
                     div("card") {
                         h1("card-title") { +ctx.t("EMAIL_OTP_VERIFY_TITLE") }
                         p("card-subtitle") {

@@ -233,4 +233,17 @@ class SignInAppBrandingViewTest {
         assertContains(page, "para seguir a Cobalto")
         assertContains(page, "https://cdn.oriana.example/cobalto.svg")
     }
+
+    @Test
+    fun `the email code pages follow the workspace's split layout like every other page`() {
+        val splitCtx = ctx.copy(theme = split)
+        listOf(
+            AuthView.emailOtpEnterEmailPage("oriana", splitCtx),
+            AuthView.emailOtpEnterCodePage("oriana", splitCtx, email = "a@b.c"),
+        ).forEach { page ->
+            val html = render(page)
+            assertContains(html, "class=\"shell shell--split\"")
+            assertContains(html, "class=\"shell__panel")
+        }
+    }
 }
