@@ -158,6 +158,7 @@ fun Route.authRoutes(
             encryptionService = encryptionService,
             ssoTtlSeconds = ssoTtlSeconds,
             secure = baseUrl.startsWith("https://", ignoreCase = true),
+            emailConfirmationService = emailConfirmationService,
         )
 
         acceptInviteRoutes(

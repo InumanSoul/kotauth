@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.slf4j.LoggerFactory
+import java.time.Instant
 
 /**
  * Holds a sign-in until the person has confirmed their email, in a workspace that requires it,
@@ -41,6 +42,20 @@ class EmailConfirmationService(
     private val log = LoggerFactory.getLogger(EmailConfirmationService::class.java)
 
     fun isRequired(tenant: Tenant): Boolean = tenant.emailVerificationRequired && tenant.isSmtpReady
+
+    /**
+     * Whether a sign-in held at [heldAt] may still be finished by the confirmation link: not if
+     * the account was disabled or locked since, or its password changed (as after a reset).
+     */
+    fun mayResume(
+        userId: UserId,
+        tenant: Tenant,
+        heldAt: Instant,
+    ): Boolean {
+        val user = userRepository.findById(userId, tenant.id) ?: return false
+        val changedSince = user.lastPasswordChangeAt?.isAfter(heldAt) == true
+        return user.enabled && !user.isLocked && !changedSince
+    }
 
     /** True when [userId] may sign in to [tenant] as far as their email is concerned. */
     fun hasConfirmed(

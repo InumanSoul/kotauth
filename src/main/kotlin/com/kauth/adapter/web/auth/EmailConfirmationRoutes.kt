@@ -16,6 +16,7 @@ import io.ktor.server.response.respondRedirect
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import java.time.Instant
 import java.util.Base64
 
 internal const val CONFIRM_PENDING_COOKIE = "KOTAUTH_CONFIRM_PENDING"
@@ -42,6 +43,7 @@ internal data class ConfirmPending(
     val origin: ConfirmOrigin,
     val firstFactor: List<String>,
     val oauthParams: AuthView.OAuthParams,
+    val issuedAt: Instant = Instant.now(),
 )
 
 private fun b64(value: String) = Base64.getUrlEncoder().withoutPadding().encodeToString(value.toByteArray())
@@ -62,7 +64,7 @@ internal fun ApplicationCall.holdForEmailConfirmation(
             b64(pending.email),
             pending.origin.name,
             pending.firstFactor.joinToString(","),
-            System.currentTimeMillis().toString(),
+            pending.issuedAt.toEpochMilli().toString(),
             b64(pending.oauthParams.toQueryString()),
         ).joinToString("|")
     response.cookies.append(
@@ -72,6 +74,8 @@ internal fun ApplicationCall.holdForEmailConfirmation(
         httpOnly = true,
         secure = secure,
         path = "/t/$slug",
+        // Lax keeps it off another site's form posts, so only this site's pages can resend or cancel.
+        extensions = mapOf("SameSite" to "Lax"),
     )
     return "/t/$slug/verify-email/pending"
 }
@@ -89,6 +93,7 @@ internal fun ApplicationCall.confirmPending(encryptionService: EncryptionService
             origin = ConfirmOrigin.valueOf(parts[3]),
             firstFactor = parts[4].split(",").filter { it.isNotBlank() },
             oauthParams = parseQueryStringToOAuthParams(unb64(parts[6])),
+            issuedAt = Instant.ofEpochMilli(issuedAt),
         )
     }.getOrNull()
 }
@@ -142,7 +147,7 @@ internal fun Route.checkEmailRoutes(
         call.respondRedirect("/t/${ctx.slug}/verify-email/pending?resent=true")
     }
 
-    get("/verify-email/change") {
+    post("/verify-email/change") {
         val slug = call.attributes[AuthTenantAttr].slug
         val pending = call.confirmPending(encryptionService)
         call.clearConfirmPending(slug)
@@ -167,6 +172,7 @@ internal fun Route.verifyEmailLinkRoute(
     encryptionService: EncryptionService,
     ssoTtlSeconds: Long,
     secure: Boolean,
+    emailConfirmationService: EmailConfirmationService?,
 ) {
     get("/verify-email") {
         val ctx = call.attributes[AuthTenantAttr]
@@ -190,8 +196,14 @@ internal fun Route.verifyEmailLinkRoute(
         val pending = call.confirmPending(encryptionService)?.takeIf { it.userId == confirmed }
         if (pending != null) call.clearConfirmPending(slug)
         val tenant = ctx.tenant
-        // Only the browser that held this very user's sign-in picks it back up.
-        if (tenant != null && pending != null && pending.oauthParams.isOAuthFlow) {
+        // Only the browser that held this very user's sign-in picks it back up, and only if nothing
+        // about the account changed since that would have stopped the sign-in.
+        val resumes =
+            tenant != null &&
+                pending != null &&
+                pending.oauthParams.isOAuthFlow &&
+                emailConfirmationService?.mayResume(confirmed, tenant, pending.issuedAt) == true
+        if (resumes && tenant != null && pending != null) {
             return@get call.finishSignIn(
                 gate = mfaGate,
                 slug = slug,

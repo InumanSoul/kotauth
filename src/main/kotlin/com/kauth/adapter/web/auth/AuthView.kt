@@ -1653,8 +1653,13 @@ object AuthView {
                         ) {
                             button(type = ButtonType.submit, classes = "btn") { +ctx.t("CHECK_EMAIL_RESEND") }
                         }
-                        div("footer-link") {
-                            a(href = "/t/$tenantSlug/verify-email/change") { +ctx.t("CHECK_EMAIL_USE_ANOTHER") }
+                        form(
+                            action = "/t/$tenantSlug/verify-email/change",
+                            encType = FormEncType.applicationXWwwFormUrlEncoded,
+                            method = FormMethod.post,
+                            classes = "footer-link",
+                        ) {
+                            button(type = ButtonType.submit, classes = "btn-link") { +ctx.t("CHECK_EMAIL_USE_ANOTHER") }
                         }
                     }
                 }

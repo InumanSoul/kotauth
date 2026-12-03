@@ -47,11 +47,13 @@ import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import java.time.Instant
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -315,6 +317,55 @@ class EmailConfirmationRoutesTest {
         }
 
     @Test
+    fun `the held sign-in is not finished for an account disabled meanwhile`() =
+        testApplication {
+            setUp()
+            val browser = startFlow()
+            browser.signIn()
+            users.update(users.findById(UserId(10), TenantId(1))!!.copy(enabled = false))
+
+            val response = browser.get(lastLinkPath())
+
+            assertEquals(HttpStatusCode.OK, response.status, "confirmed, but not signed in")
+            assertTrue(authCodes.all().isEmpty())
+        }
+
+    @Test
+    fun `the held sign-in is not finished once the password changed after it`() =
+        testApplication {
+            setUp()
+            val browser = startFlow()
+            browser.signIn()
+            users.update(
+                users.findById(UserId(10), TenantId(1))!!.copy(lastPasswordChangeAt = Instant.now().plusSeconds(5)),
+            )
+
+            val response = browser.get(lastLinkPath())
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            assertTrue(authCodes.all().isEmpty())
+        }
+
+    @Test
+    fun `the hold cookie is not sent on another site's form post, and leaving it takes a POST`() =
+        testApplication {
+            setUp()
+            val held = startFlow().signIn()
+            val cookie =
+                held.headers
+                    .getAll(
+                        "Set-Cookie",
+                    ).orEmpty()
+                    .single { it.startsWith("$CONFIRM_PENDING_COOKIE=") }
+
+            assertTrue(cookie.contains("SameSite=Lax", ignoreCase = true))
+            assertNotEquals(
+                HttpStatusCode.Found,
+                Browser(createClient { followRedirects = false }).get("/t/acme/verify-email/change").status,
+            )
+        }
+
+    @Test
     fun `opening the link in another browser confirms and offers to sign in`() =
         testApplication {
             setUp()
@@ -471,14 +522,14 @@ class EmailConfirmationRoutesTest {
             setUp()
             val signingIn = startFlow()
             signingIn.signIn()
-            val fromSignIn = signingIn.get("/t/acme/verify-email/change")
+            val fromSignIn = signingIn.post("/t/acme/verify-email/change")
             assertEquals("/t/acme/authorize", fromSignIn.headers["Location"])
             assertNull(signingIn.cookies[CONFIRM_PENDING_COOKIE])
             assertContains(signingIn.get("/t/acme/authorize").bodyAsText(), "SPA")
 
             val signingUp = startFlow()
             signingUp.register("newbie", "newbie@example.com")
-            assertEquals("/t/acme/register", signingUp.get("/t/acme/verify-email/change").headers["Location"])
+            assertEquals("/t/acme/register", signingUp.post("/t/acme/verify-email/change").headers["Location"])
         }
 
     @Test
