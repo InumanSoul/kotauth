@@ -699,6 +699,8 @@ fun Route.adminSettingsRoutes(
                     } ?: workspace.theme.loginLayout,
                 loginBackgroundUrl = params["themeLoginBackgroundUrl"]?.trim()?.takeIf { it.isNotBlank() },
                 loginTagline = params["themeLoginTagline"]?.trim()?.takeIf { it.isNotBlank() },
+                errorColor = params["themeErrorColor"]?.trim() ?: workspace.theme.errorColor,
+                successColor = params["themeSuccessColor"]?.trim() ?: workspace.theme.successColor,
             )
         when (val result = workspaceSettingsService.updateTheme(slug, theme)) {
             is AdminResult.Success -> {

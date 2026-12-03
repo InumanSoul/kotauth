@@ -260,6 +260,13 @@ object EnglishStrings {
 
     const val BRANDING_COLOR_PICKER_SUFFIX = "color"
     const val BRANDING_COLOR_HEX_SUFFIX = "hex value"
+    const val BRANDING_COLOR_ERROR = "Error"
+    const val BRANDING_COLOR_SUCCESS = "Success"
+    const val BRANDING_FEEDBACK_COLORS_HINT =
+        "Error and success are the text color of messages on the sign-in pages and the account portal; " +
+            "their background is tinted from it. Pick shades that read on the Surface color."
+    const val BRANDING_PREVIEW_ERROR = "Incorrect password."
+    const val BRANDING_PREVIEW_SUCCESS = "Your password has been changed."
 
     const val IMPERSONATE_BUTTON = "Impersonate user"
     const val IMPERSONATE_CONFIRM =

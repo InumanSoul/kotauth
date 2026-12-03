@@ -96,6 +96,13 @@ CSS files. Adding a new token requires changes in all three places.
 | `--radius`        | `borderRadius`      | `8px`           | Border radius for cards and containers     |
 | `--text`          | `textPrimary`       | `#e8e8f0`       | Primary body text                          |
 | `--muted`         | `textMuted`         | `#6b6b80`       | Labels, placeholders, secondary text       |
+| `--color-error`   | `errorColor`        | by surface ¹    | Error alert text; its tint and border      |
+| `--color-success` | `successColor`      | by surface ¹    | Success alert text; its tint and border    |
+
+¹ Optional (V80). When unset, `TenantTheme` picks a shade that reads on `surface`: `#B42318` /
+`#067647` on a light surface, `#FF8A9B` / `#81C784` on a dark one. The alert's background and
+border are `color-mix()`ed from the color into the surface, so they fit any card. Set them under
+**Settings → Branding → Colors**; backups carry them.
 
 **Non-CSS fields** (handled in the view layer, not via CSS variables):
 

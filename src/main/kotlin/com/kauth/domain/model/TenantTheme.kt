@@ -40,7 +40,18 @@ data class TenantTheme(
     val loginBackgroundUrl: String? = null,
     /** Optional tagline text shown on the SPLIT layout's left panel. Falls back to the workspace name. */
     val loginTagline: String? = null,
+    /** Error alert text and accent. Null: a shade that reads on [surface] ([resolvedErrorColor]). */
+    val errorColor: String? = null,
+    /** Success alert text and accent. Null: a shade that reads on [surface] ([resolvedSuccessColor]). */
+    val successColor: String? = null,
 ) {
+    /** True when [surface] is light, so feedback colors need to be dark to read on it. */
+    val hasLightSurface: Boolean get() = relativeLuminance(surface)?.let { it > LIGHT_SURFACE_LUMINANCE } ?: false
+
+    val resolvedErrorColor: String get() = errorColor ?: if (hasLightSurface) ERROR_ON_LIGHT else ERROR_ON_DARK
+
+    val resolvedSuccessColor: String get() = successColor ?: if (hasLightSurface) SUCCESS_ON_LIGHT else SUCCESS_ON_DARK
+
     /**
      * Emits a CSS :root block injected as an inline <style> tag before the auth
      * stylesheet link in every auth page. The auth CSS (kotauth-auth.css) uses
@@ -62,6 +73,8 @@ data class TenantTheme(
             appendLine("  --color-border:       $borderColor;")
             appendLine("  --color-text:         $textPrimary;")
             appendLine("  --color-muted:        $textMuted;")
+            appendLine("  --color-error:        $resolvedErrorColor;")
+            appendLine("  --color-success:      $resolvedSuccessColor;")
             appendLine("  --radius:             $borderRadius;")
             appendLine(
                 "  --font-sans:          '$fontFamily', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;",
@@ -76,6 +89,30 @@ data class TenantTheme(
         }
 
     companion object {
+        // Both pairs reach WCAG AA (4.5:1) on the matching LIGHT and DEFAULT surfaces.
+        const val ERROR_ON_LIGHT = "#B42318"
+        const val SUCCESS_ON_LIGHT = "#067647"
+        const val ERROR_ON_DARK = "#FF8A9B"
+        const val SUCCESS_ON_DARK = "#81C784"
+        private const val LIGHT_SURFACE_LUMINANCE = 0.5
+
+        /** WCAG relative luminance of a `#rgb[a]` / `#rrggbb[aa]` color; null when it isn't one. */
+        fun relativeLuminance(hex: String): Double? {
+            val digits = hex.removePrefix("#")
+            val rgb =
+                when (digits.length) {
+                    3, 4 -> digits.take(3).map { "$it$it" }
+                    6, 8 -> digits.take(6).chunked(2)
+                    else -> return null
+                }.map { it.toIntOrNull(16) ?: return null }
+            val (r, g, b) =
+                rgb.map {
+                    val c = it / 255.0
+                    if (c <= 0.03928) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
+                }
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b
+        }
+
         /** KotAuth default dark theme. */
         val DEFAULT =
             TenantTheme(

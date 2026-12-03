@@ -227,6 +227,8 @@ class BackupImporterService(
                             .getOrDefault(LoginLayout.CENTERED),
                     loginBackgroundUrl = loginBackgroundUrl,
                     loginTagline = loginTagline,
+                    errorColor = errorColor,
+                    successColor = successColor,
                 )
             }
         validateTenantTheme(importedTheme)?.let { error("theme: $it") }

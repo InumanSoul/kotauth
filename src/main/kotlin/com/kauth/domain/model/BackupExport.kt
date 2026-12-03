@@ -146,6 +146,8 @@ data class ThemeBackup(
     val loginLayout: String = "CENTERED",
     val loginBackgroundUrl: String? = null,
     val loginTagline: String? = null,
+    val errorColor: String? = null,
+    val successColor: String? = null,
 )
 
 @Serializable

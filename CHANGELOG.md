@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Error and success colors on the workspace theme.** Messages on the hosted pages and the
+  account portal used fixed dark-theme colors, which looked like dark boxes on a light card. They
+  now take the theme's **Error** and **Success** colors (Settings → Branding → Colors, with a
+  preview), tinted into the surface. Left unset, each defaults to a shade that reads on the
+  theme's surface. Backups carry them. Migration V80 adds `workspace_theme.error_color` and
+  `success_color`.
 - **Identifier-first sign-in, per workspace.** The hosted sign-in page can ask for the
   identifier on its own first, then show it as a chip with a **Change** link above the password
   and **Forgot password?**. A workspace without passwords gets the email link and email code it

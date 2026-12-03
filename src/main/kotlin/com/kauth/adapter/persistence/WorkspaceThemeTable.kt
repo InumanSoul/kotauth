@@ -28,6 +28,8 @@ object WorkspaceThemeTable : Table("workspace_theme") {
     val loginLayout = varchar("login_layout", 20).default("CENTERED")
     val loginBackgroundUrl = varchar("login_background_url", 500).nullable()
     val loginTagline = varchar("login_tagline", 200).nullable()
+    val errorColor = varchar("error_color", 30).nullable()
+    val successColor = varchar("success_color", 30).nullable()
     val createdAt = timestampWithTimeZone("created_at")
     val updatedAt = timestampWithTimeZone("updated_at")
 

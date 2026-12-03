@@ -856,6 +856,8 @@ class BackupExportImportTest {
                         loginLayout = LoginLayout.SPLIT,
                         loginTagline = "Welcome to Acme",
                         loginBackgroundUrl = "https://acme.example.com/hero.jpg",
+                        errorColor = "#9A1B1B",
+                        successColor = "#1B5E20",
                     ),
             ),
         )
@@ -869,6 +871,8 @@ class BackupExportImportTest {
         assertEquals(LoginLayout.SPLIT, restoredTheme.loginLayout)
         assertEquals("Welcome to Acme", restoredTheme.loginTagline)
         assertEquals("https://acme.example.com/hero.jpg", restoredTheme.loginBackgroundUrl)
+        assertEquals("#9A1B1B", restoredTheme.errorColor)
+        assertEquals("#1B5E20", restoredTheme.successColor)
     }
 
     @Test

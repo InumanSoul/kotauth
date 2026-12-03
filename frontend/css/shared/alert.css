@@ -1,8 +1,9 @@
 /* frontend/css/shared/alert.css
  *
  * Feedback banners shared by auth pages and portal.
- * Functional colors are intentionally hardcoded — these must remain legible
- * regardless of tenant branding. A red error banner must always look red.
+ * --color-error and --color-success come from the workspace theme (TenantTheme.toCssVars), which
+ * picks shades that read on its surface unless the workspace chose its own. The banner's tint and
+ * border are mixed from that color into the surface, so they fit light and dark cards alike.
  *
  * .alert         — base banner
  * .alert-error   — validation / auth failure feedback
@@ -18,6 +19,17 @@
   border-style: solid;
 }
 
-/* Hardcoded functional colors — never use theme tokens for semantic feedback */
-.alert-error   { background: #2a1a1a; border-color: #cf6679; color: #ff8a9b; }
-.alert-success { background: #1a2a1a; border-color: #4caf50; color: #81c784; }
+.alert-error {
+  --alert-color: var(--color-error, #ff8a9b);
+}
+
+.alert-success {
+  --alert-color: var(--color-success, #81c784);
+}
+
+.alert-error,
+.alert-success {
+  color: var(--alert-color);
+  background: color-mix(in srgb, var(--alert-color) 10%, var(--color-surface, #1e1e24));
+  border-color: color-mix(in srgb, var(--alert-color) 40%, var(--color-surface, #1e1e24));
+}

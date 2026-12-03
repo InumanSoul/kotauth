@@ -1165,6 +1165,44 @@ class AdminSettingsTest {
         }
 
     @Test
+    fun `POST branding saves the error and success colors`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+
+            authed.submitForm(
+                url = "/admin/workspaces/acme/settings/branding",
+                formParameters =
+                    Parameters.build {
+                        append("themeErrorColor", "#9A1B1B")
+                        append("themeSuccessColor", "#1B5E20")
+                    },
+            )
+
+            val saved = themeRepo.findByTenantId(workspace.id)
+            assertEquals("#9A1B1B", saved?.errorColor)
+            assertEquals("#1B5E20", saved?.successColor)
+        }
+
+    @Test
+    fun `GET branding offers error and success color pickers`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val body = authed.get("/admin/workspaces/acme/settings/branding").bodyAsText()
+
+            assertTrue(body.contains("name=\"themeErrorColor\""))
+            assertTrue(body.contains("name=\"themeSuccessColor\""))
+        }
+
+    @Test
     fun `POST branding persists locale when present in availableLocales`() =
         testApplication {
             application { installTestApp() }

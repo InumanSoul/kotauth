@@ -337,6 +337,8 @@ class PostgresTenantRepository(
                     .getOrDefault(LoginLayout.CENTERED),
             loginBackgroundUrl = this[WorkspaceThemeTable.loginBackgroundUrl],
             loginTagline = this[WorkspaceThemeTable.loginTagline],
+            errorColor = this[WorkspaceThemeTable.errorColor],
+            successColor = this[WorkspaceThemeTable.successColor],
         )
     }
 

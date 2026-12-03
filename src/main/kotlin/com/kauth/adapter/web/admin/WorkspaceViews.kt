@@ -1233,7 +1233,20 @@ internal fun brandingPageImpl(
                                     colorField("Border", "border", "themeBorderColor", t.borderColor)
                                     colorField("Text Primary", "text", "themeTextPrimary", t.textPrimary)
                                     colorField("Text Muted", "muted", "themeTextMuted", t.textMuted)
+                                    colorField(
+                                        EnglishStrings.BRANDING_COLOR_ERROR,
+                                        "error",
+                                        "themeErrorColor",
+                                        t.resolvedErrorColor,
+                                    )
+                                    colorField(
+                                        EnglishStrings.BRANDING_COLOR_SUCCESS,
+                                        "success",
+                                        "themeSuccessColor",
+                                        t.resolvedSuccessColor,
+                                    )
                                 }
+                                p("edit-row__hint") { +EnglishStrings.BRANDING_FEEDBACK_COLORS_HINT }
                             }
                             div("edit-col") {
                                 label("edit-row__label") {
@@ -1413,7 +1426,7 @@ internal fun brandingPageImpl(
 
                                     div("auth-mock__card") {
                                         id = "preview-card"
-                                        style = "--pm-accent:${t.accentColor};--pm-accent-fg:${t.accentForeground};--pm-card:${t.surface};--pm-input:${t.bgInput};--pm-border:${t.borderColor};--pm-text:${t.textPrimary};--pm-muted:${t.textMuted};--pm-radius:${t.borderRadius};"
+                                        style = "--pm-accent:${t.accentColor};--pm-accent-fg:${t.accentForeground};--pm-card:${t.surface};--pm-input:${t.bgInput};--pm-border:${t.borderColor};--pm-text:${t.textPrimary};--pm-muted:${t.textMuted};--pm-radius:${t.borderRadius};--pm-error:${t.resolvedErrorColor};--pm-success:${t.resolvedSuccessColor};"
 
                                         div("auth-mock__logo-area") {
                                             div("auth-mock__logo-placeholder") {
@@ -1424,6 +1437,9 @@ internal fun brandingPageImpl(
                                             div("auth-mock__subtitle") {
                                                 +"to continue to ${workspace.displayName}"
                                             }
+                                        }
+                                        div("auth-mock__alert auth-mock__alert--error") {
+                                            +EnglishStrings.BRANDING_PREVIEW_ERROR
                                         }
                                         div("auth-mock__field") {
                                             style = "border-radius:${t.borderRadius};"
@@ -1437,6 +1453,9 @@ internal fun brandingPageImpl(
                                             id = "preview-btn"
                                             style = "background:${t.accentColor};color:${t.accentForeground};border-radius:${t.borderRadius};"
                                             +"Sign in"
+                                        }
+                                        div("auth-mock__alert auth-mock__alert--success") {
+                                            +EnglishStrings.BRANDING_PREVIEW_SUCCESS
                                         }
                                         div("auth-mock__footer") {
                                             +"No account? "

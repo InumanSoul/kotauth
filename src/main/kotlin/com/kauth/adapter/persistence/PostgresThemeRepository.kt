@@ -54,6 +54,8 @@ class PostgresThemeRepository : ThemeRepository {
                     it[loginLayout] = theme.loginLayout.name
                     it[loginBackgroundUrl] = theme.loginBackgroundUrl
                     it[loginTagline] = theme.loginTagline
+                    it[errorColor] = theme.errorColor
+                    it[successColor] = theme.successColor
                     it[updatedAt] = OffsetDateTime.now()
                 }
             } else {
@@ -76,6 +78,8 @@ class PostgresThemeRepository : ThemeRepository {
                     it[loginLayout] = theme.loginLayout.name
                     it[loginBackgroundUrl] = theme.loginBackgroundUrl
                     it[loginTagline] = theme.loginTagline
+                    it[errorColor] = theme.errorColor
+                    it[successColor] = theme.successColor
                     it[createdAt] = OffsetDateTime.now()
                     it[updatedAt] = OffsetDateTime.now()
                 }
@@ -104,5 +108,7 @@ class PostgresThemeRepository : ThemeRepository {
                     .getOrDefault(LoginLayout.CENTERED),
             loginBackgroundUrl = this[WorkspaceThemeTable.loginBackgroundUrl],
             loginTagline = this[WorkspaceThemeTable.loginTagline],
+            errorColor = this[WorkspaceThemeTable.errorColor],
+            successColor = this[WorkspaceThemeTable.successColor],
         )
 }

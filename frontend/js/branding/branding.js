@@ -27,7 +27,9 @@
     'input-bg':  '--pm-input',
     'border':    '--pm-border',
     'text':      '--pm-text',
-    'muted':     '--pm-muted'
+    'muted':     '--pm-muted',
+    'error':     '--pm-error',
+    'success':   '--pm-success'
   };
 
   const previewEl   = document.getElementById('preview-card');
@@ -85,19 +87,19 @@
       accent: '#1FBCFF', 'accent-hover': '#0AAEE8', 'accent-fg': '#05080a',
       'page-bg': '#0C0C0E', 'surface': '#1E1E24',
       'input-bg': '#2A2A32', border: '#2E2E36',
-      text: '#EDEDEF', muted: '#6B6B75', radius: '8px'
+      text: '#EDEDEF', muted: '#6B6B75', error: '#FF8A9B', success: '#81C784', radius: '8px'
     },
     light: {
       accent: '#0A6EBD', 'accent-hover': '#085FA3', 'accent-fg': '#FFFFFF',
       'page-bg': '#F4F5F7', 'surface': '#FFFFFF',
       'input-bg': '#F0F1F3', border: '#E0E1E4',
-      text: '#111114', muted: '#7A7A85', radius: '8px'
+      text: '#111114', muted: '#7A7A85', error: '#B42318', success: '#067647', radius: '8px'
     },
     simple: {
       accent: '#111114', 'accent-hover': '#333336', 'accent-fg': '#FFFFFF',
       'page-bg': '#FFFFFF', 'surface': '#FAFAFA',
       'input-bg': '#F4F4F6', border: '#DDDDE0',
-      text: '#111114', muted: '#6B6B75', radius: '0px'
+      text: '#111114', muted: '#6B6B75', error: '#B42318', success: '#067647', radius: '0px'
     }
   };
 

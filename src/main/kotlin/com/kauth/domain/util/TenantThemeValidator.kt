@@ -17,6 +17,8 @@ fun validateTenantTheme(theme: TenantTheme): String? {
     validateColor(theme.borderColor, "borderColor")?.let { return it }
     validateColor(theme.textPrimary, "textPrimary")?.let { return it }
     validateColor(theme.textMuted, "textMuted")?.let { return it }
+    theme.errorColor?.let { validateColor(it, "errorColor") }?.let { return it }
+    theme.successColor?.let { validateColor(it, "successColor") }?.let { return it }
     if (!FONT_FAMILY_PATTERN.matches(theme.fontFamily)) {
         return "fontFamily must contain only letters, digits, spaces, and . , ' _ -"
     }
