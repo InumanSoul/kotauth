@@ -140,7 +140,7 @@
   display: none;
   padding: 14px 18px;
   border-top: 0.5px solid var(--color-red-border);
-  background: rgba(248, 113, 113, 0.04);
+  background: color-mix(in srgb, var(--color-red) 4%, transparent);
 }
 
 .confirm-block.is-open {

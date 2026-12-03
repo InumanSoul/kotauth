@@ -149,6 +149,27 @@
   cursor: default;
 }
 
+/* Collapsible group in the sidebar (<details>): the label toggles it */
+summary.portal-nav__group-label {
+  cursor: pointer;
+  list-style: none;
+  justify-content: space-between;
+}
+
+summary.portal-nav__group-label::-webkit-details-marker { display: none; }
+
+.portal-nav__chevron {
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+  margin-right: 4px;
+}
+
+details.portal-nav__group[open] > summary .portal-nav__chevron { transform: rotate(45deg); }
+
 .portal-nav__group--active .portal-nav__group-label {
   color: var(--color-text);
 }

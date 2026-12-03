@@ -19,13 +19,14 @@
 .btn:not(.btn--compact):hover { background: var(--color-accent-hover); }
 .btn:not(.btn--compact):active { transform: scale(0.98); }
 
+/* Secondary: the theme's border and, on hover, its page background */
 .btn:not(.btn--compact).btn--ghost {
   background: transparent;
   color: var(--color-text);
-  border: 2px solid var(--color-accent);
+  border: 1px solid var(--color-border);
 }
 
 .btn:not(.btn--compact).btn--ghost:hover {
-  background: var(--color-accent);
-  color: var(--color-accent-fg);
+  background: var(--color-bg);
+  color: var(--color-text);
 }

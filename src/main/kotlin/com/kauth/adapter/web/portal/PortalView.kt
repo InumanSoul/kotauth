@@ -60,11 +60,6 @@ object PortalView {
             labelKey = "PORTAL_NAV_SECURITY",
             children = listOf(
                 PortalNavItem.Leaf(
-                    activeKey = "security/overview",
-                    labelKey = "PORTAL_NAV_SECURITY_OVERVIEW",
-                    href = { slug -> "/t/$slug/account/security" },
-                ),
-                PortalNavItem.Leaf(
                     activeKey = "security/mfa",
                     labelKey = "PORTAL_NAV_MFA",
                     href = { slug -> "/t/$slug/account/mfa" },
@@ -1085,7 +1080,7 @@ object PortalView {
                 attributes["role"] = "navigation"
                 attributes["aria-label"] = ctx.t("PORTAL_TOPBAR_TITLE")
                 span(classes = "portal-nav__label") { +ctx.t("PORTAL_ACCOUNT") }
-                portalNavTree(slug, ctx, activePage, "portal-nav__item")
+                portalNavTree(slug, ctx, activePage, "portal-nav__item", collapsible = true)
             }
             div(classes = "portal-sidebar__footer") {
                 portalUserMenu(slug, ctx, username, openUpward = true)
@@ -1138,6 +1133,7 @@ object PortalView {
         ctx: ViewContext,
         activePage: String,
         linkClass: String,
+        collapsible: Boolean = false,
     ) {
         for (item in portalNavItems) {
             when (item) {
@@ -1153,8 +1149,7 @@ object PortalView {
                         append("portal-nav__group")
                         if (groupActive) append(" portal-nav__group--active")
                     }
-                    div(classes = groupClass) {
-                        span(classes = "$linkClass portal-nav__group-label") { +ctx.t(item.labelKey) }
+                    val children: FlowContent.() -> Unit = {
                         div(classes = "portal-nav__children") {
                             for (child in item.children) {
                                 a(
@@ -1163,6 +1158,22 @@ object PortalView {
                                         if (activePage == child.activeKey) " is-active" else "",
                                 ) { +ctx.t(child.labelKey) }
                             }
+                        }
+                    }
+                    if (collapsible) {
+                        // Native disclosure: no script, open on the group's own pages.
+                        details(classes = groupClass) {
+                            if (groupActive) attributes["open"] = ""
+                            summary(classes = "$linkClass portal-nav__group-label") {
+                                span { +ctx.t(item.labelKey) }
+                                span(classes = "portal-nav__chevron") { attributes["aria-hidden"] = "true" }
+                            }
+                            children()
+                        }
+                    } else {
+                        div(classes = groupClass) {
+                            span(classes = "$linkClass portal-nav__group-label") { +ctx.t(item.labelKey) }
+                            children()
                         }
                     }
                 }

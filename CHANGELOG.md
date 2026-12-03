@@ -85,6 +85,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The account portal's Security section is a collapsible group in the sidebar.** The Security
+  overview page, which only repeated the group's links, is gone; `/account/security` opens
+  Two-Factor Auth. The group opens on its own pages and can be toggled anywhere else.
+- **Secondary buttons follow the theme.** On the hosted pages and the portal they have a 1px border
+  in the theme's border color and take its page background on hover.
+- **Danger, warning and success colors in the portal follow the theme**, so the danger zone,
+  status badges and the password checklist stay readable on light themes.
+
 - **Email rendering moved out of `SmtpEmailAdapter`** into `EmailTemplates`, so the adapter only
   delivers. `EmailPort` gains one method, `sendSignUpNotice`.
 - **The application badge reads "to continue to ‹app›".** While an application's sign-in is open,

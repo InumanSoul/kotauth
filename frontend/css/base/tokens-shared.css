@@ -25,7 +25,6 @@
   /* ── Radius — structural fallback for shared components ─────────────────── */
   --radius-md: 4px;
 
-  /* ── Semantic status colors (fixed — not tenant-customizable) ────────────── */
-  --color-success: #4ade80;
-  --color-error:   #f87171;
+  /* --color-error and --color-success are not here: auth and portal pages get them from the
+     workspace theme (toCssVars), the admin console from tokens.css. */
 }

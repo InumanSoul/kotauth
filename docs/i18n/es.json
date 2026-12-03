@@ -209,7 +209,6 @@
   "PORTAL_DELETE_CONFIRM_BUTTON": "Confirmar eliminación",
 
   "PORTAL_SECURITY_TITLE": "Seguridad",
-  "PORTAL_SECURITY_SUBTITLE": "Contraseña y sesiones activas",
   "PORTAL_SECURITY_CHANGE_PASSWORD": "Cambiar contraseña",
   "PORTAL_SECURITY_CURRENT_PASSWORD": "Contraseña actual",
   "PORTAL_SECURITY_SIGNOUT_NOTE": "Al cambiar tu contraseña se cerrarán todas tus sesiones activas",
@@ -442,8 +441,6 @@
   "PASSKEY_CANCEL_BUTTON": "Cancelar",
   "PASSKEY_SAVE_BUTTON": "Guardar",
   "PORTAL_CHANGE_PASSWORD_SUBTITLE": "Cambia la contraseña de tu cuenta",
-  "PORTAL_MFA_INTRO": "Protege tu cuenta con un código de un solo uso de una app de autenticación.",
-  "PORTAL_NAV_SECURITY_OVERVIEW": "Resumen",
   "PORTAL_NAV_PASSKEYS": "Llaves de acceso",
   "PORTAL_NAV_SESSIONS": "Sesiones",
   "PORTAL_PASSKEYS_TITLE": "Llaves de acceso",
@@ -454,8 +451,6 @@
   "PORTAL_PASSKEYS_LAST_USED": "Último uso",
   "PORTAL_PASSKEYS_RENAME": "Cambiar nombre",
   "PORTAL_PASSKEYS_REVOKE": "Quitar",
-  "PORTAL_SECURITY_MANAGE": "Administrar",
-  "PORTAL_SESSIONS_INTRO": "Revisa dónde has iniciado sesión y cierra las sesiones que no reconozcas.",
   "PORTAL_SESSIONS_REVOKE_CONFIRM": "¿Cerrar esta sesión? Se cerrará de inmediato.",
   "PORTAL_SESSIONS_REVOKE_OTHERS_CONFIRM": "¿Cerrar todas las demás sesiones? Solo seguirá activa tu sesión actual."
 }
