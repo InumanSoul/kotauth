@@ -1,5 +1,8 @@
 package com.kauth.adapter.web.admin
 
+import com.kauth.domain.util.SecureTokens
+import com.kauth.adapter.web.generatePkceVerifier
+import com.kauth.adapter.web.generatePkceChallenge
 import com.kauth.adapter.web.EnglishStrings
 import com.kauth.adapter.web.inlineSvgIcon
 import com.kauth.domain.model.AccessType
@@ -139,12 +142,7 @@ internal fun applicationDetailPageImpl(
                     }
                 }
                 div("page-header__actions") {
-                    if (interactive) {
-                        ghostLinkExternal(
-                            "/t/${workspace.slug}/authorize?client_id=${application.clientId}",
-                            "Open Login",
-                        )
-                    }
+                    loginPreviewUrl(workspace.slug, application)?.let { ghostLinkExternal(it, "Open Login") }
                     primaryLink(
                         "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/edit",
                         "Edit Application",
@@ -1007,3 +1005,29 @@ internal fun editApplicationPageImpl(
                     }
 }
     }
+
+/**
+ * The hosted login as this application's users reach it: a complete authorization request to its
+ * first redirect URI, with `prompt=login` so an open session still shows the page. The PKCE
+ * verifier is thrown away, so the code a sign-in returns can't be exchanged. Null when the
+ * application can't start a sign-in.
+ */
+internal fun loginPreviewUrl(
+    workspaceSlug: String,
+    application: Application,
+): String? {
+    if (GrantType.AUTHORIZATION_CODE !in application.grantTypes || !application.enabled) return null
+    val redirectUri = application.redirectUris.firstOrNull() ?: return null
+    fun enc(value: String) = java.net.URLEncoder.encode(value, Charsets.UTF_8)
+    return buildString {
+        append("/t/").append(workspaceSlug).append("/authorize")
+        append("?response_type=code")
+        append("&client_id=").append(enc(application.clientId))
+        append("&redirect_uri=").append(enc(redirectUri))
+        append("&scope=openid")
+        append("&state=").append(SecureTokens.randomBase64Url(16))
+        append("&code_challenge=").append(generatePkceChallenge(generatePkceVerifier()))
+        append("&code_challenge_method=S256")
+        append("&prompt=login")
+    }
+}

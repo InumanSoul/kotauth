@@ -14,7 +14,10 @@ import kotlinx.html.HTML
 import kotlinx.html.html
 import kotlinx.html.stream.createHTML
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -119,7 +122,7 @@ class ApplicationViewsRenderTest {
         val html = detail(setOf(GrantType.AUTHORIZATION_CODE, GrantType.REFRESH_TOKEN))
 
         assertTrue(html.contains("Redirect URIs"))
-        assertTrue(html.contains("Open Login"))
+        assertFalse(html.contains("Open Login"), "no redirect URI yet, so nothing to open")
         assertTrue(html.contains("Registration Defaults"))
         assertFalse(html.contains(EnglishStrings.APP_NO_INTERACTIVE_SIGN_IN))
     }
@@ -150,5 +153,38 @@ class ApplicationViewsRenderTest {
 
         assertTrue(html.contains(EnglishStrings.APP_INHERITED_ALL))
         assertFalse(html.contains(EnglishStrings.APP_TOKEN_LIFETIME_LABEL))
+    }
+
+    private val spa =
+        app(setOf(GrantType.AUTHORIZATION_CODE)).copy(
+            clientId = "acme-mobile",
+            accessType = AccessType.PUBLIC,
+            redirectUris = listOf("com.acme.mobile://callback", "https://app.example.com/cb"),
+        )
+
+    @Test
+    fun `Open Login sends a complete authorization request to the first redirect URI`() {
+        val url = assertNotNull(loginPreviewUrl("acme", spa))
+        val query =
+            url.substringAfter("?").split("&").associate {
+                it.substringBefore("=") to java.net.URLDecoder.decode(it.substringAfter("="), Charsets.UTF_8)
+            }
+
+        assertTrue(url.startsWith("/t/acme/authorize?"))
+        assertEquals("code", query["response_type"])
+        assertEquals("acme-mobile", query["client_id"])
+        assertEquals("com.acme.mobile://callback", query["redirect_uri"])
+        assertEquals("openid", query["scope"])
+        assertEquals("S256", query["code_challenge_method"])
+        assertEquals(43, query["code_challenge"]?.length)
+        assertEquals("login", query["prompt"], "an open session still shows the page")
+        assertTrue(query["state"].orEmpty().isNotBlank())
+    }
+
+    @Test
+    fun `Open Login is hidden when the application can't start a sign-in`() {
+        assertNull(loginPreviewUrl("acme", spa.copy(redirectUris = emptyList())))
+        assertNull(loginPreviewUrl("acme", spa.copy(enabled = false)))
+        assertNull(loginPreviewUrl("acme", spa.copy(grantTypes = setOf(GrantType.CLIENT_CREDENTIALS))))
     }
 }

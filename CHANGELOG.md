@@ -216,6 +216,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with Google or GitHub from the register page ended on the account portal instead of back in the
   application. They now carry the open flow, as the sign-in page's buttons do.
 - **Sending a magic link re-set the sign-in flow cookie without `Secure`** behind HTTPS.
+- **The console's Open Login button on an application answered `unsupported_response_type`.** It
+  sent only the client ID to `/authorize`. It now opens a complete authorization request to the
+  application's first redirect URI, with `prompt=login` so the page shows even when the browser
+  already has a session, and it's hidden for an application with no redirect URI or that is
+  disabled.
 - **Expired email-code challenges were never deleted.** The hourly cleanup now removes them, and
   stale lockout counts, a day after they expire.
 
