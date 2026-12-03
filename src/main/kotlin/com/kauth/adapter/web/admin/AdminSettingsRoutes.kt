@@ -11,6 +11,7 @@ import com.kauth.domain.model.MethodKey
 import com.kauth.domain.model.PortalLayout
 import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.model.ProviderKind
+import com.kauth.domain.model.SignInFlow
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
 import com.kauth.domain.model.UserId
@@ -519,7 +520,11 @@ fun Route.adminSettingsRoutes(
 
         val loginIdentifierModeRaw = params["loginIdentifierMode"]
         val parsedLoginIdentifierMode = LoginIdentifierMode.parseOrNull(loginIdentifierModeRaw)
-        if (loginIdentifierModeRaw != null && parsedLoginIdentifierMode == null) {
+        val signInFlowRaw = params["signInFlow"]
+        val parsedSignInFlow = SignInFlow.parseOrNull(signInFlowRaw)
+        val unknownMode = loginIdentifierModeRaw != null && parsedLoginIdentifierMode == null
+        val unknownFlow = signInFlowRaw != null && parsedSignInFlow == null
+        if (unknownMode || unknownFlow) {
             return@post call.respondHtml(
                 HttpStatusCode.UnprocessableEntity,
                 AdminView.securityPolicyPage(
@@ -555,7 +560,7 @@ fun Route.adminSettingsRoutes(
                     params["emailOtpLockoutThreshold"]?.toIntOrNull() ?: s.emailOtpLockoutThreshold,
                 loginIdentifierMode = parsedLoginIdentifierMode ?: s.loginIdentifierMode,
                 usernameChangeEnabled = params["usernameChangeEnabled"] == "true",
-                identifierFirstLogin = params["identifierFirstLogin"] == "true",
+                signInFlow = parsedSignInFlow ?: s.signInFlow,
                 maxConcurrentSessions =
                     params["maxConcurrentSessions"]?.trim().let { raw ->
                         when {

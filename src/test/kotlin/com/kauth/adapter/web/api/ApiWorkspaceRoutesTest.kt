@@ -361,7 +361,7 @@ class ApiWorkspaceRoutesTest {
                      "signInMethods": {"password": false},
                      "passwordPolicy": {"minLength": 16},
                      "lockoutMaxAttempts": 3, "loginIdentifierMode": "email", "usernameChangeEnabled": true,
-                     "identifierFirstLogin": true}
+                     "signInFlow": "identifier_first"}
                     """.trimIndent(),
                 )
             assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
@@ -386,7 +386,7 @@ class ApiWorkspaceRoutesTest {
             assertEquals(3, body["lockoutMaxAttempts"]!!.jsonPrimitive.content.toInt())
             assertEquals("EMAIL", body["loginIdentifierMode"]!!.jsonPrimitive.content)
             assertTrue(body["usernameChangeEnabled"]!!.jsonPrimitive.boolean)
-            assertTrue(body["identifierFirstLogin"]!!.jsonPrimitive.boolean)
+            assertEquals("IDENTIFIER_FIRST", body["signInFlow"]!!.jsonPrimitive.content)
             // Untouched fields keep their values.
             assertEquals("Acme Corp", body["displayName"]!!.jsonPrimitive.content)
             assertTrue(body["passwordPolicy"]!!.jsonObject["requireSpecial"]!!.jsonPrimitive.boolean)
@@ -565,10 +565,14 @@ class ApiWorkspaceRoutesTest {
         }
 
     @Test
-    fun `PATCH workspace 422 on an unknown loginIdentifierMode or locale`() =
+    fun `PATCH workspace 422 on an unknown loginIdentifierMode, signInFlow or locale`() =
         testApplication {
             application { installTestApp() }
             val key = writeKey()
+
+            val flow = patchWorkspace("""{"signInFlow": "two_step"}""", key)
+            assertEquals(HttpStatusCode.UnprocessableEntity, flow.status)
+            assertTrue(flow.bodyAsText().contains("signInFlow must be one of: SINGLE_PAGE, IDENTIFIER_FIRST."))
 
             assertEquals(
                 HttpStatusCode.UnprocessableEntity,

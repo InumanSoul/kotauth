@@ -20,6 +20,7 @@ import com.kauth.domain.model.Role
 import com.kauth.domain.model.RoleScope
 import com.kauth.domain.model.SecurityConfig
 import com.kauth.domain.model.SecurityConfigBackup
+import com.kauth.domain.model.SignInFlow
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantClaimMapper
 import com.kauth.domain.model.TenantId
@@ -622,13 +623,15 @@ class BackupExportImportTest {
     @Test
     fun `backup round-trips identifier-first sign-in`() {
         val source = sourceTenants.findBySlug("acme")!!
-        sourceTenants.update(source.copy(securityConfig = source.securityConfig.copy(identifierFirstLogin = true)))
+        sourceTenants.update(
+            source.copy(securityConfig = source.securityConfig.copy(signInFlow = SignInFlow.IDENTIFIER_FIRST)),
+        )
 
         val export = exportSuccessful(ExportOptions())
         val r = importer().import(export, newSlug = "acme-rename", currentSchemaVersion = 38)
         val restored = destTenants.findBySlug((r as BackupResult.Success).value.newTenantSlug)!!
 
-        assertTrue(restored.securityConfig.identifierFirstLogin)
+        assertEquals(SignInFlow.IDENTIFIER_FIRST, restored.securityConfig.signInFlow)
     }
 
     @Test

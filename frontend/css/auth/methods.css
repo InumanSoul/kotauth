@@ -4,6 +4,7 @@
  *
  * .auth-divider        — rule with "or" in the middle, rendered once, only after a primary block
  * .auth-methods        — the list: passkey, email, then providers, stacked
+ * .auth-methods__form  — a one-button form in the list; lays out as if the button stood alone
  * .auth-methods__grid  — two or more providers, two per row; an odd last one spans the row
  * .btn-method          — every alternative: 44px, 1px theme border, 18px icon, label at 500
  * .btn-method__icon    — the icon slot
@@ -32,6 +33,10 @@
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
+}
+
+.auth-methods__form {
+  display: contents;
 }
 
 .auth-methods__grid {

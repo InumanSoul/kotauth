@@ -529,7 +529,7 @@ components:
          signInMethods, passwordPolicy, mfaPolicy, lockoutMaxAttempts,
          lockoutDurationMinutes, magicLinkTtlMinutes, emailOtpSignupEnabled,
          emailOtpLockoutThreshold, corsAllowCredentials, portalLayout,
-         loginIdentifierMode, usernameChangeEnabled, identifierFirstLogin, emailDeliveryReady,
+         loginIdentifierMode, usernameChangeEnabled, signInFlow, emailDeliveryReady,
          botCheck]
       properties:
         id: { type: integer }
@@ -561,11 +561,13 @@ components:
         usernameChangeEnabled:
           type: boolean
           description: Users can change their own username in the account portal, once every 30 days.
-        identifierFirstLogin:
-          type: boolean
+        signInFlow:
+          type: string
+          enum: [SINGLE_PAGE, IDENTIFIER_FIRST]
           description: |
-            The hosted sign-in page asks for the identifier first and the password on a second
-            step. A workspace with password, email-link and email-code sign-in all off keeps the
+            How the hosted sign-in page asks for credentials. `IDENTIFIER_FIRST` asks for the
+            identifier, then the password or the email link and code on a second step. A
+            workspace with password, email-link and email-code sign-in all off keeps the
             single page.
         defaultLocale:
           type: [string, "null"]
@@ -638,11 +640,12 @@ components:
         usernameChangeEnabled:
           type: boolean
           description: Lets users change their own username in the account portal. Off by default.
-        identifierFirstLogin:
-          type: boolean
+        signInFlow:
+          type: string
+          enum: [SINGLE_PAGE, IDENTIFIER_FIRST]
           description: |
-            Splits the hosted sign-in page in two: the identifier first, then the password (or
-            the email link and code the workspace allows). Off by default.
+            `IDENTIFIER_FIRST` splits the hosted sign-in page in two: the identifier first, then
+            the password (or the email link and code the workspace allows). Default `SINGLE_PAGE`.
         defaultLocale:
           type: string
           description: One of the locales the server ships or has mounted, e.g. `es`.

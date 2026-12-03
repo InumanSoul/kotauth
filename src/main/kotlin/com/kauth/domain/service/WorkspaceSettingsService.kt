@@ -304,7 +304,7 @@ class WorkspaceSettingsService(
                     emailOtpLoginEnabled = update.emailOtpLoginEnabled,
                     loginIdentifierMode = update.loginIdentifierMode,
                     usernameChangeEnabled = update.usernameChangeEnabled,
-                    identifierFirstLogin = update.identifierFirstLogin,
+                    signInFlow = update.signInFlow,
                 ),
             passkeysEnabled = update.passkeysEnabled,
             maxConcurrentSessions = update.maxConcurrentSessions,

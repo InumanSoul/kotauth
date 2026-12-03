@@ -6,6 +6,7 @@ import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.GrantType
 import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.SecurityConfig
+import com.kauth.domain.model.SignInFlow
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
@@ -77,7 +78,7 @@ class IdentifierFirstLoginTest {
     private val encryptionService = EncryptionService("test-secret-key-32-chars-minimum-len")
 
     private val identifierFirst =
-        SecurityConfig(identifierFirstLogin = true, loginIdentifierMode = LoginIdentifierMode.EITHER)
+        SecurityConfig(signInFlow = SignInFlow.IDENTIFIER_FIRST, loginIdentifierMode = LoginIdentifierMode.EITHER)
 
     private fun acme(security: SecurityConfig = identifierFirst) =
         Tenant(
@@ -455,6 +456,42 @@ class IdentifierFirstLoginTest {
                 verify.headers["Location"]!!.startsWith("https://app.example.com/callback?code="),
                 "got ${verify.headers["Location"]}",
             )
+        }
+
+    @Test
+    fun `the password step offers an email code to the identifier, without asking for an address`() =
+        testApplication {
+            tenants.update(acme(identifierFirst.copy(emailOtpLoginEnabled = true, magicLinkEnabled = true)))
+            setUp()
+            val browser = startFlow()
+            browser.giveIdentifier("alice")
+            val step2 = browser.get("/t/acme/authorize").bodyAsText()
+
+            assertContains(step2, """name="password"""")
+            val instead = step2.substringAfter("""class="auth-methods"""").substringBefore("</form>")
+            assertContains(instead, """action="/t/acme/email-otp/send"""")
+            assertContains(instead, """<input type="hidden" name="identifier" value="alice">""")
+            assertContains(instead, "Email me a sign-in code instead")
+            assertFalse(step2.contains("""href="/t/acme/email-otp""""), "no detour to the address page")
+
+            val send = browser.post("/t/acme/email-otp/send", mapOf("identifier" to "alice"))
+            assertEquals("/t/acme/email-otp/verify", send.headers["Location"])
+            assertEquals("alice@acme.com", emails.otps.single().to)
+        }
+
+    @Test
+    fun `with only links on, the password step offers a link to the identifier instead`() =
+        testApplication {
+            tenants.update(acme(identifierFirst.copy(magicLinkEnabled = true)))
+            setUp()
+            val browser = startFlow()
+            browser.giveIdentifier("alice")
+            val step2 = browser.get("/t/acme/authorize").bodyAsText()
+
+            val instead = step2.substringAfter("""class="auth-methods"""").substringBefore("</form>")
+            assertContains(instead, """action="/t/acme/magic-link/send"""")
+            assertContains(instead, """name="identifier" value="alice"""")
+            assertContains(instead, "Email me a sign-in link instead")
         }
 
     @Test

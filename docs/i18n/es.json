@@ -454,6 +454,7 @@
   "AUTH_OR": "o",
   "AUTH_CODE_CHECKING": "Comprobando tu código…",
   "AUTH_EMAIL_LINK_INSTEAD": "Mejor envíame un enlace",
+  "AUTH_EMAIL_CODE_INSTEAD": "Mejor envíame un código",
   "LOGIN_EMAIL_LINK": "Envíame un enlace para iniciar sesión",
   "LOGIN_EMAIL_CODE": "Envíame un código para iniciar sesión",
   "LOGIN_EMAIL_CONTINUE": "Continuar con tu correo",

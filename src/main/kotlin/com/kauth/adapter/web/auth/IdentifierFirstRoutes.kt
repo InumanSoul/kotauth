@@ -6,6 +6,8 @@ import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.port.IdentityProviderRepository
 import com.kauth.domain.port.RateLimiterPort
 import com.kauth.domain.service.AuthError
+import com.kauth.domain.service.SignInRoute
+import com.kauth.domain.service.SignInRouter
 import com.kauth.infrastructure.EncryptionService
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -71,6 +73,7 @@ internal fun Route.identifierFirstRoutes(
     loginRateLimiter: RateLimiterPort,
     encryptionService: EncryptionService,
     secure: Boolean,
+    signInRouter: SignInRouter = SignInRouter.Default,
 ) {
     post("/authorize/identifier") {
         val ctx = call.attributes[AuthTenantAttr]
@@ -114,8 +117,17 @@ internal fun Route.identifierFirstRoutes(
             )
         }
 
-        call.setAuthContextCookie(oauthParams.copy(loginIdentifier = identifier), slug, encryptionService, secure)
-        call.respondRedirect("/t/$slug/authorize")
+        when (signInRouter.routeFor(ctx.tenant, identifier)) {
+            SignInRoute.WorkspaceMethods -> {
+                call.setAuthContextCookie(
+                    oauthParams.copy(loginIdentifier = identifier),
+                    slug,
+                    encryptionService,
+                    secure,
+                )
+                call.respondRedirect("/t/$slug/authorize")
+            }
+        }
     }
 
     get("/authorize/change-identifier") {

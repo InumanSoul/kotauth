@@ -8,10 +8,15 @@ import com.kauth.domain.model.ProviderKey
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent
 import kotlinx.html.FlowOrPhrasingContent
+import kotlinx.html.FormEncType
+import kotlinx.html.FormMethod
+import kotlinx.html.InputType
 import kotlinx.html.a
 import kotlinx.html.button
 import kotlinx.html.div
+import kotlinx.html.form
 import kotlinx.html.id
+import kotlinx.html.input
 import kotlinx.html.p
 import kotlinx.html.span
 
@@ -49,6 +54,15 @@ internal enum class EmailSignIn(
 internal sealed interface EmailMethod {
     /** A link to the email page. */
     data class Page(
+        val signIn: EmailSignIn,
+    ) : EmailMethod
+
+    /**
+     * A form of its own sending to the account [identifier] names, for a step that already has it:
+     * a code where the workspace sends codes, else a link.
+     */
+    data class SendToIdentifier(
+        val identifier: String,
         val signIn: EmailSignIn,
     ) : EmailMethod
 
@@ -103,6 +117,28 @@ internal fun FlowContent.signInMethods(
                     attributes["formaction"] = "/t/$tenantSlug${EmailSignIn.LINK.sendPath}"
                     methodIcon(iconName = "mail")
                     span { +ctx.t("AUTH_EMAIL_LINK_INSTEAD") }
+                }
+            is EmailMethod.SendToIdentifier ->
+                // display: contents, so the button lays out as one of the list's own.
+                form(
+                    action = "/t/$tenantSlug${email.signIn.sendPath}",
+                    encType = FormEncType.applicationXWwwFormUrlEncoded,
+                    method = FormMethod.post,
+                    classes = "auth-methods__form",
+                ) {
+                    input(type = InputType.hidden, name = "identifier") { value = email.identifier }
+                    button(type = ButtonType.submit, classes = "btn-method") {
+                        methodIcon(iconName = "mail")
+                        val key =
+                            if (email.signIn ==
+                                EmailSignIn.LINK
+                            ) {
+                                "AUTH_EMAIL_LINK_INSTEAD"
+                            } else {
+                                "AUTH_EMAIL_CODE_INSTEAD"
+                            }
+                        span { +ctx.t(key) }
+                    }
                 }
             null -> Unit
         }
