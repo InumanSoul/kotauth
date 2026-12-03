@@ -5,6 +5,7 @@ import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.EMAIL_OTP_LOCKOUT_THRESHOLD
 import com.kauth.domain.model.MAGIC_LINK_TTL_MINUTES
 import com.kauth.domain.model.MAX_SESSIONS_PER_APP
+import com.kauth.domain.model.PASSWORD_MIN_LENGTH_RANGE
 import com.kauth.domain.model.PortalConfig
 import com.kauth.domain.model.PortalLayout
 import com.kauth.domain.model.PublicBaseUrl
@@ -212,8 +213,10 @@ class WorkspaceSettingsService(
         if (update.refreshTokenExpirySeconds < update.tokenExpirySeconds) {
             return AdminError.Validation("Refresh token expiry must be ≥ access token expiry.")
         }
-        if (update.passwordPolicyMinLength < 4 || update.passwordPolicyMinLength > 128) {
-            return AdminError.Validation("Password minimum length must be between 4 and 128.")
+        // NIST SP 800-63B's floor. Checked only on a change, so a workspace saved lower before keeps saving.
+        val minLengthChanged = update.passwordPolicyMinLength != tenant.securityConfig.passwordMinLength
+        if (minLengthChanged && update.passwordPolicyMinLength !in PASSWORD_MIN_LENGTH_RANGE) {
+            return AdminError.Validation("Password minimum length must be between 8 and 128.")
         }
         if (update.mfaPolicy !in listOf("optional", "required", "required_admins")) {
             return AdminError.Validation("MFA policy must be 'optional', 'required', or 'required_admins'.")
@@ -282,6 +285,7 @@ class WorkspaceSettingsService(
             refreshTokenExpirySeconds = update.refreshTokenExpirySeconds,
             registrationEnabled = update.registrationEnabled,
             emailVerificationRequired = update.emailVerificationRequired,
+            nameFormat = update.nameFormat,
             securityConfig =
                 tenant.securityConfig.copy(
                     passwordMinLength = update.passwordPolicyMinLength,

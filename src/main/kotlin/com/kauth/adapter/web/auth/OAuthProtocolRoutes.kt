@@ -152,6 +152,8 @@ internal fun Route.oauthProtocolRoutes(
                         add("email")
                         add("email_verified")
                         add("name")
+                        add("given_name")
+                        add("family_name")
                         add("preferred_username")
                         add("auth_time")
                         add("amr")
@@ -771,6 +773,8 @@ internal fun Route.oauthProtocolRoutes(
                 put("email", userInfo.email)
                 put("email_verified", userInfo.emailVerified)
                 put("name", userInfo.name)
+                userInfo.givenName?.let { put("given_name", it) }
+                userInfo.familyName?.let { put("family_name", it) }
             },
         )
     }

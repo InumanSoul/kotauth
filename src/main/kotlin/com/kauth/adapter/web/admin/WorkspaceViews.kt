@@ -11,6 +11,8 @@ import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.SignInFlow
 import com.kauth.domain.model.LoginLayout
 import com.kauth.domain.model.MAGIC_LINK_TTL_MINUTES
+import com.kauth.domain.model.NameFormat
+import com.kauth.domain.model.PASSWORD_MIN_LENGTH_RANGE
 import com.kauth.domain.model.MAX_SESSIONS_PER_APP
 import com.kauth.domain.model.PortalLayout
 import com.kauth.domain.model.Tenant
@@ -594,6 +596,27 @@ internal fun workspaceSettingsPageImpl(
                     }
                 }
 
+                // ── Name Fields ──────────────────────────────────────
+                div("ov-card") {
+                    h2("ov-card__section-label") { +EnglishStrings.ADMIN_NAME_FORMAT_SECTION }
+                    div("radio-group") {
+                        radioRow(
+                            "nameFormat",
+                            NameFormat.FULL_NAME.name,
+                            workspace.nameFormat == NameFormat.FULL_NAME,
+                            EnglishStrings.ADMIN_NAME_FORMAT_FULL_LABEL,
+                            EnglishStrings.ADMIN_NAME_FORMAT_FULL_DESC,
+                        )
+                        radioRow(
+                            "nameFormat",
+                            NameFormat.GIVEN_FAMILY.name,
+                            workspace.nameFormat == NameFormat.GIVEN_FAMILY,
+                            EnglishStrings.ADMIN_NAME_FORMAT_GIVEN_FAMILY_LABEL,
+                            EnglishStrings.ADMIN_NAME_FORMAT_GIVEN_FAMILY_DESC,
+                        )
+                    }
+                }
+
                 // ── Portal Layout ────────────────────────────────────
                 div("ov-card") {
                     h2("ov-card__section-label") { +"Self-Service Portal" }
@@ -743,8 +766,13 @@ internal fun securityPolicyPageImpl(
                                 this.id = "field-passwordPolicyMinLength"
                                 classes = setOf("edit-row__field", "edit-row__field--mono")
                                 required = true
-                                attributes["min"] = "4"
-                                attributes["max"] = "128"
+                                // A minimum stored below the floor before it existed still submits unchanged.
+                                attributes["min"] =
+                                    minOf(
+                                        PASSWORD_MIN_LENGTH_RANGE.first,
+                                        workspace.securityConfig.passwordMinLength,
+                                    ).toString()
+                                attributes["max"] = PASSWORD_MIN_LENGTH_RANGE.last.toString()
                                 value = workspace.passwordPolicyMinLength.toString()
                             }
                             div("edit-row__hint") { +"Between 4 and 128 characters." }
@@ -1526,6 +1554,25 @@ private fun DIV.colorField(label: String, key: String, formName: String, current
                 maxLength = "7"
                 attributes["data-hex-key"] = key
             }
+        }
+    }
+}
+
+private fun FlowContent.radioRow(
+    name: String,
+    value: String,
+    checked: Boolean,
+    label: String,
+    description: String,
+) {
+    label("radio-row") {
+        input(type = InputType.radio, name = name) {
+            this.value = value
+            this.checked = checked
+        }
+        div("radio-row__body") {
+            span("radio-row__label") { +label }
+            span("radio-row__desc") { +description }
         }
     }
 }

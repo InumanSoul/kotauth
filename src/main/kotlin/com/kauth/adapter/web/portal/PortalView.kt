@@ -1,5 +1,9 @@
 package com.kauth.adapter.web.portal
 
+import com.kauth.adapter.web.auth.passwordHintText
+import com.kauth.adapter.web.auth.passwordToggle
+import kotlinx.html.FlowContent
+import com.kauth.domain.model.NameFormat
 import com.kauth.adapter.web.AppInfo
 import com.kauth.adapter.web.EnglishStrings
 import com.kauth.adapter.web.JsIntegrity
@@ -183,6 +187,12 @@ object PortalView {
         email: String = "",
         fullName: String = "",
         connectedAccounts: List<SocialAccount> = emptyList(),
+        /** Under GIVEN_FAMILY the form asks for both parts; [fullName] stays in the header until saved. */
+        nameFormat: NameFormat = NameFormat.FULL_NAME,
+        givenName: String = "",
+        familyName: String = "",
+        /** EMAIL workspaces assign a username nobody chose, so the page doesn't show it. */
+        showUsername: Boolean = true,
         /** Accounts the user can't disconnect, because each is their last way to sign in. */
         onlyWayIn: Set<ProviderKey> = emptySet(),
         canDisconnect: Boolean = false,
@@ -195,7 +205,7 @@ object PortalView {
                 if (successMsg != null) {
                     attributes["data-toast-msg"] = profileToast(successMsg, ctx)
                 }
-                portalShell(slug, ctx, session.username, "profile", layout) {
+                portalShell(slug, ctx, session.account, "profile", layout) {
                     div(classes = "page-header") {
                         h1(classes = "page-header__title") { +ctx.t("PORTAL_PROFILE_TITLE") }
                         p(classes = "page-header__subtitle") { +ctx.t("PORTAL_PROFILE_SUBTITLE") }
@@ -205,15 +215,7 @@ object PortalView {
                     }
 
                     div(classes = "portal-section") {
-                        div(classes = "profile-identity") {
-                            div(classes = "profile-identity__avatar") {
-                                +(fullName.firstOrNull()?.uppercaseChar()?.toString() ?: "?")
-                            }
-                            div(classes = "profile-identity__info") {
-                                div(classes = "profile-identity__name") { +fullName }
-                                div(classes = "profile-identity__username") { +"@${session.username}" }
-                            }
-                        }
+                        profileIdentity(fullName, session.username.takeIf { showUsername })
                         div(classes = "portal-section__body") {
                             if (usernameChange != null) usernameChangeForm(slug, session, ctx, usernameChange)
                             form(
@@ -222,22 +224,7 @@ object PortalView {
                                 method = FormMethod.post,
                                 classes = "portal-form",
                             ) {
-                                if (usernameChange == null) {
-                                    div(classes = "edit-field") {
-                                        label(classes = "edit-field__label") {
-                                            htmlFor = "username"
-                                            +ctx.t("PORTAL_PROFILE_USERNAME")
-                                        }
-                                        input(type = InputType.text, name = "username") {
-                                            classes = setOf("edit-field__input", "edit-field__input--mono", "edit-field__input--disabled")
-                                            id = "username"
-                                            value = session.username
-                                            disabled = true
-                                            title = ctx.t("PORTAL_PROFILE_USERNAME_HINT")
-                                        }
-                                        p(classes = "edit-field__hint") { +ctx.t("PORTAL_PROFILE_USERNAME_HINT") }
-                                    }
-                                }
+                                if (usernameChange == null && showUsername) readOnlyUsernameField(ctx, session)
                                 div(classes = "edit-field") {
                                     label(classes = "edit-field__label") {
                                         htmlFor = "email"
@@ -252,19 +239,7 @@ object PortalView {
                                         required = true
                                     }
                                 }
-                                div(classes = "edit-field") {
-                                    label(classes = "edit-field__label") {
-                                        htmlFor = "full_name"
-                                        +ctx.t("PORTAL_PROFILE_FULL_NAME")
-                                    }
-                                    input(type = InputType.text, name = "full_name") {
-                                        classes = setOf("edit-field__input")
-                                        id = "full_name"
-                                        value = fullName
-                                        placeholder = "Your full name"
-                                        required = true
-                                    }
-                                }
+                                profileNameFields(ctx, nameFormat, fullName, givenName, familyName)
                                 div(classes = "edit-actions") {
                                     button(type = ButtonType.submit, classes = "btn btn--primary") {
                                         +ctx.t("PORTAL_PROFILE_SAVE")
@@ -392,7 +367,7 @@ object PortalView {
                                 id = "delete-confirm"
                                 p(classes = "confirm-block__label") {
                                     +ctx.t("PORTAL_DELETE_CONFIRM_PREFIX")
-                                    code { +session.username }
+                                    code { +session.account.name }
                                     +" to confirm deletion"
                                 }
                                 form(
@@ -402,7 +377,7 @@ object PortalView {
                                     div(classes = "confirm-block__row") {
                                         input(type = InputType.text, name = "confirm_username") {
                                             classes = setOf("confirm-block__input")
-                                            placeholder = session.username
+                                            placeholder = session.account.name
                                             required = true
                                             attributes["autocomplete"] = "off"
                                         }
@@ -434,7 +409,7 @@ object PortalView {
         {
             head { portalPageHead("${ctx.t("PORTAL_SECURITY_TITLE")} — ${ctx.workspaceName}", ctx.theme, layout) }
             body {
-                portalShell(slug, ctx, session.username, "security/change-password", layout) {
+                portalShell(slug, ctx, session.account, "security/change-password", layout) {
                     div(classes = "page-header") {
                         h1(classes = "page-header__title") { +ctx.t("PORTAL_SECURITY_CHANGE_PASSWORD") }
                         p(classes = "page-header__subtitle") { +ctx.t("PORTAL_CHANGE_PASSWORD_SUBTITLE") }
@@ -473,39 +448,25 @@ object PortalView {
                                 div(classes = "edit-field") {
                                     label(classes = "edit-field__label") {
                                         htmlFor = "new_password"
-                                        +EnglishStrings.NEW_PASSWORD
+                                        +ctx.t("NEW_PASSWORD")
                                     }
-                                    input(type = InputType.password, name = "new_password") {
-                                        classes = setOf("edit-field__input")
-                                        id = "new_password"
-                                        placeholder = EnglishStrings.passwordMinPlaceholder(passwordPolicy.passwordMinLength)
-                                        required = true
-                                        attributes["autocomplete"] = "new-password"
-                                        attributes["data-pw-min-length"] =
-                                            passwordPolicy.passwordMinLength.toString()
-                                        if (passwordPolicy.passwordRequireUppercase) {
-                                            attributes["data-pw-require-upper"] = "true"
+                                    div(classes = "field__input-wrap") {
+                                        input(type = InputType.password, name = "new_password") {
+                                            classes = setOf("edit-field__input")
+                                            id = "new_password"
+                                            required = true
+                                            attributes["autocomplete"] = "new-password"
+                                            attributes["aria-describedby"] = "new_password-hint"
+                                            attributes["data-pw-min-length"] = passwordPolicy.passwordMinLength.toString()
+                                            if (passwordPolicy.passwordRequireUppercase) attributes["data-pw-require-upper"] = "true"
+                                            if (passwordPolicy.passwordRequireNumber) attributes["data-pw-require-number"] = "true"
+                                            if (passwordPolicy.passwordRequireSpecial) attributes["data-pw-require-special"] = "true"
                                         }
-                                        if (passwordPolicy.passwordRequireNumber) {
-                                            attributes["data-pw-require-number"] = "true"
-                                        }
-                                        if (passwordPolicy.passwordRequireSpecial) {
-                                            attributes["data-pw-require-special"] = "true"
-                                        }
+                                        passwordToggle(ctx, "new_password")
                                     }
-                                }
-                                div(classes = "edit-field") {
-                                    label(classes = "edit-field__label") {
-                                        htmlFor = "confirm_password"
-                                        +EnglishStrings.CONFIRM_NEW_PASSWORD
-                                    }
-                                    input(type = InputType.password, name = "confirm_password") {
-                                        classes = setOf("edit-field__input")
-                                        id = "confirm_password"
-                                        placeholder = EnglishStrings.CONFIRM_PASSWORD_PLACEHOLDER
-                                        required = true
-                                        attributes["autocomplete"] = "new-password"
-                                        attributes["data-pw-mismatch-msg"] = EnglishStrings.PASSWORDS_DO_NOT_MATCH
+                                    p(classes = "edit-field__hint") {
+                                        id = "new_password-hint"
+                                        +passwordHintText(ctx, passwordPolicy)
                                     }
                                 }
                                 div(classes = "edit-actions") {
@@ -547,7 +508,7 @@ object PortalView {
     ): HTML.() -> Unit = {
         head { portalPageHead("${ctx.t("LAUNCHER_PAGE_TITLE")} — ${ctx.workspaceName}", ctx.theme, layout) }
         body {
-            portalShell(slug, ctx, session.username, "launcher", layout) {
+            portalShell(slug, ctx, session.account, "launcher", layout) {
                 div(classes = "page-header") {
                     h1(classes = "page-header__title") { +ctx.t("LAUNCHER_PAGE_TITLE") }
                     p(classes = "page-header__subtitle") { +ctx.t("LAUNCHER_PAGE_SUBTITLE") }
@@ -617,7 +578,7 @@ object PortalView {
             if (successMsg != null) {
                 attributes["data-toast-msg"] = EnglishStrings.TOAST_MFA_SETUP
             }
-            portalShell(slug, ctx, session.username, "security/mfa", layout) {
+            portalShell(slug, ctx, session.account, "security/mfa", layout) {
                 div(classes = "page-header") {
                     h1(classes = "page-header__title") { +ctx.t("PORTAL_MFA_TITLE") }
                     p(classes = "page-header__subtitle") { +ctx.t("PORTAL_MFA_SUBTITLE") }
@@ -825,7 +786,7 @@ object PortalView {
         }
         body {
             attributes["data-tenant-slug"] = slug
-            portalShell(slug, ctx, session.username, "security/passkeys", layout) {
+            portalShell(slug, ctx, session.account, "security/passkeys", layout) {
                 div(classes = "page-header") {
                     h1(classes = "page-header__title") { +ctx.t("PORTAL_PASSKEYS_TITLE") }
                     p(classes = "page-header__subtitle") { +ctx.t("PORTAL_PASSKEYS_INTRO") }
@@ -988,7 +949,7 @@ object PortalView {
     internal fun BODY.portalShell(
         slug: String,
         ctx: ViewContext,
-        username: String,
+        account: PortalAccount,
         activePage: String,
         layout: PortalLayout,
         content: DIV.() -> Unit,
@@ -996,8 +957,8 @@ object PortalView {
         demoBanner()
         impersonationBanner(slug, ctx)
         when (layout) {
-            PortalLayout.SIDEBAR -> portalShellSidenav(slug, ctx, username, activePage, content)
-            PortalLayout.CENTERED -> portalShellTabnav(slug, ctx, username, activePage, content)
+            PortalLayout.SIDEBAR -> portalShellSidenav(slug, ctx, account, activePage, content)
+            PortalLayout.CENTERED -> portalShellTabnav(slug, ctx, account, activePage, content)
         }
 
         dialog("confirm-dialog") {
@@ -1054,7 +1015,7 @@ object PortalView {
     private fun BODY.portalShellSidenav(
         slug: String,
         ctx: ViewContext,
-        username: String,
+        account: PortalAccount,
         activePage: String,
         content: DIV.() -> Unit,
     ) {
@@ -1083,7 +1044,7 @@ object PortalView {
                 portalNavTree(slug, ctx, activePage, "portal-nav__item", collapsible = true)
             }
             div(classes = "portal-sidebar__footer") {
-                portalUserMenu(slug, ctx, username, openUpward = true)
+                portalUserMenu(slug, ctx, account, openUpward = true)
             }
         }
         div(classes = "portal-main-wrap") {
@@ -1094,7 +1055,7 @@ object PortalView {
     private fun BODY.portalShellTabnav(
         slug: String,
         ctx: ViewContext,
-        username: String,
+        account: PortalAccount,
         activePage: String,
         content: DIV.() -> Unit,
     ) {
@@ -1115,7 +1076,7 @@ object PortalView {
                     span(classes = "portal-topbar__org") { +ctx.workspaceName }
                 }
                 div(classes = "portal-topbar__spacer") {}
-                portalUserMenu(slug, ctx, username, openUpward = false)
+                portalUserMenu(slug, ctx, account, openUpward = false)
             }
         }
         nav(classes = "portal-tabnav") {
@@ -1234,11 +1195,11 @@ object PortalView {
     private fun FlowContent.portalUserMenu(
         slug: String,
         ctx: ViewContext,
-        username: String,
+        account: PortalAccount,
         openUpward: Boolean,
     ) {
         val signOut = ctx.t("PORTAL_SIGN_OUT")
-        val avatarChar = username.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+        val avatarChar = account.name.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
         val rootClass =
             buildString {
                 append("portal-user-menu")
@@ -1259,8 +1220,8 @@ object PortalView {
                     +avatarChar
                 }
                 div(classes = "portal-user-menu__info") {
-                    span(classes = "portal-user-menu__name") { +username }
-                    span(classes = "portal-user-menu__handle") { +"@$username" }
+                    span(classes = "portal-user-menu__name") { +account.name }
+                    account.handle?.let { span(classes = "portal-user-menu__handle") { +it } }
                 }
                 span(classes = "portal-user-menu__chevron") {
                     attributes["aria-hidden"] = "true"
@@ -1342,3 +1303,77 @@ private fun profileToast(
         "username" -> ctx.t("PORTAL_USERNAME_CHANGED")
         else -> EnglishStrings.TOAST_PROFILE_UPDATED
     }
+
+/** The header of the profile card; [username] is null where the workspace assigned it. */
+private fun FlowContent.profileIdentity(
+    fullName: String,
+    username: String?,
+) {
+    div(classes = "profile-identity") {
+        div(classes = "profile-identity__avatar") {
+            +(fullName.firstOrNull()?.uppercaseChar()?.toString() ?: "?")
+        }
+        div(classes = "profile-identity__info") {
+            div(classes = "profile-identity__name") { +fullName }
+            if (username != null) div(classes = "profile-identity__username") { +"@$username" }
+        }
+    }
+}
+
+private fun FlowContent.readOnlyUsernameField(
+    ctx: ViewContext,
+    session: PortalSession,
+) {
+    div(classes = "edit-field") {
+        label(classes = "edit-field__label") {
+            htmlFor = "username"
+            +ctx.t("PORTAL_PROFILE_USERNAME")
+        }
+        input(type = InputType.text, name = "username") {
+            classes = setOf("edit-field__input", "edit-field__input--mono", "edit-field__input--disabled")
+            id = "username"
+            value = session.username
+            disabled = true
+            title = ctx.t("PORTAL_PROFILE_USERNAME_HINT")
+        }
+        p(classes = "edit-field__hint") { +ctx.t("PORTAL_PROFILE_USERNAME_HINT") }
+    }
+}
+
+private fun FlowContent.profileNameFields(
+    ctx: ViewContext,
+    nameFormat: NameFormat,
+    fullName: String,
+    givenName: String,
+    familyName: String,
+) {
+    when (nameFormat) {
+        NameFormat.FULL_NAME ->
+            profileTextField(ctx.t("PORTAL_PROFILE_FULL_NAME"), "full_name", "name", fullName)
+        NameFormat.GIVEN_FAMILY -> {
+            profileTextField(ctx.t("NAME_GIVEN"), "given_name", "given-name", givenName)
+            profileTextField(ctx.t("NAME_FAMILY"), "family_name", "family-name", familyName)
+        }
+    }
+}
+
+private fun FlowContent.profileTextField(
+    label: String,
+    name: String,
+    autocomplete: String,
+    value: String,
+) {
+    div(classes = "edit-field") {
+        label(classes = "edit-field__label") {
+            htmlFor = name
+            +label
+        }
+        input(type = InputType.text, name = name) {
+            classes = setOf("edit-field__input")
+            id = name
+            this.value = value
+            attributes["autocomplete"] = autocomplete
+            required = true
+        }
+    }
+}

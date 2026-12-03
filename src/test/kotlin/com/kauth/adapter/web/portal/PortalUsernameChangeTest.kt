@@ -2,6 +2,8 @@ package com.kauth.adapter.web.portal
 
 import com.kauth.adapter.web.EnglishStrings
 import com.kauth.domain.model.AuditEventType
+import com.kauth.domain.model.LoginIdentifierMode
+import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.SecurityConfig
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
@@ -152,7 +154,58 @@ class PortalUsernameChangeTest {
             assertEquals("ana.k3xm7p", userRepo.findById(UserId(10), TenantId(1))?.username)
         }
 
-    private fun workspace(usernameChangeEnabled: Boolean) {
+    @Test
+    fun `an email workspace does not show the assigned username, unless the rename form is on`() =
+        testApplication {
+            application { installTestApp() }
+            workspace(usernameChangeEnabled = false, mode = LoginIdentifierMode.EMAIL)
+            val client = signedIn(byEmail = true)
+
+            val page = client.get("/t/acme/account/profile").bodyAsText()
+            assertFalse(
+                page.contains("ana.k3xm7p"),
+                Regex(".{0,120}ana\\.k3xm7p.{0,60}").findAll(page).joinToString("\n") { it.value },
+            )
+            assertContains(page, "<span class=\"portal-user-menu__name\">ana@acme.dev</span>")
+            assertContains(page, "Type <code>ana@acme.dev</code>", message = "deletion is confirmed with the address")
+
+            workspace(usernameChangeEnabled = true, mode = LoginIdentifierMode.EMAIL)
+            assertContains(client.get("/t/acme/account/profile").bodyAsText(), "action=\"/t/acme/account/username\"")
+        }
+
+    @Test
+    fun `a first-and-last-name workspace edits both parts and rebuilds the full name`() =
+        testApplication {
+            application { installTestApp() }
+            workspace(usernameChangeEnabled = false, names = NameFormat.GIVEN_FAMILY)
+            val client = signedIn()
+
+            val page = client.get("/t/acme/account/profile").bodyAsText()
+            assertContains(page, "name=\"given_name\"")
+            assertContains(page, "name=\"family_name\"")
+            assertFalse(page.contains("name=\"full_name\""))
+
+            val response =
+                client.submitForm(
+                    "/t/acme/account/profile",
+                    Parameters.build {
+                        append("email", "ana@acme.dev")
+                        append("given_name", "Ana")
+                        append("family_name", "Kowalska")
+                    },
+                )
+
+            assertEquals("/t/acme/account/profile?saved=true", response.headers["Location"])
+            val user = userRepo.findById(UserId(10), TenantId(1))!!
+            assertEquals("Ana Kowalska", user.fullName)
+            assertEquals("Kowalska", user.familyName)
+        }
+
+    private fun workspace(
+        usernameChangeEnabled: Boolean,
+        mode: LoginIdentifierMode = LoginIdentifierMode.USERNAME,
+        names: NameFormat = NameFormat.FULL_NAME,
+    ) {
         tenantRepo.add(
             Tenant(
                 id = TenantId(1),
@@ -160,18 +213,29 @@ class PortalUsernameChangeTest {
                 displayName = "Acme Corp",
                 issuerUrl = null,
                 theme = TenantTheme.DEFAULT,
-                securityConfig = SecurityConfig(usernameChangeEnabled = usernameChangeEnabled),
+                nameFormat = names,
+                securityConfig =
+                    SecurityConfig(usernameChangeEnabled = usernameChangeEnabled, loginIdentifierMode = mode),
             ),
         )
     }
 
-    private suspend fun ApplicationTestBuilder.signedIn(impersonated: Boolean = false): HttpClient {
+    private suspend fun ApplicationTestBuilder.signedIn(
+        impersonated: Boolean = false,
+        byEmail: Boolean = false,
+    ): HttpClient {
         val client =
             createClient {
                 install(HttpCookies)
                 followRedirects = false
             }
-        client.post(if (impersonated) "/test-impersonated-login" else "/test-portal-login")
+        client.post(
+            when {
+                impersonated -> "/test-impersonated-login"
+                byEmail -> "/test-portal-login-by-email"
+                else -> "/test-portal-login"
+            },
+        )
         return client
     }
 
@@ -186,6 +250,19 @@ class PortalUsernameChangeTest {
             post("/test-portal-login") {
                 call.sessions.set(
                     PortalSession(userId = 10, tenantId = 1, tenantSlug = "acme", username = "ana.k3xm7p"),
+                )
+                call.respond(HttpStatusCode.OK, "session set")
+            }
+            // As the portal callback signs in on a workspace that signs in by email.
+            post("/test-portal-login-by-email") {
+                call.sessions.set(
+                    PortalSession(
+                        userId = 10,
+                        tenantId = 1,
+                        tenantSlug = "acme",
+                        username = "ana.k3xm7p",
+                        accountLabel = "ana@acme.dev",
+                    ),
                 )
                 call.respond(HttpStatusCode.OK, "session set")
             }

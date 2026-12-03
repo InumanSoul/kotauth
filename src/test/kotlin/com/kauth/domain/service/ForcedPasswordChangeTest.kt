@@ -132,7 +132,7 @@ class ForcedPasswordChangeTest {
         val rawToken =
             (svc.initiateForcedPasswordChange(alice) as SelfServiceResult.Success<String>).value
 
-        val result = svc.confirmForcedPasswordChange(rawToken, "new-password-123", "new-password-123")
+        val result = svc.confirmForcedPasswordChange(rawToken, "new-password-123")
         assertIs<SelfServiceResult.Success<Unit>>(result)
 
         val refreshed = users.findById(aliceId, tenant.id)
@@ -146,7 +146,7 @@ class ForcedPasswordChangeTest {
         val rawToken =
             (svc.initiateForcedPasswordChange(alice) as SelfServiceResult.Success<String>).value
 
-        svc.confirmForcedPasswordChange(rawToken, "new-password-123", "new-password-123")
+        svc.confirmForcedPasswordChange(rawToken, "new-password-123")
         assertTrue(sessions.all().all { it.revokedAt != null })
     }
 
@@ -155,10 +155,10 @@ class ForcedPasswordChangeTest {
         val rawToken =
             (svc.initiateForcedPasswordChange(alice) as SelfServiceResult.Success<String>).value
 
-        svc.confirmForcedPasswordChange(rawToken, "new-password-123", "new-password-123")
+        svc.confirmForcedPasswordChange(rawToken, "new-password-123")
 
         val replay =
-            svc.confirmForcedPasswordChange(rawToken, "another-new-pass", "another-new-pass")
+            svc.confirmForcedPasswordChange(rawToken, "another-new-pass")
         assertIs<SelfServiceResult.Failure>(replay)
     }
 
@@ -179,7 +179,7 @@ class ForcedPasswordChangeTest {
             ),
         )
 
-        val result = svc.confirmForcedPasswordChange(rawToken, "new-pass-123", "new-pass-123")
+        val result = svc.confirmForcedPasswordChange(rawToken, "new-pass-123")
         assertIs<SelfServiceResult.Failure>(result)
 
         // Purpose-guarded reject — the reset token is untouched
@@ -188,27 +188,16 @@ class ForcedPasswordChangeTest {
     }
 
     @Test
-    fun `confirmForcedPasswordChange rejects mismatched passwords`() {
-        val rawToken =
-            (svc.initiateForcedPasswordChange(alice) as SelfServiceResult.Success<String>).value
-        val result = svc.confirmForcedPasswordChange(rawToken, "pass-one", "pass-two")
-        assertIs<SelfServiceResult.Failure>(result)
-        // User still has CHANGE_PASSWORD because the call failed
-        val refreshed = users.findById(aliceId, tenant.id)!!
-        assertTrue(RequiredAction.CHANGE_PASSWORD in refreshed.requiredActions)
-    }
-
-    @Test
     fun `confirmForcedPasswordChange rejects blank new password`() {
         val rawToken =
             (svc.initiateForcedPasswordChange(alice) as SelfServiceResult.Success<String>).value
-        val result = svc.confirmForcedPasswordChange(rawToken, "", "")
+        val result = svc.confirmForcedPasswordChange(rawToken, "")
         assertIs<SelfServiceResult.Failure>(result)
     }
 
     @Test
     fun `confirmForcedPasswordChange rejects invalid raw token`() {
-        val result = svc.confirmForcedPasswordChange("totally-made-up", "pass-one", "pass-one")
+        val result = svc.confirmForcedPasswordChange("totally-made-up", "pass-one")
         assertIs<SelfServiceResult.Failure>(result)
     }
 }

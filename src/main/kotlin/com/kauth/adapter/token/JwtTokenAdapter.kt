@@ -199,6 +199,8 @@ class JwtTokenAdapter(
             .withClaim("email", user.email)
             .withClaim("email_verified", user.emailVerified)
             .withClaim("name", user.fullName)
+            .apply { user.givenName?.let { withClaim("given_name", it) } }
+            .apply { user.familyName?.let { withClaim("family_name", it) } }
             .withClaim("preferred_username", user.username)
             .apply { nonce?.let { withClaim("nonce", it) } }
             .apply { authTime?.let { withClaim("auth_time", it.epochSecond) } }

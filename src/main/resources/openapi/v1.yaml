@@ -525,7 +525,7 @@ components:
       type: object
       required:
         [id, slug, displayName, tokenExpirySeconds, refreshTokenExpirySeconds,
-         registrationEnabled, emailVerificationRequired, passkeysEnabled,
+         registrationEnabled, emailVerificationRequired, nameFormat, passkeysEnabled,
          signInMethods, passwordPolicy, mfaPolicy, lockoutMaxAttempts,
          lockoutDurationMinutes, magicLinkTtlMinutes, emailOtpSignupEnabled,
          emailOtpLockoutThreshold, corsAllowCredentials, portalLayout,
@@ -543,6 +543,12 @@ components:
         refreshTokenExpirySeconds: { type: integer, format: int64 }
         registrationEnabled: { type: boolean }
         emailVerificationRequired: { type: boolean }
+        nameFormat:
+          type: string
+          enum: [FULL_NAME, GIVEN_FAMILY]
+          description: |
+            How sign-up, invite and profile forms ask for a name. `GIVEN_FAMILY` asks for a first
+            and a last name, stores both, and emits them as `given_name` and `family_name`.
         passkeysEnabled: { type: boolean }
         maxConcurrentSessions:
           type: [integer, "null"]
@@ -601,6 +607,12 @@ components:
           description: Must be at least `tokenExpirySeconds`.
         registrationEnabled: { type: boolean }
         emailVerificationRequired: { type: boolean }
+        nameFormat:
+          type: string
+          enum: [FULL_NAME, GIVEN_FAMILY]
+          description: |
+            `GIVEN_FAMILY` asks for a first and a last name instead of one full name. Changing it
+            changes no stored user. Default `FULL_NAME`.
         signInMethods:
           type: object
           additionalProperties: false
@@ -617,7 +629,11 @@ components:
           type: object
           additionalProperties: false
           properties:
-            minLength: { type: integer, minimum: 4, maximum: 128 }
+            minLength:
+              type: integer
+              minimum: 8
+              maximum: 128
+              description: A value below 8 is refused unless it is the workspace's current value.
             requireSpecial: { type: boolean }
             requireUppercase: { type: boolean }
             requireNumber: { type: boolean }

@@ -208,6 +208,7 @@ class AcceptInviteRoutesTest {
     private suspend fun ApplicationTestBuilder.accept(
         token: String,
         slug: String = "acme",
+        extra: Parameters = Parameters.Empty,
     ): HttpResponse {
         val client = createClient { followRedirects = false }
         val page = client.get("/t/$slug/accept-invite?token=$token")
@@ -225,7 +226,7 @@ class AcceptInviteRoutesTest {
                     append("token", token)
                     append("csrf", nonce)
                     append("new_password", "Str0ng-pass-123")
-                    append("confirm_password", "Str0ng-pass-123")
+                    appendAll(extra)
                 },
         ) { header("Cookie", csrfCookie) }
     }
@@ -346,7 +347,6 @@ class AcceptInviteRoutesTest {
                             append("token", token)
                             append("csrf", "attacker-chosen")
                             append("new_password", "Str0ng-pass-123")
-                            append("confirm_password", "Str0ng-pass-123")
                         },
                 )
 
@@ -388,5 +388,33 @@ class AcceptInviteRoutesTest {
             application(appBlock())
 
             assertTrue(accept(sendInvite()).ssoCookie()!!.contains("SameSite=Lax"))
+        }
+
+    @Test
+    fun `an invite sent without a name asks for one, keeps it on a refusal, then stores it`() =
+        testApplication {
+            application(appBlock())
+            users.add(invitee.copy(fullName = ""))
+            val token = sendInvite()
+
+            val page = client.get("/t/acme/accept-invite?token=$token").bodyAsText()
+            assertTrue(page.contains("name=\"fullName\""), "the invitee is asked for a name")
+
+            val refused = accept(token)
+            assertEquals(HttpStatusCode.UnprocessableEntity, refused.status)
+            assertTrue(refused.bodyAsText().contains("Your name is required."))
+
+            val accepted = accept(token, extra = Parameters.build { append("fullName", "Alice Liddell") })
+            assertEquals(HttpStatusCode.OK, accepted.status)
+            assertEquals("Alice Liddell", users.findById(invitee.id!!, tenant.id)!!.fullName)
+        }
+
+    @Test
+    fun `an invite the admin named shows no name field`() =
+        testApplication {
+            application(appBlock())
+            val page = client.get("/t/acme/accept-invite?token=${sendInvite()}").bodyAsText()
+            assertFalse(page.contains("name=\"fullName\""))
+            assertFalse(page.contains("name=\"givenName\""))
         }
 }

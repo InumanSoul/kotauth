@@ -7,6 +7,7 @@ import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.EmailOtpChallenge
 import com.kauth.domain.model.EmailVerificationToken
+import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.PasswordResetToken
 import com.kauth.domain.model.RequiredAction
 import com.kauth.domain.model.SecurityConfig
@@ -35,6 +36,7 @@ import java.time.Instant
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -415,7 +417,7 @@ class AccountSelfServiceTest {
 
     @Test
     fun `confirmPasswordReset - invalid token`() {
-        val result = credSvc.confirmPasswordReset("bad-token", "newpass123", "newpass123")
+        val result = credSvc.confirmPasswordReset("bad-token", "newpass123")
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.TokenInvalid>(result.error)
     }
@@ -431,7 +433,7 @@ class AccountSelfServiceTest {
                 expiresAt = Instant.now().minusSeconds(3600),
             ),
         )
-        val result = credSvc.confirmPasswordReset("raw-reset", "newpass123", "newpass123")
+        val result = credSvc.confirmPasswordReset("raw-reset", "newpass123")
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.TokenExpired>(result.error)
     }
@@ -448,7 +450,7 @@ class AccountSelfServiceTest {
                 usedAt = Instant.now().minusSeconds(60),
             ),
         )
-        val result = credSvc.confirmPasswordReset("raw-reset", "newpass123", "newpass123")
+        val result = credSvc.confirmPasswordReset("raw-reset", "newpass123")
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.TokenExpired>(result.error)
     }
@@ -464,26 +466,9 @@ class AccountSelfServiceTest {
                 expiresAt = Instant.now().plusSeconds(3600),
             ),
         )
-        val result = credSvc.confirmPasswordReset("raw-reset", "  ", "  ")
+        val result = credSvc.confirmPasswordReset("raw-reset", "  ")
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.Validation>(result.error)
-    }
-
-    @Test
-    fun `confirmPasswordReset - passwords do not match`() {
-        val hash = sha256("raw-reset")
-        prTokenRepo.create(
-            PasswordResetToken(
-                userId = UserId(10),
-                tenantId = TenantId(1),
-                tokenHash = hash,
-                expiresAt = Instant.now().plusSeconds(3600),
-            ),
-        )
-        val result = credSvc.confirmPasswordReset("raw-reset", "newpass123", "different123")
-        assertIs<SelfServiceResult.Failure>(result)
-        assertIs<SelfServiceError.Validation>(result.error)
-        assertTrue(result.error.message.contains("match"))
     }
 
     @Test
@@ -498,7 +483,7 @@ class AccountSelfServiceTest {
                 expiresAt = Instant.now().plusSeconds(3600),
             ),
         )
-        val result = credSvc.confirmPasswordReset("raw-reset", "weak", "weak")
+        val result = credSvc.confirmPasswordReset("raw-reset", "weak")
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.Validation>(result.error)
         assertEquals("Too weak", result.error.message)
@@ -520,7 +505,7 @@ class AccountSelfServiceTest {
                 expiresAt = Instant.now().plusSeconds(3600),
             ),
         )
-        val result = credSvc.confirmPasswordReset("raw-reset", "old-pass", "old-pass")
+        val result = credSvc.confirmPasswordReset("raw-reset", "old-pass")
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.Validation>(result.error)
         assertTrue(result.error.message.contains("recently"))
@@ -551,7 +536,6 @@ class AccountSelfServiceTest {
         val result =
             credSvc.confirmPasswordReset(
                 "raw-reset",
-                "new-secure-password",
                 "new-secure-password",
             )
         assertIs<SelfServiceResult.Success<Unit>>(result)
@@ -593,7 +577,7 @@ class AccountSelfServiceTest {
             ),
         )
 
-        val result = credSvc.confirmPasswordReset("raw-reset", "new-secure-password", "new-secure-password")
+        val result = credSvc.confirmPasswordReset("raw-reset", "new-secure-password")
 
         assertIs<SelfServiceResult.Success<Unit>>(result)
         val user = users.findById(UserId(10), TenantId(1))!!
@@ -616,7 +600,7 @@ class AccountSelfServiceTest {
                 expiresAt = Instant.now().plusSeconds(3600),
             ),
         )
-        val result = credSvcNoPolicy.confirmPasswordReset("raw-reset", "short", "short")
+        val result = credSvcNoPolicy.confirmPasswordReset("raw-reset", "short")
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.Validation>(result.error)
         assertTrue(result.error.message.contains("at least"))
@@ -828,7 +812,6 @@ class AccountSelfServiceTest {
                 tenantId = TenantId(999),
                 currentPassword = "current-pass",
                 newPassword = "new-pass-123",
-                confirmPassword = "new-pass-123",
             )
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.NotFound>(result.error)
@@ -842,7 +825,6 @@ class AccountSelfServiceTest {
                 tenantId = TenantId(1),
                 currentPassword = "x",
                 newPassword = "y",
-                confirmPassword = "y",
             )
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.NotFound>(result.error)
@@ -856,7 +838,6 @@ class AccountSelfServiceTest {
                 tenantId = TenantId(2),
                 currentPassword = "current-pass",
                 newPassword = "new-pass-123",
-                confirmPassword = "new-pass-123",
             )
         assertIs<SelfServiceResult.Failure>(result)
         // findById now enforces tenant scope at the DB level, so a cross-tenant request
@@ -872,7 +853,6 @@ class AccountSelfServiceTest {
                 tenantId = TenantId(1),
                 currentPassword = "wrong",
                 newPassword = "new-pass-123",
-                confirmPassword = "new-pass-123",
             )
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.Validation>(result.error)
@@ -887,21 +867,6 @@ class AccountSelfServiceTest {
                 tenantId = TenantId(1),
                 currentPassword = "current-pass",
                 newPassword = "  ",
-                confirmPassword = "  ",
-            )
-        assertIs<SelfServiceResult.Failure>(result)
-        assertIs<SelfServiceError.Validation>(result.error)
-    }
-
-    @Test
-    fun `changePassword - passwords do not match`() {
-        val result =
-            accountSvc.changePassword(
-                userId = UserId(10),
-                tenantId = TenantId(1),
-                currentPassword = "current-pass",
-                newPassword = "new-pass-123",
-                confirmPassword = "different",
             )
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.Validation>(result.error)
@@ -916,7 +881,6 @@ class AccountSelfServiceTest {
                 tenantId = TenantId(1),
                 currentPassword = "current-pass",
                 newPassword = "newpassword",
-                confirmPassword = "newpassword",
             )
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.Validation>(result.error)
@@ -935,7 +899,6 @@ class AccountSelfServiceTest {
                 tenantId = TenantId(1),
                 currentPassword = "current-pass",
                 newPassword = "reused-pass",
-                confirmPassword = "reused-pass",
             )
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.Validation>(result.error)
@@ -950,7 +913,6 @@ class AccountSelfServiceTest {
                 tenantId = TenantId(1),
                 currentPassword = "current-pass",
                 newPassword = "short",
-                confirmPassword = "short",
             )
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.Validation>(result.error)
@@ -976,7 +938,6 @@ class AccountSelfServiceTest {
                 tenantId = TenantId(1),
                 currentPassword = "current-pass",
                 newPassword = "brand-new-pass",
-                confirmPassword = "brand-new-pass",
             )
         assertIs<SelfServiceResult.Success<Unit>>(result)
         assertEquals(
@@ -1293,7 +1254,7 @@ class AccountSelfServiceTest {
 
     @Test
     fun `confirmAcceptInvite returns TokenInvalid for unknown token`() {
-        val result = credSvc.confirmAcceptInvite("bogus", "pass123", "pass123")
+        val result = credSvc.confirmAcceptInvite("bogus", "pass123")
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.TokenInvalid>(result.error)
     }
@@ -1311,7 +1272,7 @@ class AccountSelfServiceTest {
             ),
         )
         users.add(alice)
-        val result = credSvc.confirmAcceptInvite(rawToken, "pass123", "pass123")
+        val result = credSvc.confirmAcceptInvite(rawToken, "pass123")
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.TokenInvalid>(result.error)
     }
@@ -1320,7 +1281,7 @@ class AccountSelfServiceTest {
     fun `confirmAcceptInvite returns TokenExpired for expired invite`() {
         users.add(alice)
         val rawToken = seedInviteToken(expired = true)
-        val result = credSvc.confirmAcceptInvite(rawToken, "pass123", "pass123")
+        val result = credSvc.confirmAcceptInvite(rawToken, "pass123")
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.TokenExpired>(result.error)
     }
@@ -1329,7 +1290,7 @@ class AccountSelfServiceTest {
     fun `confirmAcceptInvite returns TokenExpired for already-used invite`() {
         users.add(alice)
         val rawToken = seedInviteToken(used = true)
-        val result = credSvc.confirmAcceptInvite(rawToken, "pass123", "pass123")
+        val result = credSvc.confirmAcceptInvite(rawToken, "pass123")
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.TokenExpired>(result.error)
     }
@@ -1338,16 +1299,7 @@ class AccountSelfServiceTest {
     fun `confirmAcceptInvite returns Validation for blank password`() {
         users.add(alice)
         val rawToken = seedInviteToken()
-        val result = credSvc.confirmAcceptInvite(rawToken, "", "")
-        assertIs<SelfServiceResult.Failure>(result)
-        assertIs<SelfServiceError.Validation>(result.error)
-    }
-
-    @Test
-    fun `confirmAcceptInvite returns Validation for password mismatch`() {
-        users.add(alice)
-        val rawToken = seedInviteToken()
-        val result = credSvc.confirmAcceptInvite(rawToken, "pass123", "different")
+        val result = credSvc.confirmAcceptInvite(rawToken, "")
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.Validation>(result.error)
     }
@@ -1361,7 +1313,7 @@ class AccountSelfServiceTest {
             )
         users.add(invitedAlice)
         val rawToken = seedInviteToken()
-        val result = credSvc.confirmAcceptInvite(rawToken, "new-pass-123", "new-pass-123")
+        val result = credSvc.confirmAcceptInvite(rawToken, "new-pass-123")
         assertIs<SelfServiceResult.Success<AcceptedInvite>>(result)
         val updated = users.findById(UserId(10), TenantId(1))!!
         assertTrue(updated.passwordHash != User.SENTINEL_PASSWORD_HASH, "Password should be set")
@@ -1378,7 +1330,7 @@ class AccountSelfServiceTest {
             ),
         )
         val rawToken = seedInviteToken()
-        credSvc.confirmAcceptInvite(rawToken, "new-pass-123", "new-pass-123")
+        credSvc.confirmAcceptInvite(rawToken, "new-pass-123")
         val token = prTokenRepo.all().first()
         assertNotNull(token.usedAt, "Token should be marked as used")
     }
@@ -1392,7 +1344,7 @@ class AccountSelfServiceTest {
             ),
         )
         val rawToken = seedInviteToken()
-        credSvc.confirmAcceptInvite(rawToken, "new-pass-123", "new-pass-123")
+        credSvc.confirmAcceptInvite(rawToken, "new-pass-123")
         assertTrue(auditLog.hasEvent(AuditEventType.USER_INVITE_ACCEPTED))
     }
 
@@ -1432,7 +1384,7 @@ class AccountSelfServiceTest {
         val app = inviteApp()
         val rawToken = seedInviteToken(applicationId = app.id)
 
-        val result = credSvc.confirmAcceptInvite(rawToken, "new-pass-123", "new-pass-123")
+        val result = credSvc.confirmAcceptInvite(rawToken, "new-pass-123")
 
         assertIs<SelfServiceResult.Success<AcceptedInvite>>(result)
         assertEquals("acme-web", result.value.application?.clientId)
@@ -1444,7 +1396,7 @@ class AccountSelfServiceTest {
         addInvitedAlice()
         val rawToken = seedInviteToken(applicationId = inviteApp(enabled = false).id)
 
-        val result = credSvc.confirmAcceptInvite(rawToken, "new-pass-123", "new-pass-123")
+        val result = credSvc.confirmAcceptInvite(rawToken, "new-pass-123")
 
         assertIs<SelfServiceResult.Success<AcceptedInvite>>(result)
         assertNull(result.value.application)
@@ -1455,7 +1407,7 @@ class AccountSelfServiceTest {
         addInvitedAlice()
         val rawToken = seedInviteToken(applicationId = inviteApp(tenantId = TenantId(2)).id)
 
-        val result = credSvc.confirmAcceptInvite(rawToken, "new-pass-123", "new-pass-123")
+        val result = credSvc.confirmAcceptInvite(rawToken, "new-pass-123")
 
         assertIs<SelfServiceResult.Success<AcceptedInvite>>(result)
         assertNull(result.value.application)
@@ -1466,7 +1418,7 @@ class AccountSelfServiceTest {
         addInvitedAlice(enabled = false)
         val rawToken = seedInviteToken()
 
-        val result = credSvc.confirmAcceptInvite(rawToken, "new-pass-123", "new-pass-123")
+        val result = credSvc.confirmAcceptInvite(rawToken, "new-pass-123")
 
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.AccountUnavailable>(result.error)
@@ -1479,7 +1431,7 @@ class AccountSelfServiceTest {
         addInvitedAlice(lockedUntil = Instant.now().plusSeconds(600))
         val rawToken = seedInviteToken()
 
-        val result = credSvc.confirmAcceptInvite(rawToken, "new-pass-123", "new-pass-123")
+        val result = credSvc.confirmAcceptInvite(rawToken, "new-pass-123")
 
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.AccountUnavailable>(result.error)
@@ -1492,7 +1444,7 @@ class AccountSelfServiceTest {
         addInvitedAlice(requiredActions = setOf(RequiredAction.SET_PASSWORD, RequiredAction.CHANGE_PASSWORD))
         val rawToken = seedInviteToken()
 
-        credSvc.confirmAcceptInvite(rawToken, "new-pass-123", "new-pass-123")
+        credSvc.confirmAcceptInvite(rawToken, "new-pass-123")
 
         assertTrue(users.findById(UserId(10), TenantId(1))!!.requiredActions.isEmpty())
     }
@@ -1518,7 +1470,7 @@ class AccountSelfServiceTest {
             ),
         )
         users.add(alice)
-        val result = credSvc.confirmPasswordReset(rawToken, "new-pass", "new-pass")
+        val result = credSvc.confirmPasswordReset(rawToken, "new-pass")
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.TokenInvalid>(result.error)
     }
@@ -1545,7 +1497,7 @@ class AccountSelfServiceTest {
                 purpose = TokenPurpose.PASSWORD_RESET,
             ),
         )
-        val result = credSvc.confirmPasswordReset(rawToken, "new-pass-123", "new-pass-123")
+        val result = credSvc.confirmPasswordReset(rawToken, "new-pass-123")
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.PasswordLoginDisabled>(result.error)
     }
@@ -1559,7 +1511,6 @@ class AccountSelfServiceTest {
                 tenantId = TenantId(1),
                 currentPassword = "current-pass",
                 newPassword = "new-pass-123",
-                confirmPassword = "new-pass-123",
             )
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.PasswordLoginDisabled>(result.error)
@@ -1569,7 +1520,7 @@ class AccountSelfServiceTest {
     fun `confirmAcceptInvite returns PasswordLoginDisabled when toggle is off`() {
         disablePasswordLoginOnSmtpTenant()
         val rawToken = seedInviteToken()
-        val result = credSvc.confirmAcceptInvite(rawToken, "new-pass-123", "new-pass-123")
+        val result = credSvc.confirmAcceptInvite(rawToken, "new-pass-123")
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.PasswordLoginDisabled>(result.error)
     }
@@ -1587,8 +1538,99 @@ class AccountSelfServiceTest {
                 purpose = TokenPurpose.TEMP_PASSWORD,
             ),
         )
-        val result = credSvc.confirmForcedPasswordChange(rawToken, "new-pass-123", "new-pass-123")
+        val result = credSvc.confirmForcedPasswordChange(rawToken, "new-pass-123")
         assertIs<SelfServiceResult.Failure>(result)
         assertIs<SelfServiceError.PasswordLoginDisabled>(result.error)
+    }
+
+    // =========================================================================
+    // Names: invites without one, and the GIVEN_FAMILY profile
+    // =========================================================================
+
+    private fun invitedWithoutName() {
+        users.add(
+            alice.copy(
+                fullName = "",
+                passwordHash = User.SENTINEL_PASSWORD_HASH,
+                requiredActions = setOf(RequiredAction.SET_PASSWORD),
+            ),
+        )
+    }
+
+    @Test
+    fun `an invite with no name asks for one and refuses acceptance without it`() {
+        tenants.add(smtpTenant)
+        invitedWithoutName()
+        val rawToken = seedInviteToken()
+
+        assertTrue(credSvc.inviteNeedsName(rawToken, TenantId(1)))
+        assertFalse(credSvc.inviteNeedsName(rawToken, TenantId(2)), "never for another workspace's page")
+        val refused = credSvc.confirmAcceptInvite(rawToken, "new-pass-123", tenantId = TenantId(1))
+        assertIs<SelfServiceError.Validation>(assertIs<SelfServiceResult.Failure>(refused).error)
+        assertEquals(User.SENTINEL_PASSWORD_HASH, users.findById(UserId(10), TenantId(1))!!.passwordHash)
+    }
+
+    @Test
+    fun `an invite with no name stores the one given, in the workspace's format`() {
+        tenants.add(smtpTenant.copy(nameFormat = NameFormat.GIVEN_FAMILY))
+        invitedWithoutName()
+        val rawToken = seedInviteToken()
+
+        val result =
+            credSvc.confirmAcceptInvite(
+                rawToken,
+                "new-pass-123",
+                tenantId = TenantId(1),
+                name = InviteeName(givenName = "Alice", familyName = "Liddell"),
+            )
+
+        assertIs<SelfServiceResult.Success<AcceptedInvite>>(result)
+        val stored = users.findById(UserId(10), TenantId(1))!!
+        assertEquals("Alice Liddell", stored.fullName)
+        assertEquals("Alice", stored.givenName)
+        assertEquals("Liddell", stored.familyName)
+    }
+
+    @Test
+    fun `an invite the admin named asks for nothing and keeps that name`() {
+        tenants.add(smtpTenant)
+        users.add(alice.copy(passwordHash = User.SENTINEL_PASSWORD_HASH))
+        val rawToken = seedInviteToken()
+
+        assertFalse(credSvc.inviteNeedsName(rawToken, TenantId(1)))
+        val result =
+            credSvc.confirmAcceptInvite(
+                rawToken,
+                "new-pass-123",
+                tenantId = TenantId(1),
+                name = InviteeName(fullName = "Someone Else"),
+            )
+        assertIs<SelfServiceResult.Success<AcceptedInvite>>(result)
+        assertEquals(alice.fullName, users.findById(UserId(10), TenantId(1))!!.fullName)
+    }
+
+    @Test
+    fun `a GIVEN_FAMILY profile save needs both parts and rebuilds the full name`() {
+        tenants.add(smtpTenant.copy(nameFormat = NameFormat.GIVEN_FAMILY))
+        users.add(alice)
+
+        val missing = accountSvc.updateProfile(UserId(10), TenantId(1), alice.email, "", "Alice", "")
+        assertIs<SelfServiceError.Validation>(assertIs<SelfServiceResult.Failure>(missing).error)
+
+        val saved = accountSvc.updateProfile(UserId(10), TenantId(1), alice.email, "", "Alice", "Liddell")
+        val user = assertIs<SelfServiceResult.Success<User>>(saved).value
+        assertEquals("Alice Liddell", user.fullName)
+        assertEquals("Liddell", user.familyName)
+    }
+
+    @Test
+    fun `a FULL_NAME profile save leaves parts an administrator set`() {
+        tenants.add(smtpTenant)
+        users.add(alice.copy(givenName = "Alice", familyName = "Liddell"))
+
+        val saved = accountSvc.updateProfile(UserId(10), TenantId(1), alice.email, "Ally L")
+        val user = assertIs<SelfServiceResult.Success<User>>(saved).value
+        assertEquals("Ally L", user.fullName)
+        assertEquals("Alice", user.givenName)
     }
 }

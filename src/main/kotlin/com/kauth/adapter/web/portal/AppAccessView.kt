@@ -29,7 +29,7 @@ fun HTML.portalAppAccessPage(
         head { portalPageHead("${ctx.t("PORTAL_NAV_APP_ACCESS")} — ${ctx.workspaceName}", ctx.theme, layout) }
         body {
             if (revoked) attributes["data-toast-msg"] = ctx.t("PORTAL_APP_ACCESS_REVOKED")
-            portalShell(tenant.slug, ctx, portalSession.username, "security/apps", layout) {
+            portalShell(tenant.slug, ctx, portalSession.account, "security/apps", layout) {
                 div(classes = "page-header") {
                     h1(classes = "page-header__title") { +ctx.t("PORTAL_APP_ACCESS_TITLE") }
                     p(classes = "page-header__subtitle") { +ctx.t("PORTAL_APP_ACCESS_SUBTITLE") }

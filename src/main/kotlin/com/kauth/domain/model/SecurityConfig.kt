@@ -63,3 +63,6 @@ val MAGIC_LINK_TTL_MINUTES = 1..1440
 
 /** Failed email-code challenges before the account locks; 0 turns the lockout off. */
 val EMAIL_OTP_LOCKOUT_THRESHOLD = 0..50
+
+/** Bounds a newly saved password minimum must fall in; NIST SP 800-63B sets the floor at 8. */
+val PASSWORD_MIN_LENGTH_RANGE = 8..128

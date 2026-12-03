@@ -2380,6 +2380,7 @@ class AuthRoutesTest {
             assertTrue(body.contains("\"token_endpoint\""), "Must contain token_endpoint")
             assertTrue(body.contains("\"jwks_uri\""), "Must contain jwks_uri")
             assertTrue(body.contains("\"userinfo_endpoint\""), "Must contain userinfo_endpoint")
+            assertTrue(body.contains("\"given_name\"") && body.contains("\"family_name\""), "claims_supported")
             // Array fields must serialize as JSON arrays, not as raw strings —
             // this is the direct regression guard for the Map<String, Any> serialization bug
             assertTrue(
@@ -2925,6 +2926,7 @@ class AuthRoutesTest {
             val body = response.bodyAsText()
             assertTrue(body.contains("alice"), "Must contain username")
             assertTrue(body.contains("alice@example.com"), "Must contain email")
+            assertFalse(body.contains("given_name"), "a name part the user never had is left out, not sent empty")
         }
 
     @Test
@@ -3033,7 +3035,6 @@ class AuthRoutesTest {
                             append("email", "newuser@example.com")
                             append("fullName", "New User")
                             append("password", "StrongP@ss123")
-                            append("confirmPassword", "StrongP@ss123")
                         },
                 )
 
@@ -3076,50 +3077,11 @@ class AuthRoutesTest {
                             append("email", "different@example.com")
                             append("fullName", "Alice Clone")
                             append("password", "StrongP@ss123")
-                            append("confirmPassword", "StrongP@ss123")
                         },
                 )
 
             assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
             assertTrue(response.bodyAsText().contains("already taken"))
-        }
-
-    @Test
-    fun `POST register returns 422 for mismatched passwords`() =
-        testApplication {
-            resetFixtures()
-
-            application {
-                install(ContentNegotiation) { json() }
-                routing {
-                    authRoutes(
-                        authService = buildAuthService(),
-                        oauthService = buildOAuthService(),
-                        tenantRepository = tenantRepo,
-                        loginRateLimiter = loginLimiter,
-                        registerRateLimiter = registerLimiter,
-                        tokenRateLimiter = tokenLimiter,
-                        credentialFlowService = selfService,
-                        encryptionService = encryptionService,
-                        translationPort = EnglishOnlyTranslation(),
-                    )
-                }
-            }
-
-            val response =
-                client.submitRegisterForm(
-                    url = "/t/acme/register",
-                    formParameters =
-                        Parameters.build {
-                            append("username", "newuser2")
-                            append("email", "newuser2@example.com")
-                            append("fullName", "New User 2")
-                            append("password", "StrongP@ss123")
-                            append("confirmPassword", "DifferentPass456")
-                        },
-                )
-
-            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
         }
 
     @Test
@@ -3154,7 +3116,6 @@ class AuthRoutesTest {
                         append("email", "first@example.com")
                         append("fullName", "First")
                         append("password", "StrongP@ss123")
-                        append("confirmPassword", "StrongP@ss123")
                     },
             )
 
@@ -3168,7 +3129,6 @@ class AuthRoutesTest {
                             append("email", "second@example.com")
                             append("fullName", "Second")
                             append("password", "StrongP@ss123")
-                            append("confirmPassword", "StrongP@ss123")
                         },
                 )
 

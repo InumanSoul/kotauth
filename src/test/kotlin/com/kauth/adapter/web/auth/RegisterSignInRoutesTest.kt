@@ -173,7 +173,6 @@ class RegisterSignInRoutesTest {
                     append("email", "bob@acme.com")
                     append("fullName", "Bob")
                     append("password", "Correct-Horse-9-Battery")
-                    append("confirmPassword", "Correct-Horse-9-Battery")
                 },
         )
 

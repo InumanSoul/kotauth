@@ -1,9 +1,8 @@
 /**
- * auth.js — CSP-safe interactions for auth pages (login, register, reset-password).
+ * auth.js — CSP-safe interactions for auth pages. The password toggle is shared/password-toggle.js.
  *
  * Features:
- *   1. Password show/hide toggle (data-toggle-password)
- *   2. Six-cell one-time code (data-code-cells): draws cells over the real input and submits
+ *   1. Six-cell one-time code (data-code-cells): draws cells over the real input and submits
  *      once when the last digit lands. Without script the plain input still works.
  *
  * All bindings use data-* attributes — zero inline JS.
@@ -11,29 +10,6 @@
  */
 ;(function () {
   'use strict';
-
-  // ── password show/hide toggle ──────────────────────────────
-  document.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-toggle-password]');
-    if (!btn) return;
-    e.preventDefault();
-
-    const input = document.getElementById(btn.getAttribute('data-toggle-password'));
-    if (!input) return;
-
-    const isVisible = btn.getAttribute('data-visible') === 'true';
-    if (isVisible) {
-      input.type = 'password';
-      btn.setAttribute('data-visible', 'false');
-      btn.setAttribute('aria-label', 'Show password');
-      btn.setAttribute('aria-pressed', 'false');
-    } else {
-      input.type = 'text';
-      btn.setAttribute('data-visible', 'true');
-      btn.setAttribute('aria-label', 'Hide password');
-      btn.setAttribute('aria-pressed', 'true');
-    }
-  });
 
   // ── six-cell one-time code ─────────────────────────────────
   function enhanceCodeField(field) {

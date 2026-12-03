@@ -254,7 +254,7 @@ class DemoSeedService(
                     emailVerificationRequired = false,
                     securityConfig =
                         tenant.securityConfig.copy(
-                            passwordMinLength = 6,
+                            passwordMinLength = 8,
                             mfaPolicy = "optional",
                         ),
                     tokenExpirySeconds = 7200L,

@@ -361,7 +361,7 @@ class ApiWorkspaceRoutesTest {
                      "signInMethods": {"password": false},
                      "passwordPolicy": {"minLength": 16},
                      "lockoutMaxAttempts": 3, "loginIdentifierMode": "email", "usernameChangeEnabled": true,
-                     "signInFlow": "identifier_first"}
+                     "signInFlow": "identifier_first", "nameFormat": "given_family"}
                     """.trimIndent(),
                 )
             assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
@@ -387,6 +387,7 @@ class ApiWorkspaceRoutesTest {
             assertEquals("EMAIL", body["loginIdentifierMode"]!!.jsonPrimitive.content)
             assertTrue(body["usernameChangeEnabled"]!!.jsonPrimitive.boolean)
             assertEquals("IDENTIFIER_FIRST", body["signInFlow"]!!.jsonPrimitive.content)
+            assertEquals("GIVEN_FAMILY", body["nameFormat"]!!.jsonPrimitive.content)
             // Untouched fields keep their values.
             assertEquals("Acme Corp", body["displayName"]!!.jsonPrimitive.content)
             assertTrue(body["passwordPolicy"]!!.jsonObject["requireSpecial"]!!.jsonPrimitive.boolean)
@@ -565,7 +566,7 @@ class ApiWorkspaceRoutesTest {
         }
 
     @Test
-    fun `PATCH workspace 422 on an unknown loginIdentifierMode, signInFlow or locale`() =
+    fun `PATCH workspace 422 on an unknown loginIdentifierMode, signInFlow, nameFormat or locale`() =
         testApplication {
             application { installTestApp() }
             val key = writeKey()
@@ -579,6 +580,10 @@ class ApiWorkspaceRoutesTest {
                 patchWorkspace("""{"loginIdentifierMode": "phone"}""", key).status,
             )
             assertEquals(HttpStatusCode.UnprocessableEntity, patchWorkspace("""{"defaultLocale": "xx"}""", key).status)
+
+            val names = patchWorkspace("""{"nameFormat": "nickname"}""", key)
+            assertEquals(HttpStatusCode.UnprocessableEntity, names.status)
+            assertTrue(names.bodyAsText().contains("nameFormat must be one of: FULL_NAME, GIVEN_FAMILY."))
         }
 
     // -------------------------------------------------------------------------

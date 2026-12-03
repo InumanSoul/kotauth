@@ -444,6 +444,7 @@ internal fun SocialLoginError.toMessage(): String =
         is SocialLoginError.LinkRequiresEmailVerification ->
             "This email is already in use. Verify it with your social provider, then sign in again."
         is SocialLoginError.InvalidUsername -> this.reason
+        is SocialLoginError.InvalidName -> this.reason
         is SocialLoginError.ProviderError ->
             "An error occurred communicating with the identity provider. Please try again."
         is SocialLoginError.InternalError -> "An internal error occurred. Please try again."

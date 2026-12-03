@@ -2,6 +2,8 @@ package com.kauth.domain.service
 
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
+import com.kauth.domain.model.NameFormat
+import com.kauth.domain.model.PersonName
 import com.kauth.domain.model.Session
 import com.kauth.domain.model.SessionId
 import com.kauth.domain.model.TenantId
@@ -64,6 +66,8 @@ class AccountSelfService(
         tenantId: TenantId,
         email: String,
         fullName: String,
+        givenName: String? = null,
+        familyName: String? = null,
     ): SelfServiceResult<User> {
         val user =
             userRepository.findById(userId, tenantId)
@@ -72,9 +76,20 @@ class AccountSelfService(
         if (email.isBlank() || !email.contains('@')) {
             return SelfServiceResult.Failure(SelfServiceError.Validation("A valid email address is required."))
         }
-        if (fullName.isBlank()) {
-            return SelfServiceResult.Failure(SelfServiceError.Validation("Full name is required."))
-        }
+        // Under GIVEN_FAMILY both parts are asked for and the full name is rebuilt from them;
+        // under FULL_NAME the parts an administrator or SCIM set are left as they are.
+        val format = tenantRepository.findById(tenantId)?.nameFormat ?: NameFormat.FULL_NAME
+        val name =
+            PersonName.from(format, fullName, givenName, familyName)
+                ?: return SelfServiceResult.Failure(
+                    SelfServiceError.Validation(
+                        if (format == NameFormat.GIVEN_FAMILY) {
+                            "First and last name are required."
+                        } else {
+                            "Full name is required."
+                        },
+                    ),
+                )
 
         val newEmail = email.trim().lowercase()
         if (newEmail != user.email && userRepository.existsByEmail(tenantId, newEmail)) {
@@ -91,7 +106,9 @@ class AccountSelfService(
             userRepository.update(
                 user.copy(
                     email = newEmail,
-                    fullName = fullName.trim(),
+                    fullName = name.fullName,
+                    givenName = if (format == NameFormat.GIVEN_FAMILY) name.givenName else user.givenName,
+                    familyName = if (format == NameFormat.GIVEN_FAMILY) name.familyName else user.familyName,
                     emailVerified = if (emailChanged) false else user.emailVerified,
                 ),
             )
@@ -120,7 +137,6 @@ class AccountSelfService(
         tenantId: TenantId,
         currentPassword: String,
         newPassword: String,
-        confirmPassword: String,
     ): SelfServiceResult<Unit> {
         val tenant =
             tenantRepository.findById(tenantId)
@@ -138,9 +154,6 @@ class AccountSelfService(
         }
         if (newPassword.isBlank()) {
             return SelfServiceResult.Failure(SelfServiceError.Validation("New password cannot be empty."))
-        }
-        if (newPassword != confirmPassword) {
-            return SelfServiceResult.Failure(SelfServiceError.Validation("Passwords do not match."))
         }
 
         validatePasswordPolicy(newPassword, tenant, passwordPolicy, userId, tenantId, checkHistory = true)

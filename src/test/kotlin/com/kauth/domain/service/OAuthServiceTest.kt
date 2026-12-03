@@ -1640,6 +1640,31 @@ class OAuthServiceTest {
     }
 
     @Test
+    fun `getUserInfo carries the name parts only when the user has them`() {
+        val stored = users.findById(UserId(10), TenantId(1))!!
+        users.add(stored.copy(givenName = "Ada", familyName = "Lovelace"))
+        sessions.save(
+            Session(
+                tenantId = TenantId(1),
+                userId = UserId(10),
+                clientId = publicClient.id,
+                accessTokenHash = sha256Hex("at-userinfo-names"),
+                refreshTokenHash = null,
+                scopes = "openid",
+                expiresAt = Instant.now().plusSeconds(3600),
+                refreshExpiresAt = null,
+            ),
+        )
+
+        val named = svc.getUserInfo("at-userinfo-names")!!
+        assertEquals("Ada", named.givenName)
+        assertEquals("Lovelace", named.familyName)
+
+        users.add(stored.copy(givenName = null, familyName = null))
+        assertNull(svc.getUserInfo("at-userinfo-names")!!.givenName)
+    }
+
+    @Test
     fun `getUserInfo - returns null for unknown token`() {
         assertNull(svc.getUserInfo("unknown-token"))
     }

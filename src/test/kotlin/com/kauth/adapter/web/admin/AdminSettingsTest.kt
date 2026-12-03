@@ -7,6 +7,7 @@ import com.kauth.domain.model.BotCheckConfig
 import com.kauth.domain.model.IdentityProvider
 import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.LoginLayout
+import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.model.ProviderKind
 import com.kauth.domain.model.SignInFlow
@@ -301,6 +302,38 @@ class AdminSettingsTest {
 
             assertEquals("https://auth.acme.test", tenantRepo.findBySlug("acme")!!.publicBaseUrl)
             assertTrue(page.contains("""value="https://auth.acme.test""""), "the field shows the saved domain")
+        }
+
+    @Test
+    fun `the settings form saves the name format, shows it, and refuses an unknown one`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+
+            fun form(nameFormat: String) =
+                Parameters.build {
+                    append("displayName", "Acme")
+                    append("tokenExpirySeconds", "3600")
+                    append("refreshTokenExpirySeconds", "86400")
+                    append("registrationEnabled", "true")
+                    append("nameFormat", nameFormat)
+                }
+
+            val saved = authed.submitForm("/admin/workspaces/acme/settings", form("GIVEN_FAMILY"))
+            assertEquals(HttpStatusCode.Found, saved.status)
+            assertEquals(NameFormat.GIVEN_FAMILY, tenantRepo.findBySlug("acme")!!.nameFormat)
+            val page = authed.get("/admin/workspaces/acme/settings").bodyAsText()
+            assertTrue(Regex("value=\"GIVEN_FAMILY\"[^>]*checked").containsMatchIn(page), "the choice shows as saved")
+
+            val refused = authed.submitForm("/admin/workspaces/acme/settings", form("MIDDLE_NAMES"))
+            assertEquals(HttpStatusCode.UnprocessableEntity, refused.status)
+            assertTrue(refused.bodyAsText().contains("Not a recognised name format."))
+            assertEquals(NameFormat.GIVEN_FAMILY, tenantRepo.findBySlug("acme")!!.nameFormat)
         }
 
     // =========================================================================

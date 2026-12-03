@@ -114,7 +114,6 @@ class RegisterBotCheckTest {
                     append("email", "mallory@example.com")
                     append("fullName", "Mallory")
                     append("password", "Str0ng-Passw0rd!")
-                    append("confirmPassword", "Str0ng-Passw0rd!")
                     extra()
                 },
         )

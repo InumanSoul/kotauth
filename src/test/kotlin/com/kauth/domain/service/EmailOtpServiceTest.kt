@@ -169,6 +169,9 @@ class EmailOtpServiceTest {
         assertEquals(User.SENTINEL_PASSWORD_HASH, created.passwordHash)
         assertFalse(created.emailVerified)
         assertEquals(1, email.otps.size)
+        // The username goes out as preferred_username, so it must not carry the address.
+        assertTrue(Regex("user\\.[a-z2-9]{12}").matches(created.username), created.username)
+        assertFalse(created.username.contains("newcomer"))
     }
 
     @Test

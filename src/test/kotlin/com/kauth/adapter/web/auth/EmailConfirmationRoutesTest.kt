@@ -247,7 +247,6 @@ class EmailConfirmationRoutesTest {
                 "email" to address,
                 "fullName" to "New Person",
                 "password" to "Str0ng-Passw0rd!",
-                "confirmPassword" to "Str0ng-Passw0rd!",
                 "csrf" to csrf,
             ),
         )

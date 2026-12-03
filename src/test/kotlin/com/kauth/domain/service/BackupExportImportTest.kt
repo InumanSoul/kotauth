@@ -13,6 +13,7 @@ import com.kauth.domain.model.Group
 import com.kauth.domain.model.IdentityProvider
 import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.LoginLayout
+import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.model.RequiredAction
 import com.kauth.domain.model.ResourceServerBackup
@@ -632,6 +633,23 @@ class BackupExportImportTest {
         val restored = destTenants.findBySlug((r as BackupResult.Success).value.newTenantSlug)!!
 
         assertEquals(SignInFlow.IDENTIFIER_FIRST, restored.securityConfig.signInFlow)
+    }
+
+    @Test
+    fun `backup round-trips the name format, and an older backup without it imports as FULL_NAME`() {
+        val source = sourceTenants.findBySlug("acme")!!
+        sourceTenants.update(source.copy(nameFormat = NameFormat.GIVEN_FAMILY))
+
+        val export = exportSuccessful(ExportOptions())
+        val r = importer().import(export, newSlug = "acme-rename", currentSchemaVersion = 38)
+        val restored = destTenants.findBySlug((r as BackupResult.Success).value.newTenantSlug)!!
+        assertEquals(NameFormat.GIVEN_FAMILY, restored.nameFormat)
+
+        val json = backupJson().encodeToString(BackupExportV1.serializer(), export)
+        val withoutField = json.replace(Regex("\"nameFormat\"\\s*:\\s*\"GIVEN_FAMILY\"\\s*,"), "")
+        assertFalse("nameFormat" in withoutField)
+        val older = backupJson().decodeFromString<BackupExportV1>(withoutField)
+        assertEquals(NameFormat.FULL_NAME, older.tenant.nameFormat)
     }
 
     @Test

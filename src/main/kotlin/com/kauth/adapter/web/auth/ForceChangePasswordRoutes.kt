@@ -52,7 +52,6 @@ internal fun Route.forceChangePasswordRoutes(
         val params = call.receiveParameters()
         val token = params["token"] ?: ""
         val newPassword = params["new_password"] ?: ""
-        val confirmPassword = params["confirm_password"] ?: ""
 
         val rateLimitKey = "temp-pw-change:$ipAddress:${ctx.slug}"
         if (!rateLimiter.isAllowed(rateLimitKey)) {
@@ -70,7 +69,7 @@ internal fun Route.forceChangePasswordRoutes(
 
         when (
             val result =
-                credentialFlowService.confirmForcedPasswordChange(token, newPassword, confirmPassword)
+                credentialFlowService.confirmForcedPasswordChange(token, newPassword)
         ) {
             is SelfServiceResult.Success ->
                 call.respondHtml(

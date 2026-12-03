@@ -1085,6 +1085,8 @@ class OAuthService(
         val email: String,
         val emailVerified: Boolean,
         val name: String,
+        val givenName: String? = null,
+        val familyName: String? = null,
     )
 
     /** The `iss` this workspace's tokens carry and its discovery document advertises. */
@@ -1110,6 +1112,8 @@ class OAuthService(
             email = user.email,
             emailVerified = user.emailVerified,
             name = user.fullName,
+            givenName = user.givenName,
+            familyName = user.familyName,
         )
     }
 

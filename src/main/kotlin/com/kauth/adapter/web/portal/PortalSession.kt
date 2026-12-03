@@ -45,6 +45,20 @@ data class PortalSession(
     val impersonatorAdminUserId: Int? = null,
     val impersonatorAdminUsername: String? = null,
     val impersonatorAdminSessionId: Int? = null,
+    /**
+     * What the account menu shows in place of the username: the email address, in a workspace
+     * that signs in by email and assigns usernames nobody chose. Null shows `@username`.
+     */
+    val accountLabel: String? = null,
 ) {
     val isImpersonation: Boolean get() = impersonatorAdminSessionId != null
+
+    /** The account menu's lines: a name, and the `@username` handle only where people chose one. */
+    val account: PortalAccount
+        get() = accountLabel?.let { PortalAccount(it, handle = null) } ?: PortalAccount(username, "@$username")
 }
+
+data class PortalAccount(
+    val name: String,
+    val handle: String?,
+)

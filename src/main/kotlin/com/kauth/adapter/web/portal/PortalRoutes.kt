@@ -9,6 +9,7 @@ import com.kauth.adapter.web.decodeJwtPayload
 import com.kauth.adapter.web.generatePkceChallenge
 import com.kauth.adapter.web.generatePkceVerifier
 import com.kauth.domain.model.ApplicationId
+import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.model.SessionId
 import com.kauth.domain.model.Tenant
@@ -297,6 +298,10 @@ fun Route.portalRoutes(
                     tenantSlug = slug,
                     username = username,
                     portalSessionId = latestSession?.id?.value,
+                    accountLabel =
+                        claims["email"].takeIf {
+                            tenantObj.securityConfig.loginIdentifierMode == LoginIdentifierMode.EMAIL
+                        },
                 ),
             )
 
@@ -412,6 +417,10 @@ fun Route.portalRoutes(
                     email = user?.email ?: "",
                     fullName = user?.fullName ?: "",
                     connectedAccounts = connectedAccounts,
+                    nameFormat = tenant.nameFormat,
+                    givenName = user?.givenName.orEmpty(),
+                    familyName = user?.familyName.orEmpty(),
+                    showUsername = tenant.securityConfig.loginIdentifierMode != LoginIdentifierMode.EMAIL,
                     onlyWayIn = onlyWayIn,
                     canDisconnect = linkedIdentityService != null,
                     usernameChange =
@@ -438,6 +447,8 @@ fun Route.portalRoutes(
                         TenantId(session.tenantId),
                         email,
                         fullName,
+                        givenName = params["given_name"],
+                        familyName = params["family_name"],
                     )
             ) {
                 is SelfServiceResult.Success ->
@@ -516,7 +527,8 @@ fun Route.portalRoutes(
             }
             val confirmUsername = call.receiveParameters()["confirm_username"]?.trim() ?: ""
 
-            if (!confirmUsername.equals(session.username, ignoreCase = true)) {
+            // What the page asked for: the address where usernames are assigned, else the username.
+            if (!confirmUsername.equals(session.account.name, ignoreCase = true)) {
                 return@post call.respondRedirect(
                     "/t/$slug/account/profile?error=${encodeParam("Username confirmation does not match.")}",
                 )
@@ -598,7 +610,6 @@ fun Route.portalRoutes(
             val params = call.receiveParameters()
             val current = params["current_password"] ?: ""
             val newPw = params["new_password"] ?: ""
-            val confirm = params["confirm_password"] ?: ""
 
             when (
                 val result =
@@ -607,7 +618,6 @@ fun Route.portalRoutes(
                         TenantId(session.tenantId),
                         current,
                         newPw,
-                        confirm,
                     )
             ) {
                 is SelfServiceResult.Success -> {

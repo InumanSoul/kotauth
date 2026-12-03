@@ -70,6 +70,8 @@ data class TenantBackup(
     val refreshTokenExpirySeconds: Long,
     val registrationEnabled: Boolean,
     val emailVerificationRequired: Boolean,
+    /** FULL_NAME for backups taken before the name format existed. */
+    val nameFormat: NameFormat = NameFormat.FULL_NAME,
     val maxConcurrentSessions: Int?,
     val securityConfig: SecurityConfigBackup,
     val theme: ThemeBackup,

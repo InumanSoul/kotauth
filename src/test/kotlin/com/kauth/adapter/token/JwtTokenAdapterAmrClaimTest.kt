@@ -106,4 +106,28 @@ class JwtTokenAdapterAmrClaimTest {
         assertTrue(id.getClaim("amr").isMissing)
         assertNull(id.getClaim("acr").asString())
     }
+
+    @Test
+    fun `the ID token carries given_name and family_name when set, and omits them when not`() {
+        val named =
+            adapter.issueUserTokens(
+                target.copy(givenName = "Ada", familyName = "Lovelace"),
+                tenant,
+                null,
+                listOf("openid"),
+                authTime = authTime,
+                amr = emptyList(),
+            )
+        val id =
+            com.auth0.jwt.JWT
+                .decode(named.id_token)
+        assertEquals("Ada", id.getClaim("given_name").asString())
+        assertEquals("Lovelace", id.getClaim("family_name").asString())
+
+        val unnamed =
+            com.auth0.jwt.JWT
+                .decode(issue(emptyList()).id_token)
+        assertTrue(unnamed.getClaim("given_name").isMissing)
+        assertTrue(unnamed.getClaim("family_name").isMissing)
+    }
 }

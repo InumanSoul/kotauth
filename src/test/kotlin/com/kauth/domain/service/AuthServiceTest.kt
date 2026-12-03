@@ -319,13 +319,6 @@ class AuthServiceTest {
     }
 
     @Test
-    fun `register returns ValidationError when passwords do not match`() {
-        val result = svc.register("acme", "bob", "bob@x.com", "Bob", "passA1!x", "passB1!x", "http://localhost")
-        assertIs<AuthResult.Failure>(result)
-        assertIs<AuthError.ValidationError>(result.error)
-    }
-
-    @Test
     fun `register returns UserAlreadyExists for duplicate username`() {
         // alice is already seeded by @BeforeTest
         val result =
@@ -636,7 +629,6 @@ class AuthServiceTest {
                 email = "bob@example.com",
                 fullName = "Bob",
                 rawPassword = "any-pass",
-                confirmPassword = "any-pass",
                 baseUrl = "https://example.com",
             )
         assertIs<AuthResult.Failure>(result)

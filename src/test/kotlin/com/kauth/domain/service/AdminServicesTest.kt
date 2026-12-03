@@ -6,6 +6,7 @@ import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.GrantType
 import com.kauth.domain.model.LoginIdentifierMode
+import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.PasswordResetToken
 import com.kauth.domain.model.RequiredAction
 import com.kauth.domain.model.SecurityConfig
@@ -226,6 +227,35 @@ class AdminServicesTest {
         val result = callUpdateSettings(passwordPolicyMinLength = 3)
         assertIs<AdminResult.Failure>(result)
         assertIs<AdminError.Validation>(result.error)
+    }
+
+    @Test
+    fun `a new password minimum below 8 is refused, with the reason`() {
+        val result = callUpdateSettings(passwordPolicyMinLength = 7)
+        val error = assertIs<AdminError.Validation>(assertIs<AdminResult.Failure>(result).error)
+        assertEquals("Password minimum length must be between 8 and 128.", error.message)
+        assertEquals(8, tenants.findBySlug("acme")!!.securityConfig.passwordMinLength)
+    }
+
+    @Test
+    fun `a minimum stored below 8 before the floor still saves unchanged, but cannot move lower`() {
+        val acme = tenants.findBySlug("acme")!!
+        tenants.add(acme.copy(securityConfig = acme.securityConfig.copy(passwordMinLength = 6)))
+
+        assertIs<AdminResult.Success<Tenant>>(callUpdateSettings(passwordPolicyMinLength = 6, mfaPolicy = "required"))
+        assertIs<AdminResult.Failure>(callUpdateSettings(passwordPolicyMinLength = 5))
+        assertIs<AdminResult.Success<Tenant>>(callUpdateSettings(passwordPolicyMinLength = 8))
+    }
+
+    @Test
+    fun `the name format saves and changes no stored user`() {
+        val base = WorkspaceSettingsUpdate.from(tenants.findBySlug("acme")!!)
+        val before = users.all()
+
+        val saved = wsSvc.updateWorkspaceSettings("acme", base.copy(nameFormat = NameFormat.GIVEN_FAMILY))
+
+        assertEquals(NameFormat.GIVEN_FAMILY, assertIs<AdminResult.Success<Tenant>>(saved).value.nameFormat)
+        assertEquals(before, users.all())
     }
 
     @Test
