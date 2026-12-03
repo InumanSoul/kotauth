@@ -188,17 +188,25 @@ internal fun Route.registerRoutes(
                     else -> call.respondRedirect("/t/$slug/account/login")
                 }
             }
-            is AuthResult.Failure ->
-                if (result.error.isTakenIdentifier && tenant != null && emailConfirmationService != null) {
+            is AuthResult.Failure -> {
+                // Answer a taken identifier like a new sign-up only where a new sign-up gets that same
+                // page and an email can actually arrive; elsewhere a new sign-up signs straight in, so
+                // the disguise would hide nothing and promise a link that never comes.
+                val disguise =
+                    emailConfirmationService?.takeIf {
+                        tenant != null && (passwordlessTenant || it.isRequired(tenant))
+                    }
+                if (result.error.isTakenIdentifier && disguise != null && tenant != null) {
                     // Never say the account exists: nothing is created, its owner hears about it by
                     // email, and this browser gets the page a new sign-up would.
-                    emailConfirmationService.noticeTakenSignUp(tenant, email)
+                    disguise.noticeTakenSignUp(tenant, email)
                     call.respondRedirect(
                         if (passwordlessTenant) "/t/$slug/magic-link?sent=true" else checkEmail(null),
                     )
                 } else {
                     call.respondForm(HttpStatusCode.UnprocessableEntity, result.error.toMessage(), prefill)
                 }
+            }
         }
     }
 }

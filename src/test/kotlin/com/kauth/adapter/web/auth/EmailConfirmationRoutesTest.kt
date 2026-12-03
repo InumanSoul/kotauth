@@ -389,6 +389,47 @@ class EmailConfirmationRoutesTest {
         }
 
     @Test
+    fun `the held sign-up cookie is the same size for a taken email as for a new one`() =
+        testApplication {
+            setUp()
+            // Same-length addresses: the address itself is in the cookie, and the visitor typed it.
+            val fresh = startFlow().register("zelda", "zelda@acme.com")
+            val taken = startFlow().register("someone", "alice@acme.com")
+
+            fun pendingCookie(response: HttpResponse) =
+                response.headers
+                    .getAll("Set-Cookie")
+                    .orEmpty()
+                    .single { it.startsWith("$CONFIRM_PENDING_COOKIE=") }
+                    .substringBefore(";")
+
+            assertEquals(pendingCookie(fresh).length, pendingCookie(taken).length)
+        }
+
+    @Test
+    fun `without required confirmation a taken email is told plainly and nobody is emailed`() =
+        testApplication {
+            tenants.update(acme(required = false))
+            setUp()
+            val response = startFlow().register("someone", "alice@acme.com")
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertTrue(response.bodyAsText().contains("An account with that email already exists."))
+            assertTrue(email.sent.none { it.type == "signup_existing" })
+        }
+
+    @Test
+    fun `without email delivery a taken email is told plainly, since no link could arrive`() =
+        testApplication {
+            tenants.update(acme().copy(smtpEnabled = false))
+            setUp()
+            val response = startFlow().register("someone", "alice@acme.com")
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertTrue(response.bodyAsText().contains("An account with that email already exists."))
+        }
+
+    @Test
     fun `sign-up with a taken username tells the typed address to choose another`() =
         testApplication {
             setUp()

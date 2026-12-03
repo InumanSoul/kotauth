@@ -24,6 +24,10 @@ internal const val CONFIRM_PENDING_COOKIE = "KOTAUTH_CONFIRM_PENDING"
 private const val CONFIRM_PENDING_TTL_SECONDS = 3600L
 private const val CONFIRM_PENDING_FIELDS = 7
 
+// The user id is written at a fixed width (zeros when nothing was created): encryption keeps the
+// length, so a variable-width id would tell a taken email from a new one.
+private const val USER_ID_WIDTH = 10
+
 /** Where the person came from to the "check your email" page, and where "use another email" sends them. */
 internal enum class ConfirmOrigin { SIGN_IN, REGISTER }
 
@@ -54,10 +58,7 @@ internal fun ApplicationCall.holdForEmailConfirmation(
     val payload =
         listOf(
             "v1",
-            pending.userId
-                ?.value
-                ?.toString()
-                .orEmpty(),
+            (pending.userId?.value ?: 0).toString().padStart(USER_ID_WIDTH, '0'),
             b64(pending.email),
             pending.origin.name,
             pending.firstFactor.joinToString(","),
@@ -83,7 +84,7 @@ internal fun ApplicationCall.confirmPending(encryptionService: EncryptionService
     if (System.currentTimeMillis() - issuedAt > CONFIRM_PENDING_TTL_SECONDS * 1000) return null
     return runCatching {
         ConfirmPending(
-            userId = parts[1].toIntOrNull()?.let(::UserId),
+            userId = parts[1].toIntOrNull()?.takeIf { it > 0 }?.let(::UserId),
             email = unb64(parts[2]),
             origin = ConfirmOrigin.valueOf(parts[3]),
             firstFactor = parts[4].split(",").filter { it.isNotBlank() },
