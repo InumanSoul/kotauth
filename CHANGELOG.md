@@ -11,6 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Identifier-first sign-in, per workspace.** The hosted sign-in page can ask for the
+  identifier on its own first, then show it as a chip with a **Change** link above the password
+  and **Forgot password?**. A workspace without passwords gets the email link and email code it
+  allows on that second step instead. Every identifier reaches the second step and a wrong
+  password fails with the same generic message, so the page never says whether an account
+  exists. The identifier is kept in the signed auth-context cookie, never in a URL, and each step
+  has its own rate-limit bucket. Off by default: turn it on under **Security → Sign-In
+  Identifier**, or with `identifierFirstLogin` on `PATCH /workspace`; backups carry it. See
+  `docs/guides/sign-in-identifier.md`. Migration V78 adds
+  `tenant_security_config.identifier_first_login`.
 - **The sign-in pages show which application the person is signing in to.** While an
   application's OAuth flow is open, the login, register, magic-link, email-code, MFA and
   password-reset pages show its icon and name under the workspace logo. Two new optional
@@ -30,6 +40,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The generic sign-in failure and the too-many-attempts message are translated** on the hosted
+  sign-in page. Bundles gain `LOGIN_INVALID_CREDENTIALS` and `LOGIN_TOO_MANY_ATTEMPTS`, and the
+  identifier-first keys `LOGIN_CONTINUE`, `LOGIN_CHANGE_IDENTIFIER`,
+  `LOGIN_CHANGE_IDENTIFIER_LABEL`, `LOGIN_STEP_PASSWORD_SUBTITLE`,
+  `LOGIN_STEP_PASSWORDLESS_SUBTITLE`, `LOGIN_SEND_EMAIL_CODE` and `LOGIN_IDENTIFIER_REQUIRED`.
 - **Creating an account during an application's sign-in signs the person in.** The register page
   used to end on a "please sign in" page where they typed the new password straight back in. Now
   sign-up finishes the application's flow like a password sign-in does: a workspace that requires

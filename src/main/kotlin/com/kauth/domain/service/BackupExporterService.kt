@@ -127,6 +127,7 @@ class BackupExporterService(
                             emailOtpLoginEnabled = emailOtpLoginEnabled,
                             loginIdentifierMode = loginIdentifierMode,
                             usernameChangeEnabled = usernameChangeEnabled,
+                            identifierFirstLogin = identifierFirstLogin,
                         )
                     },
                 theme =

@@ -499,7 +499,7 @@ components:
          signInMethods, passwordPolicy, mfaPolicy, lockoutMaxAttempts,
          lockoutDurationMinutes, magicLinkTtlMinutes, emailOtpSignupEnabled,
          emailOtpLockoutThreshold, corsAllowCredentials, portalLayout,
-         loginIdentifierMode, usernameChangeEnabled, emailDeliveryReady]
+         loginIdentifierMode, usernameChangeEnabled, identifierFirstLogin, emailDeliveryReady]
       properties:
         id: { type: integer }
         slug: { type: string }
@@ -530,6 +530,12 @@ components:
         usernameChangeEnabled:
           type: boolean
           description: Users can change their own username in the account portal, once every 30 days.
+        identifierFirstLogin:
+          type: boolean
+          description: |
+            The hosted sign-in page asks for the identifier first and the password on a second
+            step. A workspace with password, email-link and email-code sign-in all off keeps the
+            single page.
         defaultLocale:
           type: [string, "null"]
           description: Locale used when the browser asks for none the workspace has. Null means English.
@@ -600,6 +606,11 @@ components:
         usernameChangeEnabled:
           type: boolean
           description: Lets users change their own username in the account portal. Off by default.
+        identifierFirstLogin:
+          type: boolean
+          description: |
+            Splits the hosted sign-in page in two: the identifier first, then the password (or
+            the email link and code the workspace allows). Off by default.
         defaultLocale:
           type: string
           description: One of the locales the server ships or has mounted, e.g. `es`.

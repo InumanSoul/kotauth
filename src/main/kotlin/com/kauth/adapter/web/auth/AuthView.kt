@@ -101,6 +101,12 @@ object AuthView {
         val acrValues: String? = null,
         /** The client sent `prompt=consent`: ask again even when the user already allowed these scopes. */
         val forceConsent: Boolean = false,
+        /**
+         * What the person typed on the identifier step of an identifier-first sign-in. It travels
+         * in the signed auth-context cookie only: never in the query string, so [toQueryString]
+         * leaves it out.
+         */
+        val loginIdentifier: String? = null,
     ) {
         val isOAuthFlow: Boolean get() = !responseType.isNullOrBlank()
 
@@ -144,17 +150,19 @@ object AuthView {
         emailOtpLoginEnabled: Boolean = false,
         passkeysEnabled: Boolean = false,
         loginIdentifierMode: LoginIdentifierMode,
+        /** Ask for the identifier on its own first; [OAuthParams.loginIdentifier] holds it once given. */
+        identifierFirst: Boolean = false,
     ): HTML.() -> Unit =
         {
+            val identifier = oauthParams.loginIdentifier?.takeIf { identifierFirst }
+            val secondStep = identifier != null
             head { authHead(ctx.t("AUTH_PAGE_TITLE_LOGIN", ctx.workspaceName), ctx.theme) }
             body {
                 demoBanner()
                 authShell(ctx.workspaceName, ctx.theme, ctx.app) {
                     div("card") {
                         h1("card-title") { +ctx.t("LOGIN_WELCOME_BACK") }
-                        p("card-subtitle") {
-                            +ctx.t(if (passwordLoginEnabled) "LOGIN_SUBTITLE" else "LOGIN_PASSWORDLESS_SUBTITLE")
-                        }
+                        p("card-subtitle") { +ctx.t(loginSubtitleKey(secondStep, passwordLoginEnabled)) }
 
                         if (success) {
                             div("alert alert-success") {
@@ -165,151 +173,64 @@ object AuthView {
                             div("alert alert-error") { +error }
                         }
 
-                        if (passwordLoginEnabled) {
-                            form(
-                                action = "/t/$tenantSlug/authorize",
-                                encType = FormEncType.applicationXWwwFormUrlEncoded,
-                                method = FormMethod.post,
-                            ) {
-                                val identifierLabel =
-                                    when (loginIdentifierMode) {
-                                        LoginIdentifierMode.USERNAME -> ctx.t("LOGIN_USERNAME")
-                                        LoginIdentifierMode.EMAIL -> ctx.t("LOGIN_IDENTIFIER_EMAIL")
-                                        LoginIdentifierMode.EITHER -> ctx.t("LOGIN_IDENTIFIER_EITHER")
-                                    }
-                                val identifierPlaceholder =
-                                    when (loginIdentifierMode) {
-                                        LoginIdentifierMode.USERNAME -> ctx.t("LOGIN_USERNAME_PLACEHOLDER")
-                                        LoginIdentifierMode.EMAIL -> ctx.t("LOGIN_IDENTIFIER_EMAIL_PLACEHOLDER")
-                                        LoginIdentifierMode.EITHER -> ctx.t("LOGIN_IDENTIFIER_EITHER_PLACEHOLDER")
-                                    }
-                                // EITHER stays type=text: type=email would let native validation
-                                // block a legitimate username from being submitted at all.
-                                val identifierType =
-                                    if (loginIdentifierMode == LoginIdentifierMode.EMAIL) {
-                                        InputType.email
-                                    } else {
-                                        InputType.text
-                                    }
-                                val autocompleteBase =
-                                    if (loginIdentifierMode == LoginIdentifierMode.EMAIL) "email" else "username"
-                                div("field") {
-                                    label {
-                                        htmlFor = "username"
-                                        +identifierLabel
-                                    }
-                                    input(type = identifierType, name = "username") {
-                                        id = "username"
-                                        placeholder = identifierPlaceholder
-                                        attributes["autocomplete"] =
-                                            if (passkeysEnabled) "$autocompleteBase webauthn" else autocompleteBase
-                                        if (loginIdentifierMode == LoginIdentifierMode.EMAIL) {
-                                            attributes["inputmode"] = "email"
-                                        }
-                                        required = true
-                                        attributes["autofocus"] = "true"
-                                    }
+                        when {
+                            identifier != null ->
+                                credentialStep(
+                                    tenantSlug = tenantSlug,
+                                    ctx = ctx,
+                                    identifier = identifier,
+                                    passwordLoginEnabled = passwordLoginEnabled,
+                                    magicLinkEnabled = magicLinkEnabled,
+                                    emailOtpLoginEnabled = emailOtpLoginEnabled,
+                                )
+                            identifierFirst ->
+                                identifierStep(
+                                    tenantSlug = tenantSlug,
+                                    ctx = ctx,
+                                    loginIdentifierMode = loginIdentifierMode,
+                                    passwordLoginEnabled = passwordLoginEnabled,
+                                    passkeysEnabled = passkeysEnabled,
+                                )
+                            passwordLoginEnabled -> {
+                                form(
+                                    action = "/t/$tenantSlug/authorize",
+                                    encType = FormEncType.applicationXWwwFormUrlEncoded,
+                                    method = FormMethod.post,
+                                ) {
+                                    identifierField(ctx, loginIdentifierMode, passkeysEnabled, name = "username")
+                                    passwordField(ctx, autofocus = false)
+                                    button(type = ButtonType.submit, classes = "btn") { +ctx.t("LOGIN_SUBMIT") }
                                 }
-                                div("field") {
-                                    label {
-                                        htmlFor = "password"
-                                        +ctx.t("PASSWORD")
-                                    }
-                                    div("field__input-wrap") {
-                                        input(type = InputType.password, name = "password") {
-                                            id = "password"
-                                            placeholder = ctx.t("LOGIN_PASSWORD_PLACEHOLDER")
-                                            attributes["autocomplete"] = "current-password"
-                                            required = true
-                                        }
-                                        button(type = ButtonType.button, classes = "field__toggle-pw") {
-                                            attributes["data-toggle-password"] = "password"
-                                            attributes["aria-label"] = ctx.t("AUTH_SHOW_PASSWORD")
-                                            attributes["aria-pressed"] = "false"
-                                            attributes["data-visible"] = "false"
-                                            inlineSvgIcon("eye", ctx.t("AUTH_ICON_SHOW"), cssClass = "icon-eye")
-                                            inlineSvgIcon(
-                                                "eye-off",
-                                                ctx.t("AUTH_ICON_HIDE"),
-                                                cssClass = "icon-eye-off",
-                                            )
-                                        }
-                                    }
-                                }
-                                button(type = ButtonType.submit, classes = "btn") { +ctx.t("LOGIN_SUBMIT") }
-                            }
 
-                            if (passkeysEnabled) {
-                                div("social-divider") {
-                                    span { +ctx.t("LOGIN_OR_CONTINUE_WITH") }
-                                }
-                                div("alert alert-error") {
-                                    id = "passkey-error"
-                                    attributes["hidden"] = "hidden"
-                                    attributes["role"] = "alert"
-                                }
-                                button(classes = "btn btn--ghost passkey-signin-btn") {
-                                    +ctx.t("AUTH_LOGIN_PASSKEY_BUTTON")
-                                }
-                            }
-                            div("footer-link") {
-                                a(href = "/t/$tenantSlug/forgot-password") { +ctx.t("LOGIN_FORGOT_PASSWORD") }
-                            }
-                            if (magicLinkEnabled || emailOtpLoginEnabled) {
-                                div("passwordless-options") {
-                                    if (magicLinkEnabled) {
-                                        div("footer-link") {
-                                            a(href = "/t/$tenantSlug/magic-link") { +ctx.t("LOGIN_MAGIC_LINK_LINK") }
-                                        }
-                                    }
-                                    if (emailOtpLoginEnabled) {
-                                        div("footer-link") {
-                                            a(href = "/t/$tenantSlug/email-otp") { +ctx.t("LOGIN_EMAIL_OTP_LINK") }
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            form(
-                                action = "/t/$tenantSlug/magic-link/send",
-                                encType = FormEncType.applicationXWwwFormUrlEncoded,
-                                method = FormMethod.post,
-                            ) {
-                                div("field") {
-                                    label {
-                                        htmlFor = "email"
-                                        +ctx.t("LOGIN_PASSWORDLESS_EMAIL_LABEL")
-                                    }
-                                    input(type = InputType.email, name = "email") {
-                                        id = "email"
-                                        placeholder = ctx.t("LOGIN_PASSWORDLESS_EMAIL_PLACEHOLDER")
-                                        attributes["autocomplete"] = "email"
-                                        required = true
-                                        attributes["autofocus"] = "true"
-                                    }
-                                }
-                                button(type = ButtonType.submit, classes = "btn") {
-                                    +ctx.t("LOGIN_PASSWORDLESS_SUBMIT")
-                                }
-                            }
-                            if (passkeysEnabled) {
-                                div("alert alert-error") {
-                                    id = "passkey-error"
-                                    attributes["hidden"] = "hidden"
-                                    attributes["role"] = "alert"
-                                }
-                                button(classes = "btn btn--ghost passkey-signin-btn") {
-                                    +ctx.t("AUTH_LOGIN_PASSKEY_BUTTON")
-                                }
-                            }
-                            if (emailOtpLoginEnabled) {
+                                if (passkeysEnabled) passkeyButton(ctx, withDivider = true)
                                 div("footer-link") {
-                                    a(href = "/t/$tenantSlug/email-otp") { +ctx.t("LOGIN_EMAIL_OTP_LINK") }
+                                    a(href = "/t/$tenantSlug/forgot-password") { +ctx.t("LOGIN_FORGOT_PASSWORD") }
+                                }
+                                passwordlessLinks(tenantSlug, ctx, magicLinkEnabled, emailOtpLoginEnabled)
+                            }
+                            else -> {
+                                form(
+                                    action = "/t/$tenantSlug/magic-link/send",
+                                    encType = FormEncType.applicationXWwwFormUrlEncoded,
+                                    method = FormMethod.post,
+                                ) {
+                                    passwordlessEmailField(ctx, name = "email", passkeysEnabled = false)
+                                    button(type = ButtonType.submit, classes = "btn") {
+                                        +ctx.t("LOGIN_PASSWORDLESS_SUBMIT")
+                                    }
+                                }
+                                if (passkeysEnabled) passkeyButton(ctx, withDivider = false)
+                                if (emailOtpLoginEnabled) {
+                                    div("footer-link") {
+                                        a(href = "/t/$tenantSlug/email-otp") { +ctx.t("LOGIN_EMAIL_OTP_LINK") }
+                                    }
                                 }
                             }
                         }
 
-                        if (registrationEnabled) {
+                        // The second step is about the account already named; signing up or
+                        // switching to a provider starts over from the first.
+                        if (registrationEnabled && !secondStep) {
                             div("footer-link") {
                                 +ctx.t("LOGIN_NO_ACCOUNT")
                                 a(href = "/t/$tenantSlug/register") { +ctx.t("LOGIN_CREATE_ONE") }
@@ -319,23 +240,14 @@ object AuthView {
                         // Social login buttons — only shown when providers are configured.
                         // Drop the "or continue with" divider in passwordless mode: magic-link
                         // and social are co-equal primaries, not a fallback to a password form.
-                        if (enabledProviders.isNotEmpty()) {
-                            if (passwordLoginEnabled) {
-                                div("social-divider") {
-                                    span { +ctx.t("LOGIN_OR_CONTINUE_WITH") }
-                                }
-                            }
-                            div("social-buttons") {
-                                for (prov in enabledProviders) {
-                                    val qs = oauthParams.toQueryString()
-                                    a(
-                                        href = "/t/$tenantSlug/auth/social/${prov.key.value}/redirect$qs",
-                                        classes = "btn-social",
-                                    ) {
-                                        socialProviderButton(prov, ctx)
-                                    }
-                                }
-                            }
+                        if (!secondStep) {
+                            socialSignIn(
+                                tenantSlug = tenantSlug,
+                                ctx = ctx,
+                                providers = enabledProviders,
+                                oauthParams = oauthParams,
+                                withDivider = passwordLoginEnabled || identifierFirst,
+                            )
                         }
                     }
                     p("copyright") {
@@ -348,7 +260,7 @@ object AuthView {
                     }
                 }
 
-                if (passkeysEnabled) {
+                if (passkeysEnabled && !secondStep) {
                     script(src = "/static/js/kotauth-passkeys.min.js?v=${AppInfo.assetVersion}") {
                         JsIntegrity.passkeys?.let { attributes["integrity"] = it }
                         attributes["crossorigin"] = "anonymous"
@@ -363,6 +275,265 @@ object AuthView {
                 }
             }
         }
+
+    private fun loginSubtitleKey(
+        secondStep: Boolean,
+        passwordLoginEnabled: Boolean,
+    ): String =
+        when {
+            secondStep && passwordLoginEnabled -> "LOGIN_STEP_PASSWORD_SUBTITLE"
+            secondStep -> "LOGIN_STEP_PASSWORDLESS_SUBTITLE"
+            passwordLoginEnabled -> "LOGIN_SUBTITLE"
+            else -> "LOGIN_PASSWORDLESS_SUBTITLE"
+        }
+
+    private fun FlowContent.socialSignIn(
+        tenantSlug: String,
+        ctx: ViewContext,
+        providers: List<LoginProvider>,
+        oauthParams: OAuthParams,
+        withDivider: Boolean,
+    ) {
+        if (providers.isEmpty()) return
+        if (withDivider) {
+            div("social-divider") {
+                span { +ctx.t("LOGIN_OR_CONTINUE_WITH") }
+            }
+        }
+        div("social-buttons") {
+            val qs = oauthParams.toQueryString()
+            for (prov in providers) {
+                a(href = "/t/$tenantSlug/auth/social/${prov.key.value}/redirect$qs", classes = "btn-social") {
+                    socialProviderButton(prov, ctx)
+                }
+            }
+        }
+    }
+
+    /** First step of an identifier-first sign-in: the identifier alone, plus passkeys. */
+    private fun FlowContent.identifierStep(
+        tenantSlug: String,
+        ctx: ViewContext,
+        loginIdentifierMode: LoginIdentifierMode,
+        passwordLoginEnabled: Boolean,
+        passkeysEnabled: Boolean,
+    ) {
+        form(
+            action = "/t/$tenantSlug/authorize/identifier",
+            encType = FormEncType.applicationXWwwFormUrlEncoded,
+            method = FormMethod.post,
+        ) {
+            // Without passwords the second step sends email, so only an address will do.
+            if (passwordLoginEnabled) {
+                identifierField(ctx, loginIdentifierMode, passkeysEnabled, name = "identifier")
+            } else {
+                passwordlessEmailField(ctx, name = "identifier", passkeysEnabled = passkeysEnabled)
+            }
+            button(type = ButtonType.submit, classes = "btn") { +ctx.t("LOGIN_CONTINUE") }
+        }
+        if (passkeysEnabled) passkeyButton(ctx, withDivider = true)
+    }
+
+    /**
+     * Second step: the identifier as a chip with a way back, then what the workspace signs in
+     * with. It looks the same whether or not an account exists for the identifier.
+     */
+    private fun FlowContent.credentialStep(
+        tenantSlug: String,
+        ctx: ViewContext,
+        identifier: String,
+        passwordLoginEnabled: Boolean,
+        magicLinkEnabled: Boolean,
+        emailOtpLoginEnabled: Boolean,
+    ) {
+        div("identity-chip") {
+            span("identity-chip__value") { +identifier }
+            a(href = "/t/$tenantSlug/authorize/change-identifier", classes = "identity-chip__change") {
+                attributes["aria-label"] = ctx.t("LOGIN_CHANGE_IDENTIFIER_LABEL")
+                +ctx.t("LOGIN_CHANGE_IDENTIFIER")
+            }
+        }
+        if (passwordLoginEnabled) {
+            form(
+                action = "/t/$tenantSlug/authorize",
+                encType = FormEncType.applicationXWwwFormUrlEncoded,
+                method = FormMethod.post,
+            ) {
+                // For password managers only; the server reads the identifier from the auth context.
+                input(type = InputType.text, name = "username") {
+                    value = identifier
+                    attributes["autocomplete"] = "username"
+                    attributes["hidden"] = "hidden"
+                    attributes["readonly"] = "readonly"
+                }
+                passwordField(ctx, autofocus = true)
+                button(type = ButtonType.submit, classes = "btn") { +ctx.t("LOGIN_SUBMIT") }
+            }
+            div("footer-link") {
+                a(href = "/t/$tenantSlug/forgot-password") { +ctx.t("LOGIN_FORGOT_PASSWORD") }
+            }
+            passwordlessLinks(tenantSlug, ctx, magicLinkEnabled, emailOtpLoginEnabled)
+        } else {
+            if (magicLinkEnabled) {
+                sendToIdentifierForm("/t/$tenantSlug/magic-link/send", identifier, "btn") {
+                    +ctx.t("LOGIN_PASSWORDLESS_SUBMIT")
+                }
+            }
+            if (emailOtpLoginEnabled) {
+                val classes = if (magicLinkEnabled) "btn btn--ghost" else "btn"
+                sendToIdentifierForm("/t/$tenantSlug/email-otp/send", identifier, classes) {
+                    +ctx.t("LOGIN_SEND_EMAIL_CODE")
+                }
+            }
+        }
+    }
+
+    private fun FlowContent.sendToIdentifierForm(
+        action: String,
+        identifier: String,
+        buttonClasses: String,
+        label: BUTTON.() -> Unit,
+    ) {
+        form(
+            action = action,
+            encType = FormEncType.applicationXWwwFormUrlEncoded,
+            method = FormMethod.post,
+            classes = "form-step",
+        ) {
+            input(type = InputType.hidden, name = "email") { value = identifier }
+            button(type = ButtonType.submit, classes = buttonClasses) { label() }
+        }
+    }
+
+    private fun FlowContent.identifierField(
+        ctx: ViewContext,
+        loginIdentifierMode: LoginIdentifierMode,
+        passkeysEnabled: Boolean,
+        name: String,
+    ) {
+        val identifierLabel =
+            when (loginIdentifierMode) {
+                LoginIdentifierMode.USERNAME -> ctx.t("LOGIN_USERNAME")
+                LoginIdentifierMode.EMAIL -> ctx.t("LOGIN_IDENTIFIER_EMAIL")
+                LoginIdentifierMode.EITHER -> ctx.t("LOGIN_IDENTIFIER_EITHER")
+            }
+        val identifierPlaceholder =
+            when (loginIdentifierMode) {
+                LoginIdentifierMode.USERNAME -> ctx.t("LOGIN_USERNAME_PLACEHOLDER")
+                LoginIdentifierMode.EMAIL -> ctx.t("LOGIN_IDENTIFIER_EMAIL_PLACEHOLDER")
+                LoginIdentifierMode.EITHER -> ctx.t("LOGIN_IDENTIFIER_EITHER_PLACEHOLDER")
+            }
+        // EITHER stays type=text: type=email would let native validation
+        // block a legitimate username from being submitted at all.
+        val identifierType =
+            if (loginIdentifierMode == LoginIdentifierMode.EMAIL) InputType.email else InputType.text
+        val autocompleteBase = if (loginIdentifierMode == LoginIdentifierMode.EMAIL) "email" else "username"
+        div("field") {
+            label {
+                htmlFor = "username"
+                +identifierLabel
+            }
+            input(type = identifierType, name = name) {
+                id = "username"
+                placeholder = identifierPlaceholder
+                attributes["autocomplete"] = if (passkeysEnabled) "$autocompleteBase webauthn" else autocompleteBase
+                if (loginIdentifierMode == LoginIdentifierMode.EMAIL) {
+                    attributes["inputmode"] = "email"
+                }
+                required = true
+                attributes["autofocus"] = "true"
+            }
+        }
+    }
+
+    private fun FlowContent.passwordlessEmailField(
+        ctx: ViewContext,
+        name: String,
+        passkeysEnabled: Boolean,
+    ) {
+        div("field") {
+            label {
+                htmlFor = "email"
+                +ctx.t("LOGIN_PASSWORDLESS_EMAIL_LABEL")
+            }
+            input(type = InputType.email, name = name) {
+                id = "email"
+                placeholder = ctx.t("LOGIN_PASSWORDLESS_EMAIL_PLACEHOLDER")
+                attributes["autocomplete"] = if (passkeysEnabled) "email webauthn" else "email"
+                required = true
+                attributes["autofocus"] = "true"
+            }
+        }
+    }
+
+    private fun FlowContent.passwordField(
+        ctx: ViewContext,
+        autofocus: Boolean,
+    ) {
+        div("field") {
+            label {
+                htmlFor = "password"
+                +ctx.t("PASSWORD")
+            }
+            div("field__input-wrap") {
+                input(type = InputType.password, name = "password") {
+                    id = "password"
+                    placeholder = ctx.t("LOGIN_PASSWORD_PLACEHOLDER")
+                    attributes["autocomplete"] = "current-password"
+                    required = true
+                    if (autofocus) attributes["autofocus"] = "true"
+                }
+                button(type = ButtonType.button, classes = "field__toggle-pw") {
+                    attributes["data-toggle-password"] = "password"
+                    attributes["aria-label"] = ctx.t("AUTH_SHOW_PASSWORD")
+                    attributes["aria-pressed"] = "false"
+                    attributes["data-visible"] = "false"
+                    inlineSvgIcon("eye", ctx.t("AUTH_ICON_SHOW"), cssClass = "icon-eye")
+                    inlineSvgIcon("eye-off", ctx.t("AUTH_ICON_HIDE"), cssClass = "icon-eye-off")
+                }
+            }
+        }
+    }
+
+    private fun FlowContent.passkeyButton(
+        ctx: ViewContext,
+        withDivider: Boolean,
+    ) {
+        if (withDivider) {
+            div("social-divider") {
+                span { +ctx.t("LOGIN_OR_CONTINUE_WITH") }
+            }
+        }
+        div("alert alert-error") {
+            id = "passkey-error"
+            attributes["hidden"] = "hidden"
+            attributes["role"] = "alert"
+        }
+        button(classes = "btn btn--ghost passkey-signin-btn") {
+            +ctx.t("AUTH_LOGIN_PASSKEY_BUTTON")
+        }
+    }
+
+    private fun FlowContent.passwordlessLinks(
+        tenantSlug: String,
+        ctx: ViewContext,
+        magicLinkEnabled: Boolean,
+        emailOtpLoginEnabled: Boolean,
+    ) {
+        if (!magicLinkEnabled && !emailOtpLoginEnabled) return
+        div("passwordless-options") {
+            if (magicLinkEnabled) {
+                div("footer-link") {
+                    a(href = "/t/$tenantSlug/magic-link") { +ctx.t("LOGIN_MAGIC_LINK_LINK") }
+                }
+            }
+            if (emailOtpLoginEnabled) {
+                div("footer-link") {
+                    a(href = "/t/$tenantSlug/email-otp") { +ctx.t("LOGIN_EMAIL_OTP_LINK") }
+                }
+            }
+        }
+    }
 
     // -------------------------------------------------------------------------
     // Registration page

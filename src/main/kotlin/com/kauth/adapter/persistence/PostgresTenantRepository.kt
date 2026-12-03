@@ -12,6 +12,7 @@ import com.kauth.domain.model.TenantTheme
 import com.kauth.domain.port.EncryptionPort
 import com.kauth.domain.port.TenantRepository
 import org.jetbrains.exposed.v1.core.*
+import org.jetbrains.exposed.v1.core.statements.UpdateBuilder
 import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import java.time.Instant
@@ -114,6 +115,30 @@ class PostgresTenantRepository(
             } > 0
         }
 
+    private fun UpdateBuilder<*>.writeSecurityConfig(sc: SecurityConfig) {
+        this[TenantSecurityConfigTable.passwordMinLength] = sc.passwordMinLength
+        this[TenantSecurityConfigTable.passwordRequireSpecial] = sc.passwordRequireSpecial
+        this[TenantSecurityConfigTable.passwordRequireUppercase] = sc.passwordRequireUppercase
+        this[TenantSecurityConfigTable.passwordRequireNumber] = sc.passwordRequireNumber
+        this[TenantSecurityConfigTable.passwordHistoryCount] = sc.passwordHistoryCount
+        this[TenantSecurityConfigTable.passwordMaxAgeDays] = sc.passwordMaxAgeDays
+        this[TenantSecurityConfigTable.passwordBlacklistEnabled] = sc.passwordBlacklistEnabled
+        this[TenantSecurityConfigTable.mfaPolicy] = sc.mfaPolicy
+        this[TenantSecurityConfigTable.lockoutMaxAttempts] = sc.lockoutMaxAttempts
+        this[TenantSecurityConfigTable.lockoutDurationMinutes] = sc.lockoutDurationMinutes
+        this[TenantSecurityConfigTable.corsAllowCredentials] = sc.corsAllowCredentials
+        this[TenantSecurityConfigTable.hibpCheckEnabled] = sc.hibpCheckEnabled
+        this[TenantSecurityConfigTable.magicLinkEnabled] = sc.magicLinkEnabled
+        this[TenantSecurityConfigTable.magicLinkTokenTtlMinutes] = sc.magicLinkTokenTtlMinutes
+        this[TenantSecurityConfigTable.passwordLoginEnabled] = sc.passwordLoginEnabled
+        this[TenantSecurityConfigTable.emailOtpSignupEnabled] = sc.emailOtpSignupEnabled
+        this[TenantSecurityConfigTable.emailOtpLockoutThreshold] = sc.emailOtpLockoutThreshold
+        this[TenantSecurityConfigTable.emailOtpLoginEnabled] = sc.emailOtpLoginEnabled
+        this[TenantSecurityConfigTable.usernameChangeEnabled] = sc.usernameChangeEnabled
+        this[TenantSecurityConfigTable.identifierFirstLogin] = sc.identifierFirstLogin
+        this[TenantSecurityConfigTable.loginIdentifierMode] = sc.loginIdentifierMode.name
+    }
+
     override fun update(tenant: Tenant): Tenant =
         transaction {
             val encryptedPassword: String? =
@@ -142,51 +167,11 @@ class PostgresTenantRepository(
             val updatedRows =
                 TenantSecurityConfigTable.update({
                     TenantSecurityConfigTable.tenantId eq tenant.id.value
-                }) {
-                    it[passwordMinLength] = tenant.securityConfig.passwordMinLength
-                    it[passwordRequireSpecial] = tenant.securityConfig.passwordRequireSpecial
-                    it[passwordRequireUppercase] = tenant.securityConfig.passwordRequireUppercase
-                    it[passwordRequireNumber] = tenant.securityConfig.passwordRequireNumber
-                    it[passwordHistoryCount] = tenant.securityConfig.passwordHistoryCount
-                    it[passwordMaxAgeDays] = tenant.securityConfig.passwordMaxAgeDays
-                    it[passwordBlacklistEnabled] = tenant.securityConfig.passwordBlacklistEnabled
-                    it[mfaPolicy] = tenant.securityConfig.mfaPolicy
-                    it[lockoutMaxAttempts] = tenant.securityConfig.lockoutMaxAttempts
-                    it[lockoutDurationMinutes] = tenant.securityConfig.lockoutDurationMinutes
-                    it[corsAllowCredentials] = tenant.securityConfig.corsAllowCredentials
-                    it[hibpCheckEnabled] = tenant.securityConfig.hibpCheckEnabled
-                    it[magicLinkEnabled] = tenant.securityConfig.magicLinkEnabled
-                    it[magicLinkTokenTtlMinutes] = tenant.securityConfig.magicLinkTokenTtlMinutes
-                    it[passwordLoginEnabled] = tenant.securityConfig.passwordLoginEnabled
-                    it[emailOtpSignupEnabled] = tenant.securityConfig.emailOtpSignupEnabled
-                    it[emailOtpLockoutThreshold] = tenant.securityConfig.emailOtpLockoutThreshold
-                    it[emailOtpLoginEnabled] = tenant.securityConfig.emailOtpLoginEnabled
-                    it[usernameChangeEnabled] = tenant.securityConfig.usernameChangeEnabled
-                    it[loginIdentifierMode] = tenant.securityConfig.loginIdentifierMode.name
-                }
+                }) { it.writeSecurityConfig(tenant.securityConfig) }
             if (updatedRows == 0) {
                 TenantSecurityConfigTable.insert {
                     it[tenantId] = tenant.id.value
-                    it[passwordMinLength] = tenant.securityConfig.passwordMinLength
-                    it[passwordRequireSpecial] = tenant.securityConfig.passwordRequireSpecial
-                    it[passwordRequireUppercase] = tenant.securityConfig.passwordRequireUppercase
-                    it[passwordRequireNumber] = tenant.securityConfig.passwordRequireNumber
-                    it[passwordHistoryCount] = tenant.securityConfig.passwordHistoryCount
-                    it[passwordMaxAgeDays] = tenant.securityConfig.passwordMaxAgeDays
-                    it[passwordBlacklistEnabled] = tenant.securityConfig.passwordBlacklistEnabled
-                    it[mfaPolicy] = tenant.securityConfig.mfaPolicy
-                    it[lockoutMaxAttempts] = tenant.securityConfig.lockoutMaxAttempts
-                    it[lockoutDurationMinutes] = tenant.securityConfig.lockoutDurationMinutes
-                    it[corsAllowCredentials] = tenant.securityConfig.corsAllowCredentials
-                    it[hibpCheckEnabled] = tenant.securityConfig.hibpCheckEnabled
-                    it[magicLinkEnabled] = tenant.securityConfig.magicLinkEnabled
-                    it[magicLinkTokenTtlMinutes] = tenant.securityConfig.magicLinkTokenTtlMinutes
-                    it[passwordLoginEnabled] = tenant.securityConfig.passwordLoginEnabled
-                    it[emailOtpSignupEnabled] = tenant.securityConfig.emailOtpSignupEnabled
-                    it[emailOtpLockoutThreshold] = tenant.securityConfig.emailOtpLockoutThreshold
-                    it[emailOtpLoginEnabled] = tenant.securityConfig.emailOtpLoginEnabled
-                    it[usernameChangeEnabled] = tenant.securityConfig.usernameChangeEnabled
-                    it[loginIdentifierMode] = tenant.securityConfig.loginIdentifierMode.name
+                    it.writeSecurityConfig(tenant.securityConfig)
                 }
             }
             tenantJoined
@@ -280,6 +265,7 @@ class PostgresTenantRepository(
             emailOtpLockoutThreshold = this[TenantSecurityConfigTable.emailOtpLockoutThreshold],
             emailOtpLoginEnabled = this[TenantSecurityConfigTable.emailOtpLoginEnabled],
             usernameChangeEnabled = this[TenantSecurityConfigTable.usernameChangeEnabled],
+            identifierFirstLogin = this[TenantSecurityConfigTable.identifierFirstLogin],
             loginIdentifierMode =
                 LoginIdentifierMode.fromStorage(this[TenantSecurityConfigTable.loginIdentifierMode]),
         )

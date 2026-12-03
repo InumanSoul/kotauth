@@ -41,8 +41,17 @@ data class SecurityConfig(
     val loginIdentifierMode: LoginIdentifierMode = LoginIdentifierMode.USERNAME,
     /** Users may change their own username in the account portal. Off: only administrators can. */
     val usernameChangeEnabled: Boolean = false,
+    /** The hosted sign-in page asks for the identifier first and the password on a second step. */
+    val identifierFirstLogin: Boolean = false,
 ) {
     val isLockoutEnabled: Boolean get() = lockoutMaxAttempts > 0
+
+    /**
+     * Whether the sign-in page runs in two steps. A workspace that signs in only with passkeys or
+     * social providers has no second step to offer, so it keeps the single page.
+     */
+    val signsInIdentifierFirst: Boolean
+        get() = identifierFirstLogin && (passwordLoginEnabled || magicLinkEnabled || emailOtpLoginEnabled)
 
     /** The window a magic link is actually issued with, so the emails and pages can quote it. */
     val magicLinkTtlMinutes: Int get() = magicLinkTokenTtlMinutes.coerceIn(MAGIC_LINK_TTL_MINUTES)

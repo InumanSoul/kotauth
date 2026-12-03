@@ -508,6 +508,7 @@ fun Route.adminSettingsRoutes(
                     params["emailOtpLockoutThreshold"]?.toIntOrNull() ?: s.emailOtpLockoutThreshold,
                 loginIdentifierMode = parsedLoginIdentifierMode ?: s.loginIdentifierMode,
                 usernameChangeEnabled = params["usernameChangeEnabled"] == "true",
+                identifierFirstLogin = params["identifierFirstLogin"] == "true",
                 maxConcurrentSessions =
                     params["maxConcurrentSessions"]?.trim().let { raw ->
                         when {

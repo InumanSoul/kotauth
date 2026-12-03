@@ -106,6 +106,7 @@ private const val AUTH_CTX_OTP_EMAIL = 10
 private const val AUTH_CTX_RESOURCES = 11
 private const val AUTH_CTX_ACR_VALUES = 12
 private const val AUTH_CTX_FORCE_CONSENT = 13
+private const val AUTH_CTX_LOGIN_IDENTIFIER = 14
 
 private const val AUTH_CTX_MIN_FIELDS = AUTH_CTX_TIMESTAMP + 1 // base OAuth params
 private const val AUTH_CTX_MIN_OTP_FIELDS = AUTH_CTX_OTP_EMAIL + 1 // OTP context required
@@ -138,6 +139,7 @@ internal fun ApplicationCall.setAuthContextCookie(
             params.resources.joinToString(","),
             params.acrValues.orEmpty(),
             if (params.forceConsent) "1" else "",
+            params.loginIdentifier?.let(::encodeCookieField).orEmpty(),
         ).joinToString("|")
     response.cookies.append(
         name = AUTH_CONTEXT_COOKIE,
@@ -176,9 +178,29 @@ internal fun ApplicationCall.getAuthContext(encryptionService: EncryptionService
             resources = resources,
             acrValues = parts.getOrNull(AUTH_CTX_ACR_VALUES)?.ifBlank { null },
             forceConsent = parts.getOrNull(AUTH_CTX_FORCE_CONSENT) == "1",
+            loginIdentifier = parts.getOrNull(AUTH_CTX_LOGIN_IDENTIFIER)?.let(::decodeCookieField),
         )
     return if (params.isOAuthFlow) params else null
 }
+
+// An identifier may hold the `|` the payload is split on, so it is carried base64url-encoded.
+private fun encodeCookieField(value: String): String =
+    java.util.Base64
+        .getUrlEncoder()
+        .withoutPadding()
+        .encodeToString(value.toByteArray(Charsets.UTF_8))
+
+private fun decodeCookieField(value: String): String? =
+    value.takeIf { it.isNotEmpty() }?.let {
+        runCatching {
+            String(
+                java.util.Base64
+                    .getUrlDecoder()
+                    .decode(it),
+                Charsets.UTF_8,
+            )
+        }.getOrNull()
+    }
 
 data class OtpFlowContext(
     val challengeId: String,

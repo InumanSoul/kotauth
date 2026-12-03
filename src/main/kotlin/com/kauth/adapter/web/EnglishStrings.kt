@@ -585,6 +585,11 @@ object EnglishStrings {
     const val ADMIN_USERNAME_CHANGE_DESC =
         "Adds a username field to the account portal. A user can rename themselves once every 30 days. " +
             "Their sessions stay signed in, and tokens issued afterwards carry the new preferred_username."
+    const val ADMIN_IDENTIFIER_FIRST_LABEL = "Ask for the identifier first"
+    const val ADMIN_IDENTIFIER_FIRST_DESC =
+        "The sign-in page asks only for the identifier, then shows the password on a second step " +
+            "(or the email link and code, on a workspace without passwords). Every identifier reaches " +
+            "the second step, so the page never says whether an account exists."
     const val ADMIN_SIGNIN_IDENTIFIER_SECTION = "Sign-In Identifier"
     const val ADMIN_SIGNIN_IDENTIFIER_USERNAME_LABEL = "Username only"
     const val ADMIN_SIGNIN_IDENTIFIER_USERNAME_DESC =
@@ -741,6 +746,16 @@ object EnglishStrings {
     const val LOGIN_PASSWORDLESS_EMAIL_LABEL = "Email address"
     const val LOGIN_PASSWORDLESS_EMAIL_PLACEHOLDER = "you@example.com"
     const val LOGIN_PASSWORDLESS_SUBMIT = "Send sign-in link"
+
+    // Login page — identifier-first sign-in
+    const val LOGIN_CONTINUE = "Continue"
+    const val LOGIN_CHANGE_IDENTIFIER = "Change"
+    const val LOGIN_CHANGE_IDENTIFIER_LABEL = "Sign in with a different account"
+    const val LOGIN_STEP_PASSWORD_SUBTITLE = "Enter your password"
+    const val LOGIN_STEP_PASSWORDLESS_SUBTITLE = "Choose how to sign in"
+    const val LOGIN_SEND_EMAIL_CODE = "Email me a code"
+    const val LOGIN_IDENTIFIER_REQUIRED = "Fill in this field to continue."
+    const val LOGIN_TOO_MANY_ATTEMPTS = "Too many sign-in attempts. Please wait a moment and try again."
 
     // Registration page
     const val REGISTER_TITLE = "Create account"

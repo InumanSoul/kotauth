@@ -892,6 +892,16 @@ internal fun securityPolicyPageImpl(
                             span("check-row__desc") { +EnglishStrings.ADMIN_USERNAME_CHANGE_DESC }
                         }
                     }
+                    label("check-row") {
+                        input(type = InputType.checkBox, name = "identifierFirstLogin") {
+                            attributes["value"] = "true"
+                            if (workspace.securityConfig.identifierFirstLogin) checked = true
+                        }
+                        div("check-row__body") {
+                            span("check-row__label") { +EnglishStrings.ADMIN_IDENTIFIER_FIRST_LABEL }
+                            span("check-row__desc") { +EnglishStrings.ADMIN_IDENTIFIER_FIRST_DESC }
+                        }
+                    }
                 }
 
                 // ── Account Lockout ──────────────────────────────────
