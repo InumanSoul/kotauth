@@ -2,8 +2,8 @@
  *
  * Miscellaneous auth page utilities that don't belong to a named component.
  *
- * .footer-link    — a centred link row inside the card ("Already have an account? Sign in")
- * .auth-register  — the sign-in page's "New to …? Create an account", outside the card
+ * .footer-link    — a centred link row inside the card ("Back to sign in")
+ * .auth-switch    — under the card: "New to …? Create an account" / "Already have an account? Sign in"
  * .btn-link       — a submit button that reads as a link
  * .divider      — simple 1px horizontal rule for visual separation
  */
@@ -33,16 +33,16 @@
 .btn-link:hover         { text-decoration: underline; }
 .btn-link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 
-/* Sign-in page: the register line, outside the card */
-.auth-register {
+/* Under the card: the line that switches between signing in and signing up */
+.auth-switch {
   margin: 1.25rem 0 0;
   font-size: 0.9rem;
   color: var(--color-muted);
   text-align: center;
 }
 
-.auth-register a       { color: var(--color-accent); text-decoration: none; }
-.auth-register a:hover { text-decoration: underline; }
+.auth-switch a       { color: var(--color-accent); text-decoration: none; }
+.auth-switch a:hover { text-decoration: underline; }
 
 /* Horizontal divider */
 .divider {

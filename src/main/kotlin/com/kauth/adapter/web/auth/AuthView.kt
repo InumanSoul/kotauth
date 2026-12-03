@@ -189,10 +189,7 @@ object AuthView {
                     }
                     // Outside the card. The second step is about the account already named.
                     if (registrationEnabled && !secondStep) {
-                        p("auth-register") {
-                            +ctx.t("LOGIN_NEW_TO", ctx.workspaceName)
-                            a(href = "/t/$tenantSlug/register") { +ctx.t("LOGIN_CREATE_ACCOUNT") }
-                        }
+                        authSwitch(ctx.t("LOGIN_NEW_TO", ctx.workspaceName), ctx.t("LOGIN_CREATE_ACCOUNT"), "/t/$tenantSlug/register")
                     }
                     p("copyright") {
                         +ctx.t(
@@ -685,12 +682,8 @@ object AuthView {
                             providers = enabledProviders,
                             oauthParams = oauthParams,
                         )
-
-                        div("footer-link") {
-                            +ctx.t("REGISTER_HAS_ACCOUNT")
-                            a(href = signInHref(tenantSlug)) { +ctx.t("REGISTER_SIGN_IN") }
-                        }
                     }
+                    authSwitch(ctx.t("REGISTER_HAS_ACCOUNT"), ctx.t("REGISTER_SIGN_IN"), signInHref(tenantSlug))
                     p("copyright") {
                         +ctx.t(
                             "AUTH_COPYRIGHT_TEMPLATE",
@@ -1751,12 +1744,8 @@ object AuthView {
                             }
                             button(type = ButtonType.submit, classes = "btn") { +ctx.t("SOCIAL_REG_SUBMIT") }
                         }
-
-                        div("footer-link") {
-                            +ctx.t("REGISTER_HAS_ACCOUNT")
-                            a(href = signInHref(tenantSlug)) { +ctx.t("REGISTER_SIGN_IN") }
-                        }
                     }
+                    authSwitch(ctx.t("REGISTER_HAS_ACCOUNT"), ctx.t("REGISTER_SIGN_IN"), signInHref(tenantSlug))
                     p("copyright") {
                         +ctx.t(
                             "AUTH_COPYRIGHT_TEMPLATE",

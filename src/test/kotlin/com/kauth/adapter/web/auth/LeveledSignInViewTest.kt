@@ -57,7 +57,7 @@ class LeveledSignInViewTest {
     private fun String.dividers(): Int = Regex("class=\"auth-divider\"").findAll(this).count()
 
     private fun String.card(): String =
-        substringAfter("<div class=\"card\">").substringBefore("<p class=\"auth-register\">")
+        substringAfter("<div class=\"card\">").substringBefore("<p class=\"auth-switch\">")
 
     /** The methods list's entries, in order, as their visible labels. */
     private fun String.methodLabels(): List<String> {
@@ -178,9 +178,9 @@ class LeveledSignInViewTest {
         assertFalse(html.card().contains("/t/acme/register"))
         assertContains(
             html,
-            "<p class=\"auth-register\">New to Acme? <a href=\"/t/acme/register\">Create an account</a></p>",
+            "<p class=\"auth-switch\">New to Acme? <a href=\"/t/acme/register\">Create an account</a></p>",
         )
-        assertFalse(login(registration = false).contains("auth-register"))
+        assertFalse(login(registration = false).contains("auth-switch"))
     }
 
     @Test
@@ -221,6 +221,11 @@ class LeveledSignInViewTest {
         assertEquals(1, html.dividers())
         assertEquals(listOf("Google", "GitHub"), html.methodLabels())
         assertFalse(html.contains("btn-social"))
+        assertFalse(html.card().contains("Already have an account?"), "the sign-in line sits under the card")
+        assertContains(
+            html,
+            "<p class=\"auth-switch\">Already have an account? <a href=\"/t/acme/authorize\">Sign in</a></p>",
+        )
     }
 
     @Test

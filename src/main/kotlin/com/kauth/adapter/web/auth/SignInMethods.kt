@@ -12,6 +12,7 @@ import kotlinx.html.a
 import kotlinx.html.button
 import kotlinx.html.div
 import kotlinx.html.id
+import kotlinx.html.p
 import kotlinx.html.span
 
 /** The id of the form holding a typed email address, so a second submit elsewhere can post it. */
@@ -166,3 +167,15 @@ internal fun providerContinueLabel(
         provider.displayName.isNullOrBlank() && provider.key == ProviderKey.GITHUB -> ctx.t("LOGIN_CONTINUE_GITHUB")
         else -> ctx.t("LOGIN_CONTINUE_GENERIC").replace("{provider}", providerName(provider, ctx))
     }
+
+/** The line under the card that switches between signing in and signing up. */
+internal fun FlowContent.authSwitch(
+    prompt: String,
+    linkText: String,
+    href: String,
+) {
+    p("auth-switch") {
+        +prompt
+        a(href = href) { +linkText }
+    }
+}

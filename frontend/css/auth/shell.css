@@ -110,15 +110,15 @@ body {
 
 /* With the register line under the card, the two stay together in the middle: equal free rows
    above and below them push the pair to the centre. */
-.shell--split .shell__form:has(> .auth-register) {
+.shell--split .shell__form:has(> .auth-switch) {
   grid-template-rows: auto minmax(0, 1fr) auto auto minmax(0, 1fr) auto;
 }
 
-.shell--split .shell__form:has(> .auth-register) > .brand     { grid-row: 1; }
-.shell--split .shell__form:has(> .auth-register) > .card      { grid-row: 3; }
-.shell--split .shell__form:has(> .auth-register) > .copyright { grid-row: 6; }
+.shell--split .shell__form:has(> .auth-switch) > .brand     { grid-row: 1; }
+.shell--split .shell__form:has(> .auth-switch) > .card      { grid-row: 3; }
+.shell--split .shell__form:has(> .auth-switch) > .copyright { grid-row: 6; }
 
-.shell--split .shell__form > .auth-register {
+.shell--split .shell__form > .auth-switch {
   grid-row: 4;
   max-width: 420px;
   width: 100%;
