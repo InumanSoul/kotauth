@@ -7,10 +7,8 @@ import com.kauth.domain.port.RateLimiterPort
 import com.kauth.domain.service.CredentialFlowService
 import com.kauth.domain.service.SelfServiceError
 import com.kauth.domain.service.SelfServiceResult
-import com.kauth.domain.util.SecureTokens
 import com.kauth.domain.util.isHttpUrl
 import com.kauth.infrastructure.EncryptionService
-import io.ktor.http.Cookie
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.html.respondHtml
@@ -20,11 +18,9 @@ import io.ktor.server.response.respondRedirect
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
-import java.security.MessageDigest
 import java.time.Instant
 
 private const val INVITE_CSRF_COOKIE = "KOTAUTH_INVITE_CSRF"
-private const val INVITE_CSRF_TTL_SECONDS = 3600L
 
 internal fun Route.acceptInviteRoutes(
     credentialFlowService: CredentialFlowService,
@@ -47,7 +43,7 @@ internal fun Route.acceptInviteRoutes(
             ctx,
             token,
             policy,
-            csrf = call.issueInviteCsrf(ctx.slug, encryptionService, secure),
+            csrf = call.issueFormCsrf(INVITE_CSRF_COOKIE, ctx.slug, encryptionService, secure),
         )
     }
 
@@ -73,13 +69,13 @@ private suspend fun ApplicationCall.acceptInvite(
 
     // Accepting signs the browser in, so the form must come from a page this browser loaded.
     val csrf = params["csrf"].orEmpty()
-    if (!hasInviteCsrf(csrf, encryptionService)) {
+    if (!hasFormCsrf(INVITE_CSRF_COOKIE, csrf, encryptionService)) {
         return respondInvitePage(
             HttpStatusCode.Forbidden,
             ctx,
             token,
             policy,
-            csrf = issueInviteCsrf(ctx.slug, encryptionService, secure),
+            csrf = issueFormCsrf(INVITE_CSRF_COOKIE, ctx.slug, encryptionService, secure),
             error = ctx.viewContext.t("INVITE_ACCEPT_FORM_EXPIRED"),
         )
     }
@@ -159,35 +155,6 @@ private suspend fun ApplicationCall.respondInvitePage(
         continueAppName = continueAppName,
     ),
 )
-
-private fun ApplicationCall.issueInviteCsrf(
-    slug: String,
-    encryptionService: EncryptionService,
-    secure: Boolean,
-): String {
-    val nonce = SecureTokens.randomBase64Url()
-    response.cookies.append(
-        Cookie(
-            name = INVITE_CSRF_COOKIE,
-            value = encryptionService.signCookie(nonce),
-            maxAge = INVITE_CSRF_TTL_SECONDS.toInt(),
-            path = "/t/$slug",
-            httpOnly = true,
-            secure = secure,
-            extensions = mapOf("SameSite" to "Strict"),
-        ),
-    )
-    return nonce
-}
-
-private fun ApplicationCall.hasInviteCsrf(
-    submitted: String,
-    encryptionService: EncryptionService,
-): Boolean {
-    val expected = request.cookies[INVITE_CSRF_COOKIE]?.let(encryptionService::verifyCookie) ?: return false
-    return submitted.isNotEmpty() &&
-        MessageDigest.isEqual(expected.toByteArray(), submitted.toByteArray())
-}
 
 // The app's own /authorize completes the sign-in from this session, so the MFA gate still applies there.
 private fun ApplicationCall.signInInvitee(

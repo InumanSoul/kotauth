@@ -396,6 +396,8 @@ object AuthView {
         enabledProviders: List<LoginProvider> = emptyList(),
         passwordPolicy: SecurityConfig = SecurityConfig(),
         passwordLoginEnabled: Boolean = true,
+        /** The per-browser form token; signing up inside an OAuth flow signs the browser in. */
+        csrf: String = "",
     ): HTML.() -> Unit =
         {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_REGISTER", ctx.workspaceName), ctx.theme) }
@@ -417,6 +419,7 @@ object AuthView {
                             encType = FormEncType.applicationXWwwFormUrlEncoded,
                             method = FormMethod.post,
                         ) {
+                            input(type = InputType.hidden, name = "csrf") { value = csrf }
                             div("field") {
                                 label {
                                     htmlFor = "fullName"

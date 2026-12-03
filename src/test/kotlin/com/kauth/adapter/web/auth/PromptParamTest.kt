@@ -29,7 +29,6 @@ import com.kauth.infrastructure.EnglishOnlyTranslation
 import com.kauth.infrastructure.InMemoryRateLimiter
 import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.request.cookie
-import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
@@ -292,7 +291,7 @@ class PromptParamTest {
         }
 
     @Test
-    fun `after signing up through prompt=create the browser returns to authorize for the same flow`() =
+    fun `signing up through prompt=create returns to the application signed in`() =
         testApplication {
             application(appBlock())
             val browser =
@@ -301,13 +300,20 @@ class PromptParamTest {
                     followRedirects = false
                 }
 
-            assertEquals("/t/acme/register", browser.get("$authorizeUrl&prompt=create").headers["Location"])
+            assertEquals(
+                "/t/acme/register",
+                browser
+                    .get(
+                        "$authorizeUrl&prompt=create&code_challenge_method=S256" +
+                            "&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+                    ).headers["Location"],
+            )
             val registerPage = browser.get("/t/acme/register")
             assertEquals(HttpStatusCode.OK, registerPage.status)
             assertTrue(registerPage.bodyAsText().contains("<span class=\"brand-app__name\">SPA</span>"))
 
             val signUp =
-                browser.submitForm(
+                browser.submitRegisterForm(
                     url = "/t/acme/register",
                     formParameters =
                         Parameters.build {
@@ -319,11 +325,8 @@ class PromptParamTest {
                         },
                 )
             assertEquals(HttpStatusCode.Found, signUp.status)
-            assertEquals("/t/acme/authorize?registered=true", signUp.headers["Location"])
-
-            val back = browser.get("/t/acme/authorize?registered=true")
-            assertEquals(HttpStatusCode.OK, back.status)
-            assertTrue(back.bodyAsText().contains("action=\"/t/acme/authorize\""), "login form for the same flow")
+            val location = signUp.headers["Location"].orEmpty()
+            assertTrue(location.startsWith("https://app.example.com/callback?code="), "was: $location")
         }
 
     /** An auth-context cookie for spa-app's flow, signed as /authorize would have, [ageMillis] ago. */
@@ -357,7 +360,7 @@ class PromptParamTest {
             assertTrue((renewedFlowTimestamp(page) ?: 0) >= before, "opening the page restarts the flow's clock")
 
             val rejected =
-                noFollow.submitForm(
+                noFollow.submitRegisterForm(
                     url = "/t/acme/register",
                     formParameters =
                         Parameters.build {

@@ -295,6 +295,10 @@ class AuthService(
          * registrations (no defaults are granted).
          */
         originatingClientId: String? = null,
+        ipAddress: String? = null,
+        userAgent: String? = null,
+        /** The browser is signed in as the new user right away, so LOGIN_SUCCESS is recorded too. */
+        signsIn: Boolean = false,
     ): AuthResult<User> {
         val tenant =
             tenantRepository.findBySlug(tenantSlug)
@@ -397,10 +401,23 @@ class AuthService(
                 userId = savedUser.id,
                 clientId = null,
                 eventType = AuditEventType.REGISTER_SUCCESS,
-                ipAddress = null,
-                userAgent = null,
+                ipAddress = ipAddress,
+                userAgent = userAgent,
             ),
         )
+        if (signsIn) {
+            auditLog.record(
+                AuditEvent(
+                    tenantId = tenant.id,
+                    userId = savedUser.id,
+                    clientId = null,
+                    eventType = AuditEventType.LOGIN_SUCCESS,
+                    ipAddress = ipAddress,
+                    userAgent = userAgent,
+                    details = mapOf("method" to "register"),
+                ),
+            )
+        }
 
         if (tenant.emailVerificationRequired && tenant.isSmtpReady && credentialFlowService != null) {
             try {

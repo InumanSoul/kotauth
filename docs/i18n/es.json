@@ -56,6 +56,7 @@
   "AUTHORIZE_ERROR_UNREGISTERED_REDIRECT_URI": "La aplicación que te trajo aquí pidió devolverte a una dirección que no registró en {0}. El inicio de sesión se detuvo para que tu cuenta no se entregue a un sitio desconocido. No ingreses tu contraseña.",
   "AUTHORIZE_ERROR_DETAIL": "Error para el desarrollador de la aplicación: {0}",
   "REGISTER_SUBTITLE": "Completa tus datos para comenzar",
+  "REGISTER_FORM_EXPIRED": "Este formulario caducó. Vuelve a introducir tu contraseña para crear tu cuenta.",
   "REGISTER_PASSWORDLESS_SUBTITLE": "Completa tus datos — te enviaremos un enlace de inicio de sesión por correo para terminar.",
   "REGISTER_FULL_NAME": "Nombre completo",
   "REGISTER_FULL_NAME_PLACEHOLDER": "Tu nombre completo",

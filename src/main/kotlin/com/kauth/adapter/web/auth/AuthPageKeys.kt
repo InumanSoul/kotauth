@@ -151,6 +151,7 @@ object AuthPageKeys {
             "REGISTER_CLOSED_TITLE",
             "REGISTER_EMAIL",
             "REGISTER_EMAIL_PLACEHOLDER",
+            "REGISTER_FORM_EXPIRED",
             "REGISTER_FULL_NAME",
             "REGISTER_FULL_NAME_PLACEHOLDER",
             "REGISTER_HAS_ACCOUNT",

@@ -111,11 +111,14 @@ fun Route.authRoutes(
 
         registerRoutes(
             authService = authService,
+            oauthService = oauthService,
             credentialFlowService = credentialFlowService,
+            mfaGate = mfaGate,
             registerRateLimiter = registerRateLimiter,
             identityProviderRepository = identityProviderRepository,
             baseUrl = baseUrl,
             encryptionService = encryptionService,
+            ssoTtlSeconds = ssoTtlSeconds,
         )
 
         selfServiceRoutes(

@@ -24,9 +24,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`prompt=create` opens the create-account page** (OpenID Connect Initiating User Registration
   1.0). An application's "Sign up" link can send the browser to `/authorize` with
   `prompt=create`, and it lands on the hosted register page with the OAuth flow kept; after
-  sign-up it is back on that flow's login page. An existing SSO session doesn't skip the page. With
+  sign-up it is back in the application, signed in. An existing SSO session doesn't skip the page. With
   registration turned off, the login page opens instead. `prompt=none` combined with `create` is
   still refused. The discovery document lists `create` in `prompt_values_supported`.
+
+### Changed
+
+- **Creating an account during an application's sign-in signs the person in.** The register page
+  used to end on a "please sign in" page where they typed the new password straight back in. Now
+  sign-up finishes the application's flow like a password sign-in does: a workspace that requires
+  MFA sends them to set it up first, the consent screen shows when the application asks for it,
+  and the browser returns to the application with a code. The audit log records the sign-in as
+  `LOGIN_SUCCESS` with `method=register`, and both it and `REGISTER_SUCCESS` now carry the IP
+  address and user agent. Sign-up outside an application still ends on the account portal's login,
+  and a passwordless workspace still sends the magic link. Email verification works as before: the
+  email goes out and the ID token says `email_verified: false` until it is clicked. See ADR-28.
+- **The register form carries a per-browser token**, like the invite form since 1.35.0, because
+  submitting it can now sign the browser in. A form this browser never loaded, or one more than an
+  hour old, comes back with "This form expired" instead of creating the account.
 
 ### Fixed
 
