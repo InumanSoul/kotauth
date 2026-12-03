@@ -10,7 +10,9 @@ ADR-28 kept it that way when sign-up started signing people in, and rejected hol
 sign-in.
 
 That makes the setting a promise the server doesn't keep. Applications that trust "this workspace
-requires verification" to mean "every signed-in user owns their address" are wrong.
+requires verification" to mean "every signed-in user owns their address" are wrong. Sign-up also
+told anyone whether an email or username had an account ("An account with that email already
+exists"), which the sign-in, forgot-password and identifier-first pages are careful not to do.
 
 ## Decision
 
@@ -39,8 +41,19 @@ the address, the factors already proved and the application's OAuth parameters. 
 factors: MFA, consent and the code still apply, and the person lands in the application. In any
 other browser, or for anyone else, it says "Email confirmed" with a sign-in button.
 
+**Sign-up never says that an account exists.** A taken email or username creates nothing and
+answers exactly like a new sign-up: the same redirect to the pending page and the same cookie
+(its contents are encrypted, so the browser can't tell them apart). The password is hashed before
+the duplicate checks so the timing matches too. The email's owner gets "someone tried to create an
+account with your email" with a sign-in button and a link to reset the password, and no token. When
+only the username was taken, the typed address is told to pick another username. Both notices are
+limited to three per address per hour, and resending from the pending page counts against it.
+
 ## Consequences
 
+- With verification off, a new sign-up still signs straight in, so a taken email and a new one
+  still look different (an error compared with a session). The guarantee holds only in workspaces
+  that require verification.
 - "Use another email" on the pending page drops the hold and returns to the sign-in or register
   page, keeping the application's flow.
 - The API email-OTP endpoints are not gated. Like the hosted email code, they prove the address.

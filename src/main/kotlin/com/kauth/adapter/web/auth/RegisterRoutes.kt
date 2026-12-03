@@ -124,7 +124,7 @@ internal fun Route.registerRoutes(
         // A passwordless workspace signs in through the magic link sent below instead.
         val signsIn = tenant != null && oauthParams != null && !passwordlessTenant && !confirmsFirst
 
-        fun checkEmail(userId: com.kauth.domain.model.UserId) =
+        fun checkEmail(userId: com.kauth.domain.model.UserId?) =
             call.holdForEmailConfirmation(
                 slug,
                 ConfirmPending(
@@ -167,8 +167,8 @@ internal fun Route.registerRoutes(
                         )
                         call.respondRedirect("/t/$slug/magic-link?sent=true")
                     }
-                    // The confirmation link went out with the account.
-                    confirmsFirst -> call.respondRedirect(checkEmail(result.value.id!!))
+                    // The confirmation link went out with the account; the same page as a taken email.
+                    confirmsFirst -> call.respondRedirect(checkEmail(result.value.id))
                     signsIn ->
                         call.finishSignIn(
                             gate = mfaGate,
@@ -189,7 +189,16 @@ internal fun Route.registerRoutes(
                 }
             }
             is AuthResult.Failure ->
-                call.respondForm(HttpStatusCode.UnprocessableEntity, result.error.toMessage(), prefill)
+                if (result.error.isTakenIdentifier && tenant != null && emailConfirmationService != null) {
+                    // Never say the account exists: nothing is created, its owner hears about it by
+                    // email, and this browser gets the page a new sign-up would.
+                    emailConfirmationService.noticeTakenSignUp(tenant, email)
+                    call.respondRedirect(
+                        if (passwordlessTenant) "/t/$slug/magic-link?sent=true" else checkEmail(null),
+                    )
+                } else {
+                    call.respondForm(HttpStatusCode.UnprocessableEntity, result.error.toMessage(), prefill)
+                }
         }
     }
 }

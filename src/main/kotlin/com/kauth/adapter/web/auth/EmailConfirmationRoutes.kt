@@ -28,11 +28,12 @@ private const val CONFIRM_PENDING_FIELDS = 7
 internal enum class ConfirmOrigin { SIGN_IN, REGISTER }
 
 /**
- * A sign-in or sign-up waiting for the person to confirm their email. [oauthParams] is the
- * application's sign-in to resume.
+ * A sign-in or sign-up waiting for the person to confirm their email. [userId] is null when
+ * nothing was created because the email or username was taken; the cookie is encrypted, so the
+ * browser can't tell the two apart. [oauthParams] is the application's sign-in to resume.
  */
 internal data class ConfirmPending(
-    val userId: UserId,
+    val userId: UserId?,
     val email: String,
     val origin: ConfirmOrigin,
     val firstFactor: List<String>,
@@ -53,8 +54,10 @@ internal fun ApplicationCall.holdForEmailConfirmation(
     val payload =
         listOf(
             "v1",
-            pending.userId.value
-                .toString(),
+            pending.userId
+                ?.value
+                ?.toString()
+                .orEmpty(),
             b64(pending.email),
             pending.origin.name,
             pending.firstFactor.joinToString(","),
@@ -80,7 +83,7 @@ internal fun ApplicationCall.confirmPending(encryptionService: EncryptionService
     if (System.currentTimeMillis() - issuedAt > CONFIRM_PENDING_TTL_SECONDS * 1000) return null
     return runCatching {
         ConfirmPending(
-            userId = UserId(parts[1].toInt()),
+            userId = parts[1].toIntOrNull()?.let(::UserId),
             email = unb64(parts[2]),
             origin = ConfirmOrigin.valueOf(parts[3]),
             firstFactor = parts[4].split(",").filter { it.isNotBlank() },
@@ -95,7 +98,8 @@ internal fun ApplicationCall.clearConfirmPending(slug: String) {
 
 /**
  * The "check your email" page: the address the link went to, with "send it again" and "use
- * another email". It looks the same whether an account was just created or a sign-in is held.
+ * another email". It looks the same whether an account was created, a sign-in is held, or the
+ * sign-up hit a taken email or username.
  */
 internal fun Route.checkEmailRoutes(
     emailConfirmationService: EmailConfirmationService?,
@@ -127,7 +131,12 @@ internal fun Route.checkEmailRoutes(
         val tenant = ctx.tenant
         val ipAllowed = resendIpLimiter.isAllowed("confirm-resend:${call.request.origin.remoteAddress}:${ctx.slug}")
         if (tenant != null && ipAllowed && emailConfirmationService != null) {
-            emailConfirmationService.resend(pending.userId, tenant)
+            val userId = pending.userId
+            if (userId != null) {
+                emailConfirmationService.resend(userId, tenant)
+            } else {
+                emailConfirmationService.noticeTakenSignUp(tenant, pending.email)
+            }
         }
         call.respondRedirect("/t/${ctx.slug}/verify-email/pending?resent=true")
     }

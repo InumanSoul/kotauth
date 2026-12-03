@@ -1,6 +1,7 @@
 package com.kauth.domain.port
 
 import com.kauth.domain.model.FactorChange
+import com.kauth.domain.model.SignUpNotice
 import com.kauth.domain.model.Tenant
 import java.time.Instant
 
@@ -116,6 +117,19 @@ interface EmailPort {
         toName: String,
         code: String,
         expiresInMinutes: Long,
+        workspaceName: String,
+        tenant: Tenant,
+    )
+
+    /**
+     * Tells [to] that a sign-up with their address went nowhere, without telling the browser that
+     * tried: [notice] says why, and none of its links carries a token, so a message a stranger
+     * triggers never hands anyone a credential.
+     */
+    fun sendSignUpNotice(
+        to: String,
+        toName: String,
+        notice: SignUpNotice,
         workspaceName: String,
         tenant: Tenant,
     )

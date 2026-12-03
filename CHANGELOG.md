@@ -40,8 +40,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   else it says **Email confirmed** with a sign-in button. Magic-link and email-code sign-ins prove
   the address and confirm it on the spot. A workspace without SMTP holds nobody. Users who existed
   before verification was turned on are held at their next sign-in. The audit log records
-  `LOGIN_REJECTED_POLICY` with `reason=email_unconfirmed`. New page keys `CHECK_EMAIL_*`,
-  `VERIFY_EMAIL_CONFIRMED_TITLE`, `VERIFY_EMAIL_CONFIRMED` and `VERIFY_EMAIL_LINK_*`. See ADR-29.
+  `LOGIN_REJECTED_POLICY` with `reason=email_unconfirmed`. See ADR-29.
+- **Sign-up never says that an email or username is taken.** It creates nothing and shows the same
+  **Check your email** page a new sign-up gets. The owner of the email is told someone tried, with
+  a sign-in button and a link to reset the password. When only the username was taken, the typed
+  address is told to choose another. These notices are limited to three per address per hour.
+  `REGISTER_FAILED` records `reason=email_taken` or `reason=username_taken`. New page keys
+  `CHECK_EMAIL_*` and `VERIFY_EMAIL_CONFIRMED*`, `VERIFY_EMAIL_LINK_*`, and email keys
+  `EMAIL_*_SIGNUP_EXISTING`, `EMAIL_*_SIGNUP_USERNAME_TAKEN`, `EMAIL_CTA_SIGN_IN` and
+  `EMAIL_CTA_SIGNUP_AGAIN`.
 - **The REST API sets an application's icon and launcher URLs.** `POST /applications` and
   `PUT /applications/{id}` accept `iconUrl` and `launcherUrl`, and `ApplicationDto` returns them,
   so an application can be fully set up for the branded sign-in pages and the app launcher
@@ -67,6 +74,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Email rendering moved out of `SmtpEmailAdapter`** into `EmailTemplates`, so the adapter only
+  delivers. `EmailPort` gains one method, `sendSignUpNotice`.
 - **The application badge reads "to continue to ‹app›".** While an application's sign-in is open,
   the line under the workspace logo names it as the place the person is headed ("para seguir a
   ‹app›" in the Spanish bundle), on every hosted page that shows the badge. New key

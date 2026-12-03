@@ -3,30 +3,44 @@ package com.kauth.domain.service
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.AuthMethods
+import com.kauth.domain.model.SignUpNotice
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
 import com.kauth.domain.port.AuditLogPort
+import com.kauth.domain.port.EmailPort
 import com.kauth.domain.port.RateLimiterPort
 import com.kauth.domain.port.UserRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import org.slf4j.LoggerFactory
 
 /**
- * Holds a sign-in until the person has confirmed their email, in a workspace that requires it.
+ * Holds a sign-in until the person has confirmed their email, in a workspace that requires it,
+ * and keeps sign-up from saying whether an account exists.
  *
  * A workspace requires confirmation when it asks for email verification and can send email; a
  * workspace without SMTP can't send the link, so it holds nobody. A sign-in whose first factor
  * was a code or link sent to the address (magic link, email code) proves the address and
  * confirms it on the spot.
  *
- * Confirmation links are rate limited per user, so signing in over and over can't flood an inbox.
+ * Every email sent here is rate limited by recipient, so neither a held sign-in nor a sign-up
+ * with someone else's address can be used to flood an inbox.
  */
 class EmailConfirmationService(
     private val userRepository: UserRepository,
     private val credentialFlowService: CredentialFlowService,
+    private val emailPort: EmailPort,
     private val auditLog: AuditLogPort,
     private val linkLimiter: RateLimiterPort,
+    private val noticeLimiter: RateLimiterPort,
     private val baseUrl: String,
+    private val emailScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
+    private val log = LoggerFactory.getLogger(EmailConfirmationService::class.java)
+
     fun isRequired(tenant: Tenant): Boolean = tenant.emailVerificationRequired && tenant.isSmtpReady
 
     /** True when [userId] may sign in to [tenant] as far as their email is concerned. */
@@ -73,6 +87,46 @@ class EmailConfirmationService(
     ) {
         val user = userRepository.findById(userId, tenant.id) ?: return
         if (!user.emailVerified) sendLink(user, tenant)
+    }
+
+    /**
+     * Someone tried to sign up with [email], or with a username, that belongs to an account
+     * already, and nothing was created. The owner of [email], if it has one, hears that someone
+     * tried; otherwise the username was the problem, and [email] hears that it must pick another.
+     */
+    fun noticeTakenSignUp(
+        tenant: Tenant,
+        email: String,
+    ) {
+        if (!tenant.isSmtpReady) return
+        val address = email.trim().lowercase()
+        if (!noticeLimiter.isAllowed("signup-notice:${tenant.id.value}:$address")) return
+        val owner = userRepository.findByEmail(tenant.id, address)
+        val prefix = tenant.publicPrefix(baseUrl)
+        auditLog.record(
+            AuditEvent(
+                tenantId = tenant.id,
+                userId = owner?.id,
+                clientId = null,
+                eventType = AuditEventType.REGISTER_FAILED,
+                ipAddress = null,
+                userAgent = null,
+                details = mapOf("reason" to if (owner != null) "email_taken" else "username_taken"),
+            ),
+        )
+        emailScope.launch {
+            try {
+                if (owner != null) {
+                    val notice = SignUpNotice.ExistingAccount("$prefix/account/login", "$prefix/forgot-password")
+                    emailPort.sendSignUpNotice(owner.email, owner.fullName, notice, tenant.displayName, tenant)
+                } else {
+                    val notice = SignUpNotice.UsernameTaken("$prefix/register")
+                    emailPort.sendSignUpNotice(address, "", notice, tenant.displayName, tenant)
+                }
+            } catch (e: Exception) {
+                log.warn("Sign-up notice delivery failed tenantId={}: {}", tenant.id.value, e.message)
+            }
+        }
     }
 
     private fun sendLink(

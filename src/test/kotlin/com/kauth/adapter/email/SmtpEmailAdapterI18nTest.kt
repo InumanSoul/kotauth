@@ -1,11 +1,14 @@
 package com.kauth.adapter.email
 
 import com.kauth.domain.model.SecurityConfig
+import com.kauth.domain.model.SignUpNotice
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
 import com.kauth.domain.port.TranslationPort
+import com.kauth.infrastructure.BundleTranslation
 import com.kauth.infrastructure.EnglishOnlyTranslation
+import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -29,7 +32,13 @@ class SmtpEmailAdapterI18nTest {
     fun `tenant without defaultLocale renders the English copy`() {
         val adapter = SmtpEmailAdapter(EnglishOnlyTranslation())
 
-        val rendered = adapter.renderVerification("Alice", "https://example.com/verify?t=x", "Acme", englishOnlyTenant)
+        val rendered =
+            adapter.templates.renderVerification(
+                "Alice",
+                "https://example.com/verify?t=x",
+                "Acme",
+                englishOnlyTenant,
+            )
 
         assertEquals("Verify your email address (Acme)", rendered.subject)
         assertTrue(rendered.html.contains("Verify your email address"))
@@ -43,7 +52,15 @@ class SmtpEmailAdapterI18nTest {
         val at = java.time.Instant.parse("2026-11-23T22:58:13Z")
 
         com.kauth.domain.model.FactorChange.entries.forEach { change ->
-            val rendered = adapter.renderFactorChanged("Alice", change, 3, at, "Acme <Corp>", englishOnlyTenant)
+            val rendered =
+                adapter.templates.renderFactorChanged(
+                    "Alice",
+                    change,
+                    3,
+                    at,
+                    "Acme <Corp>",
+                    englishOnlyTenant,
+                )
             listOf(rendered.subject, rendered.html, rendered.text).forEach { part ->
                 assertFalse(part.contains("EMAIL_"), "$change has an untranslated key")
             }
@@ -53,7 +70,7 @@ class SmtpEmailAdapterI18nTest {
             assertFalse(rendered.html.contains("<a "), "$change carries no link")
         }
         val recovery =
-            adapter.renderFactorChanged(
+            adapter.templates.renderFactorChanged(
                 "Alice",
                 com.kauth.domain.model.FactorChange.RECOVERY_CODE_USED,
                 3,
@@ -80,7 +97,13 @@ class SmtpEmailAdapterI18nTest {
             )
         val adapter = SmtpEmailAdapter(translator)
 
-        val rendered = adapter.renderVerification("Alice", "https://example.com/verify?t=x", "Acme", spanishTenant)
+        val rendered =
+            adapter.templates.renderVerification(
+                "Alice",
+                "https://example.com/verify?t=x",
+                "Acme",
+                spanishTenant,
+            )
 
         assertEquals("Verifica tu correo — Acme", rendered.subject)
         assertTrue(rendered.html.contains("Hola Alice,"))
@@ -100,7 +123,13 @@ class SmtpEmailAdapterI18nTest {
             )
         val adapter = SmtpEmailAdapter(translator)
 
-        val rendered = adapter.renderVerification("Alice", "https://example.com/verify?t=x", "Acme", spanishTenant)
+        val rendered =
+            adapter.templates.renderVerification(
+                "Alice",
+                "https://example.com/verify?t=x",
+                "Acme",
+                spanishTenant,
+            )
 
         assertEquals("Verifica tu correo — Acme", rendered.subject)
         assertTrue(rendered.html.contains("Verify your email address"), "Untranslated heading falls back to English")
@@ -116,7 +145,7 @@ class SmtpEmailAdapterI18nTest {
         val adapter = SmtpEmailAdapter(translator)
         val frTenant = englishOnlyTenant.copy(theme = TenantTheme.DEFAULT.copy(defaultLocale = "fr"))
 
-        val rendered = adapter.renderVerification("Alice", "https://example.com/verify?t=x", "Acme", frTenant)
+        val rendered = adapter.templates.renderVerification("Alice", "https://example.com/verify?t=x", "Acme", frTenant)
 
         assertEquals("Verify your email address (Acme)", rendered.subject)
     }
@@ -125,7 +154,7 @@ class SmtpEmailAdapterI18nTest {
     fun `recipient name is HTML-escaped in the HTML body but not the text body`() {
         val adapter = SmtpEmailAdapter(EnglishOnlyTranslation())
         val rendered =
-            adapter.renderVerification(
+            adapter.templates.renderVerification(
                 toName = "<script>alert(1)</script>",
                 verifyUrl = "https://example.com/verify?t=x",
                 workspaceName = "Acme",
@@ -154,7 +183,7 @@ class SmtpEmailAdapterI18nTest {
         val adapter = SmtpEmailAdapter(translator)
 
         val rendered =
-            adapter.renderAccountLocked(
+            adapter.templates.renderAccountLocked(
                 toName = "Alice",
                 resetUrl = "https://example.com/reset",
                 workspaceName = "Acme",
@@ -172,7 +201,7 @@ class SmtpEmailAdapterI18nTest {
         val adapter = SmtpEmailAdapter(EnglishOnlyTranslation())
 
         val rendered =
-            adapter.renderEmailOtp(
+            adapter.templates.renderEmailOtp(
                 toName = "Alice",
                 code = "482190",
                 expiresInMinutes = 10,
@@ -190,10 +219,55 @@ class SmtpEmailAdapterI18nTest {
         val adapter = SmtpEmailAdapter(EnglishOnlyTranslation())
         val tenant = englishOnlyTenant.copy(securityConfig = SecurityConfig(magicLinkTokenTtlMinutes = 45))
 
-        val rendered = adapter.renderMagicLink("Alice", "https://acme.example.com/ml", "Acme", tenant)
+        val rendered = adapter.templates.renderMagicLink("Alice", "https://acme.example.com/ml", "Acme", tenant)
 
         assertTrue(rendered.html.contains("This link expires in 45 minutes"))
         assertTrue(rendered.text.contains("This link expires in 45 minutes"))
+    }
+
+    @Test
+    fun `the taken-email notice carries a sign-in button and a reset link, in English and Spanish`() {
+        val signIn = "https://acme.example.com/t/acme/account/login"
+        val reset = "https://acme.example.com/t/acme/forgot-password"
+        val existing = SignUpNotice.ExistingAccount(signIn, reset)
+        val english = SmtpEmailAdapter(EnglishOnlyTranslation())
+        val en = english.templates.renderSignUpNotice("Alice", existing, "Acme <Corp>", englishOnlyTenant)
+
+        assertEquals("Someone tried to create an account with your email (Acme <Corp>)", en.subject)
+        assertTrue(en.html.contains("href=\"$signIn\""))
+        assertTrue(en.html.contains("<a href=\"$reset\">"))
+        assertTrue(en.html.contains("Acme &lt;Corp&gt;"))
+        assertTrue(en.text.contains(reset))
+
+        val spanish = SmtpEmailAdapter(BundleTranslation(Path.of("docs/i18n")))
+        val es = spanish.templates.renderSignUpNotice("Alice", existing, "Acme", spanishTenant)
+
+        assertEquals("Alguien intentó crear una cuenta con tu correo (Acme)", es.subject)
+        assertTrue(es.html.contains("Iniciar sesión"))
+        assertTrue(es.html.contains("Ya tenés una"))
+        assertFalse(es.html.contains("Someone tried"))
+    }
+
+    @Test
+    fun `the taken-username notice sends the person back to sign up, in English and Spanish`() {
+        val register = "https://acme.example.com/t/acme/register"
+        val en =
+            SmtpEmailAdapter(
+                EnglishOnlyTranslation(),
+            ).templates.renderSignUpNotice("", SignUpNotice.UsernameTaken(register), "Acme", englishOnlyTenant)
+
+        assertEquals("Your Acme account wasn't created", en.subject)
+        assertTrue(en.html.contains("href=\"$register\""))
+        assertTrue(en.html.contains("Sign up again"))
+
+        val es =
+            SmtpEmailAdapter(BundleTranslation(Path.of("docs/i18n")))
+                .templates
+                .renderSignUpNotice("", SignUpNotice.UsernameTaken(register), "Acme", spanishTenant)
+
+        assertEquals("No se creó tu cuenta de Acme", es.subject)
+        assertTrue(es.html.contains("Elegí otro nombre de usuario"))
+        assertTrue(es.html.contains("Registrarme de nuevo"))
     }
 
     private fun inMemoryTranslator(vararg bundles: Pair<String, Map<String, String>>): TranslationPort {

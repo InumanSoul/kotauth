@@ -57,7 +57,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * A workspace that requires a confirmed email holds every sign-in until the link is opened.
+ * A workspace that requires a confirmed email holds every sign-in until the link is opened, and
+ * a sign-up with a taken email or username looks exactly like a new one.
  */
 class EmailConfirmationRoutesTest {
     private val tenants = FakeTenantRepository()
@@ -128,7 +129,7 @@ class EmailConfirmationRoutesTest {
 
     private fun generous() = InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60)
 
-    private fun ApplicationTestBuilder.setUp() {
+    private fun ApplicationTestBuilder.setUp(noticeMax: Int = 3) {
         val credentialFlow =
             CredentialFlowService(
                 userRepository = users,
@@ -145,9 +146,12 @@ class EmailConfirmationRoutesTest {
             EmailConfirmationService(
                 userRepository = users,
                 credentialFlowService = credentialFlow,
+                emailPort = email,
                 auditLog = auditLog,
                 linkLimiter = generous(),
+                noticeLimiter = InMemoryRateLimiter(maxRequests = noticeMax, windowSeconds = 3600),
                 baseUrl = "http://localhost",
+                emailScope = inline,
             )
         application {
             install(ContentNegotiation) { json() }
@@ -366,6 +370,46 @@ class EmailConfirmationRoutesTest {
             assertTrue(
                 assertNotNull(confirmed.headers["Location"]).startsWith("https://app.example.com/callback?code="),
             )
+        }
+
+    @Test
+    fun `sign-up with a taken email looks like a new one, creates nothing and tells the owner`() =
+        testApplication {
+            setUp()
+            val before = users.all().size
+            val fresh = startFlow().register("newbie", "newbie@example.com")
+            val taken = startFlow().register("someone", "Alice@acme.com")
+
+            assertEquals(fresh.status, taken.status)
+            assertEquals(fresh.headers["Location"], taken.headers["Location"])
+            assertEquals(before + 1, users.all().size, "only the new sign-up created an account")
+            val notice = email.sent.single { it.type == "signup_existing" }
+            assertEquals("alice@acme.com", notice.to)
+            assertEquals("http://localhost/t/acme/account/login", notice.url)
+        }
+
+    @Test
+    fun `sign-up with a taken username tells the typed address to choose another`() =
+        testApplication {
+            setUp()
+            val browser = startFlow()
+            val response = browser.register("alice", "newcomer@example.com")
+
+            assertEquals("/t/acme/verify-email/pending", response.headers["Location"])
+            assertNull(users.findByEmail(TenantId(1), "newcomer@example.com"))
+            assertEquals("newcomer@example.com", email.sent.single { it.type == "signup_username_taken" }.to)
+            assertContains(browser.get("/t/acme/verify-email/pending").bodyAsText(), "newcomer@example.com")
+        }
+
+    @Test
+    fun `the owner notice is rate limited, resends included`() =
+        testApplication {
+            setUp(noticeMax = 2)
+            val browser = startFlow()
+            browser.register("someone", "alice@acme.com")
+            repeat(4) { browser.post("/t/acme/verify-email/resend") }
+
+            assertEquals(2, email.sent.count { it.type == "signup_existing" })
         }
 
     @Test

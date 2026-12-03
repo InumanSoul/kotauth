@@ -55,11 +55,11 @@
     <ID>LargeClass:AdminUserService.kt$AdminUserService</ID>
     <ID>LargeClass:BackupImporterService.kt$BackupImporterService</ID>
     <ID>LargeClass:CredentialFlowService.kt$CredentialFlowService</ID>
+    <ID>LargeClass:EmailTemplates.kt$EmailTemplates</ID>
     <ID>LargeClass:EnglishStrings.kt$EnglishStrings</ID>
     <ID>LargeClass:OAuthService.kt$OAuthService</ID>
     <ID>LargeClass:RoleGroupService.kt$RoleGroupService</ID>
     <ID>LargeClass:ServiceGraph.kt$ServiceGraph$Companion</ID>
-    <ID>LargeClass:SmtpEmailAdapter.kt$SmtpEmailAdapter : EmailPort</ID>
     <ID>LongMethod:AdminApiKeyRoutes.kt$fun Route.adminApiKeyRoutes(apiKeyService: ApiKeyService?)</ID>
     <ID>LongMethod:AdminApplicationRoutes.kt$fun Route.adminApplicationRoutes( applicationManagementService: ApplicationManagementService, applicationRepository: ApplicationRepository, roleGroupService: RoleGroupService, corsPort: CorsPort? = null, resourceServerService: com.kauth.domain.service.ResourceServerService? = null, flash: FlashCookies, )</ID>
     <ID>LongMethod:AdminBackupRoutes.kt$fun Route.adminBackupRoutes( apiKeyService: ApiKeyService, tenantRepository: TenantRepository, backupExporterService: BackupExporterService, backupImporterService: BackupImporterService, backupEncryptionPort: BackupEncryptionPort, auditLogPort: AuditLogPort, currentSchemaVersion: Int, kotauthVersion: String, // A full tenant export, base64-encoded, is far larger than any other JSON body this server // accepts — the global request-body limit would reject legitimate imports, so this route // gets its own higher ceiling instead of raising the limit for every other endpoint. maxImportBodyBytes: Long, )</ID>

@@ -1045,6 +1045,19 @@ object EnglishStrings {
     const val EMAIL_CTA_PASSWORD_RESET = "Reset password"
     const val EMAIL_CTA_INVITE = "Set your password"
     const val EMAIL_CTA_MAGIC_LINK = "Sign in"
+    const val EMAIL_SUBJECT_SIGNUP_EXISTING = "Someone tried to create an account with your email ({0})"
+    const val EMAIL_HEADING_SIGNUP_EXISTING = "Someone tried to sign up with your email"
+    const val EMAIL_BODY_SIGNUP_EXISTING =
+        "Someone just tried to create a {0} account with this email address. You already have one, so nothing was created and nothing changed in your account. If it was you, sign in below."
+    const val EMAIL_RESET_LINE_SIGNUP_EXISTING = "Forgot your password? Ask for a new one here: {0}"
+    const val EMAIL_FOOTER_SIGNUP_EXISTING =
+        "If it wasn't you, you can ignore this email. Nobody can use your account from this attempt."
+    const val EMAIL_CTA_SIGN_IN = "Sign in"
+    const val EMAIL_SUBJECT_SIGNUP_USERNAME_TAKEN = "Your {0} account wasn't created"
+    const val EMAIL_HEADING_SIGNUP_USERNAME_TAKEN = "Choose another username"
+    const val EMAIL_BODY_SIGNUP_USERNAME_TAKEN =
+        "Someone just tried to create a {0} account with this email address, but the username they chose is already in use, so nothing was created. If it was you, sign up again with a different username."
+    const val EMAIL_CTA_SIGNUP_AGAIN = "Sign up again"
 
     // Footers
     const val EMAIL_FOOTER_VERIFY = "If you did not create an account, you can safely ignore this email."

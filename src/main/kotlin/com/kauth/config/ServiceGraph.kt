@@ -706,9 +706,12 @@ data class ServiceGraph(
                 EmailConfirmationService(
                     userRepository = userRepository,
                     credentialFlowService = credentialFlowService,
+                    emailPort = emailAdapter,
                     auditLog = auditLogAdapter,
                     // One confirmation link per user every five minutes, however often they sign in.
                     linkLimiter = buildRateLimiter(max = 1, windowSecs = 300, prefix = "confirm_email"),
+                    // Taken-email notices: three an hour per address.
+                    noticeLimiter = buildRateLimiter(max = 3, windowSecs = 3600, prefix = "signup_notice"),
                     baseUrl = config.baseUrl,
                 )
             val usernameChangeService =

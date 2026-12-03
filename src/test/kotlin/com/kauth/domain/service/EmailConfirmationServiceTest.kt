@@ -62,14 +62,19 @@ class EmailConfirmationServiceTest {
             emailScope = inline,
         )
 
-    private fun service(linkMax: Int = 1) =
-        EmailConfirmationService(
-            userRepository = users,
-            credentialFlowService = credentialFlow,
-            auditLog = auditLog,
-            linkLimiter = InMemoryRateLimiter(maxRequests = linkMax, windowSeconds = 300),
-            baseUrl = "https://auth.example.com",
-        )
+    private fun service(
+        linkMax: Int = 1,
+        noticeMax: Int = 3,
+    ) = EmailConfirmationService(
+        userRepository = users,
+        credentialFlowService = credentialFlow,
+        emailPort = email,
+        auditLog = auditLog,
+        linkLimiter = InMemoryRateLimiter(maxRequests = linkMax, windowSeconds = 300),
+        noticeLimiter = InMemoryRateLimiter(maxRequests = noticeMax, windowSeconds = 3600),
+        baseUrl = "https://auth.example.com",
+        emailScope = inline,
+    )
 
     private lateinit var alice: User
 
@@ -151,5 +156,44 @@ class EmailConfirmationServiceTest {
         svc.resend(alice.id!!, tenant)
 
         assertEquals(1, email.sent.count { it.type == "verification" })
+    }
+
+    @Test
+    fun `a sign-up with a taken email tells the owner, with sign-in and reset links`() {
+        service().noticeTakenSignUp(tenant, "  Alice@ACME.com ")
+
+        val notice = email.sent.single()
+        assertEquals("signup_existing", notice.type)
+        assertEquals("alice@acme.com", notice.to)
+        assertEquals("https://auth.example.com/t/acme/account/login", notice.url)
+        assertTrue(auditLog.events.any { it.eventType == AuditEventType.REGISTER_FAILED })
+    }
+
+    @Test
+    fun `a sign-up with a taken username tells the typed address to choose another`() {
+        service().noticeTakenSignUp(tenant, "newcomer@example.com")
+
+        val notice = email.sent.single()
+        assertEquals("signup_username_taken", notice.type)
+        assertEquals("newcomer@example.com", notice.to)
+        assertEquals("https://auth.example.com/t/acme/register", notice.url)
+    }
+
+    @Test
+    fun `sign-up notices are rate limited per address`() {
+        val svc = service(noticeMax = 2)
+
+        repeat(5) { svc.noticeTakenSignUp(tenant, "alice@acme.com") }
+        svc.noticeTakenSignUp(tenant, "someone-else@example.com")
+
+        assertEquals(2, email.sent.count { it.to == "alice@acme.com" })
+        assertEquals(1, email.sent.count { it.to == "someone-else@example.com" })
+    }
+
+    @Test
+    fun `no sign-up notice goes out without SMTP`() {
+        service().noticeTakenSignUp(tenant.copy(smtpEnabled = false), "alice@acme.com")
+
+        assertTrue(email.sent.isEmpty())
     }
 }

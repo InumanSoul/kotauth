@@ -410,6 +410,7 @@ internal fun AuthError.toMessage(): String =
         is AuthError.EmailAlreadyExists -> "An account with that email already exists."
         is AuthError.WeakPassword -> "Password must be at least $minLength characters."
         is AuthError.ValidationError -> this.message
+        is AuthError.IdentifierCollision -> this.message
         // Collapsed to the generic message — these states would otherwise let an attacker
         // enumerate accounts (lockout, pending invite, expired/forced-change flags).
         is AuthError.PasswordExpired -> EnglishStrings.LOGIN_INVALID_CREDENTIALS
