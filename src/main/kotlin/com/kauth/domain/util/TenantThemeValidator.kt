@@ -44,7 +44,10 @@ fun validateTenantTheme(theme: TenantTheme): String? {
 private fun validateColor(
     value: String,
     field: String,
-): String? = if (COLOR_PATTERN.matches(value)) null else "$field must be a hex color like \"#1FBCFF\""
+): String? = if (isHexColor(value)) null else "$field must be a hex color like \"#1FBCFF\""
+
+/** True for `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa` — the only colour form safe to inline into CSS. */
+fun isHexColor(value: String): Boolean = COLOR_PATTERN.matches(value)
 
 /** True for an absolute http(s) URL with a host — the only kind safe to render as a link. */
 fun isHttpUrl(url: String): Boolean =

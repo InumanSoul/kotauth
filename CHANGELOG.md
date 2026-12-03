@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The sign-in pages show which application the person is signing in to.** While an
+  application's OAuth flow is open, the login, register, magic-link, email-code, MFA and
+  password-reset pages show its icon and name under the workspace logo. Two new optional
+  application fields go further on the split layout: a **sign-in tagline** for the left panel,
+  and a **brand colour** that tints the panel and the icon. Buttons keep the workspace accent.
+  With no flow, or neither field set, the pages look as before. Set them in the console under
+  **Applications → Edit → Sign-in page**, or with `loginTagline` and `brandColor` on the REST
+  API's application create and update. The colour must be hex, as in the workspace theme, and a
+  backup carrying anything else is refused. See `docs/THEMING.md`. Migration V77 adds
+  `clients.login_tagline` and `clients.brand_color`.
+
 ## [1.35.0] - 2026-11-29
 
 ### Added

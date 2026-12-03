@@ -43,6 +43,8 @@ interface ApplicationRepository {
         clientSecretHash: String?,
         audience: String?,
         consentRequired: Boolean = false,
+        loginTagline: String? = null,
+        brandColor: String? = null,
     ): Application
 
     /** Updates mutable fields. clientId is immutable. */
@@ -61,6 +63,9 @@ interface ApplicationRepository {
         // No default: this is a full replace, so a caller that forgot it would reset the override.
         tokenExpiryOverride: Int?,
         consentRequired: Boolean,
+        // No defaults either, for the same reason: a forgotten argument would wipe the sign-in branding.
+        loginTagline: String?,
+        brandColor: String?,
     ): Application
 
     /** Enables or disables the application. */

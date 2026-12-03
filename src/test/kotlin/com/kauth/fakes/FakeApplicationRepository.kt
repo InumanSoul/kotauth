@@ -70,6 +70,8 @@ class FakeApplicationRepository : ApplicationRepository {
         clientSecretHash: String?,
         audience: String?,
         consentRequired: Boolean,
+        loginTagline: String?,
+        brandColor: String?,
     ): Application {
         val app =
             Application(
@@ -84,6 +86,8 @@ class FakeApplicationRepository : ApplicationRepository {
                 grantTypes = grantTypes,
                 audience = audience,
                 consentRequired = consentRequired,
+                loginTagline = loginTagline,
+                brandColor = brandColor,
             )
         store[app.id.value] = app
         if (clientSecretHash != null) secretHashes[app.id.value] = clientSecretHash
@@ -104,6 +108,8 @@ class FakeApplicationRepository : ApplicationRepository {
         audience: String?,
         tokenExpiryOverride: Int?,
         consentRequired: Boolean,
+        loginTagline: String?,
+        brandColor: String?,
     ): Application {
         val updated =
             store[appId.value]!!.copy(
@@ -119,6 +125,8 @@ class FakeApplicationRepository : ApplicationRepository {
                 audience = audience,
                 tokenExpiryOverride = tokenExpiryOverride,
                 consentRequired = consentRequired,
+                loginTagline = loginTagline,
+                brandColor = brandColor,
             )
         store[appId.value] = updated
         return updated

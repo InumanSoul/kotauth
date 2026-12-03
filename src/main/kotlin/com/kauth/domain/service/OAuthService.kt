@@ -135,6 +135,15 @@ class OAuthService(
     }
 
     /**
+     * The enabled application [clientId] names in [tenantId], for the sign-in pages to show which
+     * application the person is signing in to. Null for an unknown or disabled client.
+     */
+    fun signInApplication(
+        tenantId: TenantId,
+        clientId: String,
+    ): Application? = applicationRepository.findByClientId(tenantId, clientId)?.takeIf { it.enabled }
+
+    /**
      * Whether a known client is registered for [grant] — used at GET /authorize for early
      * refusal, before the login page is ever rendered. Deliberately separate from
      * [validateRedirectUri]: that function's `false` means "refuse the redirect_uri", and

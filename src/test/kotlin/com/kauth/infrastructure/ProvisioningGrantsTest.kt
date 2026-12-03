@@ -66,6 +66,8 @@ class ProvisioningGrantsTest {
             audience = "https://api.example.com",
             tokenExpiryOverride = 900,
             consentRequired = false,
+            loginTagline = "Run the workspace",
+            brandColor = "#123456",
         )
 
         provisioning(baseUrl = "https://new.example.com").provision()
@@ -78,6 +80,8 @@ class ProvisioningGrantsTest {
         assertEquals(false, after.launcherVisible)
         assertEquals(3, after.launcherDisplayOrder)
         assertEquals(900, after.tokenExpiryOverride)
+        assertEquals("Run the workspace", after.loginTagline)
+        assertEquals("#123456", after.brandColor)
     }
 
     @Test
@@ -119,6 +123,8 @@ class ProvisioningGrantsTest {
             audience = null,
             tokenExpiryOverride = null,
             consentRequired = false,
+            loginTagline = null,
+            brandColor = null,
         )
 
         provisioning(baseUrl = "https://new.example.com").provision()

@@ -1,5 +1,6 @@
 package com.kauth.adapter.web.auth
 
+import com.kauth.adapter.web.SignInApp
 import com.kauth.adapter.web.admin.resolvedBaseUrl
 import com.kauth.domain.model.AuthMethods
 import com.kauth.domain.model.GrantType
@@ -318,7 +319,8 @@ internal fun Route.oauthProtocolRoutes(
                 )
                 return@get
             }
-            return@get call.respondAuthorizeRefusal(target, ctx)
+            // The pages may still carry an earlier flow's application; a refused link shows none.
+            return@get call.respondAuthorizeRefusal(target, ctx.copy(viewContext = ctx.viewContext.copy(app = null)))
         }
 
         // Refuse a client that isn't registered for authorization_code before the login page is
@@ -525,12 +527,13 @@ internal fun Route.oauthProtocolRoutes(
             identityProviderRepository
                 ?.findEnabledByTenant(tenant.id)
                 ?.asLoginProviders() ?: emptyList()
+        val signInApp = oauthService.signInApplication(tenant.id, clientId)?.let(SignInApp::of)
 
         call.respondHtml(
             HttpStatusCode.OK,
             AuthView.loginPage(
                 tenantSlug = slug,
-                ctx = ctx.viewContext,
+                ctx = ctx.viewContext.copy(app = signInApp),
                 oauthParams = oauthParams,
                 enabledProviders = enabledProviders,
                 registrationEnabled = tenant.registrationEnabled,

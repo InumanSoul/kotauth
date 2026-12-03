@@ -48,6 +48,13 @@ body {
   height: 100%;
 }
 
+/* An application with a brand colour tints the panel; multiply keeps a background image visible under it. */
+.shell--split .shell__panel--app {
+  background-color: var(--app-brand);
+  background-blend-mode: multiply;
+  color: var(--app-brand-fg);
+}
+
 .shell--split .shell__panel-inner {
   max-width: 400px;
 }
@@ -72,6 +79,10 @@ body {
   text-align: left;
   margin: 0;
   align-self: start;
+}
+
+.shell--split .shell__form > .brand .brand-app {
+  justify-content: flex-start;
 }
 
 /* The card loses its container chrome — it becomes the panel content itself. */

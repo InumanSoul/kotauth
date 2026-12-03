@@ -187,6 +187,32 @@ Full theme editing is planned for the Branding tab in Phase 2.
 
 ---
 
+## Per-application sign-in branding
+
+One workspace can serve several applications, and its theme stays the same for all of them.
+While an application's OAuth flow is open, the hosted pages also say which application the
+person is signing in to:
+
+- The brand block shows the application's **icon** (the launcher icon URL; the first letter of
+  its name when there is none) and its **name**, under the workspace logo.
+- On the `SPLIT` layout, the left panel shows the application's **sign-in tagline** instead of
+  the workspace's, and its **brand colour** tints the panel (multiplied over the background
+  image, if there is one) and the icon's frame. Text on the panel switches to black or white,
+  whichever reads better on that colour.
+- The primary button, links and every other themed element keep the workspace accent.
+
+The flow is known from the signed auth-context cookie that GET /authorize sets, so the login,
+register, magic-link, email-code, MFA, forgot- and reset-password pages all pick it up. A
+disabled application, a refused `/authorize` link, or a page opened outside a flow renders the
+workspace branding only, exactly as before.
+
+Set the tagline and colour under **Applications → Edit → Sign-in page**, or with `loginTagline`
+and `brandColor` on `POST`/`PUT /api/v1/applications`. Both are optional. The colour must be hex
+(`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`), the same rule the workspace theme uses, because it is
+inlined into the page's CSS. Stored in `clients.login_tagline` and `clients.brand_color` (V77).
+
+---
+
 ## Future Enhancements
 
 ### Phase 2 — Branding tab in tenant detail
@@ -216,16 +242,6 @@ acceptable for MVP but should be cached once traffic warrants it. Candidate appr
 
 The port interface (`TenantRepository`) makes all three approaches a swap-in behind
 the same interface. Application code changes nothing.
-
-### Phase 3 — Per-client theme override
-
-Today, theme is per-tenant. Keycloak supports per-client login themes. This would mean:
-
-1. `clients` table gets `theme_override` JSONB column (nullable — null means inherit tenant theme)
-2. Auth routes receive `?client_id=...` query parameter (standard OAuth flow)
-3. Routes resolve: `client.themeOverride ?: tenant.theme`
-4. `TenantTheme` gets a `merge(override: TenantTheme?)` function that applies only
-   non-null override fields
 
 ### Phase 3 — Custom CSS injection
 

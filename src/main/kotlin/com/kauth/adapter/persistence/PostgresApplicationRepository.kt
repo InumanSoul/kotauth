@@ -105,6 +105,8 @@ class PostgresApplicationRepository : ApplicationRepository {
         clientSecretHash: String?,
         audience: String?,
         consentRequired: Boolean,
+        loginTagline: String?,
+        brandColor: String?,
     ): Application =
         transaction {
             val insertedPk =
@@ -117,6 +119,8 @@ class PostgresApplicationRepository : ApplicationRepository {
                     it[ClientsTable.clientSecretHash] = clientSecretHash
                     it[ClientsTable.audience] = audience
                     it[ClientsTable.consentRequired] = consentRequired
+                    it[ClientsTable.loginTagline] = loginTagline
+                    it[ClientsTable.brandColor] = brandColor
                 } get ClientsTable.id
 
             if (redirectUris.isNotEmpty()) {
@@ -146,6 +150,8 @@ class PostgresApplicationRepository : ApplicationRepository {
         audience: String?,
         tokenExpiryOverride: Int?,
         consentRequired: Boolean,
+        loginTagline: String?,
+        brandColor: String?,
     ): Application =
         transaction {
             ClientsTable.update({ ClientsTable.id eq appId.value }) {
@@ -159,6 +165,8 @@ class PostgresApplicationRepository : ApplicationRepository {
                 it[ClientsTable.audience] = audience
                 it[ClientsTable.tokenExpiryOverride] = tokenExpiryOverride
                 it[ClientsTable.consentRequired] = consentRequired
+                it[ClientsTable.loginTagline] = loginTagline
+                it[ClientsTable.brandColor] = brandColor
             }
             // Replace all redirect URIs atomically
             ClientRedirectUrisTable.deleteWhere { ClientRedirectUrisTable.clientId eq appId.value }
@@ -265,5 +273,7 @@ class PostgresApplicationRepository : ApplicationRepository {
             launcherDisplayOrder = this[ClientsTable.launcherDisplayOrder],
             audience = this[ClientsTable.audience],
             consentRequired = this[ClientsTable.consentRequired],
+            loginTagline = this[ClientsTable.loginTagline],
+            brandColor = this[ClientsTable.brandColor],
         )
 }

@@ -209,6 +209,8 @@ fun Route.adminApplicationRoutes(
                 val launcherDisplayOrder =
                     params["launcherDisplayOrder"]?.trim()?.toIntOrNull()?.coerceIn(0, 9999) ?: 0
                 val audience = params["audience"]?.trim().orEmpty()
+                val loginTagline = params["loginTagline"]?.trim().orEmpty()
+                val brandColor = params["brandColor"]?.trim().orEmpty()
                 // Blank clears the override (0); anything that is not a number fails the range check.
                 val tokenExpiryOverride =
                     params["tokenExpiryOverride"]?.trim()?.let { if (it.isEmpty()) 0 else it.toIntOrNull() ?: -1 }
@@ -228,6 +230,8 @@ fun Route.adminApplicationRoutes(
                             launcherDisplayOrder = launcherDisplayOrder,
                             audience = audience,
                             tokenExpiryOverride = tokenExpiryOverride,
+                            loginTagline = loginTagline,
+                            brandColor = brandColor,
                             consentRequired =
                                 (params["consentRequired"] == "true").takeUnless {
                                     com.kauth.domain.service.ConsentService

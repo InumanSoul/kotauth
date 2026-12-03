@@ -358,6 +358,16 @@ components:
         consentRequired:
           type: boolean
           description: Users approve the requested scopes on a consent screen before this client gets a code.
+        loginTagline:
+          type: [string, "null"]
+          description: |
+            Text on the left panel of the split sign-in layout while this application's sign-in is
+            open. Null falls back to the workspace's tagline.
+        brandColor:
+          type: [string, "null"]
+          description: |
+            Hex colour that tints the split sign-in panel and the application's icon on the sign-in
+            pages. Never used for the primary button, which keeps the workspace accent.
 
     UpdateApplicationRequest:
       type: object
@@ -386,6 +396,18 @@ components:
         consentRequired:
           type: boolean
           description: Omit to keep the current value.
+        loginTagline:
+          type: string
+          maxLength: 200
+          description: |
+            Text on the left panel of the split sign-in layout while this application's sign-in is
+            open. Omit to keep the current value; an empty string clears it.
+        brandColor:
+          type: string
+          pattern: "^(#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8}))?$"
+          description: |
+            Hex colour (`#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`) that tints the split sign-in panel
+            and the application's icon. Omit to keep the current value; an empty string clears it.
 
     CreateApplicationRequest:
       type: object
@@ -427,6 +449,16 @@ components:
           description: |
             Show users a consent screen before this client signs them in. They see it again only
             when the client asks for a scope they haven't allowed, or sends `prompt=consent`.
+        loginTagline:
+          type: [string, "null"]
+          maxLength: 200
+          description: Text on the left panel of the split sign-in layout during this application's sign-in.
+        brandColor:
+          type: [string, "null"]
+          pattern: "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"
+          description: |
+            Hex colour that tints the split sign-in panel and the application's icon. Never used for
+            the primary button.
 
     CreateApplicationResponse:
       type: object

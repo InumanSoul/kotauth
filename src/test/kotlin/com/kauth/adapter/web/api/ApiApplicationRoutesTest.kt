@@ -538,6 +538,54 @@ class ApiApplicationRoutesTest {
         }
 
     @Test
+    fun `POST applications sets the sign-in branding and returns it`() =
+        testApplication {
+            application { installTestApp() }
+
+            val response =
+                client.post("/t/acme/api/v1/applications") {
+                    bearerAuth(rawApiKey)
+                    contentType(ContentType.Application.Json)
+                    setBody(
+                        """{"clientId":"cobalto","name":"Cobalto","redirectUris":["https://example.com/cb"],""" +
+                            """"loginTagline":"Your plant, in order","brandColor":"#0A6EBD"}""",
+                    )
+                }
+
+            assertEquals(HttpStatusCode.Created, response.status)
+            val app = jsonCodec.parseToJsonElement(response.bodyAsText()).jsonObject["application"]!!.jsonObject
+            assertEquals("Your plant, in order", app["loginTagline"]!!.jsonPrimitive.content)
+            assertEquals("#0A6EBD", app["brandColor"]!!.jsonPrimitive.content)
+        }
+
+    @Test
+    fun `PUT applications sets, keeps and clears the sign-in branding and refuses a non-hex colour`() =
+        testApplication {
+            application { installTestApp() }
+            val app = seedApp(clientId = "brand-app", accessType = "public")
+
+            suspend fun put(body: String) =
+                client.put("/t/acme/api/v1/applications/${app.id.value}") {
+                    bearerAuth(rawApiKey)
+                    contentType(ContentType.Application.Json)
+                    setBody(body)
+                }
+
+            val set = put("""{"loginTagline":"Invoices","brandColor":"#fc0"}""")
+            assertEquals(HttpStatusCode.OK, set.status)
+            assertTrue("\"brandColor\":\"#fc0\"" in set.bodyAsText())
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, put("""{"brandColor":"red"}""").status)
+            assertEquals(HttpStatusCode.OK, put("""{"name":"Renamed"}""").status)
+            assertEquals("#fc0", appRepo.findById(app.id)!!.brandColor)
+            assertEquals("Invoices", appRepo.findById(app.id)!!.loginTagline)
+
+            assertEquals(HttpStatusCode.OK, put("""{"loginTagline":"","brandColor":""}""").status)
+            assertEquals(null, appRepo.findById(app.id)!!.brandColor)
+            assertEquals(null, appRepo.findById(app.id)!!.loginTagline)
+        }
+
+    @Test
     fun `PUT applications with explicit grantTypes replaces the stored set`() =
         testApplication {
             application { installTestApp() }

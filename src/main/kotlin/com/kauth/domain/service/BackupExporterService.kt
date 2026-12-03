@@ -205,6 +205,8 @@ class BackupExporterService(
                     launcherVisible = app.launcherVisible,
                     launcherDisplayOrder = app.launcherDisplayOrder,
                     consentRequired = app.consentRequired,
+                    loginTagline = app.loginTagline,
+                    brandColor = app.brandColor,
                     authorizedResources = authorizedResourcesFor(app.id, resourceIdentifiersByPk),
                 )
             }

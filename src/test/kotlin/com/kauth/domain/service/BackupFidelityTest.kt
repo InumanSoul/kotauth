@@ -121,6 +121,8 @@ class BackupFidelityTest {
                     launcherDisplayOrder = 7,
                     tokenExpiryOverride = 900,
                     consentRequired = true,
+                    loginTagline = "Ingest everything",
+                    brandColor = "#0A6EBD",
                 ),
             )
 
@@ -223,6 +225,19 @@ class BackupFidelityTest {
         assertEquals(7, app.launcherDisplayOrder)
         assertEquals(900, app.tokenExpiryOverride)
         assertTrue(app.consentRequired)
+        assertEquals("Ingest everything", app.loginTagline)
+        assertEquals("#0A6EBD", app.brandColor)
+    }
+
+    @Test
+    fun `a backup whose brand colour is not hex is refused, since the colour is inlined into CSS`() {
+        val export = exportAcme()
+        val tampered =
+            export.copy(applications = export.applications.map { it.copy(brandColor = "red;}body{display:none") })
+
+        val result = importer().import(tampered, newSlug = "acme-restored", currentSchemaVersion = 1)
+        assertIs<BackupResult.Failure>(result)
+        assertTrue(destTenants.findBySlug("acme-restored")?.let { destApps.findByTenantId(it.id) }.isNullOrEmpty())
     }
 
     @Test

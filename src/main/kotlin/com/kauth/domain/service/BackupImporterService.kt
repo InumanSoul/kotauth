@@ -46,6 +46,7 @@ import com.kauth.domain.port.ThemeRepository
 import com.kauth.domain.port.TransactionRunner
 import com.kauth.domain.port.UserAttributeRepository
 import com.kauth.domain.port.UserRepository
+import com.kauth.domain.util.validateSignInBranding
 import com.kauth.domain.util.validateTenantTheme
 import java.time.Instant
 
@@ -300,6 +301,9 @@ class BackupImporterService(
                 } else {
                     GrantType.defaultsFor(accessType)
                 }
+            validateSignInBranding(ab.loginTagline, ab.brandColor)?.let {
+                error("Application '${ab.clientId}': $it")
+            }
             val saved =
                 applicationRepository.create(
                     tenantId = createdTenant.id,
@@ -312,6 +316,8 @@ class BackupImporterService(
                     clientSecretHash = null,
                     audience = ab.audience,
                     consentRequired = ab.consentRequired,
+                    loginTagline = ab.loginTagline,
+                    brandColor = ab.brandColor,
                 )
             val finalApp =
                 if (!ab.enabled) {
@@ -688,6 +694,8 @@ class BackupImporterService(
             audience = ab.audience,
             tokenExpiryOverride = ab.tokenExpiryOverride,
             consentRequired = app.consentRequired,
+            loginTagline = app.loginTagline,
+            brandColor = app.brandColor,
         )
     }
 

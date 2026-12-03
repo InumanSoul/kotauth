@@ -149,7 +149,7 @@ object AuthView {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_LOGIN", ctx.workspaceName), ctx.theme) }
             body {
                 demoBanner()
-                authShell(ctx.workspaceName, ctx.theme) {
+                authShell(ctx.workspaceName, ctx.theme, ctx.app) {
                     div("card") {
                         h1("card-title") { +ctx.t("LOGIN_WELCOME_BACK") }
                         p("card-subtitle") {
@@ -376,7 +376,7 @@ object AuthView {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_REGISTER", ctx.workspaceName), ctx.theme) }
             body {
                 demoBanner()
-                authShell(ctx.workspaceName, ctx.theme) {
+                authShell(ctx.workspaceName, ctx.theme, ctx.app) {
                     div("card") {
                         h1("card-title") { +ctx.t("REGISTER_CLOSED_TITLE") }
                         p("card-subtitle") { +ctx.t("REGISTER_CLOSED_BODY", ctx.workspaceName) }
@@ -401,7 +401,7 @@ object AuthView {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_REGISTER", ctx.workspaceName), ctx.theme) }
             body {
                 demoBanner()
-                authShell(ctx.workspaceName, ctx.theme) {
+                authShell(ctx.workspaceName, ctx.theme, ctx.app) {
                     div("card") {
                         h1("card-title") { +ctx.t("REGISTER_TITLE") }
                         p("card-subtitle") {
@@ -576,7 +576,7 @@ object AuthView {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_FORGOT", ctx.workspaceName), ctx.theme) }
             body {
                 demoBanner()
-                authShell(ctx.workspaceName, ctx.theme) {
+                authShell(ctx.workspaceName, ctx.theme, ctx.app) {
                     div("card") {
                         h1("card-title") { +ctx.t("FORGOT_TITLE") }
 
@@ -651,16 +651,8 @@ object AuthView {
             body {
                 demoBanner()
                 div("shell") {
-                    div("brand") {
-                        if (ctx.theme.logoUrl != null) {
-                            img(src = ctx.theme.logoUrl, classes = "brand-logo", alt = ctx.workspaceName) {
-                                width = "180"
-                                height = "48"
-                            }
-                        } else {
-                            div("brand-name") { +ctx.workspaceName }
-                        }
-                    }
+                    appBrandVars(ctx.app)
+                    brandBlock(ctx.theme, ctx.workspaceName, app = ctx.app)
                     div("card") {
                         h1("card-title") { +ctx.t("RESET_TITLE") }
 
@@ -778,16 +770,8 @@ object AuthView {
             body {
                 demoBanner()
                 div("shell") {
-                    div("brand") {
-                        if (ctx.theme.logoUrl != null) {
-                            img(src = ctx.theme.logoUrl, classes = "brand-logo", alt = ctx.workspaceName) {
-                                width = "180"
-                                height = "48"
-                            }
-                        } else {
-                            div("brand-name") { +ctx.workspaceName }
-                        }
-                    }
+                    appBrandVars(ctx.app)
+                    brandBlock(ctx.theme, ctx.workspaceName, app = ctx.app)
                     div("card") {
                         h1("card-title") { +"${ctx.t("INVITE_WELCOME_TITLE")} ${ctx.workspaceName}" }
 
@@ -911,7 +895,7 @@ object AuthView {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_MAGIC_LINK", ctx.workspaceName), ctx.theme) }
             body {
                 demoBanner()
-                authShell(ctx.workspaceName, ctx.theme) {
+                authShell(ctx.workspaceName, ctx.theme, ctx.app) {
                     div("card") {
                         h1("card-title") { +ctx.t("MAGIC_LINK_TITLE") }
 
@@ -975,16 +959,8 @@ object AuthView {
             body {
                 demoBanner()
                 div("shell") {
-                    div("brand") {
-                        if (ctx.theme.logoUrl != null) {
-                            img(src = ctx.theme.logoUrl, classes = "brand-logo", alt = ctx.workspaceName) {
-                                width = "180"
-                                height = "48"
-                            }
-                        } else {
-                            div("brand-name") { +ctx.workspaceName }
-                        }
-                    }
+                    appBrandVars(ctx.app)
+                    brandBlock(ctx.theme, ctx.workspaceName, app = ctx.app)
                     div("card") {
                         h1("card-title") { +ctx.t("EMAIL_OTP_TITLE") }
                         p("card-subtitle") { +ctx.t("EMAIL_OTP_SUBTITLE_FORM") }
@@ -1039,16 +1015,8 @@ object AuthView {
             body {
                 demoBanner()
                 div("shell") {
-                    div("brand") {
-                        if (ctx.theme.logoUrl != null) {
-                            img(src = ctx.theme.logoUrl, classes = "brand-logo", alt = ctx.workspaceName) {
-                                width = "180"
-                                height = "48"
-                            }
-                        } else {
-                            div("brand-name") { +ctx.workspaceName }
-                        }
-                    }
+                    appBrandVars(ctx.app)
+                    brandBlock(ctx.theme, ctx.workspaceName, app = ctx.app)
                     div("card") {
                         h1("card-title") { +ctx.t("EMAIL_OTP_VERIFY_TITLE") }
                         p("card-subtitle") {
@@ -1121,16 +1089,8 @@ object AuthView {
             body {
                 demoBanner()
                 div("shell") {
-                    div("brand") {
-                        if (ctx.theme.logoUrl != null) {
-                            img(src = ctx.theme.logoUrl, classes = "brand-logo", alt = ctx.workspaceName) {
-                                width = "180"
-                                height = "48"
-                            }
-                        } else {
-                            div("brand-name") { +ctx.workspaceName }
-                        }
-                    }
+                    appBrandVars(ctx.app)
+                    brandBlock(ctx.theme, ctx.workspaceName, app = ctx.app)
                     div("card") {
                         h1("card-title") { +ctx.t("EMAIL_OTP_ERROR_TITLE") }
                         div("alert alert-error") { +error }
@@ -1167,7 +1127,7 @@ object AuthView {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_AUTHORIZE_ERROR", ctx.workspaceName), ctx.theme) }
             body {
                 demoBanner()
-                authShell(ctx.workspaceName, ctx.theme) {
+                authShell(ctx.workspaceName, ctx.theme, ctx.app) {
                     div("card") {
                         h1("card-title") { +ctx.t("AUTHORIZE_ERROR_TITLE") }
                         div("alert alert-error") { +ctx.t(messageKey, ctx.workspaceName) }
@@ -1187,16 +1147,8 @@ object AuthView {
             body {
                 demoBanner()
                 div("shell") {
-                    div("brand") {
-                        if (ctx.theme.logoUrl != null) {
-                            img(src = ctx.theme.logoUrl, classes = "brand-logo", alt = ctx.workspaceName) {
-                                width = "180"
-                                height = "48"
-                            }
-                        } else {
-                            div("brand-name") { +ctx.workspaceName }
-                        }
-                    }
+                    appBrandVars(ctx.app)
+                    brandBlock(ctx.theme, ctx.workspaceName, app = ctx.app)
                     div("card") {
                         h1("card-title") { +ctx.t("MAGIC_LINK_ERROR_TITLE") }
                         div("alert alert-error") { +error }
@@ -1239,7 +1191,7 @@ object AuthView {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_ACCESS_REFUSED", ctx.workspaceName), ctx.theme) }
             body {
                 demoBanner()
-                authShell(ctx.workspaceName, ctx.theme) {
+                authShell(ctx.workspaceName, ctx.theme, ctx.app) {
                     div("card") {
                         h1("card-title") { +ctx.t("JIT_REFUSED_TITLE") }
                         p("card-subtitle") {
@@ -1307,16 +1259,8 @@ object AuthView {
             body {
                 demoBanner()
                 div("shell") {
-                    div("brand") {
-                        if (ctx.theme.logoUrl != null) {
-                            img(src = ctx.theme.logoUrl, classes = "brand-logo", alt = ctx.workspaceName) {
-                                width = "180"
-                                height = "48"
-                            }
-                        } else {
-                            div("brand-name") { +ctx.workspaceName }
-                        }
-                    }
+                    appBrandVars(ctx.app)
+                    brandBlock(ctx.theme, ctx.workspaceName, app = ctx.app)
                     div("card") {
                         h1("card-title") { +ctx.t("FORCE_CHANGE_TITLE") }
 
@@ -1438,16 +1382,8 @@ object AuthView {
             body {
                 demoBanner()
                 div("shell") {
-                    div("brand") {
-                        if (ctx.theme.logoUrl != null) {
-                            img(src = ctx.theme.logoUrl, classes = "brand-logo", alt = ctx.workspaceName) {
-                                width = "180"
-                                height = "48"
-                            }
-                        } else {
-                            div("brand-name") { +ctx.workspaceName }
-                        }
-                    }
+                    appBrandVars(ctx.app)
+                    brandBlock(ctx.theme, ctx.workspaceName, app = ctx.app)
                     div("card") {
                         h1("card-title") { +ctx.t("VERIFY_EMAIL_TITLE") }
 
@@ -1503,8 +1439,10 @@ object AuthView {
             body {
                 demoBanner()
                 div("shell") {
+                    appBrandVars(ctx.app)
                     div("brand") {
                         div("brand-name") { +ctx.workspaceName }
+                        ctx.app?.let { appBadge(it) }
                     }
                     div("card") {
                         h1("card-title") { +ctx.t("SOCIAL_REG_TITLE") }
@@ -1594,7 +1532,7 @@ object AuthView {
             head { authHead(ctx.t("CONSENT_PAGE_TITLE", app.name), ctx.theme) }
             body {
                 demoBanner()
-                authShell(ctx.workspaceName, ctx.theme) {
+                authShell(ctx.workspaceName, ctx.theme, ctx.app) {
                     div("card") {
                         div("consent-app") {
                             val icon = app.iconUrl
@@ -1651,7 +1589,7 @@ object AuthView {
             head { authHead(ctx.t("CONSENT_EXPIRED_TITLE"), ctx.theme) }
             body {
                 demoBanner()
-                authShell(ctx.workspaceName, ctx.theme) {
+                authShell(ctx.workspaceName, ctx.theme, ctx.app) {
                     div("card") {
                         h1("card-title") { +ctx.t("CONSENT_EXPIRED_TITLE") }
                         p("card-subtitle") { +ctx.t("CONSENT_EXPIRED_BODY") }
@@ -1673,6 +1611,7 @@ object AuthView {
                 authShell(
                     ctx.workspaceName,
                     ctx.theme,
+                    ctx.app,
                     brandExtra = { div("brand-tagline") { +ctx.t("MFA_TAGLINE") } },
                 ) {
                     div("card") {
@@ -1733,6 +1672,7 @@ object AuthView {
             authShell(
                 ctx.workspaceName,
                 ctx.theme,
+                ctx.app,
                 brandExtra = { div("brand-tagline") { +ctx.t("MFA_TAGLINE") } },
             ) {
                 div("card") { content() }

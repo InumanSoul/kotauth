@@ -40,6 +40,10 @@ data class Application(
     val audience: String? = null,
     /** Users approve the scopes on a consent screen before this application gets a code. */
     val consentRequired: Boolean = false,
+    /** Short line for the SPLIT sign-in layout's left panel while this application's flow is open. */
+    val loginTagline: String? = null,
+    /** Hex colour tinting the SPLIT sign-in panel and the application's icon. Never the primary button. */
+    val brandColor: String? = null,
 )
 
 enum class AccessType(

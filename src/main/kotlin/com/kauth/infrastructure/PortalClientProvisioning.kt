@@ -74,6 +74,8 @@ class PortalClientProvisioning(
                 audience = portalClient.audience,
                 tokenExpiryOverride = portalClient.tokenExpiryOverride,
                 consentRequired = false,
+                loginTagline = portalClient.loginTagline,
+                brandColor = portalClient.brandColor,
             )
         }
     }

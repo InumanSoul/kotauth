@@ -115,6 +115,8 @@ class PostgresConsentRepositoryIntegrationTest {
             grantTypes = created.grantTypes,
             tokenExpiryOverride = null,
             consentRequired = false,
+            loginTagline = null,
+            brandColor = null,
         )
 
         assertFalse(apps.findById(created.id)!!.consentRequired)

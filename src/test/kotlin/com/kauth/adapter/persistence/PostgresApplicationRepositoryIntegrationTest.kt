@@ -91,4 +91,48 @@ class PostgresApplicationRepositoryIntegrationTest {
         assertFalse(GrantType.AUTHORIZATION_CODE in listedB.grantTypes)
         assertFalse(GrantType.CLIENT_CREDENTIALS in listedA.grantTypes)
     }
+
+    @Test
+    fun `sign-in branding is stored on create and replaced on update`() {
+        val masterTenantId =
+            transaction {
+                TenantsTable
+                    .selectAll()
+                    .where { TenantsTable.slug eq "master" }
+                    .single()[TenantsTable.id]
+            }
+        val created =
+            repo.create(
+                tenantId = TenantId(masterTenantId),
+                clientId = "branding-test-app",
+                name = "Cobalto",
+                description = null,
+                accessType = "public",
+                redirectUris = listOf("https://cobalto.example.com/callback"),
+                grantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+                clientSecretHash = null,
+                audience = null,
+                loginTagline = "Your plant, in order",
+                brandColor = "#0A6EBD",
+            )
+        assertEquals("Your plant, in order", repo.findById(created.id)!!.loginTagline)
+        assertEquals("#0A6EBD", repo.findById(created.id)!!.brandColor)
+
+        repo.update(
+            appId = created.id,
+            name = created.name,
+            description = null,
+            accessType = "public",
+            redirectUris = created.redirectUris,
+            grantTypes = created.grantTypes,
+            tokenExpiryOverride = null,
+            consentRequired = false,
+            loginTagline = null,
+            brandColor = "#ffcc00aa",
+        )
+
+        val updated = repo.findById(created.id)!!
+        assertEquals(null, updated.loginTagline)
+        assertEquals("#ffcc00aa", updated.brandColor)
+    }
 }

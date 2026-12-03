@@ -955,6 +955,55 @@ internal fun editApplicationPageImpl(
                     }
                 }
             }
+
+            // ── Sign-in page card ──────────────────────────────────
+            div("ov-card") {
+                h2("ov-card__section-label") { +"Sign-in page" }
+                div("edit-row") {
+                    label("edit-row__label") {
+                        htmlFor = "loginTagline"
+                        +"Tagline"
+                    }
+                    div {
+                        input(type = InputType.text, name = "loginTagline") {
+                            attributes["form"] = "edit-app-form"
+                            classes = setOf("edit-row__field")
+                            this.id = "loginTagline"
+                            maxLength = "200"
+                            placeholder = "Invoicing for small businesses"
+                            value = application.loginTagline ?: ""
+                        }
+                        div("edit-row__hint") {
+                            +"Shown on the left panel of the split sign-in layout while someone signs in "
+                            +"to this application. Blank uses the workspace's tagline."
+                        }
+                    }
+                }
+                div("edit-row") {
+                    label("edit-row__label") {
+                        htmlFor = "brandColor"
+                        +"Brand colour"
+                    }
+                    div {
+                        input(type = InputType.text, name = "brandColor") {
+                            attributes["form"] = "edit-app-form"
+                            classes = setOf("edit-row__field", "edit-row__field--mono")
+                            this.id = "brandColor"
+                            maxLength = "9"
+                            attributes["pattern"] = "#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})"
+                            placeholder = "#1FBCFF"
+                            value = application.brandColor ?: ""
+                        }
+                        div("edit-row__hint") {
+                            +"Hex colour for the split layout's panel and this application's icon. "
+                            +"Buttons keep the workspace accent. Blank uses the workspace colours."
+                        }
+                    }
+                }
+                div("edit-row__hint") {
+                    +"The sign-in pages also show this application's name and the icon set under Launcher."
+                }
+            }
                     }
 }
     }

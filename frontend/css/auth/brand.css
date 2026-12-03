@@ -33,3 +33,34 @@
   color: var(--color-muted);
   margin-top: 0.25rem;
 }
+
+/* Application the open sign-in belongs to, under the workspace logo.
+ * --app-brand / --app-brand-fg are set on .shell only when the application has a brand colour. */
+.brand-app {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.brand-app__icon {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: calc(var(--radius) * 0.75);
+  object-fit: contain;
+  box-shadow: 0 0 0 1px var(--app-brand, var(--color-border));
+}
+
+.brand-app__icon--letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--app-brand, var(--color-surface));
+  color: var(--app-brand-fg, var(--color-text));
+  font-size: 0.875rem;
+}
