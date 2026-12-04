@@ -369,28 +369,7 @@ object AdminView {
         error: String? = null,
     ): HTML.() -> Unit = createRolePageImpl(workspace, apps, allWorkspaces, loggedInAs, error)
 
-    fun roleDetailPage(
-        workspace: Tenant,
-        role: Role,
-        allRoles: List<Role>,
-        assignedUsers: List<User> = emptyList(),
-        allWorkspaces: List<WorkspaceStub>,
-        loggedInAs: String,
-        toastMessage: String? = null,
-        error: String? = null,
-        draft: EditDraft? = null,
-    ): HTML.() -> Unit =
-        roleDetailPageImpl(
-            workspace,
-            role,
-            allRoles,
-            assignedUsers,
-            allWorkspaces,
-            loggedInAs,
-            toastMessage,
-            error,
-            draft,
-        )
+    fun roleDetailPage(page: RoleDetailPage): HTML.() -> Unit = roleDetailPageView(page)
 
     fun groupsListPage(
         workspace: Tenant,
@@ -406,32 +385,10 @@ object AdminView {
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
         error: String? = null,
-    ): HTML.() -> Unit = createGroupPageImpl(workspace, groups, allWorkspaces, loggedInAs, error)
+        parentId: com.kauth.domain.model.GroupId? = null,
+    ): HTML.() -> Unit = createGroupPageImpl(workspace, groups, allWorkspaces, loggedInAs, error, parentId)
 
-    fun groupDetailPage(
-        workspace: Tenant,
-        group: Group,
-        allGroups: List<Group>,
-        allRoles: List<Role>,
-        members: List<User>,
-        allWorkspaces: List<WorkspaceStub>,
-        loggedInAs: String,
-        toastMessage: String? = null,
-        error: String? = null,
-        draft: EditDraft? = null,
-    ): HTML.() -> Unit =
-        groupDetailPageImpl(
-            workspace,
-            group,
-            allGroups,
-            allRoles,
-            members,
-            allWorkspaces,
-            loggedInAs,
-            toastMessage,
-            error,
-            draft,
-        )
+    fun groupDetailPage(page: GroupDetailPage): HTML.() -> Unit = groupDetailPageView(page)
 
     // ── Security ────────────────────────────────────────────────────────
 

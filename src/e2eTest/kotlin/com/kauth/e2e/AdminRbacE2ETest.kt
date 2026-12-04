@@ -293,4 +293,41 @@ class AdminRbacE2ETest : E2ETestBase() {
             )
         }
     }
+
+    @Test
+    fun `role page shows a subgroup member as holder through the parent group`() {
+        val role =
+            roleRepo.add(
+                Role(tenantId = TenantId(1), name = "auditor", description = "Reads logs", scope = RoleScope.TENANT),
+            )
+        val parent = groupRepo.add(Group(tenantId = TenantId(1), name = "compliance"))
+        val child = groupRepo.add(Group(tenantId = TenantId(1), name = "audit-team", parentGroupId = parent.id))
+        groupRepo.assignRoleToGroup(parent.id!!, role.id!!)
+        userRepo.add(
+            User(
+                id = UserId(21),
+                tenantId = TenantId(1),
+                username = "audit-user",
+                email = "audit@example.com",
+                fullName = "Audit User",
+                passwordHash = hasher.hash("password"),
+                enabled = true,
+            ),
+        )
+        groupRepo.addUserToGroup(UserId(21), child.id!!)
+
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/master/roles/${role.id?.value}")
+
+        val row =
+            page.locator(
+                "#holders tr",
+                com.microsoft.playwright.Page
+                    .LocatorOptions()
+                    .setHasText("audit-user"),
+            )
+        assertTrue(row.innerText().contains("Group: audit-team, from compliance"), "reason names both groups")
+        assertTrue(row.locator("button:has-text('Remove')").count() == 0, "an inherited holder has no Remove")
+        assertTrue(page.locator("text=realm_access.roles").count() > 0, "the token claim is shown")
+    }
 }

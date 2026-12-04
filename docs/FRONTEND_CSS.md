@@ -94,6 +94,7 @@ project-root/
 │       │   ├── workspace-overview.css ← Workspace overview page
 │       │   ├── app-detail.css         ← Application detail page
 │       │   ├── user-detail.css        ← .user-header, .lock-icon, .edit-row/actions (BEM)
+│       │   ├── directory-detail.css   ← Role and group detail columns, cards, rows (BEM)
 │       │   ├── branding.css           ← Branding settings page
 │       │   └── settings.css           ← .toggle-row, .provider-header, .copy-field,
 │       │                                 .key-table, .setup-row (settings pages)
@@ -376,6 +377,7 @@ Most existing classes in the admin console use a single-dash modifier convention
 | `pages/workspace-overview.css` | Admin | Workspace overview page |
 | `pages/app-detail.css` | Admin | Application detail page |
 | `pages/user-detail.css` | Admin | `.user-header`, `.lock-icon`, `.edit-row`, `.edit-actions` |
+| `pages/directory-detail.css` | Admin | Role and group detail: `.detail-columns`, `.detail-card__*`, `.detail-list__row`, `.reason-tags`, `.token-claim` |
 | `pages/branding.css` | Admin | Branding settings (preset-group, color-grid) |
 | `pages/settings.css` | Admin | `.toggle-row`, `.provider-header`, `.copy-field`, `.key-table`, `.setup-row` |
 | `admin/login.css` | Admin | Admin login page layout |

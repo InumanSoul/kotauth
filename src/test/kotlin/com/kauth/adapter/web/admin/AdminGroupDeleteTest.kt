@@ -1,6 +1,7 @@
 package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.AppInfo
+import com.kauth.adapter.web.EnglishStrings
 import com.kauth.domain.model.Group
 import com.kauth.domain.model.Role
 import com.kauth.domain.model.RoleScope
@@ -34,6 +35,7 @@ import com.kauth.infrastructure.KeyProvisioningService
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.request.forms.submitForm
+import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
@@ -55,6 +57,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -131,6 +134,25 @@ class AdminGroupDeleteTest {
         val adminRole = roleRepo.add(Role(tenantId = TenantId(1), name = "admin", scope = RoleScope.TENANT))
         roleRepo.assignRoleToUser(UserId(1), adminRole.id!!)
     }
+
+    @Test
+    fun `a group with subgroups offers Delete group disabled, with the reason and no form`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+            val parent = groupRepo.add(Group(tenantId = workspace.id, name = "Engineering"))
+            groupRepo.add(Group(tenantId = workspace.id, name = "Backend", parentGroupId = parent.id))
+
+            val body = authed.get("/admin/workspaces/acme/groups/${parent.id!!.value}").bodyAsText()
+
+            assertTrue(body.contains(EnglishStrings.GROUP_DELETE_BLOCKED))
+            assertFalse(body.contains("""action="/admin/workspaces/acme/groups/${parent.id!!.value}/delete""""))
+        }
 
     @Test
     fun `POST delete on a group with subgroups re-renders the detail page with the reason`() =

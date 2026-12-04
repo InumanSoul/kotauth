@@ -1,8 +1,6 @@
 package com.kauth.adapter.web
 
-import com.kauth.domain.model.Group
 import com.kauth.domain.model.ProviderKey
-import com.kauth.domain.service.childGroupsBlockDeleteMessage
 import java.lang.reflect.Modifier
 
 @Suppress("unused")
@@ -444,8 +442,8 @@ object EnglishStrings {
     const val ADMIN_USERS_FILTER_LABEL = "Filter users"
     const val ADMIN_USERS_FILTER_PLACEHOLDER = "Filter by username, email, name or exact subject…"
     const val ADMIN_AUDIT_EVENT_FILTER_LABEL = "Event type"
-    const val ADMIN_ROLE_CHILD_PICKER_LABEL = "Child role to add"
-    const val ADMIN_GROUP_ROLE_PICKER_LABEL = "Role to assign"
+    const val ADMIN_ROLE_CHILD_PICKER_LABEL = "Role to include"
+    const val ADMIN_GROUP_ROLE_PICKER_LABEL = "Role to add"
 
     const val BRANDING_COLOR_PICKER_SUFFIX = "color"
     const val BRANDING_COLOR_HEX_SUFFIX = "hex value"
@@ -1498,11 +1496,73 @@ object EnglishStrings {
     const val POST_MAGIC_LINK_SKIP_CTA = "Continue without a passkey"
     const val POST_MAGIC_LINK_PASSKEY_DEFAULT_NAME = "This device"
 
-    // Admin — groups
-    const val GROUP_DELETE = "Delete"
-    const val GROUP_DELETE_BLOCKED_TITLE = "Subgroups must be resolved first"
+    // Admin — role and group detail
+    const val RBAC_EDIT = "Edit"
+    const val RBAC_CANCEL = "Cancel"
+    const val RBAC_MORE_MENU = "More"
+    const val RBAC_REMOVE = "Remove"
+    const val RBAC_ADD = "Add"
+    const val RBAC_NO_DESCRIPTION = "No description"
+    const val RBAC_ADD_USER_PLACEHOLDER = "Add a user by name or username"
+
+    const val ROLE_EDIT_HEADING = "Edit role"
+    const val ROLE_DELETE = "Delete role\u2026"
+    const val ROLE_KIND_WORKSPACE = "Workspace role"
+    const val ROLE_KIND_APPLICATION = "Application role \u00b7 {app}"
+    const val ROLE_HOLDERS_HEADING = "Who has this role"
+    const val ROLE_HOLDERS_HINT = "Everyone who ends up with it, however they got it."
+    const val ROLE_HOLDERS_COL_USER = "User"
+    const val ROLE_HOLDERS_COL_REASON = "Has it because"
+    const val ROLE_HOLDERS_EMPTY = "Nobody has this role yet."
+    const val ROLE_HOLDERS_CAPPED = "Showing {shown} of {total}."
+    const val ROLE_HOLDERS_ADD_HINT =
+        "Adding someone here assigns the role directly. To remove an inherited one, change the group."
+    const val ROLE_REASON_DIRECT = "Assigned directly"
+    const val ROLE_REASON_GROUP = "Group: {group}"
+    const val ROLE_REASON_GROUP_FROM = "Group: {group}, from {parent}"
+    const val ROLE_REASON_ROLE = "Role: {role}"
+    const val ROLE_REASON_ROLE_THROUGH = "Role: {role}, through group {group}"
+    const val ROLE_INCLUDES_HEADING = "Also grants"
+    const val ROLE_INCLUDES_SOME = "Anyone with {role} also gets: {roles}."
+    const val ROLE_INCLUDES_NONE = "Nothing else. Include other roles so {role} carries them too."
+    const val ROLE_INCLUDE = "Include"
+    const val ROLE_INCLUDES_CYCLE_HINT = "A role cannot include one that already includes it."
+    const val ROLE_GROUPS_HEADING = "Given through groups"
+    const val ROLE_GROUPS_EMPTY = "No group gives this role."
+    const val ROLE_TOKENS_HEADING = "In tokens"
+    const val ROLE_TOKENS_HINT = "Sent to applications in access tokens, with every role it also grants:"
+
+    const val MEMBER_COUNT_ONE = "1 member"
+    const val MEMBER_COUNT_MANY = "{count} members"
+
+    const val GROUP_EDIT_HEADING = "Edit group"
+    const val GROUP_DELETE = "Delete group\u2026"
+    const val GROUP_DELETE_BLOCKED = "Delete or move its subgroups first."
+    const val GROUP_TOP_LEVEL = "Top-level group"
+    const val GROUP_INSIDE = "Inside "
+    const val GROUP_MEMBERS_HEADING = "Members"
+    const val GROUP_MEMBERS_EMPTY = "No members yet."
+    const val GROUP_SUBGROUPS_HEADING = "Subgroups"
+    const val GROUP_SUBGROUPS_HINT = "A subgroup\u2019s members get this group\u2019s roles too."
+    const val GROUP_SUBGROUPS_EMPTY = "None."
+    const val GROUP_CREATE_SUBGROUP = "Create subgroup"
+    const val GROUP_ROLES_HEADING = "Roles every member gets"
+    const val GROUP_ROLES_NONE = "None. Members get no roles from this group."
+    const val GROUP_INHERITED_HEADING = "Inherited from parent"
+    const val GROUP_INHERITED_TOP_LEVEL = "Nothing. This is a top-level group."
+    const val GROUP_INHERITED_NONE = "Nothing. The groups above add no roles."
+    const val GROUP_INHERITED_FROM = "from {group}"
+    const val GROUP_PROVISIONING_HEADING = "Provisioning"
+    const val GROUP_PROVISIONING_LOCAL_BEFORE = "Managed here. Groups an identity provider sends through "
+    const val GROUP_PROVISIONING_LOCAL_LINK = "provisioning"
+    const val GROUP_PROVISIONING_LOCAL_AFTER = " are managed by it."
+
+    const val GROUP_ROLES_NOTE_ONE = "1 member gets {roles}."
+    const val GROUP_ROLES_NOTE_MANY = "{count} members get {roles}."
 
     fun groupDeleteConfirm(groupName: String) = "Delete group $groupName?"
+
+    const val ROLE_DELETE_CONFIRM = "Delete role {role}?"
 
     /** Confirmations for the Remove buttons on role and group detail. */
     object RbacRemoveConfirm {
@@ -1526,16 +1586,6 @@ object EnglishStrings {
             username: String,
         ) = "Remove role $roleName from $username?"
     }
-
-    /**
-     * One wording for one rule. The service's copy is the one that reaches API and SCIM clients,
-     * so it is the source; this re-export keeps a view author finding the string here rather than
-     * writing a second, subtly different sentence for the same refusal.
-     */
-    fun groupDeleteBlockedBySubgroups(
-        groupName: String,
-        subgroups: List<Group>,
-    ) = childGroupsBlockDeleteMessage(groupName, subgroups)
 
     // Admin — SCIM provisioning
     const val SCIM_NAV_LABEL = "Provisioning"

@@ -6,11 +6,9 @@ import com.kauth.adapter.webauthn.AaguidLookup
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.Group
-import com.kauth.domain.model.GroupId
 import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.model.RequiredAction
 import com.kauth.domain.model.Role
-import com.kauth.domain.model.RoleScope
 import com.kauth.domain.model.Session
 import com.kauth.domain.model.SocialAccount
 import com.kauth.domain.model.Tenant
@@ -54,16 +52,7 @@ data class UserAccess(
     private val rolesById by lazy { workspaceRoles.associateBy { it.id } }
 
     /** The roles [group] adds to its members: its own and those of every group above it. */
-    fun rolesAddedBy(group: Group): List<Role> {
-        val seen = mutableSetOf<GroupId>()
-        val roleIds = mutableSetOf<com.kauth.domain.model.RoleId>()
-        var current: Group? = groupsById[group.id] ?: group
-        while (current != null && current.id != null && seen.add(current.id!!)) {
-            roleIds += current.roleIds
-            current = current.parentGroupId?.let { groupsById[it] }
-        }
-        return roleIds.mapNotNull { rolesById[it] }.sortedBy { it.name.lowercase() }
-    }
+    fun rolesAddedBy(group: Group): List<Role> = rolesAddedByGroup(group, groupsById, rolesById)
 
     val assignableRoles: List<Role>
         get() {
@@ -497,14 +486,6 @@ private fun FlowContent.groupAddsText(
     }
 }
 
-private fun roleLabel(
-    role: Role,
-    appNames: Map<ApplicationId, String>,
-): String {
-    val app = role.clientId?.let { appNames[it] }
-    return if (role.scope == RoleScope.CLIENT && app != null) "${role.name} ($app)" else role.name
-}
-
 private fun DIV.manageRoles(page: UserDetailPage) {
     val access = page.access
     h3("user-access__subheading") { +EnglishStrings.USER_ACCESS_ROLES }
@@ -551,32 +532,6 @@ private fun DIV.addRoleForm(page: UserDetailPage) {
             roleOptions(assignable, page.applicationNames)
         }
         button(type = ButtonType.submit, classes = "btn btn--ghost btn--sm") { +EnglishStrings.USER_ACCESS_ADD }
-    }
-}
-
-/** Workspace roles first, then each application's roles under its name. */
-private fun SELECT.roleOptions(
-    roles: List<Role>,
-    appNames: Map<ApplicationId, String>,
-) {
-    val (workspaceRoles, appRoles) = roles.partition { it.scope != RoleScope.CLIENT }
-    if (workspaceRoles.isNotEmpty()) {
-        optGroup(EnglishStrings.USER_ACCESS_WORKSPACE_ROLES) {
-            workspaceRoles.forEach { roleOption(it) }
-        }
-    }
-    appRoles
-        .groupBy { role -> role.clientId?.let { appNames[it] } ?: "—" }
-        .toSortedMap(String.CASE_INSENSITIVE_ORDER)
-        .forEach { (appName, rolesOfApp) ->
-            optGroup(EnglishStrings.USER_ACCESS_APP_ROLES.replace("{app}", appName)) { rolesOfApp.forEach { roleOption(it) } }
-        }
-}
-
-private fun OPTGROUP.roleOption(role: Role) {
-    option {
-        value = role.id?.value.toString()
-        +role.name
     }
 }
 

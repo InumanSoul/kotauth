@@ -6,6 +6,7 @@ import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.Group
 import com.kauth.domain.model.GroupId
 import com.kauth.domain.model.Role
+import com.kauth.domain.model.RoleHolder
 import com.kauth.domain.model.RoleId
 import com.kauth.domain.model.RoleScope
 import com.kauth.domain.model.TenantId
@@ -375,6 +376,13 @@ class RoleGroupService(
         userId: UserId,
         groupId: GroupId,
     ): Boolean = groupRepository.findGroupsForUser(userId).any { it.id == groupId }
+
+    /** Everyone in [tenantId] who ends up with [roleId], and why; empty when the role is not in [tenantId]. */
+    fun whoHasRole(
+        tenantId: TenantId,
+        roleId: RoleId,
+    ): List<RoleHolder> =
+        RoleHolders(roleRepository, groupRepository, userRepository).of(tenantId, roleId, listRoles(tenantId))
 
     fun getEffectiveRolesForUser(
         userId: UserId,

@@ -200,7 +200,7 @@ class AdminRbacRoutesTest {
             login(authed)
             val group = groupRepo.add(Group(tenantId = workspace.id, name = "Engineering"))
 
-            val detail = authed.get("/admin/workspaces/acme/groups/${group.id!!.value}").bodyAsText()
+            val detail = authed.get("/admin/workspaces/acme/groups/${group.id!!.value}?edit=1").bodyAsText()
             assertTrue(Regex("""<form[^>]*id="edit-group-form"[^>]*data-dirty-form""").containsMatchIn(detail))
             assertTrue(detail.contains("""data-save-status="edit-group-form""""))
             assertTrue(detail.contains("data-unsaved-dot"))
@@ -547,9 +547,9 @@ class AdminRbacRoutesTest {
 
             val buttons = removeButtons(client.get("/admin/workspaces/acme/roles/${role.id!!.value}").bodyAsText())
 
-            assertEquals(2, buttons.size, "one Remove per child role and per user")
-            assertContains(buttons[0], """data-confirm="Remove viewer from role editor?"""")
-            assertContains(buttons[1], """data-confirm="Remove role editor from alice?"""")
+            assertEquals(2, buttons.size, "one Remove per direct holder and per included role")
+            assertContains(buttons[0], """data-confirm="Remove role editor from alice?"""")
+            assertContains(buttons[1], """data-confirm="Remove viewer from role editor?"""")
         }
 
     @Test
@@ -567,9 +567,224 @@ class AdminRbacRoutesTest {
             val buttons =
                 removeButtons(client.get("/admin/workspaces/acme/groups/${group.id!!.value}").bodyAsText())
 
-            assertEquals(2, buttons.size, "one Remove per role and per member")
-            assertContains(buttons[0], """data-confirm="Remove role editor from group Engineering?"""")
-            assertContains(buttons[1], """data-confirm="Remove alice from group Engineering?"""")
+            assertEquals(2, buttons.size, "one Remove per member and per role")
+            assertContains(buttons[0], """data-confirm="Remove alice from group Engineering?"""")
+            assertContains(buttons[1], """data-confirm="Remove role editor from group Engineering?"""")
+        }
+
+    // ─── Role page ──────────────────────────────────────────────────────────
+
+    @Test
+    fun `the role page says who has the role and why, with Remove only for direct holders`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+            val viewer = workspaceRole("viewer")
+            val editor = workspaceRole("editor")
+            roleRepo.addChildRole(editor.id!!, viewer.id!!)
+            val org = groupRepo.add(Group(tenantId = workspace.id, name = "Org"))
+            val team = groupRepo.add(Group(tenantId = workspace.id, name = "Team", parentGroupId = org.id))
+            groupRepo.assignRoleToGroup(org.id!!, viewer.id!!)
+            val alice = workspaceUser(2, "alice")
+            val bob = workspaceUser(3, "bob")
+            val carol = workspaceUser(4, "carol")
+            roleRepo.assignRoleToUser(alice.id!!, viewer.id!!)
+            groupRepo.addUserToGroup(alice.id!!, org.id!!)
+            groupRepo.addUserToGroup(bob.id!!, team.id!!)
+            roleRepo.assignRoleToUser(carol.id!!, editor.id!!)
+
+            val body = client.get("/admin/workspaces/acme/roles/${viewer.id!!.value}").bodyAsText()
+
+            assertContains(body, EnglishStrings.ROLE_KIND_WORKSPACE)
+            assertContains(body, EnglishStrings.ROLE_HOLDERS_HEADING)
+            val rows = Regex("""<tr>.*?</tr>""", RegexOption.DOT_MATCHES_ALL).findAll(body).map { it.value }.toList()
+            val alicesRow = rows.single { it.contains("/users/2") }
+            assertContains(alicesRow, "Assigned directly")
+            assertContains(alicesRow, "Group: Org")
+            assertContains(alicesRow, "Remove role viewer from alice?")
+            val bobsRow = rows.single { it.contains("/users/3") }
+            assertContains(bobsRow, "Group: Team, from Org")
+            assertFalse(bobsRow.contains(">Remove<"), "an inherited holder is removed by changing the group")
+            val carolsRow = rows.single { it.contains("/users/4") }
+            assertContains(carolsRow, "Role: editor")
+            assertFalse(carolsRow.contains(">Remove<"))
+            assertContains(body, EnglishStrings.ROLE_HOLDERS_ADD_HINT)
+            // Given through groups: Org, counting everyone it reaches (alice in Org, bob below it).
+            assertContains(body, """href="/admin/workspaces/acme/groups/${org.id!!.value}"""")
+            assertContains(body, "2 members")
+        }
+
+    @Test
+    fun `the role page lists what the role also grants and what tokens carry`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+            val admin = workspaceRole("admin-role")
+            val editor = workspaceRole("editor")
+            val viewer = workspaceRole("viewer")
+            roleRepo.addChildRole(admin.id!!, editor.id!!)
+            roleRepo.addChildRole(editor.id!!, viewer.id!!)
+
+            val body = client.get("/admin/workspaces/acme/roles/${admin.id!!.value}").bodyAsText()
+
+            assertContains(body, EnglishStrings.ROLE_INCLUDES_HEADING)
+            assertContains(body, "Anyone with admin-role also gets: editor.")
+            assertContains(body, ">${EnglishStrings.ROLE_INCLUDE}<")
+            assertContains(body, EnglishStrings.ROLE_INCLUDES_CYCLE_HINT)
+            assertContains(body, "realm_access.roles")
+            assertContains(body, "[&quot;admin-role&quot;, &quot;editor&quot;, &quot;viewer&quot;]")
+        }
+
+    @Test
+    fun `an application role says which application and lands in that client's resource_access`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+            val app =
+                appRepo.add(
+                    com.kauth.domain.model.Application(
+                        id =
+                            com.kauth.domain.model
+                                .ApplicationId(50),
+                        tenantId = workspace.id,
+                        clientId = "billing-web",
+                        name = "Billing",
+                        description = null,
+                        accessType = com.kauth.domain.model.AccessType.PUBLIC,
+                        enabled = true,
+                    ),
+                )
+            val role =
+                roleRepo.add(
+                    Role(tenantId = workspace.id, name = "payer", scope = RoleScope.CLIENT, clientId = app.id),
+                )
+
+            val body = client.get("/admin/workspaces/acme/roles/${role.id!!.value}").bodyAsText()
+
+            assertContains(body, "Application role \u00b7 Billing")
+            assertContains(body, "resource_access.billing-web.roles")
+            assertContains(body, "[&quot;payer&quot;]")
+        }
+
+    @Test
+    fun `the role page lists the first holders and counts the rest`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+            val role = workspaceRole("member")
+            (1..ROLE_HOLDERS_SHOWN + 1).forEach { i ->
+                roleRepo.assignRoleToUser(workspaceUser(1000 + i, "u${1000 + i}").id!!, role.id!!)
+            }
+
+            val body = client.get("/admin/workspaces/acme/roles/${role.id!!.value}").bodyAsText()
+
+            assertContains(body, "Showing $ROLE_HOLDERS_SHOWN of ${ROLE_HOLDERS_SHOWN + 1}.")
+            assertEquals(ROLE_HOLDERS_SHOWN, Regex("""href="/admin/workspaces/acme/users/""").findAll(body).count())
+        }
+
+    @Test
+    fun `delete sits in the More menu and editing opens only on Edit`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+            val role = workspaceRole("editor")
+            val base = "/admin/workspaces/acme/roles/${role.id!!.value}"
+
+            val body = client.get(base).bodyAsText()
+
+            assertContains(body, """<details class="menu">""")
+            assertContains(body, """data-confirm="Delete role editor?"""")
+            assertContains(body, """href="$base?edit=1"""")
+            assertFalse(body.contains("edit-role-form\""), "the edit form stays closed until Edit")
+            val editing = client.get("$base?edit=1").bodyAsText()
+            assertEquals("editor", editFormValue(editing, "edit-role-form", "name"))
+        }
+
+    // ─── Group page ─────────────────────────────────────────────────────────
+
+    @Test
+    fun `a top-level group says so and inherits nothing`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+            val group = groupRepo.add(Group(tenantId = workspace.id, name = "Org"))
+
+            val body = client.get("/admin/workspaces/acme/groups/${group.id!!.value}").bodyAsText()
+
+            assertContains(body, EnglishStrings.GROUP_TOP_LEVEL)
+            assertContains(body, EnglishStrings.GROUP_INHERITED_TOP_LEVEL)
+            assertContains(body, EnglishStrings.GROUP_MEMBERS_EMPTY)
+            assertContains(body, EnglishStrings.GROUP_ROLES_NONE)
+            assertContains(body, EnglishStrings.GROUP_PROVISIONING_LOCAL_BEFORE)
+            assertContains(body, """data-confirm="Delete group Org?"""")
+        }
+
+    @Test
+    fun `a subgroup links its parent and shows the roles it inherits from above`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+            val org = groupRepo.add(Group(tenantId = workspace.id, name = "Org"))
+            val eng = groupRepo.add(Group(tenantId = workspace.id, name = "Eng", parentGroupId = org.id))
+            val team = groupRepo.add(Group(tenantId = workspace.id, name = "Team", parentGroupId = eng.id))
+            val viewer = workspaceRole("viewer")
+            val deployer = workspaceRole("deployer")
+            groupRepo.assignRoleToGroup(org.id!!, viewer.id!!)
+            groupRepo.assignRoleToGroup(eng.id!!, deployer.id!!)
+
+            val body = client.get("/admin/workspaces/acme/groups/${team.id!!.value}").bodyAsText()
+
+            assertContains(body, """Inside <a href="/admin/workspaces/acme/groups/${eng.id!!.value}">Eng</a>""")
+            assertContains(body, "from Eng")
+            assertContains(body, "from Org")
+            assertContains(body, """href="/admin/workspaces/acme/roles/${viewer.id!!.value}"""")
+            assertContains(body, """href="/admin/workspaces/acme/roles/${deployer.id!!.value}"""")
+        }
+
+    @Test
+    fun `a group with subgroups lists them and keeps delete disabled with the reason`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+            val org = groupRepo.add(Group(tenantId = workspace.id, name = "Org"))
+            val eng = groupRepo.add(Group(tenantId = workspace.id, name = "Eng", parentGroupId = org.id))
+            val role = workspaceRole("viewer")
+            groupRepo.assignRoleToGroup(org.id!!, role.id!!)
+            groupRepo.addUserToGroup(workspaceUser(2, "alice").id!!, org.id!!)
+
+            val body = client.get("/admin/workspaces/acme/groups/${org.id!!.value}").bodyAsText()
+
+            assertContains(body, """href="/admin/workspaces/acme/groups/${eng.id!!.value}"""")
+            assertContains(body, """href="/admin/workspaces/acme/groups/create?parent=${org.id!!.value}"""")
+            assertContains(body, EnglishStrings.GROUP_DELETE_BLOCKED)
+            assertContains(body, "menu__item--disabled")
+            assertContains(body, "1 member gets viewer.")
+        }
+
+    @Test
+    fun `Create subgroup presets the parent and returns to it`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+            val org = groupRepo.add(Group(tenantId = workspace.id, name = "Org"))
+
+            val form = client.get("/admin/workspaces/acme/groups/create?parent=${org.id!!.value}").bodyAsText()
+            assertContains(form, """<option value="${org.id!!.value}" selected="selected">Org</option>""")
+
+            val response =
+                client.post("/admin/workspaces/acme/groups", "name" to "Eng", "parentGroupId" to "${org.id!!.value}")
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertEquals("/admin/workspaces/acme/groups/${org.id!!.value}", response.headers["Location"])
+            assertEquals(org.id, groupRepo.findByName(workspace.id, "Eng", org.id)?.parentGroupId)
         }
 
     private suspend fun login(client: HttpClient) {

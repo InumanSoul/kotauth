@@ -55,6 +55,7 @@
 @import "./pages/workspace-overview.css";
 @import "./pages/app-detail.css";
 @import "./pages/user-detail.css";
+@import "./pages/directory-detail.css";
 @import "./pages/branding.css";
 @import "./pages/settings.css";
 @import "./pages/security-mfa.css";
