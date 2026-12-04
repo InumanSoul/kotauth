@@ -11,6 +11,8 @@ import com.kauth.domain.model.TenantId
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.ResourceAuthorizationError
 import com.kauth.domain.port.ResourceServerRepository
+import com.kauth.domain.util.duplicateScopes
+import com.kauth.domain.util.isValidScopeToken
 import com.kauth.domain.util.validateResourceIdentifier
 
 /** The longest text a scope's consent-screen description may hold. */
@@ -48,6 +50,7 @@ class ResourceServerService(
             return ResourceServerResult.Failure(ResourceServerError.InvalidIdentifier(it))
         }
         if (trimmedName.isBlank()) return ResourceServerResult.Failure(ResourceServerError.InvalidName)
+        scopeProblems(scopes, alreadyDeclared = emptyList())?.let { return ResourceServerResult.Failure(it) }
         if (repo.findByIdentifier(tenantId, trimmedIdentifier) != null) {
             return ResourceServerResult.Failure(ResourceServerError.IdentifierAlreadyExists)
         }
@@ -78,6 +81,7 @@ class ResourceServerService(
         val existing =
             repo.findById(tenantId, id)
                 ?: return ResourceServerResult.Failure(ResourceServerError.NotFound)
+        scopeProblems(scopes, existing.scopes)?.let { return ResourceServerResult.Failure(it) }
         val updated =
             repo.update(
                 tenantId,
@@ -91,6 +95,17 @@ class ResourceServerService(
             recordApiEvent(AuditEventType.ADMIN_API_UPDATED, updated)
         }
         return ResourceServerResult.Success(updated)
+    }
+
+    // A scope the API already declares is kept as it is, so an API saved before this check still saves.
+    private fun scopeProblems(
+        scopes: List<String>,
+        alreadyDeclared: List<String>,
+    ): ResourceServerError.InvalidScopes? {
+        val invalid = scopes.filter { it !in alreadyDeclared && !isValidScopeToken(it) }.distinct()
+        val duplicates = duplicateScopes(scopes)
+        if (invalid.isEmpty() && duplicates.isEmpty()) return null
+        return ResourceServerError.InvalidScopes(invalid = invalid, duplicates = duplicates)
     }
 
     // Only declared scopes keep a description, so removing a scope drops its text too.
@@ -243,6 +258,12 @@ sealed class ResourceServerError {
     object InvalidName : ResourceServerError()
 
     object IdentifierAlreadyExists : ResourceServerError()
+
+    /** Scopes that are not RFC 6749 scope tokens, and scopes listed more than once. */
+    data class InvalidScopes(
+        val invalid: List<String>,
+        val duplicates: List<String>,
+    ) : ResourceServerError()
 
     object NotFound : ResourceServerError()
 

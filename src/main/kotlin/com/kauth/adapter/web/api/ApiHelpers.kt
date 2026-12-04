@@ -192,6 +192,8 @@ internal suspend fun ApplicationCall.respondResourceServerError(error: ResourceS
                 "Validation Error",
                 "Not declared by this resource server: ${error.scopes.sorted().joinToString(", ")}.",
             )
+        is ResourceServerError.InvalidScopes ->
+            respondProblem(HttpStatusCode.UnprocessableEntity, "Validation Error", error.describe())
         ResourceServerError.CrossTenant ->
             respondProblem(
                 HttpStatusCode.UnprocessableEntity,
@@ -199,6 +201,14 @@ internal suspend fun ApplicationCall.respondResourceServerError(error: ResourceS
                 "Resource does not belong to this workspace.",
             )
     }
+
+private fun ResourceServerError.InvalidScopes.describe(): String =
+    listOfNotNull(
+        invalid.takeIf { it.isNotEmpty() }?.let {
+            "Not RFC 6749 scope tokens: ${it.joinToString(", ")}."
+        },
+        duplicates.takeIf { it.isNotEmpty() }?.let { "Listed more than once: ${it.joinToString(", ")}." },
+    ).joinToString(" ")
 
 internal suspend fun ApplicationCall.respondApiKeyError(error: ApiKeyError): Unit =
     when (error) {

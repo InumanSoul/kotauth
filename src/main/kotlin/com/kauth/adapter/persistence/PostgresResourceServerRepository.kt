@@ -169,6 +169,7 @@ class PostgresResourceServerRepository : ResourceServerRepository {
                     ClientsTable.id,
                     ClientsTable.clientId,
                     ClientsTable.name,
+                    ClientsTable.enabled,
                 ).where {
                     (ClientsTable.tenantId eq tenantId.value) and
                         (ResourceServersTable.tenantId eq tenantId.value) and
@@ -181,6 +182,7 @@ class PostgresResourceServerRepository : ResourceServerRepository {
                             id = ApplicationId(it[ClientsTable.id]),
                             clientId = it[ClientsTable.clientId],
                             name = it[ClientsTable.name],
+                            enabled = it[ClientsTable.enabled],
                         )
                     },
                 )

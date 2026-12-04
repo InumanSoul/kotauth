@@ -164,7 +164,7 @@ class FakeResourceServerRepository(
                         ?: return@flatMap emptyList()
                 rsIds
                     .filter { byId[it]?.tenantId == tenantId }
-                    .map { ResourceServerId(it) to AuthorizedApplication(app.id, app.clientId, app.name) }
+                    .map { ResourceServerId(it) to AuthorizedApplication(app.id, app.clientId, app.name, app.enabled) }
             }.sortedWith(compareBy({ it.second.name }, { it.second.id.value }))
             .groupBy({ it.first }, { it.second })
 

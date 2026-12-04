@@ -90,6 +90,18 @@ class ResourceServerServiceTest {
         assertTrue(audit.events.isEmpty())
     }
 
+    @Test
+    fun `create refuses invalid and repeated scopes, naming them, and records nothing`() {
+        val result =
+            service.create(tenant, "https://orders.example.com", "Orders", null, listOf("read", "bad\"x", "read"))
+
+        val error = assertIs<ResourceServerError.InvalidScopes>(assertIs<ResourceServerResult.Failure>(result).error)
+        assertEquals(listOf("bad\"x"), error.invalid)
+        assertEquals(listOf("read"), error.duplicates)
+        assertNull(repo.findByIdentifier(tenant, "https://orders.example.com"))
+        assertTrue(audit.events.isEmpty())
+    }
+
     // --- update ---
 
     @Test
@@ -112,6 +124,34 @@ class ResourceServerServiceTest {
 
         assertIs<ResourceServerResult.Success<ResourceServer>>(result)
         assertTrue(audit.events.isEmpty())
+    }
+
+    @Test
+    fun `update refuses a new invalid or repeated scope and changes nothing`() {
+        val rs = api()
+
+        val invalid = service.update(tenant, rs.id!!, "Orders", null, listOf("read:orders", "über"))
+        val repeated = service.update(tenant, rs.id!!, "Orders", null, listOf("read:orders", "read:orders"))
+
+        assertEquals(
+            listOf("über"),
+            (assertIs<ResourceServerResult.Failure>(invalid).error as ResourceServerError.InvalidScopes).invalid,
+        )
+        assertEquals(
+            listOf("read:orders"),
+            (assertIs<ResourceServerResult.Failure>(repeated).error as ResourceServerError.InvalidScopes).duplicates,
+        )
+        assertEquals(rs.scopes, repo.findById(tenant, rs.id!!)!!.scopes)
+        assertTrue(audit.events.isEmpty())
+    }
+
+    @Test
+    fun `update keeps a scope the API already declares even when it is not a scope token`() {
+        val rs = api(scopes = listOf("legacy scope"))
+
+        val result = service.update(tenant, rs.id!!, "Orders v2", null, listOf("legacy scope"))
+
+        assertIs<ResourceServerResult.Success<ResourceServer>>(result)
     }
 
     @Test

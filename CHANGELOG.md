@@ -47,6 +47,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reverse-domain scheme such as `com.example.app:/callback`, and may not carry a user name or
   password, a fragment or a wildcard. A refused URI answers `422` with the reason. URIs already
   registered are left as they are, so existing applications keep saving.
+- **APIs list and API settings redesigned.** The list shows each API's scopes (the first three),
+  the applications that use it and its status, and marks an API with no scopes as **Any scope**.
+  An API's page edits scopes as rows, scope and consent text, or as text in the one-per-line format;
+  lists the applications authorized for it; and deletes it after its audience identifier is typed.
+- **Scopes are checked when an API is saved.** In the console and the API, a new scope must be an
+  RFC 6749 scope token (printable ASCII with no spaces, double quotes or backslashes), and no scope
+  may be listed twice. A refused save answers `422` naming the scopes. Scopes an API already
+  declares are left as they are, so existing APIs keep saving.
 - **Redirect URIs are added and removed on the application's page**, and an application can be
   deleted from the console after typing its client ID.
 - **Breaking change: an access token carries only the roles of the application it is issued

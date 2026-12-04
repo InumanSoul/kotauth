@@ -77,6 +77,7 @@ class PostgresResourceServerRepositoryIntegrationTest {
         assertEquals(setOf(orders.id, billing.id), usedBy.keys)
         assertEquals(listOf("admin", "web"), usedBy.getValue(orders.id!!).map { it.clientId })
         assertEquals(listOf("Admin panel", "Web shop"), usedBy.getValue(orders.id!!).map { it.name })
+        assertEquals(listOf(true, true), usedBy.getValue(orders.id!!).map { it.enabled })
         assertEquals(listOf(web.id), usedBy.getValue(billing.id!!).map { it.id })
         assertNull(usedBy[unused.id!!])
         assertEquals(

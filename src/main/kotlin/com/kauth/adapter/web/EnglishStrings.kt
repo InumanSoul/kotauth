@@ -534,24 +534,90 @@ object EnglishStrings {
     const val API_NAV_LABEL = "APIs"
     const val API_PAGE_TITLE = "APIs"
     const val API_PAGE_SUBTITLE =
-        "Register the APIs (resource servers) that your clients request audience-targeted tokens for. " +
-            "Each API has an identifier (the `aud` claim) that resource servers use to validate incoming tokens."
-    const val API_EMPTY_LINE = "No APIs yet."
-    const val API_LIST_COLUMN_NAME = "Name"
-    const val API_LIST_COLUMN_IDENTIFIER = "Audience"
+        "An API is something your applications call with a token. Each one has an audience identifier, " +
+            "sent as the aud claim, and a list of scopes it accepts."
+    const val API_EMPTY_LINE = "No APIs yet. "
+    const val API_EMPTY_ACTION = "Register API"
+    const val API_LIST_COLUMN_API = "API"
+    const val API_LIST_COLUMN_SCOPES = "Scopes"
+    const val API_LIST_COLUMN_USED_BY = "Used by"
     const val API_LIST_COLUMN_STATUS = "Status"
+    const val API_LIST_ANY_SCOPE = "Any scope"
+    const val API_LIST_ANY_SCOPE_NOTE =
+        "means no scopes are listed, so a token for that API keeps every scope the application asked for."
+    const val API_LIST_MORE = "+{count} more"
+    const val API_LIST_NOT_USED = "\u2014"
+    const val API_LIST_NOT_USED_LABEL = "Not used yet"
+    const val API_APP_DISABLED = "(disabled)"
+    const val API_STATUS_ENABLED = "Enabled"
+    const val API_STATUS_DISABLED = "Disabled"
     const val API_ADD = "Register API"
     const val API_FORM_NEW_TITLE = "Register API"
-    const val API_FORM_EDIT_TITLE = "Edit API"
+    const val API_SECTION_IDENTITY = "Identity"
     const val API_FIELD_IDENTIFIER = "Audience identifier"
     const val API_FIELD_IDENTIFIER_HINT_NEW =
-        "Used as the JWT `aud` claim. Use a URI like https://api.example.com or a stable slug like payment-api. " +
-            "Immutable after creation."
-    const val API_FIELD_IDENTIFIER_HINT_LOCKED = "Immutable after creation."
+        "The aud claim your API checks: a URI such as https://api.example.com or a stable name such as " +
+            "payment-api. It cannot be changed later."
+    const val API_FIELD_IDENTIFIER_HINT_LOCKED = "The aud claim your API checks. It cannot be changed."
     const val API_FIELD_NAME = "Name"
-    const val API_FIELD_NAME_HINT = "A human-readable name shown in the admin UI only."
+    const val API_FIELD_NAME_HINT = "Shown in this console only."
     const val API_FIELD_DESCRIPTION = "Description"
-    const val API_FIELD_DESCRIPTION_HINT = "Optional. Internal notes about what this API is for."
+    const val API_SCOPES_HEADING = "Scopes"
+    const val API_SCOPES_HINT =
+        "Tokens for this API are narrowed to these. The description is what users read on the consent screen."
+    const val API_SCOPES_EMPTY =
+        "No scopes listed. Tokens are not narrowed: an application keeps every scope it asks for."
+    const val API_SCOPES_TEXT_LABEL = "Scopes, one per line"
+    const val API_SCOPES_TEXT_HINT =
+        "One scope per line. Text after the scope, on the same line, becomes its consent description."
+    const val API_SCOPES_COLUMN_SCOPE = "Scope"
+    const val API_SCOPES_COLUMN_DESCRIPTION = "Shown to users as"
+    const val API_SCOPES_NAME_LABEL = "Scope name"
+    const val API_SCOPES_DESCRIPTION_LABEL = "Consent description"
+    const val API_SCOPES_DESCRIPTION_PLACEHOLDER = "Optional"
+    const val API_SCOPES_REMOVE = "Remove"
+    const val API_SCOPES_ADD = "Add scope"
+    const val API_SCOPES_EDIT_AS_TEXT = "Edit as text"
+    const val API_SCOPES_EDIT_AS_ROWS = "Edit as rows"
+    const val API_SCOPES_ROW_INVALID =
+        "Use letters, digits and symbols, with no spaces, quotes or backslashes, and list each scope once."
+    const val API_SCOPES_ERROR_INVALID =
+        "Not a valid scope: {scopes}. A scope is letters, digits and symbols, with no spaces, quotes or " +
+            "backslashes."
+    const val API_SCOPES_ERROR_DUPLICATE = "Listed more than once: {scopes}."
+    const val API_USED_BY_HEADING = "Used by"
+    const val API_USED_BY_HINT = "Applications authorized to request tokens for this API."
+    const val API_USED_BY_EMPTY = "No application is authorized for this API yet."
+    const val API_DISABLE_TITLE = "Disable this API"
+    const val API_DISABLE_HINT =
+        "Applications get an invalid_target error on their next token request. Tokens already issued work " +
+            "until they expire."
+    const val API_DISABLE_BUTTON = "Disable"
+    const val API_DISABLE_CONFIRM =
+        "Disable {name}? Applications get an invalid_target error on their next token request for it."
+    const val API_ENABLE_TITLE = "This API is disabled"
+    const val API_ENABLE_HINT = "Token requests for it are refused. Enable it to resume."
+    const val API_ENABLE_BUTTON = "Enable"
+    const val API_DELETE_CARD_TITLE = "Delete this API"
+    const val API_DELETE_CARD_HINT_NONE = "Removes it. No application is authorized for it."
+    const val API_DELETE_CARD_HINT_ONE =
+        "Removes it and its 1 application authorization. Tokens already issued work until they expire."
+    const val API_DELETE_CARD_HINT_MANY =
+        "Removes it and its {count} application authorizations. Tokens already issued work until they expire."
+    const val API_DELETE_TITLE = "Delete API"
+    const val API_DELETE_INTRO = "Deleting {api} can't be undone."
+    const val API_DELETE_EFFECT_REFUSED = "Token requests for it are refused at once."
+    const val API_DELETE_EFFECT_TOKENS = "Tokens already issued for it aren't revoked. They work until they expire."
+    const val API_DELETE_EFFECT_AUTHORIZATIONS = "Every application authorized for it loses that authorization."
+    const val API_DELETE_EFFECT_AUDIT = "Its audit log entries are kept."
+    const val API_DELETE_CONFIRM_LABEL = "Type the audience identifier {identifier} to confirm"
+    const val API_DELETE_BUTTON = "Delete API"
+    const val API_DELETE_CANCEL = "Cancel"
+    const val API_DELETE_MISMATCH = "Type the audience identifier exactly to confirm. Nothing was deleted."
+    const val API_ERROR_IDENTIFIER = "Invalid audience identifier: {reason}."
+    const val API_ERROR_NAME = "Name is required."
+    const val API_ERROR_IDENTIFIER_TAKEN = "An API with that audience identifier already exists."
+    const val API_ERROR_NOT_FOUND = "API not found."
     const val API_AUTHORIZED_CLIENTS_HEADING = "Authorized APIs"
     const val API_AUTHORIZED_CLIENTS_HINT =
         "Tick each API this client is allowed to request as the audience of a client-credentials token."
@@ -565,18 +631,6 @@ object EnglishStrings {
     const val TOAST_API_ENABLED = "API enabled."
     const val TOAST_API_DELETED = "API deleted."
     const val TOAST_AUTHORIZED_APIS_UPDATED = "Authorized APIs updated."
-    const val RESOURCE_SERVER_SCOPES_LABEL = "Scopes (one per line)"
-
-    // The empty case here is permissive, and the allowed-domain list on an identity provider is
-    // restrictive. Two empty lists, opposite meanings: both have to say which one they are, and
-    // neither should be softened into the other's voice.
-    const val RESOURCE_SERVER_SCOPES_HINT =
-        "Tokens issued for this API are narrowed to the scopes in this list. An empty list " +
-            "applies no narrowing: a token keeps every scope the client asked for. Text after a scope, " +
-            "on the same line, is what the consent screen shows users for it."
-    const val RESOURCE_SERVER_SCOPES_NONE =
-        "No scopes listed, so tokens for this API are not narrowed. Every scope a client asks " +
-            "for is issued."
 
     // Grant types
     const val GRANT_TYPES_LABEL = "Grant types"

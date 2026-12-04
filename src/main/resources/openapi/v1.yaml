@@ -852,6 +852,9 @@ components:
           type: array
           items: { type: string }
           default: []
+          description: |
+            Each an RFC 6749 scope token (printable ASCII, no spaces, double quotes or
+            backslashes), listed once. Otherwise the request answers `422`.
         scopeDescriptions:
           type: object
           additionalProperties: { type: string, maxLength: 200 }
@@ -869,6 +872,9 @@ components:
           type: array
           items: { type: string }
           default: []
+          description: |
+            Each an RFC 6749 scope token (printable ASCII, no spaces, double quotes or
+            backslashes), listed once. Otherwise the request answers `422`.
         scopeDescriptions:
           type: object
           additionalProperties: { type: string, maxLength: 200 }

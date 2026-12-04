@@ -25,4 +25,5 @@ data class AuthorizedApplication(
     val id: ApplicationId,
     val clientId: String,
     val name: String,
+    val enabled: Boolean,
 )
