@@ -6,6 +6,7 @@ import com.kauth.domain.port.ImageProcessResult
 import com.kauth.domain.port.ImageProcessor
 import com.kauth.domain.port.ImageRefusal
 import java.awt.RenderingHints
+import java.awt.geom.AffineTransform
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -13,6 +14,7 @@ import javax.imageio.IIOImage
 import javax.imageio.ImageIO
 import javax.imageio.ImageReader
 import javax.imageio.ImageWriteParam
+import javax.imageio.stream.MemoryCacheImageOutputStream
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -51,10 +53,15 @@ class ImageIoImageProcessor : ImageProcessor {
                 is ReadOutcome.Refusal -> return refused(read.reason)
                 is ReadOutcome.Image -> read.image
             }
-        val oriented = if (kind == Kind.JPEG) applyOrientation(source, jpegOrientation(bytes)) else source
-        val fitted = scaleDown(oriented, slot)
-        val canvas = if (slot.squareCanvas) onSquareCanvas(fitted) else fitted
-        val jpeg = slot.opaqueAsJpeg && isFullyOpaque(canvas)
+        val orientation = if (kind == Kind.JPEG) jpegOrientation(bytes) else 1
+        val transparent = hasTransparency(source)
+        // Scale before orienting so the rotation only touches the small result.
+        val swap = orientation >= 5
+        val fitted =
+            scaleDown(source, if (swap) slot.maxHeight else slot.maxWidth, if (swap) slot.maxWidth else slot.maxHeight)
+        val oriented = applyOrientation(fitted, orientation)
+        val canvas = if (slot.squareCanvas) onSquareCanvas(oriented) else oriented
+        val jpeg = slot.opaqueAsJpeg && !transparent
         val out = if (jpeg) encodeJpeg(canvas) else encodePng(canvas)
         return ImageProcessResult.Processed(
             out,
@@ -174,43 +181,47 @@ class ImageIoImageProcessor : ImageProcessor {
             (u16(b, at, false) shl 16) or u16(b, at + 2, false)
         }
 
-    /** Maps EXIF orientations 2-8 onto an upright image by moving pixels. */
+    /** Rotates/flips an already-scaled image upright per its EXIF orientation. */
     private fun applyOrientation(
         src: BufferedImage,
         orientation: Int,
     ): BufferedImage {
-        if (orientation == 1) return src
-        val w = src.width
-        val h = src.height
-        val swap = orientation >= 5
-        val out = BufferedImage(if (swap) h else w, if (swap) w else h, BufferedImage.TYPE_INT_ARGB)
-        for (y in 0 until h) {
-            for (x in 0 until w) {
-                val (nx, ny) =
-                    when (orientation) {
-                        2 -> (w - 1 - x) to y
-                        3 -> (w - 1 - x) to (h - 1 - y)
-                        4 -> x to (h - 1 - y)
-                        5 -> y to x
-                        6 -> (h - 1 - y) to x
-                        7 -> (h - 1 - y) to (w - 1 - x)
-                        else -> y to (w - 1 - x)
-                    }
-                out.setRGB(nx, ny, src.getRGB(x, y))
+        val w = src.width.toDouble()
+        val h = src.height.toDouble()
+        val t =
+            when (orientation) {
+                2 -> AffineTransform(-1.0, 0.0, 0.0, 1.0, w, 0.0)
+                3 -> AffineTransform(-1.0, 0.0, 0.0, -1.0, w, h)
+                4 -> AffineTransform(1.0, 0.0, 0.0, -1.0, 0.0, h)
+                5 -> AffineTransform(0.0, 1.0, 1.0, 0.0, 0.0, 0.0)
+                6 -> AffineTransform(0.0, 1.0, -1.0, 0.0, h, 0.0)
+                7 -> AffineTransform(0.0, -1.0, -1.0, 0.0, h, w)
+                8 -> AffineTransform(0.0, -1.0, 1.0, 0.0, 0.0, w)
+                else -> return src
             }
-        }
+        val swap = orientation >= 5
+        val out =
+            BufferedImage(
+                if (swap) src.height else src.width,
+                if (swap) src.width else src.height,
+                BufferedImage.TYPE_INT_ARGB,
+            )
+        val g = out.createGraphics()
+        g.drawImage(src, t, null)
+        g.dispose()
         return out
     }
 
     private fun scaleDown(
         src: BufferedImage,
-        slot: AssetSlot,
+        maxWidth: Int,
+        maxHeight: Int,
     ): BufferedImage {
-        val factor = min(1.0, min(slot.maxWidth.toDouble() / src.width, slot.maxHeight.toDouble() / src.height))
+        val factor = min(1.0, min(maxWidth.toDouble() / src.width, maxHeight.toDouble() / src.height))
         val tw = max(1, (src.width * factor).roundToInt())
         val th = max(1, (src.height * factor).roundToInt())
-        var cur = toArgb(src)
-        if (tw == cur.width && th == cur.height) return cur
+        if (tw == src.width && th == src.height) return toArgb(src)
+        var cur = src
         // Halving while far above the target avoids aliasing; the last step is bicubic.
         while (cur.width / 2 >= tw && cur.height / 2 >= th) {
             cur = resample(cur, cur.width / 2, cur.height / 2, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
@@ -252,13 +263,15 @@ class ImageIoImageProcessor : ImageProcessor {
         return out
     }
 
-    private fun isFullyOpaque(img: BufferedImage): Boolean {
+    /** True when any pixel of the decoded source is not fully opaque; judged before scaling can blur it away. */
+    private fun hasTransparency(img: BufferedImage): Boolean {
+        if (!img.colorModel.hasAlpha()) return false
         for (y in 0 until img.height) {
             for (x in 0 until img.width) {
-                if ((img.getRGB(x, y) ushr 24) != 0xFF) return false
+                if ((img.getRGB(x, y) ushr 24) != 0xFF) return true
             }
         }
-        return true
+        return false
     }
 
     private fun encodePng(img: BufferedImage): ByteArray {
@@ -280,7 +293,7 @@ class ImageIoImageProcessor : ImageProcessor {
                     compressionMode = ImageWriteParam.MODE_EXPLICIT
                     compressionQuality = JPEG_QUALITY
                 }
-            ImageIO.createImageOutputStream(out).use { ios ->
+            MemoryCacheImageOutputStream(out).use { ios ->
                 writer.output = ios
                 writer.write(null, IIOImage(rgb, null, null), param)
             }

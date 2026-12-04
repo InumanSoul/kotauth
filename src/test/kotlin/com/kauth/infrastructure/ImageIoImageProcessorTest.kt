@@ -124,7 +124,9 @@ class ImageIoImageProcessorTest {
 
     @Test
     fun `JPEG EXIF orientation 6 is applied`() {
-        val jpeg = encode(image(200, 100, type = BufferedImage.TYPE_INT_RGB), "jpg")
+        val marked = image(200, 100, type = BufferedImage.TYPE_INT_RGB)
+        for (y in 0 until 10) for (x in 0 until 10) marked.setRGB(x, y, 0xFFFF0000.toInt())
+        val jpeg = encode(marked, "jpg")
         val tiff =
             byteArrayOf(
                 'M'.code.toByte(),
@@ -161,6 +163,23 @@ class ImageIoImageProcessorTest {
         val p = processed(processor.process(spliced, AssetSlot.LOGIN_BACKGROUND))
         assertEquals(100, p.width)
         assertEquals(200, p.height)
+        // orientation 6 rotates 90 degrees clockwise: top-left lands at top-right
+        val out = decode(p)
+        val topRight = out.getRGB(95, 5)
+        assertTrue(
+            ((topRight shr 16) and 0xFF) > 200 && ((topRight shr 8) and 0xFF) < 80,
+            "top-right was ${topRight.toString(16)}",
+        )
+        val topLeft = out.getRGB(5, 5)
+        assertTrue(((topLeft shr 16) and 0xFF) < 100, "top-left was ${topLeft.toString(16)}")
+    }
+
+    @Test
+    fun `faint transparency on the source keeps a background PNG`() {
+        val img = image(4000, 2000)
+        for (y in 0 until 3) for (x in 0 until 3) img.setRGB(x, y, 0xFC3366CC.toInt())
+        val p = processed(processor.process(encode(img, "png"), AssetSlot.LOGIN_BACKGROUND))
+        assertEquals(AssetFormat.PNG, p.format)
     }
 
     @Test
@@ -189,8 +208,9 @@ class ImageIoImageProcessorTest {
     fun `unsupported types are refused`() {
         val svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"/>".toByteArray()
         val gif = "GIF89a".toByteArray() + ByteArray(20)
+        val heic = byteArrayOf(0, 0, 0, 0x18) + "ftypheic".toByteArray() + ByteArray(8)
         val html = "<html><script>alert(1)</script></html>".toByteArray()
-        for (b in listOf(svg, gif, html, ByteArray(0))) {
+        for (b in listOf(svg, gif, heic, html, ByteArray(0))) {
             assertEquals(ImageRefusal.UNSUPPORTED_TYPE, refusal(processor.process(b, AssetSlot.LOGO)))
         }
     }
