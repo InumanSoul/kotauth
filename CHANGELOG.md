@@ -9,6 +9,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Upload the workspace logo, favicon, sign-in background and application icons.** Settings →
+  Branding and Applications → Edit take a PNG, JPEG or WebP file, up to 5 MB, next to the existing
+  URL field. The server re-encodes it to a fixed size and strips its metadata: the logo fits
+  512×128, the favicon 64×64 and the application icon 256×256 (PNG, scaled down only, never
+  enlarged), and the sign-in background is capped at 2560 px wide (JPEG, or PNG when it has
+  transparency). Uploading, replacing or removing an image takes effect at once. SVG, GIF and HEIC
+  are refused. **Use URL instead** stays for an image hosted elsewhere; setting a URL, or removing
+  the image, deletes the stored copy.
+- **Backups carry uploaded images.** An import checks each image, stores it under the new
+  workspace's slug and clears, with a note in the result (`clearedImageUrls`), any image the
+  backup did not include.
+
+### Migrations
+
+- `V85__assets.sql` — the `assets` table that holds uploaded images.
+
+### Notes
+
+- Uploaded images are served publicly from `/t/{slug}/assets/{hash}`, so they show on the hosted
+  pages and in emails. The REST API returns an uploaded application icon as an absolute `iconUrl`;
+  sending it back unchanged keeps the icon. There are no upload endpoints in the REST API.
+- The images live in the database, so they are included in database backups and replicas.
+
 ## [1.36.0] - 2026-12-03
 
 ### Added
