@@ -5,6 +5,7 @@ import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.model.ProviderKind
 import com.kauth.domain.model.TenantId
 import com.kauth.fakes.FakeIdentityProviderRepository
+import com.kauth.fakes.FakeTenantRepository
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -21,7 +22,7 @@ import kotlin.test.assertTrue
  */
 class IdentityProviderServiceTest {
     private val repo = FakeIdentityProviderRepository()
-    private val service = IdentityProviderService(repo)
+    private val service = IdentityProviderService(repo, FakeTenantRepository())
 
     private val tenantId = TenantId(1)
     private val otherTenantId = TenantId(2)

@@ -7,12 +7,14 @@ import io.ktor.http.HttpStatusCode
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/** A provider toggle the service refuses is reported on the provider's page, never as a save. */
+/** A provider toggle or delete the service refuses is reported on the provider's page, never as a save. */
 class AdminIdentityProviderWriteFailureTest : AuthenticationPageTestSupport() {
     private val google = ProviderKey.of("google")!!
     private val toggle get() = "$ws/settings/identity-providers/google/enabled"
+    private val lastMethod = "Turn on another sign-in method first: this is the only way people can sign in."
 
     private fun storedGoogle() = idpRepo.findByTenantAndProvider(workspaceId, google)
 
@@ -26,6 +28,20 @@ class AdminIdentityProviderWriteFailureTest : AuthenticationPageTestSupport() {
                 enabled = false,
             ),
         )
+
+    private fun turnOffEveryBuiltInMethod() {
+        tenantRepo.update(
+            stored().copy(
+                passkeysEnabled = false,
+                securityConfig =
+                    stored().securityConfig.copy(
+                        passwordLoginEnabled = false,
+                        magicLinkEnabled = false,
+                        emailOtpLoginEnabled = false,
+                    ),
+            ),
+        )
+    }
 
     @Test
     fun `a refused enable from sign-in methods shows the error instead of a saved toast`() =
@@ -54,6 +70,36 @@ class AdminIdentityProviderWriteFailureTest : AuthenticationPageTestSupport() {
             assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
             assertContains(response.bodyAsText(), "A client secret is required.")
             assertEquals(false, storedGoogle()?.enabled)
+        }
+
+    @Test
+    fun `turning off the last way to sign in is refused with the reason`() =
+        adminTest { client ->
+            turnOffEveryBuiltInMethod()
+            idpRepo.seed(workspaceId, "google")
+
+            val response =
+                client.post(toggle) {
+                    append("enabled", "false")
+                    append("from", "sign-in-methods")
+                }
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertContains(response.bodyAsText(), lastMethod)
+            assertEquals(true, storedGoogle()?.enabled)
+        }
+
+    @Test
+    fun `deleting the last way to sign in is refused with the reason`() =
+        adminTest { client ->
+            turnOffEveryBuiltInMethod()
+            idpRepo.seed(workspaceId, "google")
+
+            val response = client.post("$ws/settings/identity-providers/google/delete") {}
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertContains(response.bodyAsText(), lastMethod)
+            assertNotNull(storedGoogle())
         }
 
     @Test

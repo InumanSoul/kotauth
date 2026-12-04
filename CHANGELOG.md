@@ -68,9 +68,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- An enabled identity provider now counts as a way to sign in when any settings page is saved. A
-  workspace with every built-in sign-in method off, whose users sign in only through a provider,
-  could not save its other settings.
+- An enabled identity provider now counts as a way to sign in when any settings page is saved,
+  and on `PATCH /workspace`, which now accepts every built-in sign-in method off while a provider
+  is enabled. A workspace whose users sign in only through a provider could not save its other
+  settings.
+- Turning off or deleting the last enabled identity provider while no built-in sign-in method is
+  on is refused, in the console and the REST API (422), so a workspace can no longer be left with
+  no way to sign in.
+- Turning an identity provider on or off from Sign-in methods no longer reports a save that
+  failed; the provider's page opens with the reason, such as a missing client secret.
 - Signing in to an application with an existing sign-in now checks the account again. A user disabled since gets the sign-in page (or `login_required` for `prompt=none`) instead of a code the application could not exchange, and a deleted one no longer causes a server error. Their sign-in cookie is cleared. No authorization code is issued to a missing or disabled user on any path.
 
 ### Migrations

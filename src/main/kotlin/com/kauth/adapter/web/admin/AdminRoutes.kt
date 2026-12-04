@@ -549,7 +549,12 @@ fun Route.adminRoutes(
                     adminUserService = adminUserService,
                     userRepository = userRepository,
                     identityProviderRepository = identityProviderRepository,
-                    identityProviderService = identityProviderService,
+                    identityProviderService =
+                        identityProviderService
+                            ?: identityProviderRepository?.let {
+                                com.kauth.domain.service
+                                    .IdentityProviderService(it, tenantRepository)
+                            },
                     mfaRepository = mfaRepository,
                     translationPort = translationPort,
                     webAuthnCredentialRepository = webAuthnCredentialRepository,

@@ -296,8 +296,9 @@ class WorkspaceSettingsService(
     ): AdminError? {
         val current = tenant.securityConfig
         if (!update.passwordLoginEnabled) {
-            val builtInOn = update.magicLinkEnabled || update.emailOtpLoginEnabled || update.passkeysEnabled
-            if (!builtInOn && !hasEnabledIdentityProvider(tenant)) return AdminError.NoMethodsEnabled
+            if (!update.hasBuiltInSignInMethod && !hasEnabledIdentityProvider(tenant)) {
+                return AdminError.NoMethodsEnabled
+            }
             if (current.passwordLoginEnabled && !tenant.isSmtpReady) return AdminError.SmtpRequired
         }
         val turnsOnEmailMethod =

@@ -3109,6 +3109,9 @@ paths:
         cannot silently change whether accounts are created or linked. Every other field is
         replaced: an omitted `displayName`, `issuer` or endpoint is cleared, and an omitted
         `enabled` means `true`.
+
+        Setting `enabled` to `false` on the workspace's last enabled provider is refused with
+        **422** while no built-in sign-in method is on, so the workspace keeps a way to sign in.
       tags: [Identity Providers]
       security: [{ bearerAuth: [identity_providers:write] }]
       parameters:
@@ -3144,6 +3147,9 @@ paths:
     delete:
       operationId: deleteIdentityProvider
       summary: Delete an identity provider
+      description: |
+        Deleting the workspace's last enabled provider is refused with **422** while no
+        built-in sign-in method is on, so the workspace keeps a way to sign in.
       tags: [Identity Providers]
       security: [{ bearerAuth: [identity_providers:write] }]
       parameters:
@@ -3161,6 +3167,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
 
   /auth/send-otp:
     post:

@@ -320,7 +320,7 @@ fun Route.adminSettingsRoutes(
     // One validation point for both surfaces. The form used to write the repository directly,
     // so the REST API's rules (issuer required for OIDC, https-only URLs, an immutable key)
     // did not apply here; every write below now goes through the same service.
-    val idpService = identityProviderService ?: identityProviderRepository?.let { IdentityProviderService(it) }
+    val idpService = identityProviderService
 
     // Declared before the {provider} route so the literal segment wins the match.
     get("/settings/identity-providers/new") {
@@ -511,7 +511,16 @@ fun Route.adminSettingsRoutes(
         val workspace = call.attributes[WorkspaceAttr]
         // A delete of a row that is already gone is what the operator asked for, so the
         // service's NotFound is not worth a page of its own.
-        idpService?.delete(workspace.id, provider)
+        val result = idpService?.delete(workspace.id, provider)
+        if (idpService != null && result is AdminResult.Failure && result.error !is AdminError.NotFound) {
+            return@post call.respondIdentityProviderError(
+                idpService,
+                provider,
+                result.error.message,
+                auditLogRepository,
+                baseUrl,
+            )
+        }
         call.respondRedirect(
             "/admin/workspaces/${workspace.slug}/authentication/sign-in-methods?deleted=true#providers",
         )

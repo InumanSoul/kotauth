@@ -6,7 +6,9 @@ import com.kauth.domain.model.OidcUrlPolicy
 import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.model.ProviderKind
 import com.kauth.domain.model.TenantId
+import com.kauth.domain.model.WorkspaceSettingsUpdate
 import com.kauth.domain.port.IdentityProviderRepository
+import com.kauth.domain.port.TenantRepository
 import java.net.IDN
 import java.net.URI
 import java.time.Instant
@@ -30,6 +32,9 @@ private const val KEY_IMMUTABLE =
     "The provider key is fixed once saved — accounts already linked to this provider point at it. " +
         "Moving them to a different key is a migration in its own right."
 
+private const val LAST_SIGN_IN_METHOD =
+    "Turn on another sign-in method first: this is the only way people can sign in."
+
 /**
  * The single validation point for per-tenant identity provider configuration: the admin UI
  * and the REST API both go through here rather than writing the repository directly.
@@ -39,6 +44,7 @@ private const val KEY_IMMUTABLE =
  */
 class IdentityProviderService(
     private val repository: IdentityProviderRepository,
+    private val tenantRepository: TenantRepository,
 ) {
     fun list(tenantId: TenantId): List<IdentityProvider> = repository.findAllByTenant(tenantId)
 
@@ -102,6 +108,9 @@ class IdentityProviderService(
             )
 
         problemWith(draft)?.let { return validation(it) }
+        if (existing?.enabled == true && !draft.enabled && isLastWayToSignIn(tenantId, key)) {
+            return validation(LAST_SIGN_IN_METHOD)
+        }
 
         val persisted = if (existing == null) repository.save(draft) else repository.update(draft)
         return AdminResult.Success(persisted)
@@ -111,10 +120,23 @@ class IdentityProviderService(
         tenantId: TenantId,
         key: ProviderKey,
     ): AdminResult<Unit> {
-        repository.findByTenantAndProvider(tenantId, key)
-            ?: return notFound("No identity provider '${key.value}' in this workspace.")
+        val stored =
+            repository.findByTenantAndProvider(tenantId, key)
+                ?: return notFound("No identity provider '${key.value}' in this workspace.")
+        if (stored.enabled && isLastWayToSignIn(tenantId, key)) return validation(LAST_SIGN_IN_METHOD)
         repository.delete(tenantId, key)
         return AdminResult.Success(Unit)
+    }
+
+    // The same rule WorkspaceSettingsService applies from the other side: a workspace keeps at
+    // least one built-in method or one enabled identity provider.
+    private fun isLastWayToSignIn(
+        tenantId: TenantId,
+        key: ProviderKey,
+    ): Boolean {
+        val tenant = tenantRepository.findById(tenantId) ?: return false
+        if (WorkspaceSettingsUpdate.from(tenant).hasBuiltInSignInMethod) return false
+        return repository.findEnabledByTenant(tenantId).none { it.provider != key }
     }
 
     /** Success carries the row being updated, or null when this is a create. */
