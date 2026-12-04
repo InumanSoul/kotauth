@@ -25,6 +25,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking change: an access token carries only the roles of the application it is issued
+  to.** A token issued to an application now carries that application's roles in
+  `resource_access.<its client id>.roles`, plus workspace roles in `realm_access.roles`
+  (unchanged). Before, every application's roles were included, and every application other than
+  the issuing one was keyed by an internal id (`ApplicationId(value=N)`), so those roles could not
+  be matched to an application. A backend API that read roles from a token issued to a different
+  (frontend) application no longer sees them; authorize such APIs with scopes (resource servers
+  cannot own roles) or with workspace roles.
 - **The admin console follows one set of layout rules.** Lists, detail and status pages run up
   to 1200 px wide and forms up to 720 px. Settings, edit and create forms keep their header, with
   its Save or Create button, pinned to the top while you scroll on screens 900 px and wider; on
@@ -68,13 +76,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **Token content change for applications that read `resource_access`:** an access token now
-  carries only the issuing application's roles, under that application's client id
-  (`resource_access.<client id>.roles`). Previously every application's roles were included, and
-  every application other than the issuing one was keyed by an internal id instead of its client
-  id. A token issued without an application (impersonation) carries no `resource_access`.
-  Workspace roles in `realm_access.roles` are unchanged. An application that read another
-  application's roles from its own tokens must now ask for a token issued to that application.
 - An enabled identity provider now counts as a way to sign in when any settings page is saved,
   and on `PATCH /workspace`, which now accepts every built-in sign-in method off while a provider
   is enabled. A workspace whose users sign in only through a provider could not save its other

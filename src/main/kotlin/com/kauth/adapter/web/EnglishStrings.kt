@@ -1533,7 +1533,7 @@ object EnglishStrings {
     const val ROLE_GROUPS_EMPTY = "This role is not assigned to any group."
     const val ROLE_TOKENS_HEADING = "In tokens"
     const val ROLE_TOKENS_HINT_WORKSPACE =
-        "Every access token from this workspace carries it, with every role it also grants:"
+        "Every access token issued to a signed-in user carries it, with every role it also grants:"
     const val ROLE_TOKENS_HINT_APPLICATION = "Access tokens issued to {app} carry it, with every role it also grants:"
     const val ROLE_TOKENS_ONLY_FOR = "(only in tokens issued to {app})"
     const val ROLE_REMOVE_KEEPS = "{user} keeps it through {reasons}."

@@ -634,7 +634,10 @@ class AdminRbacRoutesTest {
             assertContains(body, "Anyone with admin-role also gets: editor.")
             assertContains(body, ">${EnglishStrings.ROLE_INCLUDE}<")
             assertContains(body, EnglishStrings.ROLE_INCLUDES_CYCLE_HINT)
-            assertContains(body, EnglishStrings.ROLE_TOKENS_HINT_WORKSPACE)
+            assertContains(
+                body,
+                "Every access token issued to a signed-in user carries it, with every role it also grants:",
+            )
             assertContains(body, "realm_access.roles")
             assertContains(body, "[&quot;admin-role&quot;, &quot;editor&quot;, &quot;viewer&quot;]")
             assertFalse(body.contains("only in tokens issued to"))

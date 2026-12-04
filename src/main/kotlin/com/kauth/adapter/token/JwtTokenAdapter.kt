@@ -39,7 +39,8 @@ import java.util.UUID
  *   - `realm_access` → { "roles": ["admin", "user"] } for tenant-scoped roles
  *   - `resource_access` → { "my-client": { "roles": ["editor"] } } for the issuing client's own roles
  *     only; another application's roles never appear, and a token with no client has no resource_access
- *   These follow the Keycloak convention for maximum compatibility.
+ *   The claim shape follows Keycloak's (realm_access / resource_access), but only the issuing
+ *   application's roles are included.
  *
  * Key loading is cached via a simple in-memory map (tenant_id → Algorithm).
  */
