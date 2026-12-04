@@ -540,6 +540,17 @@ class ApplicationManagementServiceTest {
         assertNull(applicationRepo.findById(id)?.iconUrl)
     }
 
+    @Test
+    fun `updateApplication refuses a non-http icon URL and names the upload alternative`() {
+        tenantRepo.add(acmeTenant())
+        val id = m2mApp()
+
+        val result = service.updateApplication(id, tenantId, iconUrl = "ftp://cdn.example.com/icon.png")
+
+        val error = assertIs<AdminError.Validation>(assertIs<AdminResult.Failure>(result).error)
+        assertEquals("Icon URL must be an http or https URL or an uploaded image.", error.message)
+    }
+
     private fun acmeTenant() =
         Tenant(id = tenantId, slug = "acme", displayName = "Acme", issuerUrl = null, securityConfig = SecurityConfig())
 }

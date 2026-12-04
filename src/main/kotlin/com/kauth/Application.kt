@@ -648,6 +648,8 @@ fun Application.module(
             consentService = s.consentService,
             workspaceDeletionService = s.workspaceDeletionService,
             botCheckSettingsService = s.botCheckSettingsService,
+            brandingAssetService = s.brandingAssetService,
+            imageUploadRateLimiter = s.apiWriteRateLimiter,
         )
     }
 }

@@ -26,6 +26,7 @@ const bundles = [
       src('admin/callback-template.js'),
       src('admin/settings.js'),
       src('admin/update-check.js'),
+      src('admin/image-slot.js'),
     ],
   },
   {

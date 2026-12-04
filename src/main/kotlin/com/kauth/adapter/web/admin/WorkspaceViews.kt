@@ -1165,348 +1165,339 @@ internal fun brandingPageImpl(
                 method = FormMethod.post,
             ) {
                 id = "branding-form"
+            }
 
-                div("branding-layout") {
+            div("branding-layout") {
 
-                    // ══════════════════════════════════════════════
-                    //  LEFT COLUMN — form sections
-                    // ══════════════════════════════════════════════
-                    div("branding-form") {
+                // ══════════════════════════════════════════════
+                //  LEFT COLUMN — form sections
+                // ══════════════════════════════════════════════
+                div("branding-form") {
 
-                        details("ov-card ov-card--collapsible") {
-                            attributes["open"] = ""
-                            summary("ov-card__section-label") { +EnglishStrings.BRAND_IDENTITY_HEADING }
-                            div("edit-col") {
-                                label("edit-row__label") {
-                                    htmlFor = "field-logo"
-                                    +"Logo URL"
-                                }
-                                div {
-                                    input(type = InputType.url, name = "themeLogoUrl") {
-                                        classes = setOf("edit-row__field")
-                                        id = "field-logo"
-                                        placeholder = "https://cdn.example.com/logo.png"
-                                        value = t.logoUrl ?: ""
-                                        attributes["data-logo-preview"] = ""
-                                    }
-                                    div("edit-row__hint") {
-                                        +"Shown above the login card. Recommended max 180×48px."
-                                    }
-                                }
-                            }
-                            div("edit-col") {
-                                label("edit-row__label") {
-                                    htmlFor = "field-favicon"
-                                    +"Favicon URL"
-                                }
-                                div {
-                                    input(type = InputType.url, name = "themeFaviconUrl") {
-                                        classes = setOf("edit-row__field")
-                                        id = "field-favicon"
-                                        placeholder = "https://cdn.example.com/favicon.ico"
-                                        value = t.faviconUrl ?: ""
-                                    }
-                                    div("edit-row__hint") {
-                                        +"Browser tab icon. Recommended 32×32px .ico or .png."
-                                    }
-                                }
-                            }
-                            div("edit-col") {
-                                span("edit-row__label") { +"Accent Color" }
-                                div {
-                                    colorField("Accent", "accent", "themeAccentColor", t.accentColor)
-                                }
-                            }
-                            val eb = workspace.emailBranding
-                            div("edit-col") {
-                                label("edit-row__label") {
-                                    htmlFor = "field-emailSupportEmail"
-                                    +"Support email"
-                                }
-                                div {
-                                    input(type = InputType.email, name = "emailSupportEmail") {
-                                        this.id = "field-emailSupportEmail"
-                                        classes = setOf("edit-row__field")
-                                        value = eb?.supportEmail ?: ""
-                                        attributes["placeholder"] = "support@example.com"
-                                    }
-                                    div("edit-row__hint") {
-                                        +"Shown in transactional email footers. Optional."
-                                    }
-                                }
+                    details("ov-card ov-card--collapsible") {
+                        attributes["open"] = ""
+                        summary("ov-card__section-label") { +EnglishStrings.BRAND_IDENTITY_HEADING }
+                        val imageBase = "/admin/workspaces/$slug/settings/branding/image"
+                        div("edit-col") {
+                            imageSlot(
+                                label = EnglishStrings.IMAGE_LOGO_FIELD,
+                                currentUrl = t.logoUrl,
+                                uploadAction = "$imageBase/logo",
+                                removeAction = "$imageBase/logo/remove",
+                                urlFieldName = "themeLogoUrl",
+                                urlFormId = "branding-form",
+                                hint = EnglishStrings.IMAGE_LOGO_HINT,
+                            )
+                        }
+                        div("edit-col") {
+                            imageSlot(
+                                label = EnglishStrings.IMAGE_FAVICON_FIELD,
+                                currentUrl = t.faviconUrl,
+                                uploadAction = "$imageBase/favicon",
+                                removeAction = "$imageBase/favicon/remove",
+                                urlFieldName = "themeFaviconUrl",
+                                urlFormId = "branding-form",
+                                hint = EnglishStrings.IMAGE_FAVICON_HINT,
+                            )
+                        }
+                        div("edit-col") {
+                            span("edit-row__label") { +"Accent Color" }
+                            div {
+                                colorField("Accent", "accent", "themeAccentColor", t.accentColor)
                             }
                         }
-
-                        details("ov-card ov-card--collapsible") {
-                            attributes["open"] = ""
-                            summary("ov-card__section-label") { +EnglishStrings.VISUAL_THEME_HEADING }
-                            div("edit-col") {
-                                span("edit-row__label") { +"Theme Preset" }
-                                div("preset-group") {
-                                    button(type = ButtonType.button) {
-                                        classes = setOf("preset-btn")
-                                        attributes["data-preset"] = "dark"
-                                        +"Dark"
-                                    }
-                                    button(type = ButtonType.button) {
-                                        classes = setOf("preset-btn")
-                                        attributes["data-preset"] = "light"
-                                        +"Light"
-                                    }
-                                    button(type = ButtonType.button) {
-                                        classes = setOf("preset-btn")
-                                        attributes["data-preset"] = "simple"
-                                        +"Simple"
-                                    }
-                                }
+                        val eb = workspace.emailBranding
+                        div("edit-col") {
+                            label("edit-row__label") {
+                                htmlFor = "field-emailSupportEmail"
+                                +"Support email"
                             }
-                            div("edit-col") {
-                                span("edit-row__label") { +"Colors" }
-                                div("color-grid") {
-                                    colorField("Accent Hover", "accent-hover", "themeAccentHover", t.accentHoverColor)
-                                    colorField("Accent Text", "accent-fg", "themeAccentForeground", t.accentForeground)
-                                    colorField("Page Background", "page-bg", "themeBgDeep", t.bgDeep)
-                                    colorField("Surface", "surface", "themeSurface", t.surface)
-                                    colorField("Input Background", "input-bg", "themeBgInput", t.bgInput)
-                                    colorField("Border", "border", "themeBorderColor", t.borderColor)
-                                    colorField("Text Primary", "text", "themeTextPrimary", t.textPrimary)
-                                    colorField("Text Muted", "muted", "themeTextMuted", t.textMuted)
-                                    colorField(
-                                        EnglishStrings.BRANDING_COLOR_ERROR,
-                                        "error",
-                                        "themeErrorColor",
-                                        t.resolvedErrorColor,
-                                    )
-                                    colorField(
-                                        EnglishStrings.BRANDING_COLOR_SUCCESS,
-                                        "success",
-                                        "themeSuccessColor",
-                                        t.resolvedSuccessColor,
-                                    )
-                                }
-                                p("edit-row__hint") { +EnglishStrings.BRANDING_FEEDBACK_COLORS_HINT }
-                            }
-                            div("edit-col") {
-                                label("edit-row__label") {
-                                    htmlFor = "field-themeFontFamily"
-                                    +"Font Family"
-                                }
-                                val fontOptions = listOf(
-                                    "Inter",
-                                    "Montserrat",
-                                    "IBM Plex Sans",
-                                    "DM Sans",
-                                    "Source Sans 3",
-                                )
-                                select {
-                                    this.id = "field-themeFontFamily"
-                                    name = "themeFontFamily"
+                            div {
+                                input(type = InputType.email, name = "emailSupportEmail") {
+                                    attributes["form"] = "branding-form"
+                                    this.id = "field-emailSupportEmail"
                                     classes = setOf("edit-row__field")
-                                    for (f in fontOptions) {
-                                        option {
-                                            value = f
-                                            if (t.fontFamily == f) selected = true
-                                            +f
-                                        }
-                                    }
+                                    value = eb?.supportEmail ?: ""
+                                    attributes["placeholder"] = "support@example.com"
                                 }
-                            }
-                            div("edit-col") {
-                                label("edit-row__label") {
-                                    htmlFor = "field-radius"
-                                    +"Border Radius"
-                                }
-                                div {
-                                    div("preset-group") {
-                                        val radiusPresets = listOf("0px" to "Sharp", "8px" to "Rounded", "40px" to "Pill")
-                                        for ((rv, label) in radiusPresets) {
-                                            button(type = ButtonType.button) {
-                                                classes = if (t.borderRadius == rv) {
-                                                    setOf("preset-btn", "preset-btn--active")
-                                                } else {
-                                                    setOf("preset-btn")
-                                                }
-                                                attributes["data-radius"] = rv
-                                                +label
-                                            }
-                                        }
-                                    }
-                                    input(type = InputType.text, name = "themeBorderRadius") {
-                                        classes = setOf("edit-row__field")
-                                        id = "field-radius"
-                                        value = t.borderRadius
-                                        placeholder = "e.g. 0px, 6px, 12px"
-                                        attributes["data-radius-input"] = ""
-                                    }
-                                }
-                            }
-                            div("edit-col") {
-                                label("edit-row__label") {
-                                    htmlFor = "field-themeDefaultLocale"
-                                    +"Language"
-                                }
-                                div {
-                                    select {
-                                        this.id = "field-themeDefaultLocale"
-                                        name = "themeDefaultLocale"
-                                        classes = setOf("edit-row__field")
-                                        option {
-                                            value = ""
-                                            if (t.defaultLocale.isNullOrBlank()) selected = true
-                                            +"Auto-detect (browser Accept-Language)"
-                                        }
-                                        for (loc in availableLocales.sorted()) {
-                                            option {
-                                                value = loc
-                                                if (t.defaultLocale == loc) selected = true
-                                                +loc
-                                            }
-                                        }
-                                    }
-                                    div("edit-row__hint") {
-                                        +"Fallback language for auth pages when the browser does not"
-                                        +" request a loaded locale. Add bundles via KAUTH_I18N_BUNDLE_DIR"
-                                        +" to expand this list."
-                                    }
-                                }
-                            }
-                        }
-
-                        details("ov-card ov-card--collapsible") {
-                            attributes["open"] = ""
-                            summary("ov-card__section-label") { +EnglishStrings.BRANDING_LOGIN_LAYOUT_TITLE }
-                            div("edit-col") {
-                                label("edit-row__label") {
-                                    htmlFor = "themeLoginLayout"
-                                    +EnglishStrings.BRANDING_LOGIN_LAYOUT_FIELD
-                                }
-                                div {
-                                    select {
-                                        id = "themeLoginLayout"
-                                        name = "themeLoginLayout"
-                                        classes = setOf("edit-row__field")
-                                        LoginLayout.entries.forEach { layout ->
-                                            option {
-                                                value = layout.name
-                                                if (layout == t.loginLayout) selected = true
-                                                +layout.name.lowercase().replaceFirstChar { it.uppercase() }
-                                            }
-                                        }
-                                    }
-                                    div("edit-row__hint") { +EnglishStrings.BRANDING_LOGIN_LAYOUT_DESC }
-                                }
-                            }
-                            label("check-row") {
-                                input(type = InputType.checkBox, name = "themeShowSignInApp") {
-                                    attributes["value"] = "true"
-                                    if (t.showSignInApp) checked = true
-                                }
-                                span("check-row__label") { +EnglishStrings.BRANDING_SHOW_SIGN_IN_APP }
-                                span("check-row__hint") { +EnglishStrings.BRANDING_SHOW_SIGN_IN_APP_HINT }
-                            }
-                            div("edit-col") {
-                                label("edit-row__label") {
-                                    htmlFor = "field-login-tagline"
-                                    +EnglishStrings.BRANDING_LOGIN_TAGLINE_FIELD
-                                }
-                                div {
-                                    input(type = InputType.text, name = "themeLoginTagline") {
-                                        classes = setOf("edit-row__field")
-                                        id = "field-login-tagline"
-                                        value = t.loginTagline ?: ""
-                                        placeholder = workspace.displayName
-                                        attributes["maxlength"] = "200"
-                                    }
-                                    div("edit-row__hint") { +EnglishStrings.BRANDING_LOGIN_TAGLINE_HINT }
-                                }
-                            }
-                            div("edit-col") {
-                                label("edit-row__label") {
-                                    htmlFor = "field-login-bg"
-                                    +EnglishStrings.BRANDING_LOGIN_BG_FIELD
-                                }
-                                div {
-                                    input(type = InputType.url, name = "themeLoginBackgroundUrl") {
-                                        classes = setOf("edit-row__field")
-                                        id = "field-login-bg"
-                                        value = t.loginBackgroundUrl ?: ""
-                                        placeholder = "https://cdn.example.com/hero.jpg"
-                                    }
-                                    div("edit-row__hint") { +EnglishStrings.BRANDING_LOGIN_BG_HINT }
+                                div("edit-row__hint") {
+                                    +"Shown in transactional email footers. Optional."
                                 }
                             }
                         }
                     }
 
-                    // ══════════════════════════════════════════════
-                    //  RIGHT COLUMN — sticky live preview
-                    // ══════════════════════════════════════════════
-                    div("branding-preview") {
-                        div("preview-panel") {
-                            div("preview-panel__header") { +"Preview" }
-                            div("preview-panel__body") {
-                                id = "preview-body"
-                                style = "background:${t.bgDeep};"
-
-                                div {
-                                    val mockClasses =
-                                        if (t.loginLayout == LoginLayout.SPLIT) {
-                                            "auth-mock auth-mock--split"
-                                        } else {
-                                            "auth-mock"
-                                        }
-                                    classes = setOf(*mockClasses.split(" ").toTypedArray())
-                                    id = "preview-mock"
-
-                                    aside("auth-mock__panel") {
-                                        id = "preview-panel-split"
-                                        val bg = t.loginBackgroundUrl
-                                        if (!bg.isNullOrBlank()) {
-                                            style = "background-image:url('${bg.replace("'", "%27")}');"
-                                        }
-                                        p("auth-mock__panel-tagline") {
-                                            id = "preview-panel-tagline"
-                                            +(t.loginTagline ?: workspace.displayName)
+                    details("ov-card ov-card--collapsible") {
+                        attributes["open"] = ""
+                        summary("ov-card__section-label") { +EnglishStrings.VISUAL_THEME_HEADING }
+                        div("edit-col") {
+                            span("edit-row__label") { +"Theme Preset" }
+                            div("preset-group") {
+                                button(type = ButtonType.button) {
+                                    classes = setOf("preset-btn")
+                                    attributes["data-preset"] = "dark"
+                                    +"Dark"
+                                }
+                                button(type = ButtonType.button) {
+                                    classes = setOf("preset-btn")
+                                    attributes["data-preset"] = "light"
+                                    +"Light"
+                                }
+                                button(type = ButtonType.button) {
+                                    classes = setOf("preset-btn")
+                                    attributes["data-preset"] = "simple"
+                                    +"Simple"
+                                }
+                            }
+                        }
+                        div("edit-col") {
+                            span("edit-row__label") { +"Colors" }
+                            div("color-grid") {
+                                colorField("Accent Hover", "accent-hover", "themeAccentHover", t.accentHoverColor)
+                                colorField("Accent Text", "accent-fg", "themeAccentForeground", t.accentForeground)
+                                colorField("Page Background", "page-bg", "themeBgDeep", t.bgDeep)
+                                colorField("Surface", "surface", "themeSurface", t.surface)
+                                colorField("Input Background", "input-bg", "themeBgInput", t.bgInput)
+                                colorField("Border", "border", "themeBorderColor", t.borderColor)
+                                colorField("Text Primary", "text", "themeTextPrimary", t.textPrimary)
+                                colorField("Text Muted", "muted", "themeTextMuted", t.textMuted)
+                                colorField(
+                                    EnglishStrings.BRANDING_COLOR_ERROR,
+                                    "error",
+                                    "themeErrorColor",
+                                    t.resolvedErrorColor,
+                                )
+                                colorField(
+                                    EnglishStrings.BRANDING_COLOR_SUCCESS,
+                                    "success",
+                                    "themeSuccessColor",
+                                    t.resolvedSuccessColor,
+                                )
+                            }
+                            p("edit-row__hint") { +EnglishStrings.BRANDING_FEEDBACK_COLORS_HINT }
+                        }
+                        div("edit-col") {
+                            label("edit-row__label") {
+                                htmlFor = "field-themeFontFamily"
+                                +"Font Family"
+                            }
+                            val fontOptions = listOf(
+                                "Inter",
+                                "Montserrat",
+                                "IBM Plex Sans",
+                                "DM Sans",
+                                "Source Sans 3",
+                            )
+                            select {
+                                this.id = "field-themeFontFamily"
+                                name = "themeFontFamily"
+                                attributes["form"] = "branding-form"
+                                classes = setOf("edit-row__field")
+                                for (f in fontOptions) {
+                                    option {
+                                        value = f
+                                        if (t.fontFamily == f) selected = true
+                                        +f
+                                    }
+                                }
+                            }
+                        }
+                        div("edit-col") {
+                            label("edit-row__label") {
+                                htmlFor = "field-radius"
+                                +"Border Radius"
+                            }
+                            div {
+                                div("preset-group") {
+                                    val radiusPresets = listOf("0px" to "Sharp", "8px" to "Rounded", "40px" to "Pill")
+                                    for ((rv, label) in radiusPresets) {
+                                        button(type = ButtonType.button) {
+                                            classes = if (t.borderRadius == rv) {
+                                                setOf("preset-btn", "preset-btn--active")
+                                            } else {
+                                                setOf("preset-btn")
+                                            }
+                                            attributes["data-radius"] = rv
+                                            +label
                                         }
                                     }
+                                }
+                                input(type = InputType.text, name = "themeBorderRadius") {
+                                    attributes["form"] = "branding-form"
+                                    classes = setOf("edit-row__field")
+                                    id = "field-radius"
+                                    value = t.borderRadius
+                                    placeholder = "e.g. 0px, 6px, 12px"
+                                    attributes["data-radius-input"] = ""
+                                }
+                            }
+                        }
+                        div("edit-col") {
+                            label("edit-row__label") {
+                                htmlFor = "field-themeDefaultLocale"
+                                +"Language"
+                            }
+                            div {
+                                select {
+                                    this.id = "field-themeDefaultLocale"
+                                    name = "themeDefaultLocale"
+                                    attributes["form"] = "branding-form"
+                                    classes = setOf("edit-row__field")
+                                    option {
+                                        value = ""
+                                        if (t.defaultLocale.isNullOrBlank()) selected = true
+                                        +"Auto-detect (browser Accept-Language)"
+                                    }
+                                    for (loc in availableLocales.sorted()) {
+                                        option {
+                                            value = loc
+                                            if (t.defaultLocale == loc) selected = true
+                                            +loc
+                                        }
+                                    }
+                                }
+                                div("edit-row__hint") {
+                                    +"Fallback language for auth pages when the browser does not"
+                                    +" request a loaded locale. Add bundles via KAUTH_I18N_BUNDLE_DIR"
+                                    +" to expand this list."
+                                }
+                            }
+                        }
+                    }
 
-                                    div("auth-mock__card") {
-                                        id = "preview-card"
-                                        style = "--pm-accent:${t.accentColor};--pm-accent-fg:${t.accentForeground};--pm-card:${t.surface};--pm-input:${t.bgInput};--pm-border:${t.borderColor};--pm-text:${t.textPrimary};--pm-muted:${t.textMuted};--pm-radius:${t.borderRadius};--pm-error:${t.resolvedErrorColor};--pm-success:${t.resolvedSuccessColor};"
+                    details("ov-card ov-card--collapsible") {
+                        attributes["open"] = ""
+                        summary("ov-card__section-label") { +EnglishStrings.BRANDING_LOGIN_LAYOUT_TITLE }
+                        div("edit-col") {
+                            label("edit-row__label") {
+                                htmlFor = "themeLoginLayout"
+                                +EnglishStrings.BRANDING_LOGIN_LAYOUT_FIELD
+                            }
+                            div {
+                                select {
+                                    id = "themeLoginLayout"
+                                    name = "themeLoginLayout"
+                                    attributes["form"] = "branding-form"
+                                    classes = setOf("edit-row__field")
+                                    LoginLayout.entries.forEach { layout ->
+                                        option {
+                                            value = layout.name
+                                            if (layout == t.loginLayout) selected = true
+                                            +layout.name.lowercase().replaceFirstChar { it.uppercase() }
+                                        }
+                                    }
+                                }
+                                div("edit-row__hint") { +EnglishStrings.BRANDING_LOGIN_LAYOUT_DESC }
+                            }
+                        }
+                        label("check-row") {
+                            input(type = InputType.checkBox, name = "themeShowSignInApp") {
+                                attributes["form"] = "branding-form"
+                                attributes["value"] = "true"
+                                if (t.showSignInApp) checked = true
+                            }
+                            span("check-row__label") { +EnglishStrings.BRANDING_SHOW_SIGN_IN_APP }
+                            span("check-row__hint") { +EnglishStrings.BRANDING_SHOW_SIGN_IN_APP_HINT }
+                        }
+                        div("edit-col") {
+                            label("edit-row__label") {
+                                htmlFor = "field-login-tagline"
+                                +EnglishStrings.BRANDING_LOGIN_TAGLINE_FIELD
+                            }
+                            div {
+                                input(type = InputType.text, name = "themeLoginTagline") {
+                                    attributes["form"] = "branding-form"
+                                    classes = setOf("edit-row__field")
+                                    id = "field-login-tagline"
+                                    value = t.loginTagline ?: ""
+                                    placeholder = workspace.displayName
+                                    attributes["maxlength"] = "200"
+                                }
+                                div("edit-row__hint") { +EnglishStrings.BRANDING_LOGIN_TAGLINE_HINT }
+                            }
+                        }
+                        div("edit-col") {
+                            imageSlot(
+                                label = EnglishStrings.BRANDING_LOGIN_BG_FIELD,
+                                currentUrl = t.loginBackgroundUrl,
+                                uploadAction = "/admin/workspaces/$slug/settings/branding/image/background",
+                                removeAction = "/admin/workspaces/$slug/settings/branding/image/background/remove",
+                                urlFieldName = "themeLoginBackgroundUrl",
+                                urlFormId = "branding-form",
+                                hint = "${EnglishStrings.BRANDING_LOGIN_BG_HINT} ${EnglishStrings.IMAGE_BACKGROUND_HINT}",
+                            )
+                        }
+                    }
+                }
 
-                                        div("auth-mock__logo-area") {
-                                            div("auth-mock__logo-placeholder") {
-                                                id = "preview-logo-placeholder"
-                                                +"LOGO"
-                                            }
-                                            div("auth-mock__title") { +"Sign in" }
-                                            div("auth-mock__subtitle") {
-                                                +"to continue to ${workspace.displayName}"
-                                            }
+                // ══════════════════════════════════════════════
+                //  RIGHT COLUMN — sticky live preview
+                // ══════════════════════════════════════════════
+                div("branding-preview") {
+                    div("preview-panel") {
+                        div("preview-panel__header") { +"Preview" }
+                        div("preview-panel__body") {
+                            id = "preview-body"
+                            style = "background:${t.bgDeep};"
+
+                            div {
+                                val mockClasses =
+                                    if (t.loginLayout == LoginLayout.SPLIT) {
+                                        "auth-mock auth-mock--split"
+                                    } else {
+                                        "auth-mock"
+                                    }
+                                classes = setOf(*mockClasses.split(" ").toTypedArray())
+                                id = "preview-mock"
+
+                                aside("auth-mock__panel") {
+                                    id = "preview-panel-split"
+                                    val bg = t.loginBackgroundUrl
+                                    if (!bg.isNullOrBlank()) {
+                                        style = "background-image:url('${bg.replace("'", "%27")}');"
+                                    }
+                                    p("auth-mock__panel-tagline") {
+                                        id = "preview-panel-tagline"
+                                        +(t.loginTagline ?: workspace.displayName)
+                                    }
+                                }
+
+                                div("auth-mock__card") {
+                                    id = "preview-card"
+                                    style = "--pm-accent:${t.accentColor};--pm-accent-fg:${t.accentForeground};--pm-card:${t.surface};--pm-input:${t.bgInput};--pm-border:${t.borderColor};--pm-text:${t.textPrimary};--pm-muted:${t.textMuted};--pm-radius:${t.borderRadius};--pm-error:${t.resolvedErrorColor};--pm-success:${t.resolvedSuccessColor};"
+
+                                    div("auth-mock__logo-area") {
+                                        div("auth-mock__logo-placeholder") {
+                                            id = "preview-logo-placeholder"
+                                            +"LOGO"
                                         }
-                                        div("auth-mock__alert auth-mock__alert--error") {
-                                            +EnglishStrings.BRANDING_PREVIEW_ERROR
+                                        div("auth-mock__title") { +"Sign in" }
+                                        div("auth-mock__subtitle") {
+                                            +"to continue to ${workspace.displayName}"
                                         }
-                                        div("auth-mock__field") {
-                                            style = "border-radius:${t.borderRadius};"
-                                            +"Email or username"
-                                        }
-                                        div("auth-mock__field") {
-                                            style = "border-radius:${t.borderRadius};"
-                                            +"Password"
-                                        }
-                                        div("auth-mock__btn") {
-                                            id = "preview-btn"
-                                            style = "background:${t.accentColor};color:${t.accentForeground};border-radius:${t.borderRadius};"
-                                            +"Sign in"
-                                        }
-                                        div("auth-mock__alert auth-mock__alert--success") {
-                                            +EnglishStrings.BRANDING_PREVIEW_SUCCESS
-                                        }
-                                        div("auth-mock__footer") {
-                                            +"No account? "
-                                            a("#") { +"Register" }
-                                        }
+                                    }
+                                    div("auth-mock__alert auth-mock__alert--error") {
+                                        +EnglishStrings.BRANDING_PREVIEW_ERROR
+                                    }
+                                    div("auth-mock__field") {
+                                        style = "border-radius:${t.borderRadius};"
+                                        +"Email or username"
+                                    }
+                                    div("auth-mock__field") {
+                                        style = "border-radius:${t.borderRadius};"
+                                        +"Password"
+                                    }
+                                    div("auth-mock__btn") {
+                                        id = "preview-btn"
+                                        style = "background:${t.accentColor};color:${t.accentForeground};border-radius:${t.borderRadius};"
+                                        +"Sign in"
+                                    }
+                                    div("auth-mock__alert auth-mock__alert--success") {
+                                        +EnglishStrings.BRANDING_PREVIEW_SUCCESS
+                                    }
+                                    div("auth-mock__footer") {
+                                        +"No account? "
+                                        a("#") { +"Register" }
                                     }
                                 }
                             }
@@ -1542,6 +1533,7 @@ private fun DIV.colorField(label: String, key: String, formName: String, current
                     id = "native-$key"
                     attributes["aria-label"] = "$label ${EnglishStrings.BRANDING_COLOR_PICKER_SUFFIX}"
                     name = formName
+                    attributes["form"] = "branding-form"
                     value = currentValue
                     attributes["data-color-key"] = key
                 }

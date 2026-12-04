@@ -10,11 +10,11 @@
  *   data-radius-input                 — the freeform radius text input
  *   data-color-key="{key}"            — native <input type="color"> elements
  *   data-hex-key="{key}"              — hex text input elements
- *   data-logo-preview                 — logo URL input
  *
  * Expected DOM IDs:
  *   preview-card, preview-body, preview-btn, preview-logo-placeholder,
- *   field-radius, swatch-{key}, native-{key}, hex-{key}
+ *   field-radius, swatch-{key}, native-{key}, hex-{key},
+ *   field-themeLogoUrl, field-themeLoginBackgroundUrl (URL fields of the image slots)
  */
 (function () {
   'use strict';
@@ -67,9 +67,12 @@
     });
   };
 
+  // An image URL the preview may load: http(s), or an uploaded image's same-origin path.
+  const isImageUrl = (url) => /^https?:\/\//i.test(url) || /^\/t\/[a-z0-9-]+\/assets\//.test(url);
+
   const syncPreviewLogo = (url) => {
     const ph = document.getElementById('preview-logo-placeholder');
-    if (url && url.startsWith('http')) {
+    if (url && isImageUrl(url)) {
       const img = document.createElement('img');
       img.src = url;
       img.style.cssText = 'max-width:100%;max-height:100%;object-fit:contain;';
@@ -199,9 +202,10 @@
     });
   });
 
-  // Logo URL input: [data-logo-preview]
-  const logoInput = document.querySelector('[data-logo-preview]');
+  // Logo URL field of the logo image slot
+  const logoInput = document.getElementById('field-themeLogoUrl');
   if (logoInput) {
+    syncPreviewLogo(logoInput.value);
     logoInput.addEventListener('input', () => {
       syncPreviewLogo(logoInput.value);
     });
@@ -213,7 +217,7 @@
   const panelTagline  = document.getElementById('preview-panel-tagline');
   const layoutSelect  = document.getElementById('themeLoginLayout');
   const taglineInput  = document.getElementById('field-login-tagline');
-  const bgInput       = document.getElementById('field-login-bg');
+  const bgInput       = document.getElementById('field-themeLoginBackgroundUrl');
 
   const workspaceFallback = panelTagline ? panelTagline.textContent : '';
 
@@ -228,7 +232,7 @@
   };
   const syncPanelBg = (value) => {
     if (!panelEl) return;
-    if (value && /^https?:\/\//i.test(value)) {
+    if (value && isImageUrl(value)) {
       const safe = value.replace(/'/g, '%27');
       panelEl.style.backgroundImage = `url('${safe}')`;
     } else {

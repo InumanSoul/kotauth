@@ -397,7 +397,9 @@ class ApplicationManagementService(
                 }
             }
             extractHttpOrigin(iconUrl) == null ->
-                AdminResult.Failure(AdminError.Validation("Icon URL must be a valid http or https URL."))
+                AdminResult.Failure(
+                    AdminError.Validation("Icon URL must be an http or https URL or an uploaded image."),
+                )
             else -> null
         }
 

@@ -14,6 +14,7 @@ import com.kauth.domain.port.BackupEncryptionPort
 import com.kauth.domain.port.CorsPort
 import com.kauth.domain.port.IdentityProviderRepository
 import com.kauth.domain.port.MfaRepository
+import com.kauth.domain.port.RateLimiterPort
 import com.kauth.domain.port.RoleRepository
 import com.kauth.domain.port.SessionRepository
 import com.kauth.domain.port.TenantKeyRepository
@@ -27,6 +28,7 @@ import com.kauth.domain.service.ApiKeyService
 import com.kauth.domain.service.BackupExporterService
 import com.kauth.domain.service.BackupImporterService
 import com.kauth.domain.service.BotCheckSettingsService
+import com.kauth.domain.service.BrandingAssetService
 import com.kauth.domain.service.KeyRotationService
 import com.kauth.domain.service.MfaService
 import com.kauth.domain.service.OAuthResult
@@ -105,6 +107,8 @@ fun Route.adminRoutes(
     linkedIdentityService: com.kauth.domain.service.LinkedIdentityService? = null,
     workspaceDeletionService: com.kauth.domain.service.WorkspaceDeletionService? = null,
     botCheckSettingsService: BotCheckSettingsService? = null,
+    brandingAssetService: BrandingAssetService? = null,
+    imageUploadRateLimiter: RateLimiterPort? = null,
 ) {
     val flash = FlashCookies(encryptionService, secure = baseUrl.startsWith("https://", ignoreCase = true))
     AdminView.setShellAppInfo(appInfo)
@@ -564,6 +568,15 @@ fun Route.adminRoutes(
                     resourceServerService = resourceServerService,
                     flash = flash,
                 )
+
+                if (brandingAssetService != null) {
+                    adminImageUploadRoutes(
+                        brandingAssetService = brandingAssetService,
+                        uploadRateLimiter = imageUploadRateLimiter,
+                        applicationRepository = applicationRepository,
+                        availableLocales = translationPort.availableLocales,
+                    )
+                }
 
                 adminUserRoutes(
                     accountService = accountService,

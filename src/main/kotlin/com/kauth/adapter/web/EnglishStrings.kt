@@ -1160,9 +1160,30 @@ object EnglishStrings {
     const val BRANDING_LOGIN_TAGLINE_FIELD = "Tagline (split layout)"
     const val BRANDING_LOGIN_TAGLINE_HINT =
         "Shown on the left panel when using the Split layout. Falls back to the workspace name if empty."
-    const val BRANDING_LOGIN_BG_FIELD = "Background image URL (split layout)"
-    const val BRANDING_LOGIN_BG_HINT =
-        "Optional image for the left panel. Must be an https URL. If empty, the panel uses the accent color."
+    const val BRANDING_LOGIN_BG_FIELD = "Background image (split layout)"
+    const val BRANDING_LOGIN_BG_HINT = "Optional image for the left panel. If empty, the panel uses the accent color."
+
+    // Admin — image upload slots (branding images, application icon)
+    const val IMAGE_LOGO_FIELD = "Logo"
+    const val IMAGE_FAVICON_FIELD = "Favicon"
+    const val IMAGE_ICON_FIELD = "Icon"
+    const val IMAGE_LOGO_HINT = "Shown up to 512×128."
+    const val IMAGE_FAVICON_HINT = "Shown at 64×64."
+    const val IMAGE_BACKGROUND_HINT = "Up to 2560 px wide; transparency is kept."
+    const val IMAGE_ICON_HINT = "Shown up to 256×256."
+    const val IMAGE_FORMATS_HINT = "PNG, JPEG or WebP, up to 5 MB."
+    const val IMAGE_UPLOAD = "Upload image"
+    const val IMAGE_REMOVE = "Remove"
+    const val IMAGE_USE_URL_INSTEAD = "Use URL instead"
+    const val IMAGE_URL_FIELD = "Image URL"
+    const val IMAGE_NONE = "No image"
+    const val IMAGE_TOO_LARGE = "Images can be up to 5 MB."
+    const val IMAGE_MISSING = "Choose an image to upload."
+    const val IMAGE_RATE_LIMITED = "Too many uploads. Wait a minute and try again."
+    const val IMAGE_UNSUPPORTED_TYPE = com.kauth.domain.service.IMAGE_UNSUPPORTED_TYPE
+    const val IMAGE_TOO_MANY_PIXELS = com.kauth.domain.service.IMAGE_TOO_MANY_PIXELS
+    const val IMAGE_UNREADABLE = com.kauth.domain.service.IMAGE_UNREADABLE
+    const val IMAGE_FOREIGN_ASSET = com.kauth.domain.model.FOREIGN_ASSET_MESSAGE
 
     const val POST_MAGIC_LINK_TITLE = "Sign in complete"
     const val POST_MAGIC_LINK_INTRO =
