@@ -74,11 +74,11 @@ internal fun workspaceDetailPageImpl(
                     }
                 },
                 actions = {
-                    ghostLinkExternal("/t/${workspace.slug}/authorize", "Open Login")
-                    ghostLinkExternal("/t/${workspace.slug}/account/login", "Open Portal")
+                    ghostLinkExternal("/t/${workspace.slug}/authorize", "Open login")
+                    ghostLinkExternal("/t/${workspace.slug}/account/login", "Open portal")
                     primaryLink(
                         "/admin/workspaces/${workspace.slug}/applications/new",
-                        "Create Application",
+                        "Create application",
                         "plus",
                     )
                 },
@@ -140,7 +140,7 @@ internal fun workspaceDetailPageImpl(
                     href = "/admin/workspaces/${workspace.slug}/settings/identity-providers",
                     classes = "insight-item",
                 ) {
-                    span("insight-item__label") { +"Identity Providers" }
+                    span("insight-item__label") { +"Identity providers" }
                     val enabledProviders = identityProviders.filter { it.enabled }
                     when {
                         identityProviders.isEmpty() -> {
@@ -175,7 +175,7 @@ internal fun workspaceDetailPageImpl(
                     href = "/admin/workspaces/${workspace.slug}/settings/api-keys",
                     classes = "insight-item",
                 ) {
-                    span("insight-item__label") { +"API Keys" }
+                    span("insight-item__label") { +"API keys" }
                     span("insight-item__value") { +"—" }
                     span("insight-item__hint") { +"Keys issued · 0 webhooks" }
                     span("insight-item__arrow") {
@@ -268,7 +268,7 @@ internal fun createWorkspacePageImpl(
 ): HTML.() -> Unit =
     {
         adminShell(
-            pageTitle = "Create Workspace",
+            pageTitle = "Create workspace",
             activeRail = "apps",
             allWorkspaces = allWorkspaces,
             workspaceName = "KotAuth",
@@ -278,14 +278,14 @@ internal fun createWorkspacePageImpl(
             pageBody(PageKind.FORM) {
             adminPage(
                 "Workspaces" to "/admin",
-                title = "Create Workspace",
+                title = "Create workspace",
                 subtitle = "A workspace is an isolated authorization boundary.",
                 sticky = true,
                 actions = {
                     a("/admin", classes = "btn btn--ghost") { +"Cancel" }
                     button(type = ButtonType.submit, classes = "btn btn--primary") {
                         attributes["form"] = "create-workspace-form"
-                        +"Create Workspace"
+                        +"Create workspace"
                     }
                 },
             )
@@ -326,7 +326,7 @@ internal fun createWorkspacePageImpl(
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "displayName"
-                            +"Display Name"
+                            +"Display name"
                         }
                         input(type = InputType.text, name = "displayName") {
                             classes = setOf("edit-row__field")
@@ -358,7 +358,7 @@ internal fun createWorkspacePageImpl(
 
             // ── Registration Policy card ───────────────────────────
             div("ov-card") {
-                h2("ov-card__section-label") { +"Registration Policy" }
+                h2("ov-card__section-label") { +"Registration policy" }
                 switchRow(
                     name = "registrationEnabled",
                     checked = prefill.registrationEnabled,
@@ -393,7 +393,7 @@ internal fun workspaceSettingsPageImpl(
     {
         val slug = workspace.slug
         adminShell(
-            pageTitle = "General Settings · ${workspace.displayName}",
+            pageTitle = "General settings · ${workspace.displayName}",
             activeRail = "settings",
             activeAppSection = "general",
             allWorkspaces = allWorkspaces,
@@ -408,7 +408,7 @@ internal fun workspaceSettingsPageImpl(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
                 "Settings" to "/admin/workspaces/$slug/settings",
-                title = "General Settings",
+                title = "General settings",
                 crumb = "General",
                 subtitle = "Configure identity, token lifetimes and registration policy for ${workspace.displayName}.",
                 sticky = true,
@@ -434,7 +434,7 @@ internal fun workspaceSettingsPageImpl(
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-displayName"
-                            +"Display Name"
+                            +"Display name"
                         }
                         input(type = InputType.text, name = "displayName") {
                             this.id = "field-displayName"
@@ -483,11 +483,11 @@ internal fun workspaceSettingsPageImpl(
 
                 // ── Token Lifetimes ────────────────────────────────
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Token Lifetimes" }
+                    h2("ov-card__section-label") { +"Token lifetimes" }
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-tokenExpirySeconds"
-                            +"Access Token TTL"
+                            +"Access token TTL"
                         }
                         div {
                             input(type = InputType.number, name = "tokenExpirySeconds") {
@@ -503,7 +503,7 @@ internal fun workspaceSettingsPageImpl(
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-refreshTokenExpirySeconds"
-                            +"Refresh Token TTL"
+                            +"Refresh token TTL"
                         }
                         div {
                             input(type = InputType.number, name = "refreshTokenExpirySeconds") {
@@ -520,7 +520,7 @@ internal fun workspaceSettingsPageImpl(
 
                 // ── Registration Policy ────────────────────────────
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Registration Policy" }
+                    h2("ov-card__section-label") { +"Registration policy" }
                     switchRow(
                         name = "registrationEnabled",
                         checked = workspace.registrationEnabled,
@@ -556,7 +556,7 @@ internal fun workspaceSettingsPageImpl(
 
                 // ── Portal Layout ────────────────────────────────────
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Self-Service Portal" }
+                    h2("ov-card__section-label") { +"Self-service portal" }
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-portalLayout"
@@ -573,7 +573,7 @@ internal fun workspaceSettingsPageImpl(
                                         if (workspace.portalConfig.layout == layout) selected = true
                                         +when (layout) {
                                             PortalLayout.SIDEBAR -> "Sidebar"
-                                            PortalLayout.CENTERED -> "Centered Tabs"
+                                            PortalLayout.CENTERED -> "Centered tabs"
                                         }
                                     }
                                 }
@@ -638,7 +638,7 @@ internal fun securityPolicyPageImpl(
         val slug = workspace.slug
 
         adminShell(
-            pageTitle = "Security Policy · ${workspace.displayName}",
+            pageTitle = "Security policy · ${workspace.displayName}",
             activeRail = "security",
             activeAppSection = "security",
             allWorkspaces = allWorkspaces,
@@ -653,7 +653,7 @@ internal fun securityPolicyPageImpl(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
                 "Security" to "/admin/workspaces/$slug/settings/security",
-                title = "Security Policy",
+                title = "Security policy",
                 subtitle = "Configure password rules and MFA requirements for ${workspace.displayName}.",
                 sticky = true,
                 actions = {
@@ -679,7 +679,7 @@ internal fun securityPolicyPageImpl(
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-passwordPolicyMinLength"
-                            +"Minimum Length"
+                            +"Minimum length"
                         }
                         div {
                             input(type = InputType.number, name = "passwordPolicyMinLength") {
@@ -701,7 +701,7 @@ internal fun securityPolicyPageImpl(
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-passwordPolicyHistoryCount"
-                            +"Password History"
+                            +"Password history"
                         }
                         div {
                             input(type = InputType.number, name = "passwordPolicyHistoryCount") {
@@ -717,7 +717,7 @@ internal fun securityPolicyPageImpl(
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-passwordPolicyMaxAgeDays"
-                            +"Password Expiry"
+                            +"Password expiry"
                         }
                         div {
                             input(type = InputType.number, name = "passwordPolicyMaxAgeDays") {
@@ -770,7 +770,7 @@ internal fun securityPolicyPageImpl(
 
                 // ── Multi-Factor Authentication ──────────────────────
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Multi-Factor Authentication" }
+                    h2("ov-card__section-label") { +"Multi-factor authentication" }
                     div("radio-group") {
                         label("radio-row") {
                             input(type = InputType.radio, name = "mfaPolicy") {
@@ -863,7 +863,7 @@ internal fun securityPolicyPageImpl(
 
                 // ── Account Lockout ──────────────────────────────────
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Account Lockout" }
+                    h2("ov-card__section-label") { +"Account lockout" }
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-lockoutMaxAttempts"
@@ -989,14 +989,14 @@ internal fun securityPolicyPageImpl(
 
                 // ── Breach Detection (HIBP) ──────────────────────────
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Breach Detection" }
+                    h2("ov-card__section-label") { +"Breach detection" }
                     switchRow(
                         name = "hibpCheckEnabled",
                         checked = workspace.securityConfig.hibpCheckEnabled,
                         label = "Block passwords found in data breaches",
                         description =
                             "Checks new passwords against the Have I Been Pwned breach corpus " +
-                                "using k-Anonymity (only the first 5 chars of the SHA-1 hash leave " +
+                                "using k-anonymity (only the first 5 chars of the SHA-1 hash leave " +
                                 "the server). Fails open if HIBP is unreachable, so registrations " +
                                 "will not be blocked by outages.",
                     )
@@ -1092,7 +1092,7 @@ internal fun brandingPageImpl(
                             )
                         }
                         div("edit-col") {
-                            span("edit-row__label") { +"Accent Color" }
+                            span("edit-row__label") { +"Accent color" }
                             div {
                                 colorField("Accent", "accent", "themeAccentColor", t.accentColor)
                             }
@@ -1122,7 +1122,7 @@ internal fun brandingPageImpl(
                         attributes["open"] = ""
                         summary("ov-card__section-label") { +EnglishStrings.VISUAL_THEME_HEADING }
                         div("edit-col") {
-                            span("edit-row__label") { +"Theme Preset" }
+                            span("edit-row__label") { +"Theme preset" }
                             div("preset-group") {
                                 button(type = ButtonType.button) {
                                     classes = setOf("preset-btn")
@@ -1144,14 +1144,14 @@ internal fun brandingPageImpl(
                         div("edit-col") {
                             span("edit-row__label") { +"Colors" }
                             div("color-grid") {
-                                colorField("Accent Hover", "accent-hover", "themeAccentHover", t.accentHoverColor)
-                                colorField("Accent Text", "accent-fg", "themeAccentForeground", t.accentForeground)
-                                colorField("Page Background", "page-bg", "themeBgDeep", t.bgDeep)
+                                colorField("Accent hover", "accent-hover", "themeAccentHover", t.accentHoverColor)
+                                colorField("Accent text", "accent-fg", "themeAccentForeground", t.accentForeground)
+                                colorField("Page background", "page-bg", "themeBgDeep", t.bgDeep)
                                 colorField("Surface", "surface", "themeSurface", t.surface)
-                                colorField("Input Background", "input-bg", "themeBgInput", t.bgInput)
+                                colorField("Input background", "input-bg", "themeBgInput", t.bgInput)
                                 colorField("Border", "border", "themeBorderColor", t.borderColor)
-                                colorField("Text Primary", "text", "themeTextPrimary", t.textPrimary)
-                                colorField("Text Muted", "muted", "themeTextMuted", t.textMuted)
+                                colorField("Text primary", "text", "themeTextPrimary", t.textPrimary)
+                                colorField("Text muted", "muted", "themeTextMuted", t.textMuted)
                                 colorField(
                                     EnglishStrings.BRANDING_COLOR_ERROR,
                                     "error",
@@ -1170,7 +1170,7 @@ internal fun brandingPageImpl(
                         div("edit-col") {
                             label("edit-row__label") {
                                 htmlFor = "field-themeFontFamily"
-                                +"Font Family"
+                                +"Font family"
                             }
                             val fontOptions = listOf(
                                 "Inter",
@@ -1196,7 +1196,7 @@ internal fun brandingPageImpl(
                         div("edit-col") {
                             label("edit-row__label") {
                                 htmlFor = "field-radius"
-                                +"Border Radius"
+                                +"Border radius"
                             }
                             div {
                                 div("preset-group") {

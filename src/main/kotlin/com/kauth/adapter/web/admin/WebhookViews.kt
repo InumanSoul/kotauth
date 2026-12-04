@@ -8,7 +8,6 @@ import com.kauth.domain.model.WebhookDeliveryStatus
 import com.kauth.domain.model.WebhookEndpoint
 import com.kauth.domain.model.WebhookEventType
 import kotlinx.html.*
-import java.time.format.DateTimeFormatter
 
 // ─── Webhooks List Page ─────────────────────────────────────────────────────
 
@@ -44,7 +43,7 @@ internal fun webhooksListPageImpl(
                 actions = {
                     primaryLink(
                         "/admin/workspaces/$slug/settings/webhooks/new",
-                        "Create Endpoint",
+                        "Create endpoint",
                         "plus",
                     )
                 },
@@ -108,10 +107,7 @@ internal fun webhooksListPageImpl(
                                 }
                                 td {
                                     span("data-table__meta") {
-                                        +DateTimeFormatter
-                                            .ofPattern("MMM d, yyyy")
-                                            .withZone(java.time.ZoneId.of("UTC"))
-                                            .format(ep.createdAt)
+                                        timestamp(ep.createdAt, dateOnly = true)
                                     }
                                 }
                                 td {
@@ -153,7 +149,7 @@ internal fun webhooksListPageImpl(
             if (deliveries.isNotEmpty()) {
                 div("ov-card") {
                     div("ov-card__section-label") {
-                        h2("ov-card__heading") { +"Recent Delivery History" }
+                        h2("ov-card__heading") { +"Recent delivery history" }
                         span("text-muted text-sm") { +" (last ${deliveries.size})" }
                     }
                     table("data-table") {
@@ -188,14 +184,7 @@ internal fun webhooksListPageImpl(
                                     td { span("data-table__meta") { +d.attempts.toString() } }
                                     td {
                                         span("data-table__meta") {
-                                            +(
-                                                d.lastAttemptAt?.let {
-                                                    DateTimeFormatter
-                                                        .ofPattern("MMM d HH:mm")
-                                                        .withZone(java.time.ZoneId.of("UTC"))
-                                                        .format(it)
-                                                } ?: "\u2014"
-                                            )
+                                            timestampOr(d.lastAttemptAt, "\u2014")
                                         }
                                     }
                                 }
@@ -221,7 +210,7 @@ internal fun createWebhookPageImpl(
         val totalEvents = WebhookEventType.entries.size
 
         adminShell(
-            pageTitle = "Create Endpoint · ${workspace.displayName}",
+            pageTitle = "Create endpoint · ${workspace.displayName}",
             activeRail = "settings",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -236,13 +225,13 @@ internal fun createWebhookPageImpl(
                 slug to "/admin/workspaces/$slug",
                 "Settings" to "/admin/workspaces/$slug/settings",
                 "Webhooks" to "/admin/workspaces/$slug/settings/webhooks",
-                title = "Create Endpoint",
+                title = "Create endpoint",
                 subtitle = "KotAuth will POST signed JSON payloads to your endpoint.",
                 sticky = true,
                 actions = {
                     button(type = ButtonType.submit, classes = "btn btn--primary") {
                         attributes["form"] = "create-webhook-form"
-                        +"Create Endpoint"
+                        +"Create endpoint"
                     }
                 },
             )
@@ -253,7 +242,7 @@ internal fun createWebhookPageImpl(
 
             // ── Endpoint details ─────────────────────────────────────
             div("ov-card") {
-                h2("ov-card__section-label") { +"Endpoint Details" }
+                h2("ov-card__section-label") { +"Endpoint details" }
                 form(
                     action = "/admin/workspaces/$slug/settings/webhooks",
                     method = FormMethod.post,

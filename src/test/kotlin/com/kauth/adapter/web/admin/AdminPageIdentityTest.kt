@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
  * `adminPage()` (or `pageHeader()` on top-level pages with no trail).
  *
  * Hand-written copies drift: sixteen of thirty-seven pages once said "New Role" in the trail and
- * "Create Role" in the heading, and widths were set per page with literals. Reading the source
+ * "Create role" in the heading, and widths were set per page with literals. Reading the source
  * rather than rendering is deliberate: rendering every page would mean constructing every page's
  * arguments, which is far more code than the property is worth.
  */

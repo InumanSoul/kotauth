@@ -130,10 +130,10 @@ internal fun applicationDetailPageImpl(
                     accessTypeLabel(application.accessType)
                 },
                 actions = {
-                    loginPreviewUrl(workspace.slug, application)?.let { ghostLinkExternal(it, "Open Login") }
+                    loginPreviewUrl(workspace.slug, application)?.let { ghostLinkExternal(it, "Open login") }
                     primaryLink(
                         "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/edit",
-                        "Edit Application",
+                        "Edit application",
                     )
                 },
             )
@@ -167,7 +167,7 @@ internal fun applicationDetailPageImpl(
                 } else {
                     ovRowMuted("Description", application.description)
                 }
-                ovRow("Access Type") {
+                ovRow("Access type") {
                     accessTypeLabel(application.accessType)
                 }
                 ovRow(EnglishStrings.GRANT_TYPES_LABEL) {
@@ -223,7 +223,7 @@ internal fun applicationDetailPageImpl(
                         a(
                             href = "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/edit",
                             classes = "btn btn--ghost btn--sm",
-                        ) { +"+ Add Redirect URI" }
+                        ) { +"+ Add redirect URI" }
                     }
                     if (application.redirectUris.isEmpty()) {
                         emptyLine("No redirect URIs. Sign-in callbacks are blocked until one is added.")
@@ -303,7 +303,7 @@ internal fun applicationDetailPageImpl(
 
                 // ── Registration Defaults ──────────────────────────────
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Registration Defaults" }
+                    h2("ov-card__section-label") { +"Registration defaults" }
                     if (defaultRoles.isEmpty()) {
                         p("edit-row__hint") {
                             style = "padding:8px 16px 12px;"
@@ -377,7 +377,7 @@ internal fun applicationDetailPageImpl(
                                 }
                                 button(type = ButtonType.submit) {
                                     classes = setOf("btn", "btn--ghost")
-                                    +"Add Role"
+                                    +"Add role"
                                 }
                             }
                         }
@@ -438,7 +438,7 @@ internal fun createApplicationPageImpl(
 ): HTML.() -> Unit =
     {
         adminShell(
-            pageTitle = "Create Application · ${workspace.displayName}",
+            pageTitle = "Create application · ${workspace.displayName}",
             activeRail = "apps",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -451,7 +451,7 @@ internal fun createApplicationPageImpl(
             adminPage(
                 "Workspaces" to "/admin",
                 workspace.slug to "/admin/workspaces/${workspace.slug}",
-                title = "Create Application",
+                title = "Create application",
                 subtitleContent = {
                     +"Register a new OAuth2 / OIDC application in the "
                     strong { +workspace.displayName }
@@ -462,7 +462,7 @@ internal fun createApplicationPageImpl(
                     a("/admin/workspaces/${workspace.slug}", classes = "btn btn--ghost") { +"Cancel" }
                     button(type = ButtonType.submit, classes = "btn btn--primary") {
                         attributes["form"] = "create-app-form"
-                        +"Create Application"
+                        +"Create application"
                     }
                 },
             )
@@ -537,7 +537,7 @@ internal fun createApplicationPageImpl(
                 div("edit-row") {
                     label("edit-row__label") {
                         htmlFor = "accessType"
-                        +"Access Type"
+                        +"Access type"
                     }
                     select {
                         attributes["form"] = "create-app-form"
@@ -642,7 +642,7 @@ internal fun editApplicationPageImpl(
                 "Workspaces" to "/admin",
                 workspace.slug to "/admin/workspaces/${workspace.slug}",
                 application.clientId to "/admin/workspaces/${workspace.slug}/applications/${application.clientId}",
-                title = "Edit Application",
+                title = "Edit application",
                 subtitle = "Update settings for ${application.name}.",
                 sticky = true,
                 actions = {
@@ -722,7 +722,7 @@ internal fun editApplicationPageImpl(
                 div("edit-row") {
                     label("edit-row__label") {
                         htmlFor = "accessType"
-                        +"Access Type"
+                        +"Access type"
                     }
                     select {
                         attributes["form"] = "edit-app-form"

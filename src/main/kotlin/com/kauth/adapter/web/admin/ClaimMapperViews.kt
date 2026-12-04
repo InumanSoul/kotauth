@@ -19,7 +19,7 @@ internal fun claimMappersListPageImpl(
         val slug = workspace.slug
 
         adminShell(
-            pageTitle = "Claim Mappers · ${workspace.displayName}",
+            pageTitle = "Claim mappers · ${workspace.displayName}",
             activeRail = "settings",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -34,14 +34,14 @@ internal fun claimMappersListPageImpl(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
                     "Settings" to "/admin/workspaces/$slug/settings",
-                    title = "Claim Mappers",
+                    title = "Claim mappers",
                     subtitle =
                         "Control which user attributes appear as claims in access and ID tokens. " +
                             "Changes take effect on the next token issuance.",
                     actions = {
                         primaryLink(
                             "/admin/workspaces/$slug/settings/claim-mappers/new",
-                            "Create Mapper",
+                            "Create mapper",
                             "plus",
                         )
                     },
@@ -59,14 +59,14 @@ internal fun claimMappersListPageImpl(
                     }
                 } else {
                     div("ov-card") {
-                        h2("ov-card__section-label") { +"Configured Mappers" }
+                        h2("ov-card__section-label") { +"Configured mappers" }
                         table("data-table") {
                             thead {
                                 tr {
-                                    th { +"Attribute Key" }
-                                    th { +"Claim Name" }
-                                    th { style = "width:120px;"; +"Access Token" }
-                                    th { style = "width:120px;"; +"ID Token" }
+                                    th { +"Attribute key" }
+                                    th { +"Claim name" }
+                                    th { style = "width:120px;"; +"Access token" }
+                                    th { style = "width:120px;"; +"ID token" }
                                     th { style = "width:80px;" }
                                 }
                             }
@@ -117,7 +117,7 @@ internal fun claimMapperFormPageImpl(
         val isEdit = prefill != null
 
         adminShell(
-            pageTitle = "${if (isEdit) "Edit Mapper" else "Create Mapper"} · ${workspace.displayName}",
+            pageTitle = "${if (isEdit) "Edit mapper" else "Create mapper"} · ${workspace.displayName}",
             activeRail = "settings",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -131,8 +131,8 @@ internal fun claimMapperFormPageImpl(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
                     "Settings" to "/admin/workspaces/$slug/settings",
-                    "Claim Mappers" to "/admin/workspaces/$slug/settings/claim-mappers",
-                    title = if (isEdit) "Edit Mapper" else "Create Mapper",
+                    "Claim mappers" to "/admin/workspaces/$slug/settings/claim-mappers",
+                    title = if (isEdit) "Edit mapper" else "Create mapper",
                     subtitle = "Project a user attribute into JWT claims under a custom name.",
                     sticky = true,
                     actions = {
@@ -141,7 +141,7 @@ internal fun claimMapperFormPageImpl(
                         } else {
                             button(type = ButtonType.submit, classes = "btn btn--primary") {
                                 attributes["form"] = "claim-mapper-form"
-                                +"Create Mapper"
+                                +"Create mapper"
                             }
                         }
                     },
@@ -166,12 +166,12 @@ internal fun claimMapperFormPageImpl(
 
                     // ── Mapper details ──────────────────────────────────
                     div("ov-card") {
-                        h2("ov-card__section-label") { +"Mapper Details" }
+                        h2("ov-card__section-label") { +"Mapper details" }
 
                         div("edit-row") {
                             label("edit-row__label") {
                                 htmlFor = "field-attributeKey"
-                                +"Attribute Key"
+                                +"Attribute key"
                             }
                             div {
                                 input(type = InputType.text, name = "attributeKey") {
@@ -192,7 +192,7 @@ internal fun claimMapperFormPageImpl(
                         div("edit-row") {
                             label("edit-row__label") {
                                 htmlFor = "field-claimName"
-                                +"Claim Name"
+                                +"Claim name"
                             }
                             div {
                                 input(type = InputType.text, name = "claimName") {
@@ -213,7 +213,7 @@ internal fun claimMapperFormPageImpl(
 
                     // ── Token visibility (toggle-row for each) ──────────
                     div("ov-card") {
-                        h2("ov-card__section-label") { +"Token Visibility" }
+                        h2("ov-card__section-label") { +"Token visibility" }
 
                         switchRow(
                             name = "includeInAccess",

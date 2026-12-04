@@ -1450,8 +1450,8 @@ class AdminSettingsTest {
 
             val html = authed.get("/admin/workspaces/acme/settings/branding").bodyAsText()
 
-            assertContains(html, "Brand Identity")
-            assertContains(html, "Visual Theme")
+            assertContains(html, "Brand identity")
+            assertContains(html, "Visual theme")
             assertContains(html, "name=\"themeLogoUrl\"")
             assertContains(html, "name=\"themeAccentColor\"")
             assertContains(html, "name=\"emailSupportEmail\"")

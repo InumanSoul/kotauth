@@ -111,8 +111,8 @@ class ApplicationViewsRenderTest {
         val html = detail(setOf(GrantType.CLIENT_CREDENTIALS))
 
         assertFalse(html.contains("Redirect URIs"))
-        assertFalse(html.contains("Open Login"))
-        assertFalse(html.contains("Registration Defaults"))
+        assertFalse(html.contains("Open login"))
+        assertFalse(html.contains("Registration defaults"))
         assertFalse(html.contains(">Launcher<"))
         assertTrue(html.contains(EnglishStrings.APP_NO_INTERACTIVE_SIGN_IN))
     }
@@ -122,8 +122,8 @@ class ApplicationViewsRenderTest {
         val html = detail(setOf(GrantType.AUTHORIZATION_CODE, GrantType.REFRESH_TOKEN))
 
         assertTrue(html.contains("Redirect URIs"))
-        assertFalse(html.contains("Open Login"), "no redirect URI yet, so nothing to open")
-        assertTrue(html.contains("Registration Defaults"))
+        assertFalse(html.contains("Open login"), "no redirect URI yet, so nothing to open")
+        assertTrue(html.contains("Registration defaults"))
         assertFalse(html.contains(EnglishStrings.APP_NO_INTERACTIVE_SIGN_IN))
     }
 

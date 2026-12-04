@@ -33,7 +33,7 @@ class AdminConsoleConsistencyTest {
 
     @Test
     fun `create flows say Create, never New or Add`() {
-        // "Add Role" attaches an existing role to an app, so it is not a create flow.
+        // "Add role" attaches an existing role to an app, so it is not a create flow.
         val createVerb =
             Regex(
                 """"(\+ )?(New (User|Application|Workspace|Role|Group|API Key|Endpoint|Mapper|Attribute)""" +

@@ -71,7 +71,7 @@ internal fun FlowContent.identityProviderFailuresPanel(rows: List<SignInFailureR
             tbody {
                 rows.forEach { row ->
                     tr {
-                        td { +row.at.toDisplayString() }
+                        td { timestamp(row.at) }
                         td {
                             +reasonLabel(row.reason)
                             // The provider's own error code, and only when it arrived in the

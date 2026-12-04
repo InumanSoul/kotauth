@@ -17,8 +17,6 @@ import com.kauth.domain.service.ConsentedApplication
 import io.ktor.http.encodeURLParameter
 import kotlinx.html.*
 import java.time.Instant
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 
 /**
  * The impersonation this admin session currently holds, if any.
@@ -165,7 +163,7 @@ internal fun userDetailPageImpl(
                         postButton(
                             action =
                                 "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/set-temporary-password",
-                            label = "Set Temporary Password",
+                            label = "Set temporary password",
                             btnClass = "btn btn--ghost",
                             confirmMessage =
                                 "Force this user to change their password on next login? " +
@@ -175,12 +173,12 @@ internal fun userDetailPageImpl(
                     if (workspace.isSmtpReady) {
                         postButton(
                             action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/send-reset-email",
-                            label = "Send Reset Email",
+                            label = "Send reset email",
                             btnClass = "btn btn--ghost",
                         )
                     } else {
                         disabledButtonWithReason(
-                            label = "Send Reset Email",
+                            label = "Send reset email",
                             reason = EnglishStrings.ADMIN_RESET_EMAIL_NEEDS_SMTP,
                             reasonId = "reset-email-reason",
                         )
@@ -190,7 +188,7 @@ internal fun userDetailPageImpl(
                             "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/edit-fragment"
                         attributes["hx-target"] = "#profile-section"
                         attributes["hx-swap"] = "outerHTML"
-                        +"Edit Profile"
+                        +"Edit profile"
                     }
                     if (!workspace.isMaster) {
                         val impersonateBlockedReason =
@@ -291,7 +289,7 @@ internal fun userDetailPageImpl(
             // ── Active Sessions ──────────────────────────────────────
             div("ov-card") {
                 div("ov-card__section-label") {
-                    h2("ov-card__heading") { +"Active Sessions" }
+                    h2("ov-card__heading") { +"Active sessions" }
                     div {
                         style = "display:flex;align-items:center;gap:10px;"
                         span {
@@ -322,15 +320,15 @@ internal fun userDetailPageImpl(
                             tr {
                                 th { +EnglishStrings.COL_CREATED }
                                 th { +EnglishStrings.COL_EXPIRES }
-                                th { +"IP Address" }
+                                th { +"IP address" }
                                 th { style = "width:80px;" }
                             }
                         }
                         tbody {
                             sessions.forEach { s ->
                                 tr {
-                                    td { +s.createdAt.toDisplayString() }
-                                    td { +s.expiresAt.toDisplayString() }
+                                    td { timestamp(s.createdAt) }
+                                    td { timestamp(s.expiresAt) }
                                     td {
                                         span("ov-card__value--mono") { +(s.ipAddress ?: "—") }
                                     }
@@ -357,7 +355,7 @@ internal fun userDetailPageImpl(
             // ── Recent impersonations ────────────────────────────────
             if (recentImpersonations.isNotEmpty()) {
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Recent Impersonations" }
+                    h2("ov-card__section-label") { +"Recent impersonations" }
                     table("data-table") {
                         thead {
                             tr {
@@ -369,7 +367,7 @@ internal fun userDetailPageImpl(
                             recentImpersonations.forEach { record ->
                                 tr {
                                     td { span("data-table__name") { +record.adminUsername } }
-                                    td { +record.startedAt.toDisplayString() }
+                                    td { timestamp(record.startedAt) }
                                 }
                             }
                         }
@@ -379,7 +377,7 @@ internal fun userDetailPageImpl(
 
             if (recentOtpActivity.isNotEmpty()) {
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Recent OTP Activity" }
+                    h2("ov-card__section-label") { +"Recent OTP activity" }
                     table("data-table") {
                         thead {
                             tr {
@@ -399,7 +397,7 @@ internal fun userDetailPageImpl(
                                     }
                                     td { +(record.ipAddress ?: "—") }
                                     td { +(record.reason ?: "—") }
-                                    td { +record.occurredAt.toDisplayString() }
+                                    td { timestamp(record.occurredAt) }
                                 }
                             }
                         }
@@ -429,7 +427,7 @@ internal fun userDetailPageImpl(
                                 tr {
                                     td { span("data-table__name") { +cred.name } }
                                     td { +(AaguidLookup.displayName(cred.aaguid)) }
-                                    td { +cred.createdAt.toDisplayString() }
+                                    td { timestamp(cred.createdAt) }
                                     td {
                                         div("data-table__actions") {
                                             postButton(
@@ -521,8 +519,6 @@ internal fun DIV.userProfileReadFragment(
     roles: List<Role> = emptyList(),
     groups: List<Group> = emptyList(),
 ) {
-    val dateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
-
     div {
         id = "profile-section"
         if (successMessage != null) {
@@ -550,15 +546,14 @@ internal fun DIV.userProfileReadFragment(
                 +user.email
                 copyBtn(user.email)
             }
-            ovRowText("Full Name", user.fullName.ifBlank { "—" })
+            ovRowText("Full name", user.fullName.ifBlank { "—" })
             ovRowText(EnglishStrings.USER_GIVEN_NAME_LABEL, user.givenName ?: "—")
             ovRowText(EnglishStrings.USER_FAMILY_NAME_LABEL, user.familyName ?: "—")
 
-            val memberSince = user.createdAt
-                ?.atOffset(ZoneOffset.UTC)
-                ?.format(dateFormatter)
-                ?: "—"
-            ovRowMuted("Member since", memberSince)
+            div("ov-card__row") {
+                span("ov-card__label") { +"Member since" }
+                span("ov-card__value ov-card__value--muted") { timestampOr(user.createdAt, "—", dateOnly = true) }
+            }
 
             if (roles.isNotEmpty()) {
                 div("ov-card__row") {
@@ -589,7 +584,7 @@ internal fun DIV.userProfileReadFragment(
 
 /**
  * Profile edit form section — returned as a standalone fragment for htmx swap.
- * Replaces #profile-section when the user clicks "Edit Profile".
+ * Replaces #profile-section when the user clicks "Edit profile".
  */
 internal fun DIV.userProfileEditFragment(
     workspace: Tenant,
@@ -604,7 +599,7 @@ internal fun DIV.userProfileEditFragment(
             errorNotice(editError)
         }
         div("ov-card") {
-            h2("ov-card__section-label") { +"Edit Profile" }
+            h2("ov-card__section-label") { +"Edit profile" }
             form(
                 action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/edit",
                 encType = FormEncType.applicationXWwwFormUrlEncoded,
@@ -647,7 +642,7 @@ internal fun DIV.userProfileEditFragment(
                 div("edit-row") {
                     label("edit-row__label") {
                         htmlFor = "field-fullName"
-                        +"Full Name"
+                        +"Full name"
                     }
                     input(classes = "edit-row__field") {
                         this.id = "field-fullName"
@@ -669,7 +664,7 @@ internal fun DIV.userProfileEditFragment(
                 )
                 div("edit-actions") {
                     button(type = ButtonType.submit, classes = "btn btn--primary btn--sm") {
-                        +"Save Changes"
+                        +"Save changes"
                     }
                     button(classes = "btn btn--ghost btn--sm") {
                         type = ButtonType.button
@@ -808,7 +803,7 @@ internal fun userListPageImpl(
                 actions = {
                     primaryLink(
                         "/admin/workspaces/${workspace.slug}/users/new",
-                        "Create User",
+                        "Create user",
                         "plus",
                     )
                 },
@@ -872,7 +867,7 @@ internal fun userListPageImpl(
                         thead {
                             tr {
                                 th { style = "width:200px;"; +"Username" }
-                                th { +"Full Name" }
+                                th { +"Full name" }
                                 th { +EnglishStrings.COL_EMAIL }
                                 th { style = "width:110px;"; +"Status" }
                                 th { style = "width:32px;" }
@@ -942,7 +937,7 @@ internal fun createUserPageImpl(
 ): HTML.() -> Unit =
     {
         adminShell(
-            pageTitle = "Create User · ${workspace.displayName}",
+            pageTitle = "Create user · ${workspace.displayName}",
             activeRail = "directory",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -956,7 +951,7 @@ internal fun createUserPageImpl(
                 "Workspaces" to "/admin",
                 workspace.slug to "/admin/workspaces/${workspace.slug}",
                 "Users" to "/admin/workspaces/${workspace.slug}/users",
-                title = "Create User",
+                title = "Create user",
                 subtitleContent = {
                     +"Add a user to the "
                     strong { +workspace.displayName }
@@ -970,7 +965,7 @@ internal fun createUserPageImpl(
                     ) { +"Cancel" }
                     button(type = ButtonType.submit, classes = "btn btn--primary") {
                         attributes["form"] = "create-user-form"
-                        +"Create User"
+                        +"Create user"
                     }
                 },
             )
@@ -1026,7 +1021,7 @@ internal fun createUserPageImpl(
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-fullName"
-                            +"Full Name"
+                            +"Full name"
                         }
                         input(classes = "edit-row__field") {
                             this.id = "field-fullName"
@@ -1146,9 +1141,9 @@ private fun FlowContent.userAttributesSection(
 
     div("ov-card") {
         div("ov-card__section-label") {
-            h2("ov-card__heading") { +"Custom Attributes" }
+            h2("ov-card__heading") { +"Custom attributes" }
             a(href = "$base/new", classes = "btn btn--ghost btn--sm") {
-                +"Create Attribute"
+                +"Create attribute"
             }
         }
 
@@ -1241,7 +1236,7 @@ internal fun userAttributeFormPageImpl(
         val isEdit = existingKey != null
 
         adminShell(
-            pageTitle = "${if (isEdit) "Edit Attribute" else "Create Attribute"} · ${user.username}",
+            pageTitle = "${if (isEdit) "Edit attribute" else "Create attribute"} · ${user.username}",
             activeRail = "directory",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -1256,7 +1251,7 @@ internal fun userAttributeFormPageImpl(
                     slug to "/admin/workspaces/$slug",
                     "Users" to "/admin/workspaces/$slug/users",
                     user.username to "/admin/workspaces/$slug/users/$userIdValue",
-                    title = if (isEdit) "Edit Attribute" else "Create Attribute",
+                    title = if (isEdit) "Edit attribute" else "Create attribute",
                     subtitleContent = {
                         +"Attribute values are stored as strings. They appear in JWTs only when a "
                         +"claim mapper is configured for the key."
@@ -1268,7 +1263,7 @@ internal fun userAttributeFormPageImpl(
                         } else {
                             button(type = ButtonType.submit, classes = "btn btn--primary") {
                                 attributes["form"] = "attribute-form"
-                                +"Create Attribute"
+                                +"Create attribute"
                             }
                         }
                     },
@@ -1279,7 +1274,7 @@ internal fun userAttributeFormPageImpl(
                 }
 
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Attribute Details" }
+                    h2("ov-card__section-label") { +"Attribute details" }
                     form(
                         action =
                             if (isEdit) {
@@ -1381,7 +1376,7 @@ private fun FlowContent.appAccessCard(
                         td {
                             span("data-table__meta") { +grant.consent.scopes.sorted().joinToString(" ") }
                         }
-                        td { span("data-table__meta") { +grant.consent.updatedAt.toDisplayString() } }
+                        td { span("data-table__meta") { timestamp(grant.consent.updatedAt) } }
                         td {
                             div("data-table__actions") {
                                 postButton(
@@ -1438,7 +1433,7 @@ private fun FlowContent.linkedIdentitiesCard(
                             // The provider's own subject claim is the identity the link is keyed
                             // on; the email beside it can change without the link changing.
                             td { span("data-table__meta") { +account.providerUserId } }
-                            td { span("data-table__meta") { +account.linkedAt.toDisplayString() } }
+                            td { span("data-table__meta") { timestamp(account.linkedAt) } }
                             if (unlinkBase != null) {
                                 td {
                                     div("data-table__actions") {
@@ -1486,7 +1481,7 @@ private fun FlowContent.activeImpersonationCard(active: ActiveImpersonation) {
         }
         div("ov-card__row") {
             span("ov-card__label") { +EnglishStrings.IMPERSONATION_ACTIVE_SINCE }
-            span("ov-card__value ov-card__value--muted") { +active.startedAt.toDisplayString() }
+            span("ov-card__value ov-card__value--muted") { timestamp(active.startedAt) }
         }
         div("ov-card__actions") {
             postButton(

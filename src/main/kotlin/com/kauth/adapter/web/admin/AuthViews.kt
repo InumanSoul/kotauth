@@ -15,7 +15,7 @@ internal fun adminOAuthErrorPageImpl(
                     img(src = "/static/brand/kotauth-negative.svg", alt = "kotauth Brand") {}
                 }
                 div("login-card") {
-                    h1("card-title") { +"Authentication Error" }
+                    h1("card-title") { +"Authentication error" }
                     div("alert alert-error") { +message }
                     div {
                         style = "margin-top:1.5rem; text-align:center;"

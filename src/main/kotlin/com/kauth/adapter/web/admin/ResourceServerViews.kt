@@ -48,7 +48,7 @@ internal fun resourceServersListPageImpl(
 
                 if (resources.isEmpty()) {
                     div("ov-card") {
-                        emptyLine("${EnglishStrings.API_EMPTY_TITLE}.")
+                        emptyLine(EnglishStrings.API_EMPTY_LINE)
                     }
                 } else {
                     div("ov-card") {
@@ -160,7 +160,7 @@ internal fun clientAuthorizedApisPageImpl(
 
                 if (allResources.isEmpty()) {
                     div("ov-card") {
-                        emptyLine("${EnglishStrings.API_AUTHORIZED_CLIENTS_EMPTY_TITLE}.") {
+                        emptyLine(EnglishStrings.API_AUTHORIZED_CLIENTS_EMPTY_LINE) {
                             a("/admin/workspaces/$slug/apis/new", classes = "empty-line__action") {
                                 +EnglishStrings.API_AUTHORIZED_CLIENTS_EMPTY_CTA
                             }

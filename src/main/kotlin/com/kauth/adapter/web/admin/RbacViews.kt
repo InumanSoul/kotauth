@@ -34,7 +34,7 @@ internal fun rolesListPageImpl(
                 title = "Roles",
                 subtitle = "${roles.size} role${if (roles.size != 1) "s" else ""} in this workspace",
                 actions = {
-                    primaryLink("/admin/workspaces/$slug/roles/create", "Create Role", iconName = "plus")
+                    primaryLink("/admin/workspaces/$slug/roles/create", "Create role", iconName = "plus")
                 },
             )
 
@@ -93,7 +93,7 @@ internal fun createRolePageImpl(
         val slug = workspace.slug
 
         adminShell(
-            pageTitle = "Create Role · ${workspace.displayName}",
+            pageTitle = "Create role · ${workspace.displayName}",
             activeRail = "directory",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -107,14 +107,14 @@ internal fun createRolePageImpl(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
                 "Roles" to "/admin/workspaces/$slug/roles",
-                title = "Create Role",
+                title = "Create role",
                 subtitle = "Add a role to ${workspace.displayName}.",
                 sticky = true,
                 actions = {
                     button(type = ButtonType.submit) {
                         classes = setOf("btn", "btn--primary")
                         attributes["form"] = "create-role-form"
-                        +"Create Role"
+                        +"Create role"
                     }
                 },
             )
@@ -131,7 +131,7 @@ internal fun createRolePageImpl(
                 id = "create-role-form"
 
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Role Details" }
+                    h2("ov-card__section-label") { +"Role details" }
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-name"
@@ -273,7 +273,7 @@ internal fun roleDetailPageImpl(
                 attributes["data-dirty-form"] = ""
 
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Edit Role" }
+                    h2("ov-card__section-label") { +"Edit role" }
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-name"
@@ -302,7 +302,7 @@ internal fun roleDetailPageImpl(
 
             // ── Composite children ───────────────────────────────────
             div("ov-card") {
-                h2("ov-card__section-label") { +"Composite Children" }
+                h2("ov-card__section-label") { +"Composite children" }
                 if (role.childRoleIds.isEmpty()) {
                     p("edit-row__hint") {
                         style = "padding:12px 16px;"
@@ -312,7 +312,7 @@ internal fun roleDetailPageImpl(
                     table("data-table") {
                         thead {
                             tr {
-                                th { +"Child Role" }
+                                th { +"Child role" }
                                 th { style = "width:80px;" }
                             }
                         }
@@ -361,7 +361,7 @@ internal fun roleDetailPageImpl(
                             }
                             button(type = ButtonType.submit) {
                                 classes = setOf("btn", "btn--primary")
-                                +"Add Child"
+                                +"Add child"
                             }
                         }
                     }
@@ -370,7 +370,7 @@ internal fun roleDetailPageImpl(
 
             // ── Assigned users ───────────────────────────────────────
             div("ov-card") {
-                h2("ov-card__section-label") { +"Assigned Users" }
+                h2("ov-card__section-label") { +"Assigned users" }
                 if (assignedUsers.isNotEmpty()) {
                     table("data-table") {
                         thead {
@@ -449,7 +449,7 @@ internal fun groupsListPageImpl(
                 title = "Groups",
                 subtitle = "${groups.size} group${if (groups.size != 1) "s" else ""} in this workspace",
                 actions = {
-                    primaryLink("/admin/workspaces/$slug/groups/create", "Create Group", iconName = "plus")
+                    primaryLink("/admin/workspaces/$slug/groups/create", "Create group", iconName = "plus")
                 },
             )
 
@@ -508,7 +508,7 @@ internal fun createGroupPageImpl(
         val slug = workspace.slug
 
         adminShell(
-            pageTitle = "Create Group · ${workspace.displayName}",
+            pageTitle = "Create group · ${workspace.displayName}",
             activeRail = "directory",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -522,14 +522,14 @@ internal fun createGroupPageImpl(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
                 "Groups" to "/admin/workspaces/$slug/groups",
-                title = "Create Group",
+                title = "Create group",
                 subtitle = "Add a group to ${workspace.displayName}.",
                 sticky = true,
                 actions = {
                     button(type = ButtonType.submit) {
                         classes = setOf("btn", "btn--primary")
                         attributes["form"] = "create-group-form"
-                        +"Create Group"
+                        +"Create group"
                     }
                 },
             )
@@ -546,7 +546,7 @@ internal fun createGroupPageImpl(
                 id = "create-group-form"
 
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Group Details" }
+                    h2("ov-card__section-label") { +"Group details" }
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-name"
@@ -573,7 +573,7 @@ internal fun createGroupPageImpl(
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-parentGroupId"
-                            +"Parent Group"
+                            +"Parent group"
                         }
                         div {
                             select {
@@ -692,7 +692,7 @@ internal fun groupDetailPageImpl(
                 attributes["data-dirty-form"] = ""
 
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Edit Group" }
+                    h2("ov-card__section-label") { +"Edit group" }
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-name"
@@ -721,7 +721,7 @@ internal fun groupDetailPageImpl(
 
             // ── Assigned roles ───────────────────────────────────────
             div("ov-card") {
-                h2("ov-card__section-label") { +"Assigned Roles" }
+                h2("ov-card__section-label") { +"Assigned roles" }
                 if (group.roleIds.isEmpty()) {
                     p("edit-row__hint") {
                         style = "padding:12px 16px;"
@@ -784,7 +784,7 @@ internal fun groupDetailPageImpl(
                             }
                             button(type = ButtonType.submit) {
                                 classes = setOf("btn", "btn--primary", "btn--sm")
-                                +"Assign Role"
+                                +"Assign role"
                             }
                         }
                     }

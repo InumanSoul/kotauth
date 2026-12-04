@@ -57,7 +57,7 @@ private fun DIV.breadcrumb(crumbs: List<Pair<String, String?>>) {
  * Renders a page's breadcrumb and header together, from one source of truth.
  *
  * The trailing crumb defaults to [title], so the two cannot silently disagree. Pass [crumb] only
- * where a shorter trailing crumb is deliberate, such as "MFA" for "Multi-Factor Authentication".
+ * where a shorter trailing crumb is deliberate, such as "MFA" for "Multi-factor authentication".
  *
  * [ancestors] are the crumbs before this page, each a label and its href. Pages with a Save or
  * Create action pass [sticky] so the action stays in reach while the form scrolls.
@@ -707,8 +707,41 @@ fun FlowContent.entityPickerResults(
 
 // ─── Timestamp Formatting ───────────────────────────────────────────────────
 
-private val TS_FMT =
+private val TIMESTAMP_FMT =
     java.time.format.DateTimeFormatter
-        .ofPattern("yyyy-MM-dd HH:mm:ss")
+        .ofPattern("MMM d, yyyy HH:mm", java.util.Locale.ENGLISH)
+        .withZone(java.time.ZoneOffset.UTC)
 
-fun java.time.Instant.toDisplayString(): String = TS_FMT.format(this.atOffset(java.time.ZoneOffset.UTC))
+private val DATE_FMT =
+    java.time.format.DateTimeFormatter
+        .ofPattern("MMM d, yyyy", java.util.Locale.ENGLISH)
+        .withZone(java.time.ZoneOffset.UTC)
+
+/**
+ * A point in time as `<time data-local-time>`: UTC text without JS, rewritten by local-time.js
+ * into the viewer's zone. [dateOnly] drops the time of day.
+ */
+fun FlowContent.timestamp(
+    instant: java.time.Instant,
+    dateOnly: Boolean = false,
+) {
+    val iso =
+        java.time.format.DateTimeFormatter.ISO_INSTANT.format(
+            instant.truncatedTo(java.time.temporal.ChronoUnit.SECONDS),
+        )
+    time {
+        attributes["datetime"] = iso
+        attributes["title"] = iso
+        attributes["data-local-time"] = if (dateOnly) "date" else ""
+        +(if (dateOnly) DATE_FMT.format(instant) else "${TIMESTAMP_FMT.format(instant)} UTC")
+    }
+}
+
+/** [timestamp], or [fallback] text when there is no instant. */
+fun FlowContent.timestampOr(
+    instant: java.time.Instant?,
+    fallback: String,
+    dateOnly: Boolean = false,
+) {
+    if (instant != null) timestamp(instant, dateOnly) else +fallback
+}

@@ -154,7 +154,7 @@ class AdminUserAttributesAndClaimMappersTest {
             val response = authed.get("/admin/workspaces/acme/users/10")
             assertEquals(HttpStatusCode.OK, response.status)
             val body = response.bodyAsText()
-            assertTrue(body.contains("Custom Attributes"))
+            assertTrue(body.contains("Custom attributes"))
             assertTrue(body.contains("plan"))
             assertTrue(body.contains("trial"))
         }

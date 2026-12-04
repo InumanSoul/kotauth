@@ -56,7 +56,7 @@ internal fun mfaSettingsPageImpl(
                     workspace.slug to "/admin/workspaces/${workspace.slug}",
                     "Security" to "/admin/workspaces/${workspace.slug}/settings/security",
                     crumb = "MFA",
-                    title = "Multi-Factor Authentication",
+                    title = "Multi-factor authentication",
                     subtitleContent = {
                         +"TOTP-based MFA enrollment status for ${workspace.displayName}. Policy: "
                         val badgeMod =
@@ -91,7 +91,7 @@ internal fun mfaSettingsPageImpl(
                 // 2-column insight bar — policy cell moved to page subtitle
                 div("insight-bar insight-bar--cols-2") {
                     div("insight-item insight-item--static") {
-                        span("insight-item__label") { +"Enrolled Users" }
+                        span("insight-item__label") { +"Enrolled users" }
                         span("insight-item__value insight-item__value--mono") {
                             +"$enrolledUsers"
                             span("insight-item__denominator") { +" / $totalUsers" }
@@ -100,7 +100,7 @@ internal fun mfaSettingsPageImpl(
                     }
 
                     div("insight-item insight-item--static") {
-                        span("insight-item__label") { +"Not Enrolled" }
+                        span("insight-item__label") { +"Not enrolled" }
                         val notEnrolledValueClass = when {
                             notEnrolled == 0 -> "insight-item__value insight-item__value--ok"
                             isRequired -> "insight-item__value insight-item__value--warn"
@@ -139,7 +139,7 @@ internal fun mfaSettingsPageImpl(
                     val allUsers = (enrolledUserList + notEnrolledUserList)
                         .sortedWith(compareBy({ !it.mfaEnabled }, { it.username }))
                     if (allUsers.isEmpty()) {
-                        emptyLine("${EnglishStrings.ADMIN_MFA_EMPTY_USERS_TITLE}.")
+                        emptyLine(EnglishStrings.ADMIN_MFA_EMPTY_USERS_LINE)
                     } else {
                         table("data-table") {
                             thead {
@@ -206,7 +206,7 @@ internal fun identityProvidersIndexPageImpl(
         val base = "/admin/workspaces/$slug/settings/identity-providers"
 
         adminShell(
-            pageTitle = "Identity Providers · ${workspace.displayName}",
+            pageTitle = "Identity providers · ${workspace.displayName}",
             activeRail = "settings",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -238,7 +238,7 @@ internal fun identityProvidersIndexPageImpl(
                     h2("ov-card__section-label") { +EnglishStrings.IDP_CONFIGURED_HEADING }
                     if (configured.isEmpty()) {
                         // Deliberately no call to action: the catalog below is the one.
-                        emptyLine("${EnglishStrings.IDP_NONE_TITLE}. ${EnglishStrings.IDP_NONE_DESC}")
+                        emptyLine(EnglishStrings.IDP_NONE_LINE)
                     } else {
                         table("data-table") {
                             thead {
@@ -866,7 +866,7 @@ internal fun apiKeysListPageImpl(
     val slug = workspace.slug
 
     adminShell(
-        pageTitle = "API Keys · ${workspace.displayName}",
+        pageTitle = "API keys · ${workspace.displayName}",
         activeRail = "settings",
         allWorkspaces = allWorkspaces,
         workspaceName = workspace.displayName,
@@ -880,7 +880,7 @@ internal fun apiKeysListPageImpl(
             "Workspaces" to "/admin",
             slug to "/admin/workspaces/$slug",
             "Settings" to "/admin/workspaces/$slug/settings",
-            title = "API Keys",
+            title = "API keys",
             subtitleContent = {
                 +"Machine-to-machine authentication. "
                 +EnglishStrings.API_KEY_SHOWN_ONCE
@@ -888,7 +888,7 @@ internal fun apiKeysListPageImpl(
             actions = {
                 primaryLink(
                     "/admin/workspaces/$slug/settings/api-keys/new",
-                    "Create API Key",
+                    "Create API key",
                     "plus",
                 )
             },
@@ -948,26 +948,12 @@ internal fun apiKeysListPageImpl(
                             }
                             td {
                                 span("data-table__meta") {
-                                    +(
-                                        key.lastUsedAt?.let {
-                                            java.time.format.DateTimeFormatter
-                                                .ofPattern("MMM d, yyyy")
-                                                .withZone(java.time.ZoneId.of("UTC"))
-                                                .format(it)
-                                        } ?: "Never"
-                                    )
+                                    timestampOr(key.lastUsedAt, "Never", dateOnly = true)
                                 }
                             }
                             td {
                                 span("data-table__meta") {
-                                    +(
-                                        key.expiresAt?.let {
-                                            java.time.format.DateTimeFormatter
-                                                .ofPattern("MMM d, yyyy")
-                                                .withZone(java.time.ZoneId.of("UTC"))
-                                                .format(it)
-                                        } ?: "Never"
-                                    )
+                                    timestampOr(key.expiresAt, "Never", dateOnly = true)
                                 }
                             }
                             td {
@@ -1035,7 +1021,7 @@ internal fun createApiKeyPageImpl(
     val totalScopes = scopes.size
 
     adminShell(
-        pageTitle = "Create API Key · ${workspace.displayName}",
+        pageTitle = "Create API key · ${workspace.displayName}",
         activeRail = "settings",
         allWorkspaces = allWorkspaces,
         workspaceName = workspace.displayName,
@@ -1049,14 +1035,14 @@ internal fun createApiKeyPageImpl(
             "Workspaces" to "/admin",
             slug to "/admin/workspaces/$slug",
             "Settings" to "/admin/workspaces/$slug/settings",
-            "API Keys" to "/admin/workspaces/$slug/settings/api-keys",
-            title = "Create API Key",
+            "API keys" to "/admin/workspaces/$slug/settings/api-keys",
+            title = "Create API key",
             subtitle = EnglishStrings.API_KEY_SHOWN_ONCE,
             sticky = true,
             actions = {
                 button(type = ButtonType.submit, classes = "btn btn--primary") {
                     attributes["form"] = "create-api-key-form"
-                    +"Create API Key"
+                    +"Create API key"
                 }
             },
         )
@@ -1067,7 +1053,7 @@ internal fun createApiKeyPageImpl(
 
         // ── Form ─────────────────────────────────────────────────
         div("ov-card") {
-            h2("ov-card__section-label") { +"Key Details" }
+            h2("ov-card__section-label") { +"Key details" }
             form(
                 action = "/admin/workspaces/$slug/settings/api-keys",
                 method = FormMethod.post,

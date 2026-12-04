@@ -47,7 +47,7 @@ internal fun smtpSettingsPageImpl(
                     if (workspace.isSmtpReady) {
                         postButton(
                             action = "/admin/workspaces/$slug/settings/smtp/test",
-                            label = "Send Test Email",
+                            label = "Send test email",
                             btnClass = "btn btn--ghost",
                         )
                     }
@@ -161,7 +161,7 @@ internal fun smtpSettingsPageImpl(
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-smtpFromAddress"
-                            +"From Address"
+                            +"From address"
                         }
                         input(type = InputType.email, name = "smtpFromAddress") {
                             this.id = "field-smtpFromAddress"
@@ -173,7 +173,7 @@ internal fun smtpSettingsPageImpl(
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-smtpFromName"
-                            +"From Name"
+                            +"From name"
                         }
                         input(type = InputType.text, name = "smtpFromName") {
                             this.id = "field-smtpFromName"

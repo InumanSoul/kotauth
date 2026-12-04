@@ -17,7 +17,7 @@ internal fun keyManagementPageImpl(
         val slug = workspace.slug
 
         adminShell(
-            pageTitle = "Signing Keys · ${workspace.displayName}",
+            pageTitle = "Signing keys · ${workspace.displayName}",
             activeRail = "settings",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -32,12 +32,12 @@ internal fun keyManagementPageImpl(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
                     "Settings" to "/admin/workspaces/$slug/settings",
-                    title = "Signing Keys",
+                    title = "Signing keys",
                     subtitle = "RS256 key pairs used to sign JWTs for this workspace.",
                     actions = {
                         postButton(
                             action = "/admin/workspaces/$slug/settings/signing-keys/rotate",
-                            label = "Rotate Signing Key",
+                            label = "Rotate signing key",
                             btnClass = "btn btn--primary",
                             confirmMessage = "Generate a new signing key? The current key will remain " +
                                 "active for verification until manually retired.",
@@ -50,7 +50,7 @@ internal fun keyManagementPageImpl(
                 }
 
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Signing Key History" }
+                    h2("ov-card__section-label") { +"Signing key history" }
                     if (keys.isEmpty()) {
                         emptyLine("No signing keys yet.")
                     } else {
@@ -70,7 +70,7 @@ internal fun keyManagementPageImpl(
                                             span("data-table__meta") { +key.keyId }
                                         }
                                         td {
-                                            +(key.createdAt?.toDisplayString() ?: "—")
+                                            timestampOr(key.createdAt, "—")
                                         }
                                         td {
                                             if (key.active) {
