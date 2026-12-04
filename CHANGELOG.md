@@ -68,6 +68,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Token content change for applications that read `resource_access`:** an access token now
+  carries only the issuing application's roles, under that application's client id
+  (`resource_access.<client id>.roles`). Previously every application's roles were included, and
+  every application other than the issuing one was keyed by an internal id instead of its client
+  id. A token issued without an application (impersonation) carries no `resource_access`.
+  Workspace roles in `realm_access.roles` are unchanged. An application that read another
+  application's roles from its own tokens must now ask for a token issued to that application.
 - An enabled identity provider now counts as a way to sign in when any settings page is saved,
   and on `PATCH /workspace`, which now accepts every built-in sign-in method off while a provider
   is enabled. A workspace whose users sign in only through a provider could not save its other

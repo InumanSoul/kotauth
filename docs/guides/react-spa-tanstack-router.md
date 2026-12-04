@@ -202,7 +202,7 @@ const roles: string[] = (auth.user?.profile as any)?.realm_access?.roles ?? [];
 const isAdmin = roles.includes("admin");
 ```
 
-The `realm_access.roles` claim is populated automatically when the user has any role assignments in the workspace. Custom claim mappers can add tenant- or app-scoped role arrays.
+The `realm_access.roles` claim is populated automatically when the user has any workspace role assignments. Roles of your own application arrive in `resource_access.<your client id>.roles`; roles of other applications are never in your tokens. Custom claim mappers can add further claims.
 
 ---
 

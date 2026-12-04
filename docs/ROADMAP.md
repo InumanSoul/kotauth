@@ -97,7 +97,7 @@ Full RFC 6749 / RFC 7636 / OpenID Connect Core compliance. Every OAuth2-compatib
 - Client Credentials (machine-to-machine)
 - Refresh Token with rotation — each use issues a new refresh token; the old one is immediately invalidated
 
-**Token claims:** `sub`, `iss`, `aud`, `exp`, `iat`, `jti`, `email`, `email_verified`, `name`, `preferred_username`, `realm_access.roles`, `resource_access.{clientId}.roles`
+**Token claims:** `sub`, `iss`, `aud`, `exp`, `iat`, `jti`, `email`, `email_verified`, `name`, `preferred_username`, `realm_access.roles` (workspace roles), `resource_access.{clientId}.roles` (the issuing application's own roles only)
 
 **Session management:** per-user session tracking, user-initiated revocation, admin-initiated revocation, absolute refresh token expiry
 
