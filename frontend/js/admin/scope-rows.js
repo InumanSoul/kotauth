@@ -32,6 +32,7 @@
   const modeButton = card.querySelector('[data-scope-mode]');
   const countEl = card.querySelector('[data-scope-count]');
   const emptyEl = card.querySelector('[data-scope-empty]');
+  const headEl = editor.querySelector('[data-scope-head]');
   if (!textarea || !rowsBox || !list || !textBox || !addButton || !modeButton) return;
 
   const labels = editor.dataset;
@@ -136,6 +137,7 @@
   };
 
   const refresh = () => {
+    if (headEl) headEl.hidden = !list.querySelector('[data-scope-row]');
     showCount();
     markRows();
   };

@@ -306,7 +306,7 @@ private fun DIV.regenerateDisclosure(page: ApplicationDetailPage) {
             attributes["aria-label"] = EnglishStrings.APP_SECRET_REGENERATE_SUBMIT
             p("secret-regen__warning") { +EnglishStrings.APP_SECRET_REGENERATE_WARNING }
             form(action = "${page.base}/regenerate-secret", method = FormMethod.post, classes = "secret-regen__actions") {
-                a(page.base, classes = "btn btn--ghost btn--sm") { +EnglishStrings.APP_SECRET_CANCEL }
+                a(page.base, classes = "btn btn--ghost btn--sm") { +EnglishStrings.FORM_CANCEL }
                 button(type = ButtonType.submit, classes = "btn btn--danger btn--sm") {
                     +EnglishStrings.APP_SECRET_REGENERATE_SUBMIT
                 }
@@ -509,38 +509,26 @@ internal fun applicationDeletePageView(page: ApplicationDeletePage): HTML.() -> 
 
 private fun DIV.applicationDeleteCard(page: ApplicationDeletePage) {
     val clientId = page.application.clientId
-    div("ov-card danger-zone") {
-        ul("app-delete__effects") {
-            li { +EnglishStrings.APP_DELETE_EFFECT_REFUSED }
-            li { +EnglishStrings.APP_DELETE_EFFECT_TOKENS }
-            li { +EnglishStrings.APP_DELETE_EFFECT_CLIENT_ID }
-            li { +EnglishStrings.APP_DELETE_EFFECT_AUDIT }
-        }
-        if (page.refusal != null) return@div
-        form(action = "${page.base}/delete", method = FormMethod.post, classes = "app-delete__form") {
-            label("app-delete__label") {
-                htmlFor = "field-confirmClientId"
-                +EnglishStrings.APP_DELETE_CONFIRM_LABEL.replace("{clientId}", clientId)
-            }
-            input(type = InputType.text, name = "confirmClientId") {
-                id = "field-confirmClientId"
-                classes = setOf("edit-row__field", "edit-row__field--mono")
-                attributes["pattern"] = escapeForHtmlPattern(clientId)
-                attributes["autocomplete"] = "off"
-                attributes["data-confirm-slug"] = clientId
-                attributes["data-confirm-target"] = "#app-delete-button"
-                if (page.error != null) attributes["aria-invalid"] = "true"
-                required = true
-                placeholder = clientId
-                value = page.typed
-            }
-            div("app-delete__actions") {
-                a(page.base, classes = "btn btn--ghost") { +EnglishStrings.APP_DELETE_CANCEL }
-                button(type = ButtonType.submit, classes = "btn btn--danger") {
-                    id = "app-delete-button"
-                    +EnglishStrings.APP_DELETE_BUTTON
-                }
-            }
-        }
-    }
+    typedDeleteCard(
+        effects =
+            listOf(
+                EnglishStrings.APP_DELETE_EFFECT_REFUSED,
+                EnglishStrings.APP_DELETE_EFFECT_TOKENS,
+                EnglishStrings.APP_DELETE_EFFECT_CLIENT_ID,
+                EnglishStrings.APP_DELETE_EFFECT_AUDIT,
+            ),
+        action = "${page.base}/delete",
+        cancelHref = page.base,
+        deleteLabel = EnglishStrings.APP_DELETE_BUTTON,
+        field =
+            TypedDeleteField(
+                name = "confirmClientId",
+                confirmValue = clientId,
+                label = EnglishStrings.APP_DELETE_CONFIRM_LABEL.replace("{clientId}", clientId),
+                buttonId = "app-delete-button",
+                typed = page.typed,
+                invalid = page.error != null,
+            ),
+        showForm = page.refusal == null,
+    )
 }

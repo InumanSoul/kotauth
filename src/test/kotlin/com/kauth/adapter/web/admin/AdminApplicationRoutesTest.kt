@@ -651,6 +651,49 @@ class AdminApplicationRoutesTest {
             assertFalse(body.contains(EnglishStrings.AUTHORIZED_APIS_CARD_EMPTY))
         }
 
+    @Test
+    fun `a refused scope choice on the authorized APIs page says why in words`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val created = webApp(clientId = "scope-caller")
+            val api =
+                fakeResourceServerRepo.seed(
+                    com.kauth.domain.model.ResourceServer(
+                        tenantId = tenantId,
+                        identifier = "https://api.acme.example.com",
+                        name = "ERP API",
+                        scopes = listOf("read"),
+                    ),
+                )
+            fakeResourceServerRepo.registerClient(created.id, tenantId)
+
+            val response =
+                authed.submitForm(
+                    url = "/admin/workspaces/$tenantSlug/applications/${created.clientId}/authorized-apis",
+                    formParameters =
+                        Parameters.build {
+                            append("resource", api.id!!.value.toString())
+                            append("scope:${api.id!!.value}", "write")
+                        },
+                )
+            val body = response.bodyAsText()
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertTrue(body.contains("This API does not declare: write."))
+            assertFalse(body.contains("UndeclaredScope"))
+        }
+
+    @Test
+    fun `an API that no longer exists is reported in words`() {
+        assertEquals(
+            EnglishStrings.API_ERROR_NOT_FOUND,
+            resourceServerErrorMessage(com.kauth.domain.service.ResourceServerError.NotFound),
+        )
+    }
+
     // =========================================================================
     // Detail page — inline redirect URIs
     // =========================================================================

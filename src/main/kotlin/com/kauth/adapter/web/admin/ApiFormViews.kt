@@ -244,6 +244,7 @@ private fun DIV.scopeRows() {
         hidden = true
         attributes["data-scope-rows"] = ""
         div("scope-rows__head") {
+            attributes["data-scope-head"] = ""
             span { +EnglishStrings.API_SCOPES_COLUMN_SCOPE }
             span { +EnglishStrings.API_SCOPES_COLUMN_DESCRIPTION }
         }
@@ -349,38 +350,25 @@ internal fun apiDeletePageView(page: ApiDeletePage): HTML.() -> Unit =
 
 private fun DIV.apiDeleteCard(page: ApiDeletePage) {
     val identifier = page.api.identifier
-    div("ov-card danger-zone") {
-        ul("app-delete__effects") {
-            li { +EnglishStrings.API_DELETE_EFFECT_REFUSED }
-            li { +EnglishStrings.API_DELETE_EFFECT_TOKENS }
-            if (page.authorizations > 0) li { +EnglishStrings.API_DELETE_EFFECT_AUTHORIZATIONS }
-            li { +EnglishStrings.API_DELETE_EFFECT_AUDIT }
-        }
-        form(action = "${page.base}/delete", method = FormMethod.post, classes = "app-delete__form") {
-            label("app-delete__label") {
-                htmlFor = "field-confirmIdentifier"
-                +EnglishStrings.API_DELETE_CONFIRM_LABEL.replace("{identifier}", identifier)
-            }
-            input(type = InputType.text, name = "confirmIdentifier") {
-                id = "field-confirmIdentifier"
-                classes = setOf("edit-row__field", "edit-row__field--mono")
-                attributes["pattern"] = escapeForHtmlPattern(identifier)
-                attributes["autocomplete"] = "off"
-                attributes["spellcheck"] = "false"
-                attributes["data-confirm-slug"] = identifier
-                attributes["data-confirm-target"] = "#api-delete-button"
-                if (page.error != null) attributes["aria-invalid"] = "true"
-                required = true
-                placeholder = identifier
-                value = page.typed
-            }
-            div("app-delete__actions") {
-                a("${page.base}/edit", classes = "btn btn--ghost") { +EnglishStrings.API_DELETE_CANCEL }
-                button(type = ButtonType.submit, classes = "btn btn--danger") {
-                    id = "api-delete-button"
-                    +EnglishStrings.API_DELETE_BUTTON
-                }
-            }
-        }
-    }
+    typedDeleteCard(
+        effects =
+            listOfNotNull(
+                EnglishStrings.API_DELETE_EFFECT_REFUSED,
+                EnglishStrings.API_DELETE_EFFECT_TOKENS,
+                EnglishStrings.API_DELETE_EFFECT_AUTHORIZATIONS.takeIf { page.authorizations > 0 },
+                EnglishStrings.API_DELETE_EFFECT_AUDIT,
+            ),
+        action = "${page.base}/delete",
+        cancelHref = "${page.base}/edit",
+        deleteLabel = EnglishStrings.API_DELETE_BUTTON,
+        field =
+            TypedDeleteField(
+                name = "confirmIdentifier",
+                confirmValue = identifier,
+                label = EnglishStrings.API_DELETE_CONFIRM_LABEL.replace("{identifier}", identifier),
+                buttonId = "api-delete-button",
+                typed = page.typed,
+                invalid = page.error != null,
+            ),
+    )
 }

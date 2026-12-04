@@ -83,6 +83,7 @@ project-root/
 │       │   ├── copy-btn.css           ← .copy-btn hover/copied state (extends btn--ghost btn--icon)
 │       │   ├── divider.css            ← .divider horizontal separator
 │       │   ├── danger-zone.css        ← .danger-zone card for destructive actions
+│       │   ├── typed-delete.css       ← .typed-delete__* typed delete confirmation
 │       │   ├── section.css            ← .section, .section__header/title (legacy)
 │       │   ├── toggle.css             ← .toggle switch component (BEM)
 │       │   ├── check-row.css          ← .check-row checkbox row (BEM)
@@ -368,6 +369,7 @@ Most existing classes in the admin console use a single-dash modifier convention
 | `components/copy-btn.css` | Admin | `.copy-btn` hover/copied state (used with `btn--ghost btn--icon`) |
 | `components/divider.css` | Admin | `.divider` horizontal separator |
 | `components/danger-zone.css` | Admin | `.danger-zone` destructive action card |
+| `components/typed-delete.css` | Admin | `.typed-delete__*` typed delete confirmation (`typedDeleteCard`) |
 | `components/section.css` | Admin | `.section`, `.section__header`, `.section__title` (legacy) |
 | `components/toggle.css` | Admin | `.toggle` switch component |
 | `components/check-row.css` | Admin | `.check-row` labeled checkbox with global rule resets |
@@ -375,7 +377,7 @@ Most existing classes in the admin console use a single-dash modifier convention
 | `components/chip-grid.css` | Admin | `.chip-grid`, `.scope-chip` multi-select chip grid |
 | `components/demo-banner.css` | Both | `.demo-banner` sticky top bar for demo mode; scoped `.badge` + layout offsets for `.shell` and `.portal-shell` |
 | `pages/workspace-overview.css` | Admin | Workspace overview page |
-| `pages/app-detail.css` | Admin | Application page: `.app-header__handle`, `.app-uri` (redirect URI row), `.secret-card` and `.secret-regen` (masked secret, inline regenerate confirm), `.app-delete__*` |
+| `pages/app-detail.css` | Admin | Application page: `.app-header__handle`, `.app-uri` (redirect URI row), `.secret-card` and `.secret-regen` (masked secret, inline regenerate confirm) |
 | `pages/apis.css` | Admin | APIs list and API form: `.api-list__*`, `.api-identifier`, `.scope-rows__*`, `.scope-text`, `.api-used-by__name` |
 | `pages/user-detail.css` | Admin | `.user-header`, `.lock-icon`, `.edit-row`, `.edit-actions` |
 | `pages/directory-detail.css` | Admin | Role and group detail: `.detail-columns`, `.detail-card__*`, `.detail-list__row`, `.reason-tags`, `.token-claim`; Provisioning: `.setup-steps` |
@@ -411,7 +413,6 @@ The ov-card is the standard container for detail pages, settings forms, and any 
 .ov-card__intro                   /* one muted sentence under the section label: what the card is for */
 .ov-card__row                     /* grid row: 152px label + 1fr value */
 .ov-card__row--stacked            /* vertical: label above value */
-.ov-card__row--inherited          /* subtle bg for inherited/readonly values */
 .ov-card__label                   /* row label */
 .ov-card__value                   /* row value (flex, centered) */
 .ov-card__value--mono             /* monospace accent (IDs, keys) */

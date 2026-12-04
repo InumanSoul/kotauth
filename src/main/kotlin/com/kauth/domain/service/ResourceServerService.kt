@@ -194,6 +194,7 @@ class ResourceServerService(
         repo.setAllowedScopes(app.id, resourceServerId, scopes)?.let { return it.toResult() }
         // An authorized API with no allowed scopes has no entry at all.
         if ((before ?: emptySet()) != scopes) {
+            // A console save that adds an API and narrows its scopes records both events.
             recordClientApisEvent(app, mapOf("identifier" to api.identifier, "scopes" to scopes.size.toString()))
         }
         return ResourceServerResult.Success(Unit)

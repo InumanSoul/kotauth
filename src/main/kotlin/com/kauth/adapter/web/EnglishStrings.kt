@@ -435,10 +435,6 @@ object EnglishStrings {
     const val APP_SIGN_IN_LABEL = "Sign-in"
     const val APP_NO_INTERACTIVE_SIGN_IN =
         "None. This client has no interactive grant, so it never signs users in and needs no redirect URIs."
-    const val APP_TOKEN_LIFETIME_LABEL = "Access token lifetime"
-    const val APP_TOKEN_LIFETIME_OVERRIDE_SUFFIX = "seconds, set on this application"
-    const val APP_INHERITED_ALL = "Token TTL, security and branding"
-    const val APP_INHERITED_WITHOUT_TTL = "Security and branding"
     const val ADMIN_SECURITY_SESSIONS_PER_APP_LABEL = "Sessions per application"
     const val ADMIN_SECURITY_SESSIONS_NO_LIMIT = "No limit"
     const val ADMIN_SECURITY_SESSIONS_PER_APP_HINT =
@@ -616,7 +612,6 @@ object EnglishStrings {
     const val API_DELETE_EFFECT_AUDIT = "Its audit log entries are kept."
     const val API_DELETE_CONFIRM_LABEL = "Type the audience identifier {identifier} to confirm"
     const val API_DELETE_BUTTON = "Delete API"
-    const val API_DELETE_CANCEL = "Cancel"
     const val API_DELETE_MISMATCH = "Type the audience identifier exactly to confirm. Nothing was deleted."
     const val API_ERROR_IDENTIFIER = "Invalid audience identifier: {reason}."
     const val API_ERROR_NAME = "Name is required."
@@ -703,7 +698,6 @@ object EnglishStrings {
     const val APP_SECRET_REGENERATE = "Regenerate\u2026"
     const val APP_SECRET_REGENERATE_WARNING = "The current secret stops working immediately."
     const val APP_SECRET_REGENERATE_SUBMIT = "Regenerate"
-    const val APP_SECRET_CANCEL = "Cancel"
     const val APP_SECRET_MASKED_LABEL = "Hidden. Only a hash of it is stored."
     const val APP_SECRET_NEW_LABEL = "New client secret"
     const val APP_SECRET_SHOWN_ONCE = "Copy it now. It is shown once."
@@ -740,7 +734,6 @@ object EnglishStrings {
     const val APP_DELETE_EFFECT_AUDIT = "Its audit log entries are kept."
     const val APP_DELETE_CONFIRM_LABEL = "Type the client ID {clientId} to confirm"
     const val APP_DELETE_BUTTON = "Delete application"
-    const val APP_DELETE_CANCEL = "Cancel"
     const val APP_DELETE_MISMATCH = "Type the client ID exactly to confirm. Nothing was deleted."
     const val TOAST_APP_DELETED = "Application deleted."
 
@@ -749,9 +742,6 @@ object EnglishStrings {
     const val APPLICATION_CONSENT_DESC =
         "Users approve the scopes this application asks for before it signs them in, once per new scope. " +
             "Turn it off for your own applications."
-    const val APPLICATION_CONSENT_ON = "Asks for consent"
-    const val APPLICATION_CONSENT_OFF = "No consent screen"
-    const val APPLICATION_CONSENT_ROW = "Consent"
     const val APPLICATION_AUDIENCE_LABEL = "Token audience"
     const val APPLICATION_AUDIENCE_PLACEHOLDER = "https://api.example.com"
     const val APPLICATION_AUDIENCE_HINT_PREFIX = "Sets the "
@@ -770,7 +760,6 @@ object EnglishStrings {
     const val APPLICATION_FORM_CREATE_SUBTITLE_SUFFIX = " workspace."
     const val APPLICATION_FORM_EDIT_TITLE = "Edit application"
     const val APPLICATION_FORM_EDIT_SUBTITLE = "Update settings for {name}."
-    const val APPLICATION_FORM_CANCEL = "Cancel"
     const val APPLICATION_FORM_BASICS_HEADING = "Basics"
     const val APPLICATION_FORM_SIGN_IN_TOKENS_HEADING = "Sign-in and tokens"
     const val APPLICATION_FORM_REDIRECTS_HEADING = "Redirect URIs"

@@ -151,7 +151,7 @@ private class ApiPages(
                 description = typed.description.orEmpty(),
                 scopesText = typed.scopesText,
                 usedBy = api?.let { usedBy(call, it) }.orEmpty(),
-                error = errorMessage(error),
+                error = resourceServerErrorMessage(error),
                 flaggedScopes =
                     (error as? ResourceServerError.InvalidScopes)
                         ?.let { it.invalid + it.duplicates }
@@ -200,7 +200,13 @@ private class ApiPages(
             is ResourceServerResult.Success ->
                 call.respondRedirect("/admin/workspaces/${ctx.slug}/apis?saved=deleted")
             is ResourceServerResult.Failure ->
-                respondDelete(call, api, HttpStatusCode.UnprocessableEntity, errorMessage(result.error), typed)
+                respondDelete(
+                    call,
+                    api,
+                    HttpStatusCode.UnprocessableEntity,
+                    resourceServerErrorMessage(result.error),
+                    typed,
+                )
         }
     }
 
@@ -244,7 +250,7 @@ private fun toastFor(key: String): String? =
         else -> null
     }
 
-private fun errorMessage(error: ResourceServerError): String =
+internal fun resourceServerErrorMessage(error: ResourceServerError): String =
     when (error) {
         is ResourceServerError.InvalidIdentifier ->
             EnglishStrings.API_ERROR_IDENTIFIER.replace("{reason}", error.reason)

@@ -3,13 +3,10 @@
  * Page-specific styles for the application detail page.
  *
  * Components:
- *   .inherited-link    — inline link to workspace settings (underlined + arrow)
- *   .color-swatch      — tiny color circle (used in branding overview)
  *   .app-header__handle — "client-id · access type" under the title
  *   .app-uri           — a redirect URI in its row
  *   .secret-card       — the client secret card: masked value, new value, regenerate disclosure
  *   .secret-regen      — the regenerate disclosure; its summary sits in the card head
- *   .app-delete__*     — the delete-application confirmation page
  */
 
 /* ── Header ────────────────────────────────────────────────────────────── */
@@ -87,67 +84,4 @@
   margin: 0;
   font-size: var(--text-sm);
   color: var(--color-amber);
-}
-
-/* ── Delete page ───────────────────────────────────────────────────────── */
-
-.app-delete__effects {
-  margin: 0;
-  padding: var(--space-4) var(--space-4) var(--space-2) var(--space-8);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  color: var(--color-muted);
-}
-
-.app-delete__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4) var(--space-4);
-}
-
-.app-delete__label {
-  font-size: var(--text-base);
-  text-transform: none;
-  letter-spacing: normal;
-  color: var(--color-text);
-}
-
-.app-delete__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-}
-
-/* ── Inherited link ────────────────────────────────────────────────────── */
-
-.inherited-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-sm);
-  color: var(--color-muted);
-  text-decoration: none;
-  border-bottom: 0.5px solid var(--color-border-md);
-  transition: color 0.12s, border-color 0.12s;
-}
-
-.inherited-link:hover {
-  color: var(--color-accent);
-  border-color: var(--color-accent-border);
-  text-decoration: none;
-}
-
-.inherited-link svg { flex-shrink: 0; }
-
-/* ── Color swatch ──────────────────────────────────────────────────────── */
-
-.color-swatch {
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  border: 0.5px solid rgba(255, 255, 255, 0.15);
-  flex-shrink: 0;
 }

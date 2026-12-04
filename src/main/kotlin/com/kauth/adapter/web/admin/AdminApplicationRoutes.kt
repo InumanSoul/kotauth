@@ -477,13 +477,26 @@ fun Route.adminApplicationRoutes(
                                 when (val r = resourceServerService.setAllowedScopes(app, rsId, chosen)) {
                                     is com.kauth.domain.service.ResourceServerResult.Success -> Unit
                                     is com.kauth.domain.service.ResourceServerResult.Failure -> {
-                                        scopeError = r.error.toString()
+                                        scopeError = resourceServerErrorMessage(r.error)
                                     }
                                 }
                             }
                             if (scopeError != null) {
-                                call.respondRedirect(
-                                    "/admin/workspaces/$slug/applications/$clientId/authorized-apis?saved=err",
+                                call.respondHtml(
+                                    HttpStatusCode.UnprocessableEntity,
+                                    AdminView.clientAuthorizedApisPage(
+                                        workspace = workspace,
+                                        allWorkspaces = wsPairs,
+                                        loggedInAs = session.username,
+                                        application = app,
+                                        allResources = resourceServerService.list(workspace.id),
+                                        authorizedIds = selectedIds.map { it.value }.toSet(),
+                                        allowedScopes =
+                                            resourceServerService
+                                                .allowedScopesFor(app.id)
+                                                .mapKeys { (k, _) -> k.value },
+                                        error = scopeError,
+                                    ),
                                 )
                             } else {
                                 call.respondRedirect(

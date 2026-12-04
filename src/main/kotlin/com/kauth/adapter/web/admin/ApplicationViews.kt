@@ -332,7 +332,7 @@ internal fun createApplicationPageImpl(
                     sticky = true,
                     actions = {
                         a("/admin/workspaces/$slug/applications", classes = "btn btn--ghost") {
-                            +EnglishStrings.APPLICATION_FORM_CANCEL
+                            +EnglishStrings.FORM_CANCEL
                         }
                         button(type = ButtonType.submit, classes = "btn btn--primary") {
                             attributes["form"] = CREATE_FORM_ID
@@ -416,7 +416,7 @@ internal fun editApplicationPageImpl(
                     subtitle = EnglishStrings.APPLICATION_FORM_EDIT_SUBTITLE.replace("{name}", application.name),
                     sticky = true,
                     actions = {
-                        a(appBase, classes = "btn btn--ghost") { +EnglishStrings.APPLICATION_FORM_CANCEL }
+                        a(appBase, classes = "btn btn--ghost") { +EnglishStrings.FORM_CANCEL }
                         saveBarActions(EDIT_FORM_ID, saved = false)
                     },
                 )

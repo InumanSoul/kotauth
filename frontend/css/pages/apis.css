@@ -72,6 +72,9 @@
   color: var(--color-muted);
 }
 
+.scope-rows__head[hidden],
+[data-scope-mode][hidden] { display: none; }
+
 .scope-rows__list { padding-bottom: var(--space-2); }
 
 .scope-rows__field[aria-invalid="true"],
