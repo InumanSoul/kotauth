@@ -198,9 +198,10 @@ class FakeResourceServerRepository(
         return null
     }
 
+    // Like Postgres, which groups scope rows: an authorized API with no allowed scopes has no entry.
     override fun findAllowedScopes(clientPk: ApplicationId): Map<ResourceServerId, Set<String>> =
         allowedScopes
-            .filterKeys { it.first == clientPk.value }
+            .filter { (k, v) -> k.first == clientPk.value && v.isNotEmpty() }
             .map { (k, v) -> ResourceServerId(k.second) to v.toSet() }
             .toMap()
 

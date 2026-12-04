@@ -86,6 +86,20 @@ class PostgresResourceServerRepositoryIntegrationTest {
     }
 
     @Test
+    fun `an authorized API with no allowed scopes has no findAllowedScopes entry`() {
+        val ws = tenants.create("allowed-empty", "Allowed empty").id
+        val bare = apis.create(ws, "https://bare.example.com", "Bare", null)
+        val rs = apis.create(ws, "https://rs.example.com", "Rs", null, listOf("a"))
+        val client = app(ws, "allowed-client")
+        apis.setAuthorizedResources(client.id, listOf(bare.id!!, rs.id!!))
+        apis.setAllowedScopes(client.id, rs.id!!, emptySet())
+
+        val allowed = apis.findAllowedScopes(client.id)
+        assertNull(allowed[bare.id!!])
+        assertNull(allowed[rs.id!!])
+    }
+
+    @Test
     fun `findAuthorizedApplications is empty for a workspace with no authorizations`() {
         val ws = tenants.create("used-by-empty", "Empty").id
         apis.create(ws, "https://lonely.example.com", "Lonely", null)

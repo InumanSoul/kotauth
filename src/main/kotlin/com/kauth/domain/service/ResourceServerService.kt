@@ -16,6 +16,9 @@ import com.kauth.domain.util.validateResourceIdentifier
 /** The longest text a scope's consent-screen description may hold. */
 const val MAX_SCOPE_DESCRIPTION = 200
 
+// Caps the identifiers an authorization event lists, so one save can't bloat an audit row.
+private const val MAX_AUDITED_APIS = 20
+
 class ResourceServerService(
     private val repo: ResourceServerRepository,
     private val auditLog: AuditLogPort,
@@ -135,11 +138,18 @@ class ResourceServerService(
         app: Application,
         resourceServerIds: List<ResourceServerId>,
     ): ResourceServerResult<Unit> {
-        val before = repo.listAuthorizedFor(app.id).mapNotNull { it.id }.toSet()
+        val before = repo.listAuthorizedFor(app.id).map { it.identifier }.toSet()
         repo.setAuthorizedResources(app.id, resourceServerIds)?.let { return it.toResult() }
-        val after = resourceServerIds.toSet()
+        val after = repo.listAuthorizedFor(app.id).map { it.identifier }.toSet()
         if (after != before) {
-            recordClientApisEvent(app, mapOf("apis" to after.size.toString()))
+            recordClientApisEvent(
+                app,
+                mapOf(
+                    "apis" to after.size.toString(),
+                    "added" to (after - before).auditList(),
+                    "removed" to (before - after).auditList(),
+                ),
+            )
         }
         return ResourceServerResult.Success(Unit)
     }
@@ -158,7 +168,8 @@ class ResourceServerService(
                 ?: return ResourceServerResult.Failure(ResourceServerError.NotFound)
         val before = repo.findAllowedScopes(app.id)[resourceServerId]
         repo.setAllowedScopes(app.id, resourceServerId, scopes)?.let { return it.toResult() }
-        if (before != scopes) {
+        // An authorized API with no allowed scopes has no entry at all.
+        if ((before ?: emptySet()) != scopes) {
             recordClientApisEvent(app, mapOf("identifier" to api.identifier, "scopes" to scopes.size.toString()))
         }
         return ResourceServerResult.Success(Unit)
@@ -166,6 +177,8 @@ class ResourceServerService(
 
     /** The scopes a client may request, per resource server it is authorized for. */
     fun allowedScopesFor(clientPk: ApplicationId): Map<ResourceServerId, Set<String>> = repo.findAllowedScopes(clientPk)
+
+    private fun Set<String>.auditList(): String = sorted().take(MAX_AUDITED_APIS).joinToString(",")
 
     private fun recordApiEvent(
         type: AuditEventType,

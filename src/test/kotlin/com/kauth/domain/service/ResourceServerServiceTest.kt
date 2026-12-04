@@ -193,7 +193,45 @@ class ResourceServerServiceTest {
         assertEquals(tenant, event.tenantId)
         assertEquals(client.id, event.clientId)
         assertNull(event.userId)
-        assertEquals(mapOf("clientId" to "orders-web", "apis" to "1"), event.details)
+        assertEquals(
+            mapOf("clientId" to "orders-web", "apis" to "1", "added" to "https://orders.example.com", "removed" to ""),
+            event.details,
+        )
+    }
+
+    @Test
+    fun `setAuthorized lists the APIs added and removed`() {
+        val client = app("orders-web")
+        val orders = api()
+        val billing = api(identifier = "https://billing.example.com")
+        val crm = api(identifier = "https://crm.example.com")
+        service.setAuthorized(client, listOf(orders.id!!, billing.id!!))
+        audit.clear()
+
+        service.setAuthorized(client, listOf(orders.id!!, crm.id!!))
+
+        val details = audit.events.single().details
+        assertEquals("2", details["apis"])
+        assertEquals("https://crm.example.com", details["added"])
+        assertEquals("https://billing.example.com", details["removed"])
+    }
+
+    @Test
+    fun `setAuthorized caps the listed identifiers at twenty`() {
+        val client = app("orders-web")
+        val many = (1..25).map { api(identifier = "https://api-%02d.example.com".format(it)).id!! }
+
+        service.setAuthorized(client, many)
+
+        val added =
+            audit.events
+                .single()
+                .details
+                .getValue("added")
+                .split(",")
+        assertEquals(20, added.size)
+        assertEquals("https://api-01.example.com", added.first())
+        assertEquals("25", audit.events.single().details["apis"])
     }
 
     @Test
@@ -248,6 +286,30 @@ class ResourceServerServiceTest {
         service.setAllowedScopes(client, rs.id!!, rs.scopes.toSet())
 
         assertTrue(audit.events.isEmpty())
+    }
+
+    @Test
+    fun `saving no scopes for an API that declares none records nothing`() {
+        val client = app("orders-web")
+        val bare = api(scopes = emptyList())
+        service.setAuthorized(client, listOf(bare.id!!))
+        audit.clear()
+
+        assertIs<ResourceServerResult.Success<Unit>>(service.setAllowedScopes(client, bare.id!!, emptySet()))
+        assertTrue(audit.events.isEmpty())
+    }
+
+    @Test
+    fun `clearing every scope records once, and saving none again records nothing`() {
+        val client = app("orders-web")
+        val rs = api()
+        service.setAuthorized(client, listOf(rs.id!!))
+        audit.clear()
+
+        service.setAllowedScopes(client, rs.id!!, emptySet())
+        service.setAllowedScopes(client, rs.id!!, emptySet())
+
+        assertEquals(1, audit.countOf(AuditEventType.ADMIN_CLIENT_APIS_UPDATED))
     }
 
     @Test
