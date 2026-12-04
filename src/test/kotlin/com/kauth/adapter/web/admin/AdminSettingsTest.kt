@@ -5,11 +5,9 @@ import com.kauth.adapter.web.EnglishStrings
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.BotCheckConfig
 import com.kauth.domain.model.IdentityProvider
-import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.LoginLayout
 import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.model.ProviderKind
-import com.kauth.domain.model.SignInFlow
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
@@ -187,12 +185,6 @@ class AdminSettingsTest {
             userRepository = userRepo,
             applicationRepository = appRepo,
             auditLog = auditLogPort,
-        )
-
-    private fun buildSecurityMethodsService() =
-        SecurityMethodsService(
-            tenantRepository = tenantRepo,
-            identityProviderRepository = idpRepo,
         )
 
     /** Discovery answers for one issuer; the fake issuer serves the key set that issuer points at. */
@@ -547,241 +539,6 @@ class AdminSettingsTest {
             assertContains(status, """data-clean="${EnglishStrings.SAVE_BAR_CLEAN}"""")
         }
 
-    // =========================================================================
-    // Security policy settings
-    // =========================================================================
-
-    @Test
-    fun `GET security settings returns 200 for authenticated admin`() =
-        testApplication {
-            application { installTestApp() }
-            val authed = createClient { install(HttpCookies) }
-            login(authed)
-
-            val response = authed.get("/admin/workspaces/acme/settings/security")
-
-            assertEquals(HttpStatusCode.OK, response.status)
-        }
-
-    @Test
-    fun `POST security settings omitting mfaPolicy preserves a required tenant`() =
-        testApplication {
-            // mfaPolicy is absent from a partial/programmatic POST here. It must fall back to
-            // the tenant's persisted value (not to "optional") so an operator saving unrelated
-            // fields on this form can never silently downgrade a required-MFA policy.
-            application { installTestApp() }
-            val authed =
-                createClient {
-                    install(HttpCookies)
-                    followRedirects = false
-                }
-            login(authed)
-
-            authed.submitForm(
-                url = "/admin/workspaces/acme/settings/security",
-                formParameters = Parameters.build { append("mfaPolicy", "required") },
-            )
-            assertEquals("required", tenantRepo.findBySlug("acme")!!.securityConfig.mfaPolicy)
-
-            val response =
-                authed.submitForm(
-                    url = "/admin/workspaces/acme/settings/security",
-                    formParameters = Parameters.build { },
-                )
-
-            assertEquals(HttpStatusCode.Found, response.status)
-            assertEquals("required", tenantRepo.findBySlug("acme")!!.securityConfig.mfaPolicy)
-        }
-
-    @Test
-    fun `the security page shows the magic-link expiry and saving it persists the new value`() =
-        testApplication {
-            application { installTestApp() }
-            val authed =
-                createClient {
-                    install(HttpCookies)
-                    followRedirects = false
-                }
-            login(authed)
-
-            val response =
-                authed.submitForm(
-                    url = "/admin/workspaces/acme/settings/security",
-                    formParameters = Parameters.build { append("magicLinkTokenTtlMinutes", "45") },
-                )
-            assertEquals(HttpStatusCode.Found, response.status)
-            assertEquals(45, tenantRepo.findBySlug("acme")!!.securityConfig.magicLinkTokenTtlMinutes)
-
-            val page = authed.get("/admin/workspaces/acme/settings/security").bodyAsText()
-            val field = Regex("<input[^>]*name=\"magicLinkTokenTtlMinutes\"[^>]*>").find(page)?.value
-            assertNotNull(field, "the field must render")
-            assertTrue(field.contains("value=\"45\""), "the field must show the stored window, got $field")
-        }
-
-    @Test
-    fun `the security page saves and shows the email-code lockout threshold`() =
-        testApplication {
-            application { installTestApp() }
-            val authed =
-                createClient {
-                    install(HttpCookies)
-                    followRedirects = false
-                }
-            login(authed)
-
-            authed.submitForm(
-                url = "/admin/workspaces/acme/settings/security",
-                formParameters = Parameters.build { append("emailOtpLockoutThreshold", "7") },
-            )
-            assertEquals(7, tenantRepo.findBySlug("acme")!!.securityConfig.emailOtpLockoutThreshold)
-
-            val page = authed.get("/admin/workspaces/acme/settings/security").bodyAsText()
-            val threshold = Regex("<input[^>]*name=\"emailOtpLockoutThreshold\"[^>]*>").find(page)?.value
-            assertNotNull(threshold, "the threshold field must render")
-            assertTrue(threshold.contains("value=\"7\""), "the field must show the stored value, got $threshold")
-        }
-
-    @Test
-    fun `the security page renders only the fields that have not moved to their own pages`() =
-        testApplication {
-            application { installTestApp() }
-            val authed = createClient { install(HttpCookies) }
-            login(authed)
-
-            val page = authed.get("/admin/workspaces/acme/settings/security").bodyAsText()
-            val names = Regex("""<input[^>]*name="([^"]+)"""").findAll(page).map { it.groupValues[1] }.toSet()
-
-            assertEquals(
-                setOf(
-                    "mfaPolicy",
-                    "loginIdentifierMode",
-                    "signInFlow",
-                    "magicLinkTokenTtlMinutes",
-                    "emailOtpLockoutThreshold",
-                ),
-                names - "q",
-            )
-        }
-
-    @Test
-    fun `a security page save leaves every setting that moved to another page alone`() =
-        testApplication {
-            application { installTestApp() }
-            val authed =
-                createClient {
-                    install(HttpCookies)
-                    followRedirects = false
-                }
-            login(authed)
-            val before = allSwitchesOn()
-
-            val response =
-                authed.submitForm(
-                    url = "/admin/workspaces/acme/settings/security",
-                    formParameters =
-                        Parameters.build {
-                            append("mfaPolicy", "required")
-                            append("loginIdentifierMode", "EMAIL")
-                            append("signInFlow", "IDENTIFIER_FIRST")
-                            append("magicLinkTokenTtlMinutes", "30")
-                            append("emailOtpLockoutThreshold", "9")
-                        },
-                )
-
-            assertEquals(HttpStatusCode.Found, response.status)
-            val after = tenantRepo.findBySlug("acme")!!
-            assertEquals(
-                before.securityConfig.copy(
-                    mfaPolicy = "required",
-                    loginIdentifierMode = LoginIdentifierMode.EMAIL,
-                    signInFlow = SignInFlow.IDENTIFIER_FIRST,
-                    magicLinkTokenTtlMinutes = 30,
-                    emailOtpLockoutThreshold = 9,
-                ),
-                after.securityConfig,
-            )
-            assertEquals(before.copy(securityConfig = after.securityConfig), after)
-        }
-
-    /** Turns on every switch another settings page owns, so a save that drops one shows up. */
-    private fun allSwitchesOn(): Tenant {
-        val stored = tenantRepo.findBySlug("acme")!!
-        return tenantRepo.update(
-            stored.copy(
-                registrationEnabled = true,
-                emailVerificationRequired = true,
-                securityConfig =
-                    stored.securityConfig.copy(
-                        emailOtpSignupEnabled = true,
-                        passwordRequireUppercase = true,
-                        passwordRequireNumber = true,
-                        passwordRequireSpecial = true,
-                        passwordBlacklistEnabled = true,
-                        hibpCheckEnabled = true,
-                        corsAllowCredentials = true,
-                        usernameChangeEnabled = true,
-                    ),
-            ),
-        )
-    }
-
-    // =========================================================================
-    // Security policy settings — sign-in identifier mode
-    // =========================================================================
-
-    @Test
-    fun `POST security settings persists sign-in identifier mode EITHER`() =
-        testApplication {
-            application { installTestApp() }
-            val authed =
-                createClient {
-                    install(HttpCookies)
-                    followRedirects = false
-                }
-            login(authed)
-
-            val response =
-                authed.submitForm(
-                    url = "/admin/workspaces/acme/settings/security",
-                    formParameters =
-                        Parameters.build {
-                            append("loginIdentifierMode", "EITHER")
-                        },
-                )
-
-            assertEquals(HttpStatusCode.Found, response.status)
-            assertEquals(
-                LoginIdentifierMode.EITHER,
-                tenantRepo.findBySlug("acme")!!.securityConfig.loginIdentifierMode,
-            )
-        }
-
-    @Test
-    fun `POST security settings turns identifier-first sign-in on, and an unticked box turns it off`() =
-        testApplication {
-            application { installTestApp() }
-            val authed =
-                createClient {
-                    install(HttpCookies)
-                    followRedirects = false
-                }
-            login(authed)
-            val url = "/admin/workspaces/acme/settings/security"
-
-            fun flow() = tenantRepo.findBySlug("acme")!!.securityConfig.signInFlow
-
-            authed.submitForm(url = url, formParameters = Parameters.build { append("signInFlow", "IDENTIFIER_FIRST") })
-            assertEquals(SignInFlow.IDENTIFIER_FIRST, flow())
-
-            val unknown =
-                authed.submitForm(url = url, formParameters = Parameters.build { append("signInFlow", "TWO_STEP") })
-            assertEquals(HttpStatusCode.UnprocessableEntity, unknown.status)
-            assertEquals(SignInFlow.IDENTIFIER_FIRST, flow(), "an unknown flow changes nothing")
-
-            authed.submitForm(url = url, formParameters = Parameters.build { append("signInFlow", "SINGLE_PAGE") })
-            assertEquals(SignInFlow.SINGLE_PAGE, flow())
-        }
-
     @Test
     fun `the sign-up page shows the bot check card without the stored secret`() =
         testApplication {
@@ -943,326 +700,6 @@ class AdminSettingsTest {
                 )
 
             assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
-        }
-
-    @Test
-    fun `POST security settings persists sign-in identifier mode EMAIL`() =
-        testApplication {
-            application { installTestApp() }
-            val authed =
-                createClient {
-                    install(HttpCookies)
-                    followRedirects = false
-                }
-            login(authed)
-
-            val response =
-                authed.submitForm(
-                    url = "/admin/workspaces/acme/settings/security",
-                    formParameters =
-                        Parameters.build {
-                            append("loginIdentifierMode", "EMAIL")
-                        },
-                )
-
-            assertEquals(HttpStatusCode.Found, response.status)
-            assertEquals(
-                LoginIdentifierMode.EMAIL,
-                tenantRepo.findBySlug("acme")!!.securityConfig.loginIdentifierMode,
-            )
-        }
-
-    @Test
-    fun `POST security settings with a garbage identifier mode is rejected and leaves the persisted mode unchanged`() =
-        testApplication {
-            // A present-but-unrecognised value must never coerce to USERNAME: for an EMAIL-mode
-            // workspace that coercion is a silent lockout for anyone who only knows their email.
-            application { installTestApp() }
-            val authed =
-                createClient {
-                    install(HttpCookies)
-                    followRedirects = false
-                }
-            login(authed)
-
-            authed.submitForm(
-                url = "/admin/workspaces/acme/settings/security",
-                formParameters =
-                    Parameters.build {
-                        append("loginIdentifierMode", "EMAIL")
-                    },
-            )
-            assertEquals(
-                LoginIdentifierMode.EMAIL,
-                tenantRepo.findBySlug("acme")!!.securityConfig.loginIdentifierMode,
-            )
-
-            val response =
-                authed.submitForm(
-                    url = "/admin/workspaces/acme/settings/security",
-                    formParameters =
-                        Parameters.build {
-                            append("loginIdentifierMode", "NONSENSE")
-                        },
-                )
-
-            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
-            assertEquals(
-                LoginIdentifierMode.EMAIL,
-                tenantRepo.findBySlug("acme")!!.securityConfig.loginIdentifierMode,
-                "The persisted mode must not change on a rejected update",
-            )
-        }
-
-    @Test
-    fun `POST security settings persists sign-in identifier mode USERNAME`() =
-        testApplication {
-            application { installTestApp() }
-            val authed =
-                createClient {
-                    install(HttpCookies)
-                    followRedirects = false
-                }
-            login(authed)
-
-            authed.submitForm(
-                url = "/admin/workspaces/acme/settings/security",
-                formParameters =
-                    Parameters.build {
-                        append("loginIdentifierMode", "EMAIL")
-                    },
-            )
-
-            val response =
-                authed.submitForm(
-                    url = "/admin/workspaces/acme/settings/security",
-                    formParameters =
-                        Parameters.build {
-                            append("loginIdentifierMode", "USERNAME")
-                        },
-                )
-
-            assertEquals(HttpStatusCode.Found, response.status)
-            assertEquals(
-                LoginIdentifierMode.USERNAME,
-                tenantRepo.findBySlug("acme")!!.securityConfig.loginIdentifierMode,
-            )
-        }
-
-    @Test
-    fun `POST security settings omitting the identifier field preserves an EITHER tenant`() =
-        testApplication {
-            // The field is absent from a partial/programmatic POST here. loginIdentifierMode
-            // must fall back to the tenant's persisted value (not to USERNAME) so an operator
-            // saving unrelated fields on this form can never silently narrow the sign-in surface.
-            application { installTestApp() }
-            val authed =
-                createClient {
-                    install(HttpCookies)
-                    followRedirects = false
-                }
-            login(authed)
-
-            authed.submitForm(
-                url = "/admin/workspaces/acme/settings/security",
-                formParameters =
-                    Parameters.build {
-                        append("loginIdentifierMode", "EITHER")
-                    },
-            )
-            assertEquals(
-                LoginIdentifierMode.EITHER,
-                tenantRepo.findBySlug("acme")!!.securityConfig.loginIdentifierMode,
-            )
-
-            val response =
-                authed.submitForm(
-                    url = "/admin/workspaces/acme/settings/security",
-                    formParameters = Parameters.build { },
-                )
-
-            assertEquals(HttpStatusCode.Found, response.status)
-            assertEquals(
-                LoginIdentifierMode.EITHER,
-                tenantRepo.findBySlug("acme")!!.securityConfig.loginIdentifierMode,
-            )
-        }
-
-    @Test
-    fun `POST security settings omitting the identifier field preserves an EMAIL tenant`() =
-        testApplication {
-            // EMAIL mode performs only findByEmail (UserIdentifierResolver). Resetting this to
-            // USERNAME on a field omission would lock out every user who does not know a
-            // username, silently, behind an ordinary 302 — this is the case with real lockout
-            // consequences, not just a policy relaxation.
-            application { installTestApp() }
-            val authed =
-                createClient {
-                    install(HttpCookies)
-                    followRedirects = false
-                }
-            login(authed)
-
-            authed.submitForm(
-                url = "/admin/workspaces/acme/settings/security",
-                formParameters =
-                    Parameters.build {
-                        append("loginIdentifierMode", "EMAIL")
-                    },
-            )
-            assertEquals(
-                LoginIdentifierMode.EMAIL,
-                tenantRepo.findBySlug("acme")!!.securityConfig.loginIdentifierMode,
-            )
-
-            val response =
-                authed.submitForm(
-                    url = "/admin/workspaces/acme/settings/security",
-                    formParameters = Parameters.build { },
-                )
-
-            assertEquals(HttpStatusCode.Found, response.status)
-            assertEquals(
-                LoginIdentifierMode.EMAIL,
-                tenantRepo.findBySlug("acme")!!.securityConfig.loginIdentifierMode,
-            )
-        }
-
-    @Test
-    fun `security policy page renders the three sign-in identifier options with the current one checked`() =
-        testApplication {
-            tenantRepo.update(
-                workspace.copy(
-                    securityConfig = workspace.securityConfig.copy(loginIdentifierMode = LoginIdentifierMode.EMAIL),
-                ),
-            )
-            application { installTestApp() }
-            val authed = createClient { install(HttpCookies) }
-            login(authed)
-
-            val body = authed.get("/admin/workspaces/acme/settings/security").bodyAsText()
-
-            val radios =
-                Regex("""<input[^>]*name="loginIdentifierMode"[^>]*>""")
-                    .findAll(body)
-                    .map { it.value }
-                    .toList()
-            assertEquals(3, radios.size)
-
-            val usernameRadio = radios.first { it.contains("value=\"USERNAME\"") }
-            val emailRadio = radios.first { it.contains("value=\"EMAIL\"") }
-            val eitherRadio = radios.first { it.contains("value=\"EITHER\"") }
-
-            assertFalse(usernameRadio.contains("checked"))
-            assertTrue(emailRadio.contains("checked"))
-            assertFalse(eitherRadio.contains("checked"))
-        }
-
-    // =========================================================================
-    // Auth methods grid POST (now at /settings/sign-in-methods)
-    // =========================================================================
-
-    @Test
-    fun `POST sign-in-methods saves method grid and redirects with saved=methods`() =
-        testApplication {
-            application { installTestAppWithSecurityMethods() }
-            val authed =
-                createClient {
-                    install(HttpCookies)
-                    followRedirects = false
-                }
-            login(authed)
-
-            val response =
-                authed.submitForm(
-                    url = "/admin/workspaces/acme/settings/sign-in-methods",
-                    formParameters =
-                        Parameters.build {
-                            append("enabled_password", "on")
-                            append("enabled_passkey", "on")
-                        },
-                )
-
-            assertEquals(HttpStatusCode.Found, response.status)
-            assertContains(response.headers["Location"] ?: "", "saved=methods")
-
-            val persisted = tenantRepo.findBySlug("acme")!!
-            assertTrue(persisted.securityConfig.passwordLoginEnabled)
-            assertTrue(persisted.passkeysEnabled)
-        }
-
-    @Test
-    fun `POST sign-in-methods silently drops toggles on non-toggleable rows`() =
-        testApplication {
-            application { installTestAppWithSecurityMethods() }
-            val authed =
-                createClient {
-                    install(HttpCookies)
-                    followRedirects = false
-                }
-            login(authed)
-
-            // enabled_social_google is submitted but the workspace has no Google IDP credentials,
-            // so its row is non-toggleable — the handler must silently drop it, not error out.
-            val response =
-                authed.submitForm(
-                    url = "/admin/workspaces/acme/settings/sign-in-methods",
-                    formParameters =
-                        Parameters.build {
-                            append("enabled_password", "on")
-                            append("enabled_social_google", "on")
-                        },
-                )
-
-            assertEquals(HttpStatusCode.Found, response.status)
-            assertContains(response.headers["Location"] ?: "", "saved=methods")
-        }
-
-    @Test
-    fun `POST sign-in-methods rejects with NoMethodsEnabled when all methods off`() =
-        testApplication {
-            application { installTestAppWithSecurityMethods() }
-            val authed =
-                createClient {
-                    install(HttpCookies)
-                    followRedirects = false
-                }
-            login(authed)
-
-            // No enabled_* params — every toggleable method maps to false.
-            val response =
-                authed.submitForm(
-                    url = "/admin/workspaces/acme/settings/sign-in-methods",
-                    formParameters = Parameters.build {},
-                )
-
-            assertEquals(HttpStatusCode.BadRequest, response.status)
-            assertContains(response.bodyAsText(), "NoMethodsEnabled")
-        }
-
-    @Test
-    fun `POST sign-in-methods rejects with SmtpRequired when password disabled without SMTP`() =
-        testApplication {
-            application { installTestAppWithSecurityMethods() }
-            val authed =
-                createClient {
-                    install(HttpCookies)
-                    followRedirects = false
-                }
-            login(authed)
-
-            // Only passkey on, password off — workspace has no SMTP.
-            val response =
-                authed.submitForm(
-                    url = "/admin/workspaces/acme/settings/sign-in-methods",
-                    formParameters =
-                        Parameters.build {
-                            append("enabled_passkey", "on")
-                        },
-                )
-
-            assertEquals(HttpStatusCode.BadRequest, response.status)
-            assertContains(response.bodyAsText(), "SmtpRequired")
         }
 
     // =========================================================================
@@ -1701,6 +1138,10 @@ class AdminSettingsTest {
             // Seeding first is what makes this more than a status check: a guard that refused the
             // key would 400 AND leave the row, so the empty repository is the discriminating half.
             assertEquals(HttpStatusCode.Found, response.status)
+            assertEquals(
+                "/admin/workspaces/acme/authentication/sign-in-methods?deleted=true#providers",
+                response.headers[HttpHeaders.Location],
+            )
             assertTrue(idpRepo.findAllByTenant(workspace.id).isEmpty())
         }
 
@@ -1856,10 +1297,6 @@ class AdminSettingsTest {
             url = "/test-admin-login",
             formParameters = Parameters.build { },
         )
-    }
-
-    private fun io.ktor.server.application.Application.installTestAppWithSecurityMethods() {
-        installTestApp(securityMethodsService = buildSecurityMethodsService())
     }
 
     private fun io.ktor.server.application.Application.installTestAppWithIdpRepo() {
@@ -2106,7 +1543,7 @@ class AdminSettingsTest {
             recordFailure(workspace.id, "oriana", "domain_not_allowed", emailDomain = "contractor.example")
             recordFailure(workspace.id, "oriana", "domain_not_allowed", emailDomain = "contractor.example")
 
-            val body = authed.get("/admin/workspaces/acme/settings/identity-providers").bodyAsText()
+            val body = authed.get("/admin/workspaces/acme/authentication/sign-in-methods").bodyAsText()
 
             // The whole point of collapsing configuration behind a click: an index that hides
             // whether a provider is working is worse than the long form it replaced.
@@ -2121,7 +1558,7 @@ class AdminSettingsTest {
             login(authed)
             seedOriana()
 
-            val body = authed.get("/admin/workspaces/acme/settings/identity-providers").bodyAsText()
+            val body = authed.get("/admin/workspaces/acme/authentication/sign-in-methods").bodyAsText()
 
             assertFalse("recent failure" in body, "No failures means no alarm, got: $body")
         }
@@ -2134,7 +1571,7 @@ class AdminSettingsTest {
             login(authed)
             idpRepo.seed(workspace.id, "oriana", enabled = false)
 
-            val body = authed.get("/admin/workspaces/acme/settings/identity-providers").bodyAsText()
+            val body = authed.get("/admin/workspaces/acme/authentication/sign-in-methods").bodyAsText()
 
             // One grey badge for both states told the operator a configured-but-off provider had
             // never been set up, which is the opposite of the action it needs.
@@ -2153,7 +1590,7 @@ class AdminSettingsTest {
             login(authed)
             seedOriana(clientSecret = "s3cr3t-catalog-must-not-show")
 
-            val body = authed.get("/admin/workspaces/acme/settings/identity-providers").bodyAsText()
+            val body = authed.get("/admin/workspaces/acme/authentication/sign-in-methods").bodyAsText()
 
             assertFalse("s3cr3t-catalog-must-not-show" in body, "A stored secret never reaches the page")
             assertFalse("name=\"clientSecret\"" in body, "Credentials belong on the provider's own page")
@@ -2203,7 +1640,7 @@ class AdminSettingsTest {
             // Unlike the reserved keys, an arbitrary key names nothing until it is saved.
             assertEquals(HttpStatusCode.Found, response.status)
             assertEquals(
-                "/admin/workspaces/acme/settings/identity-providers",
+                "/admin/workspaces/acme/authentication/sign-in-methods#providers",
                 response.headers[HttpHeaders.Location],
             )
         }
@@ -2226,6 +1663,44 @@ class AdminSettingsTest {
             )
 
             assertEquals(false, storedOriana()?.enabled, "The switch is its own write, not a form field")
+        }
+
+    @Test
+    fun `the enable switch returns to the page it was pressed on`() =
+        testApplication {
+            application { installTestAppWithIdpRepo() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+            seedOriana()
+
+            val fromDetail =
+                authed.submitForm(
+                    url = "/admin/workspaces/acme/settings/identity-providers/oriana/enabled",
+                    formParameters = Parameters.build { append("enabled", "false") },
+                )
+            val fromList =
+                authed.submitForm(
+                    url = "/admin/workspaces/acme/settings/identity-providers/oriana/enabled",
+                    formParameters =
+                        Parameters.build {
+                            append("enabled", "true")
+                            append("from", "sign-in-methods")
+                        },
+                )
+
+            assertEquals(
+                "/admin/workspaces/acme/settings/identity-providers/oriana",
+                fromDetail.headers[HttpHeaders.Location],
+            )
+            assertEquals(
+                "/admin/workspaces/acme/authentication/sign-in-methods?providerSaved=true#providers",
+                fromList.headers[HttpHeaders.Location],
+            )
+            assertEquals(true, storedOriana()?.enabled)
         }
 
     @Test

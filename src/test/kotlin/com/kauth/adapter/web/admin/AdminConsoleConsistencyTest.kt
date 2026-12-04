@@ -71,20 +71,18 @@ class AdminConsoleConsistencyTest {
         )
 
     @Test
-    fun `the MFA enrollment link is absolute`() {
+    fun `the MFA and passkey enrollment links are absolute`() {
         val html =
             createHTML().html {
-                mfaSettingsPageImpl(workspace, emptyList(), "admin", baseUrl = "https://auth.example.com/")()
+                mfaPageImpl(
+                    workspace,
+                    emptyList(),
+                    "admin",
+                    SecondFactors(emptyList(), emptySet(), emptySet()),
+                    baseUrl = "https://auth.example.com/",
+                )()
             }
         assertTrue(html.contains("https://auth.example.com/t/acme/account/mfa/enroll"))
-    }
-
-    @Test
-    fun `the passkey enrollment link is absolute`() {
-        val html =
-            createHTML().html {
-                passkeysAdminPage(workspace, emptyList(), "admin", emptyList(), baseUrl = "https://auth.example.com")
-            }
         assertTrue(html.contains("https://auth.example.com/t/acme/account/passkeys"))
     }
 }

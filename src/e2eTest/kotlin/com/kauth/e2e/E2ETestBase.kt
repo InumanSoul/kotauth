@@ -265,6 +265,11 @@ abstract class E2ETestBase {
                                 com.kauth.infrastructure.CachingClaimMapperService(
                                     mapperRepository = com.kauth.fakes.FakeTenantClaimMapperRepository(),
                                 ),
+                            securityMethodsService =
+                                com.kauth.domain.service.SecurityMethodsService(
+                                    tenantRepository = tenantRepo,
+                                    identityProviderRepository = com.kauth.fakes.FakeIdentityProviderRepository(),
+                                ),
                         )
                     }
                 }

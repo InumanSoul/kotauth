@@ -250,9 +250,12 @@ class AuthMethodsGridTest {
                         mapperRepository = com.kauth.fakes.FakeTenantClaimMapperRepository(),
                     ),
                 securityMethodsService = buildSecurityMethodsService(),
+                identityProviderRepository = idpRepo,
             )
         }
     }
+
+    private val page = "/admin/workspaces/acme/authentication/sign-in-methods"
 
     @Test
     fun `GET sign-in-methods page returns 200 and renders method-table`() =
@@ -262,7 +265,7 @@ class AuthMethodsGridTest {
             val authed = createClient { install(HttpCookies) }
             login(authed)
 
-            val response = authed.get("/admin/workspaces/acme/settings/sign-in-methods")
+            val response = authed.get(page)
 
             assertEquals(HttpStatusCode.OK, response.status)
             assertContains(response.bodyAsText(), "method-table")
@@ -276,7 +279,7 @@ class AuthMethodsGridTest {
             val authed = createClient { install(HttpCookies) }
             login(authed)
 
-            val body = authed.get("/admin/workspaces/acme/settings/sign-in-methods").bodyAsText()
+            val body = authed.get(page).bodyAsText()
             val at = body.indexOf("name=\"enabled_password\"")
             val tag = body.substring(body.lastIndexOf("<input", at), body.indexOf(">", at) + 1)
 
@@ -287,103 +290,111 @@ class AuthMethodsGridTest {
         }
 
     @Test
-    fun `GET sign-in-methods page renders core method rows`() =
+    fun `the grid holds the four methods a person signs in with directly`() =
         testApplication {
-            val ws = workspaceWith()
+            val ws = workspaceWith(smtpReady = true)
             application { installTestApp(ws) }
             val authed = createClient { install(HttpCookies) }
             login(authed)
-
-            val body = authed.get("/admin/workspaces/acme/settings/sign-in-methods").bodyAsText()
-
-            assertContains(body, "Password")
-            assertContains(body, "Passkey")
-        }
-
-    @Test
-    fun `GET sign-in-methods page does not show social rows when no IDPs configured`() =
-        testApplication {
-            val ws = workspaceWith()
-            application { installTestApp(ws) }
-            val authed = createClient { install(HttpCookies) }
-            login(authed)
-
-            val body = authed.get("/admin/workspaces/acme/settings/sign-in-methods").bodyAsText()
-
-            assertTrue(!body.contains("OAuth credentials required"))
-        }
-
-    @Test
-    fun `the grid carries one aggregate row for the external identity providers`() =
-        testApplication {
-            val ws = workspaceWith()
-            application { installTestApp(ws) }
-            val authed = createClient { install(HttpCookies) }
-            login(authed)
+            idpRepo.seed(ws.id, provider = "google")
             idpRepo.seed(ws.id, provider = "oriana")
-            idpRepo.seed(ws.id, provider = "workforce-id")
 
-            val body = authed.get("/admin/workspaces/acme/settings/sign-in-methods").bodyAsText()
+            val body = authed.get(page).bodyAsText()
 
-            // One row for all of them: MethodKey is closed, and a row per provider is not what
-            // this page is for.
-            assertEquals(
-                1,
-                Regex("data-method-key=\"EXTERNAL_IDP\"").findAll(body).count(),
-                "the providers belong on one aggregate row",
-            )
-            assertContains(body, EnglishStrings.AUTH_METHOD_EXTERNAL_IDP_LABEL)
-            assertContains(body, EnglishStrings.externalIdpConfiguredCount(2))
-            assertContains(body, "/admin/workspaces/acme/settings/identity-providers")
-            // The row carries the link, so the footer hint pointing at the same page is redundant.
-            assertTrue(!body.contains(EnglishStrings.ADMIN_METHODS_MORE_SIGN_IN_OPTIONS))
+            val keys = Regex("data-method-key=\"([A-Z_]+)\"").findAll(body).map { it.groupValues[1] }.toList()
+            assertEquals(listOf("PASSWORD", "PASSKEY", "EMAIL_OTP", "MAGIC_LINK"), keys)
+            assertContains(body, EnglishStrings.AUTH_METHOD_PASSWORD_DESC)
+            assertContains(body, EnglishStrings.AUTH_METHOD_PASSKEY_DESC)
         }
 
     @Test
-    fun `the aggregate row is absent when no external identity provider is configured`() =
+    fun `the link expiry and the code lockout sit under their own methods`() =
         testApplication {
-            val ws = workspaceWith()
+            val ws = workspaceWith(smtpReady = true)
             application { installTestApp(ws) }
             val authed = createClient { install(HttpCookies) }
             login(authed)
 
-            val body = authed.get("/admin/workspaces/acme/settings/sign-in-methods").bodyAsText()
+            val body = authed.get(page).bodyAsText()
 
-            assertTrue(!body.contains("EXTERNAL_IDP"))
-            assertContains(body, EnglishStrings.ADMIN_METHODS_MORE_SIGN_IN_OPTIONS)
+            val code = body.indexOf("data-method-key=\"EMAIL_OTP\"")
+            val link = body.indexOf("data-method-key=\"MAGIC_LINK\"")
+            val threshold = body.indexOf("name=\"emailOtpLockoutThreshold\"")
+            val ttl = body.indexOf("name=\"magicLinkTokenTtlMinutes\"")
+            assertTrue(code in 0 until threshold && threshold < link, "the lockout follows Email code")
+            assertTrue(link in 0 until ttl, "the expiry follows Email link")
         }
 
     @Test
-    fun `the compiled-in providers do not produce the aggregate row`() =
+    fun `an email method that needs SMTP links to email delivery`() =
+        testApplication {
+            val ws = workspaceWith(smtpReady = false)
+            application { installTestApp(ws) }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val body = authed.get(page).bodyAsText()
+
+            assertContains(body, EnglishStrings.REQUIREMENT_SMTP_REQUIRED)
+            assertContains(body, "href=\"/admin/workspaces/acme/settings/email\"")
+            assertFalse(body.contains("/settings/smtp\""), "the old SMTP address is gone from the page")
+        }
+
+    @Test
+    fun `every configured provider is listed with a way to configure it and its own switch`() =
         testApplication {
             val ws = workspaceWith()
             application { installTestApp(ws) }
             val authed = createClient { install(HttpCookies) }
             login(authed)
             idpRepo.seed(ws.id, provider = "google")
-            idpRepo.seed(ws.id, provider = "github")
+            idpRepo.seed(ws.id, provider = "oriana", enabled = false)
 
-            val body = authed.get("/admin/workspaces/acme/settings/sign-in-methods").bodyAsText()
+            val body = authed.get(page).bodyAsText()
+            val providers = body.substringAfter("id=\"providers\"")
 
-            // Google and GitHub have rows of their own; the aggregate row stands for the rest.
-            assertContains(body, "data-method-key=\"SOCIAL_GOOGLE\"")
-            assertContains(body, "data-method-key=\"SOCIAL_GITHUB\"")
-            assertTrue(!body.contains("EXTERNAL_IDP"))
+            val base = "/admin/workspaces/acme/settings/identity-providers"
+            for (key in listOf("google", "oriana")) {
+                val row = providers.substringAfter("data-provider=\"$key\"").substringBefore("</tr>")
+                assertContains(row, "href=\"$base/$key\" class=\"btn btn--ghost btn--sm\">Configure</a>")
+                assertContains(row, "action=\"$base/$key/enabled\"")
+                assertContains(row, "name=\"from\" value=\"sign-in-methods\"")
+            }
+            assertContains(providers.substringAfter("data-provider=\"oriana\"").substringBefore("</tr>"), "Disabled")
+            assertFalse(body.contains("EXTERNAL_IDP"), "brokered providers are listed, not counted")
         }
 
     @Test
-    fun `the aggregate row says so when every external provider is switched off`() =
+    fun `adding a provider starts from the catalog in the providers section`() =
         testApplication {
             val ws = workspaceWith()
             application { installTestApp(ws) }
             val authed = createClient { install(HttpCookies) }
             login(authed)
-            idpRepo.seed(ws.id, provider = "oriana", enabled = false)
+            idpRepo.seed(ws.id, provider = "github")
 
-            val body = authed.get("/admin/workspaces/acme/settings/sign-in-methods").bodyAsText()
+            val providers = authed.get(page).bodyAsText().substringAfter("id=\"providers\"")
+            val catalog = providers.substringAfter(">${EnglishStrings.SIGN_IN_METHODS_ADD_PROVIDER}<")
 
-            assertContains(body, EnglishStrings.externalIdpConfiguredCount(1))
-            assertContains(body, EnglishStrings.AUTH_METHODS_EXTERNAL_IDP_NONE_ENABLED)
+            assertContains(catalog, "href=\"/admin/workspaces/acme/settings/identity-providers/new\"")
+            assertContains(catalog, "href=\"/admin/workspaces/acme/settings/identity-providers/google\"")
+            assertFalse(
+                catalog.contains("identity-providers/github\""),
+                "a configured built-in is in the list, not the catalog",
+            )
+        }
+
+    @Test
+    fun `with no provider the section says so`() =
+        testApplication {
+            val ws = workspaceWith()
+            application { installTestApp(ws) }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val body = authed.get(page).bodyAsText()
+
+            assertContains(body, EnglishStrings.SIGN_IN_METHODS_PROVIDERS_NONE)
         }
 
     @Test
@@ -394,20 +405,8 @@ class AuthMethodsGridTest {
             val authed = createClient { install(HttpCookies) }
             login(authed)
 
-            val body = authed.get("/admin/workspaces/acme/settings/sign-in-methods").bodyAsText()
+            val body = authed.get(page).bodyAsText()
 
             assertTrue(body.contains("Disabling passwords"))
-        }
-
-    @Test
-    fun `GET security page still loads after sign-in-methods split`() =
-        testApplication {
-            val ws = workspaceWith()
-            application { installTestApp(ws) }
-            val authed = createClient { install(HttpCookies) }
-            login(authed)
-
-            // Security Policy page no longer contains the grid — just verify it loads
-            assertEquals(HttpStatusCode.OK, authed.get("/admin/workspaces/acme/settings/security").status)
         }
 }

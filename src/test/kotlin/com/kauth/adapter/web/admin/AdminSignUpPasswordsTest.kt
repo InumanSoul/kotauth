@@ -340,6 +340,17 @@ class AdminSignUpPasswordsTest {
             assertEquals(null, portalConfigRepo.findByTenantId(TenantId(2)))
         }
 
+    @Test
+    fun `a layout the portal store refuses re-renders the page instead of reading Saved`() =
+        adminTest(portalConfigured = false) { client ->
+            val response = client.post("$ws/settings/account-portal") { append("portalLayout", "CENTERED") }
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            val html = response.bodyAsText()
+            assertContains(html, "Portal config repository not configured.")
+            assertContains(html, """id="$ACCOUNT_PORTAL_FORM_ID"""")
+        }
+
     // ─── Sessions: the per-application limit ───────────────────────────────
 
     @Test
@@ -393,6 +404,11 @@ class AdminSignUpPasswordsTest {
 
             val garbage = client.post("$ws/sessions/limit") { append("maxConcurrentSessions", "abc") }
             assertEquals(HttpStatusCode.UnprocessableEntity, garbage.status)
+
+            val zero = client.post("$ws/sessions/limit") { append("maxConcurrentSessions", "0") }
+            assertEquals(HttpStatusCode.UnprocessableEntity, zero.status, "zero is not a limit; empty means none")
+            assertContains(inputTag(zero.bodyAsText(), "maxConcurrentSessions"), """value="0"""")
+            assertEquals(null, stored().maxConcurrentSessions)
         }
 
     // ─── General ────────────────────────────────────────────────────────────
@@ -576,19 +592,21 @@ class AdminSignUpPasswordsTest {
         name: String,
     ) = Tenant(id = TenantId(id), slug = slug, displayName = name, issuerUrl = null, theme = TenantTheme.DEFAULT)
 
-    private fun adminTest(block: suspend ApplicationTestBuilder.(HttpClient) -> Unit) =
-        testApplication {
-            application { installTestApp() }
-            val client =
-                createClient {
-                    install(HttpCookies)
-                    followRedirects = false
-                }
-            client.submitForm(url = "/test-admin-login", formParameters = Parameters.build { })
-            block(client)
-        }
+    private fun adminTest(
+        portalConfigured: Boolean = true,
+        block: suspend ApplicationTestBuilder.(HttpClient) -> Unit,
+    ) = testApplication {
+        application { installTestApp(portalConfigured) }
+        val client =
+            createClient {
+                install(HttpCookies)
+                followRedirects = false
+            }
+        client.submitForm(url = "/test-admin-login", formParameters = Parameters.build { })
+        block(client)
+    }
 
-    private fun io.ktor.server.application.Application.installTestApp() {
+    private fun io.ktor.server.application.Application.installTestApp(portalConfigured: Boolean) {
         install(ContentNegotiation) { json() }
         install(Sessions) {
             cookie<AdminSession>("KOTAUTH_ADMIN") {
@@ -619,7 +637,7 @@ class AdminSignUpPasswordsTest {
                         tenantRepository = tenantRepo,
                         auditLog = auditLogPort,
                         themeRepository = FakeThemeRepository(),
-                        portalConfigRepository = portalConfigRepo,
+                        portalConfigRepository = portalConfigRepo.takeIf { portalConfigured },
                         emailBrandingRepository = FakeTenantEmailBrandingRepository(),
                     ),
                 adminUserService =

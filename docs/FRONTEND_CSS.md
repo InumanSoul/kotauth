@@ -405,6 +405,7 @@ The ov-card is the standard container for detail pages, settings forms, and any 
 .ov-card                          /* card container */
 .ov-card__section-label           /* flex header row: title left, actions right */
 .ov-card__section-label--danger   /* red-tinted variant for danger zones */
+.ov-card__intro                   /* one muted sentence under the section label: what the card is for */
 .ov-card__row                     /* grid row: 152px label + 1fr value */
 .ov-card__row--stacked            /* vertical: label above value */
 .ov-card__row--inherited          /* subtle bg for inherited/readonly values */

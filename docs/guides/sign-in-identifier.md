@@ -6,12 +6,13 @@ either.
 
 ## The three modes
 
-The **Sign-In Identifier** section of the workspace Security Policy page
-(`/admin/workspaces/<slug>/settings/security`) offers three options:
+The **What users type to identify themselves** section of **Authentication →
+Sign-in methods** (`/admin/workspaces/<slug>/authentication/sign-in-methods`)
+offers three options:
 
-- **Username only** — users sign in with their username. This is the
+- **Username** — users sign in with their username. This is the
   default, and preserves the behaviour every workspace had before v1.24.0.
-- **Email only** — users sign in with their email address.
+- **Email address** — users sign in with their email address.
 - **Username or email** — users may enter either. If a submitted value
   matches one account's username and a *different* account's email, sign-in
   is refused rather than guessing which account was meant. The refusal is
@@ -23,9 +24,9 @@ Migration `V65` defaults every existing tenant to `USERNAME`, so upgrading
 to v1.24.0 does not change what anyone can sign in with.
 
 The hosted login form adapts its identifier label, input type, and
-`autocomplete` hint to the workspace's mode — for example, `Email only`
+`autocomplete` hint to the workspace's mode — for example, `Email address`
 renders an `email`-type field with `autocomplete="email"`, while
-`Username only` keeps a plain text field so a value that happens to look
+`Username` keeps a plain text field so a value that happens to look
 like an email is not blocked by native browser validation.
 
 ## Identifier first, password second

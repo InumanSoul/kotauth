@@ -125,24 +125,11 @@ label.toggle-row__title { cursor: pointer; }
  * It used to be a parallel block whose `th` inherited no header styling at all. */
 .method-table__label { font-weight: var(--weight-medium); }
 .method-table__desc { font-size: var(--text-sm); color: var(--color-muted); margin-top: 2px; }
+/* A method's own setting (link expiry, code lockout) sits in a row under it, indented to read as its child. */
+.method-table__setting > td { padding: 0; }
+.method-table__setting .edit-row { padding-left: var(--space-8); border-bottom: none; }
 .row-locked { display: inline-flex; gap: 4px; align-items: center; color: var(--color-amber); }
 .row-locked a { text-decoration: underline; }
-
-.methods-idp-hint {
-  font-size: var(--text-sm);
-  color: var(--color-muted);
-  margin-top: var(--space-3);
-}
-
-.methods-idp-hint a {
-  color: var(--color-accent);
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.methods-idp-hint a:hover { opacity: 0.8; }
 
 /* ── provider catalog ─────────────────────────────────────────────────── */
 /* The "add a provider" zone. Only ever a handful of tiles, so a grid of whole

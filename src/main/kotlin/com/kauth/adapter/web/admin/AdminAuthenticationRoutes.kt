@@ -1,13 +1,26 @@
 package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.EnglishStrings
+import com.kauth.domain.model.AuthMethodRow
+import com.kauth.domain.model.EMAIL_OTP_LOCKOUT_THRESHOLD
+import com.kauth.domain.model.LoginIdentifierMode
+import com.kauth.domain.model.MAGIC_LINK_TTL_MINUTES
+import com.kauth.domain.model.MethodKey
 import com.kauth.domain.model.NameFormat
+import com.kauth.domain.model.SignInFlow
+import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.WorkspaceSettingsUpdate
 import com.kauth.domain.port.ApplicationRepository
+import com.kauth.domain.port.AuditLogRepository
+import com.kauth.domain.port.MfaRepository
 import com.kauth.domain.port.SessionRepository
+import com.kauth.domain.port.UserRepository
+import com.kauth.domain.port.WebAuthnCredentialRepository
 import com.kauth.domain.service.AdminError
 import com.kauth.domain.service.AdminResult
 import com.kauth.domain.service.AdminUserService
+import com.kauth.domain.service.IdentityProviderService
+import com.kauth.domain.service.SecurityMethodsService
 import com.kauth.domain.service.WorkspaceSettingsService
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
@@ -29,14 +42,15 @@ internal fun Parameters.switch(name: String): Boolean = this[name] == "true"
 /**
  * Saves [values] (every field the page owns, copied onto the stored settings) and redirects to
  * [savedUrl], or answers 422 with the page [page] renders for the error. A [refusal] fails the
- * save before it reaches the service, for input the page could not parse.
+ * save before it reaches the service, for input the page could not parse. [afterSave] is a second
+ * write the page makes once the settings are saved; its failure is reported the same way.
  */
 internal suspend fun ApplicationCall.saveWorkspaceSettings(
     service: WorkspaceSettingsService,
     values: WorkspaceSettingsUpdate,
     savedUrl: String,
     refusal: String? = null,
-    afterSave: () -> Unit = {},
+    afterSave: () -> AdminResult<*>? = { null },
     page: (error: String) -> (HTML.() -> Unit),
 ) {
     val slug = attributes[WorkspaceAttr].slug
@@ -44,18 +58,21 @@ internal suspend fun ApplicationCall.saveWorkspaceSettings(
         if (refusal != null) {
             AdminResult.Failure(AdminError.Validation(refusal))
         } else {
-            service.updateWorkspaceSettings(slug, values)
+            service.updateWorkspaceSettings(slug, values).andThen(afterSave)
         }
     when (result) {
-        is AdminResult.Success -> {
-            afterSave()
-            respondRedirect(savedUrl)
-        }
+        is AdminResult.Success -> respondRedirect(savedUrl)
         is AdminResult.Failure -> respondHtml(HttpStatusCode.UnprocessableEntity, page(result.error.message))
     }
 }
 
-/** Authentication → Sign-up and Passwords, and the session limit on the Sessions page. */
+private fun AdminResult<*>.andThen(next: () -> AdminResult<*>?): AdminResult<*> =
+    if (this is AdminResult.Success) next() ?: this else this
+
+/**
+ * Authentication → Sign-up and Passwords, and the session limit on the Sessions page. Sign-in
+ * methods and MFA are wired from [adminSettingsRoutes], which holds their services.
+ */
 fun Route.adminAuthenticationRoutes(
     workspaceSettingsService: WorkspaceSettingsService,
     sessionRepository: SessionRepository,
@@ -172,5 +189,196 @@ private fun Route.passwordsRoutes(workspaceSettingsService: WorkspaceSettingsSer
         ) { error ->
             AdminView.passwordsPage(workspace, call.attributes[WsPairsAttr], session.username, values, error)
         }
+    }
+}
+
+/** Authentication → Sign-in methods: identifier, flow and methods in one form; providers listed below. */
+internal fun Route.signInMethodsRoutes(
+    workspaceSettingsService: WorkspaceSettingsService,
+    securityMethodsService: SecurityMethodsService?,
+    identityProviderService: IdentityProviderService?,
+    auditLogRepository: AuditLogRepository?,
+) {
+    suspend fun ApplicationCall.respondPage(
+        status: HttpStatusCode = HttpStatusCode.OK,
+        form: SignInMethodsForm? = null,
+        error: String? = null,
+    ) {
+        val workspace = attributes[WorkspaceAttr]
+        val query = request.queryParameters
+        val stored = securityMethodsService?.list(workspace).orEmpty()
+        respondHtml(
+            status,
+            AdminView.signInMethodsPage(
+                workspace,
+                attributes[WsPairsAttr],
+                sessions.get<AdminSession>()!!.username,
+                rows = form?.let { f -> stored.map { it.copy(enabled = f.methods[it.key] ?: it.enabled) } } ?: stored,
+                providers = identityProviderService?.list(workspace.id).orEmpty(),
+                failures = auditLogRepository.recentSignInFailures(workspace.id),
+                values = form?.values ?: WorkspaceSettingsUpdate.from(workspace),
+                error = error,
+                saved = status == HttpStatusCode.OK && query["saved"] == "true",
+                toastMessage = if (status == HttpStatusCode.OK) signInMethodsToast(query) else null,
+            ),
+        )
+    }
+
+    get("/sign-in-methods") { call.respondPage() }
+
+    // The settings fields are checked first and the methods saved next, so a refusal from either
+    // leaves everything as it was; the settings are saved last, on top of the methods just written.
+    // Should that last save be refused, the methods are put back, so nothing is half saved.
+    post("/sign-in-methods") {
+        val workspace = call.attributes[WorkspaceAttr]
+        val stored = securityMethodsService?.list(workspace).orEmpty()
+        val form = SignInMethodsForm.parse(call.receiveParameters(), workspace, stored)
+        form.refusal?.let { return@post call.respondPage(HttpStatusCode.UnprocessableEntity, form, it) }
+
+        val methods = securityMethodsService?.updateSecurityMethods(workspace.id, form.methods)
+        if (methods is AdminResult.Failure) {
+            return@post call.respondPage(HttpStatusCode.UnprocessableEntity, form, methods.error.message)
+        }
+        val current = (methods as? AdminResult.Success)?.value ?: workspace
+        val values =
+            WorkspaceSettingsUpdate.from(current).copy(
+                loginIdentifierMode = form.values.loginIdentifierMode,
+                signInFlow = form.values.signInFlow,
+                magicLinkTokenTtlMinutes = form.values.magicLinkTokenTtlMinutes,
+                emailOtpLockoutThreshold = form.values.emailOtpLockoutThreshold,
+            )
+        when (val saved = workspaceSettingsService.updateWorkspaceSettings(workspace.slug, values)) {
+            is AdminResult.Success ->
+                call.respondRedirect("/admin/workspaces/${workspace.slug}/authentication/sign-in-methods?saved=true")
+            is AdminResult.Failure -> {
+                if (methods != null) {
+                    val before = form.methods.mapValues { it.key.storedIn(stored) }
+                    securityMethodsService.updateSecurityMethods(workspace.id, before)
+                }
+                call.respondPage(HttpStatusCode.UnprocessableEntity, form, saved.error.message)
+            }
+        }
+    }
+}
+
+private fun MethodKey.storedIn(rows: List<AuthMethodRow>) = rows.first { it.key == this }.enabled
+
+/** The page's own save, or a provider's switch or delete that came back to it. */
+private fun signInMethodsToast(query: Parameters): String? =
+    when {
+        query["saved"] == "true" -> EnglishStrings.TOAST_SIGN_IN_METHODS_SAVED
+        query["providerSaved"] == "true" -> EnglishStrings.TOAST_IDP_SAVED
+        query["deleted"] == "true" -> EnglishStrings.TOAST_IDP_DELETED
+        else -> null
+    }
+
+/**
+ * One post of the sign-in methods form: the settings it carries ([values]), the methods it asks
+ * for, and why it cannot be saved, if it cannot.
+ */
+internal class SignInMethodsForm private constructor(
+    val values: WorkspaceSettingsUpdate,
+    val methods: Map<MethodKey, Boolean>,
+    val refusal: String?,
+) {
+    companion object {
+        fun parse(
+            params: Parameters,
+            workspace: Tenant,
+            rows: List<AuthMethodRow>,
+        ): SignInMethodsForm {
+            val s = workspace.securityConfig
+            val identifierRaw = params["loginIdentifierMode"]
+            val identifier = LoginIdentifierMode.parseOrNull(identifierRaw)
+            val flowRaw = params["signInFlow"]
+            val flow = SignInFlow.parseOrNull(flowRaw)
+
+            // An unparseable number is passed on as out of range so it is refused, not ignored.
+            fun number(name: String) = params[name]?.trim()?.let { it.toIntOrNull() ?: -1 }
+            val values =
+                WorkspaceSettingsUpdate.from(workspace).copy(
+                    loginIdentifierMode = identifier ?: s.loginIdentifierMode,
+                    signInFlow = flow ?: s.signInFlow,
+                    magicLinkTokenTtlMinutes = number("magicLinkTokenTtlMinutes") ?: s.magicLinkTokenTtlMinutes,
+                    emailOtpLockoutThreshold = number("emailOtpLockoutThreshold") ?: s.emailOtpLockoutThreshold,
+                )
+            val refusal =
+                when {
+                    (identifierRaw != null && identifier == null) || (flowRaw != null && flow == null) ->
+                        EnglishStrings.SECURITY_POLICY_INVALID_LOGIN_IDENTIFIER_MODE
+                    values.magicLinkTokenTtlMinutes !in MAGIC_LINK_TTL_MINUTES ->
+                        EnglishStrings.SIGN_IN_METHODS_LINK_TTL_INVALID.withRange(MAGIC_LINK_TTL_MINUTES)
+                    values.emailOtpLockoutThreshold !in EMAIL_OTP_LOCKOUT_THRESHOLD ->
+                        EnglishStrings.SIGN_IN_METHODS_CODE_LOCKOUT_INVALID.withRange(EMAIL_OTP_LOCKOUT_THRESHOLD)
+                    else -> null
+                }
+            return SignInMethodsForm(values, requestedMethods(params, rows), refusal)
+        }
+
+        // Only rows that can be switched; the grid's methods as posted, and a provider as its own
+        // switch left it, so the service's "at least one method" rule still counts providers.
+        private fun requestedMethods(
+            params: Parameters,
+            rows: List<AuthMethodRow>,
+        ): Map<MethodKey, Boolean> =
+            rows.filter { it.toggleable }.associate { row ->
+                row.key to
+                    if (row.key in GRID_METHODS) params["enabled_${row.key.name.lowercase()}"] == "on" else row.enabled
+            }
+
+        private fun String.withRange(range: IntRange) =
+            replace("{min}", range.first.toString()).replace("{max}", range.last.toString())
+    }
+}
+
+/** Authentication → MFA and passkeys: the MFA policy, and who has which second factor. */
+internal fun Route.mfaRoutes(
+    workspaceSettingsService: WorkspaceSettingsService,
+    userRepository: UserRepository,
+    mfaRepository: MfaRepository?,
+    webAuthnCredentialRepository: WebAuthnCredentialRepository?,
+    baseUrl: String,
+) {
+    fun ApplicationCall.page(
+        policy: String? = null,
+        error: String? = null,
+        saved: Boolean = false,
+    ): HTML.() -> Unit {
+        val workspace = attributes[WorkspaceAttr]
+        val users = userRepository.findByTenantId(workspace.id, null)
+        val factors =
+            SecondFactors(
+                users = users,
+                authenticator =
+                    users
+                        .filter { u -> mfaRepository?.findEnrollmentByUserId(u.id!!)?.verified == true }
+                        .mapNotNull { it.id }
+                        .toSet(),
+                passkey = webAuthnCredentialRepository?.findUserIdsWithCredential(workspace.id).orEmpty(),
+            )
+        return AdminView.mfaPage(
+            workspace,
+            attributes[WsPairsAttr],
+            sessions.get<AdminSession>()!!.username,
+            factors,
+            baseUrl = workspace.publicOrigin(baseUrl),
+            policy = policy ?: workspace.mfaPolicy,
+            error = error,
+            saved = saved,
+        )
+    }
+
+    get("/mfa") {
+        call.respondHtml(HttpStatusCode.OK, call.page(saved = call.request.queryParameters["saved"] == "true"))
+    }
+
+    post("/mfa") {
+        val workspace = call.attributes[WorkspaceAttr]
+        val policy = call.receiveParameters()["mfaPolicy"]?.trim() ?: workspace.mfaPolicy
+        call.saveWorkspaceSettings(
+            workspaceSettingsService,
+            WorkspaceSettingsUpdate.from(workspace).copy(mfaPolicy = policy),
+            savedUrl = "/admin/workspaces/${workspace.slug}/authentication/mfa?saved=true",
+        ) { error -> call.page(policy, error) }
     }
 }

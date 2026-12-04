@@ -78,19 +78,36 @@ class AdminSettingsE2ETest : E2ETestBase() {
     }
 
     @Test
-    fun `security policy page does not leak value class toString`() {
+    fun `sign-in methods and MFA pages do not leak value class toString`() {
         loginAsAdmin()
-        navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings/security")
+        for ((path, heading) in listOf("sign-in-methods" to "Sign-in methods", "mfa" to "MFA and passkeys")) {
+            navigateSafe("$baseUrl/admin/workspaces/settings-ws/authentication/$path")
 
-        val content = page.content()
-        assertFalse(
-            content.contains("TenantId(value="),
-            "Security page must not render TenantId value class toString",
+            val content = page.content()
+            assertFalse(content.contains("TenantId(value="), "$path must not render TenantId value class toString")
+            assertTrue(content.contains(heading), "$path must carry its heading")
+        }
+    }
+
+    @Test
+    fun `a sign-in methods edit is tracked and the email link expiry saves`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/authentication/sign-in-methods")
+        val status = page.locator("[data-save-status=sign-in-methods-form]")
+        val ttl = page.locator("input[name=magicLinkTokenTtlMinutes]")
+
+        ttl.fill("20")
+        assertEquals("1 unsaved change", status.textContent())
+
+        page.locator("button[type=submit][form=sign-in-methods-form]").click()
+        page.waitForURL(
+            Pattern.compile(".*/authentication/sign-in-methods\\?saved=true"),
+            Page
+                .WaitForURLOptions()
+                .setWaitUntil(WaitUntilState.DOMCONTENTLOADED)
+                .setTimeout(5000.0),
         )
-        assertTrue(
-            content.contains("Security") || content.contains("Password") || content.contains("password"),
-            "Security page must contain security-related content",
-        )
+        assertEquals("20", page.locator("input[name=magicLinkTokenTtlMinutes]").inputValue())
     }
 
     // Stylesheets are not served here, so read the attribute rather than the layout.

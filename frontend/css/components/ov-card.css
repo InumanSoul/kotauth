@@ -61,6 +61,14 @@
 }
 
 
+/* A sentence under a section label saying what the card is for. */
+.ov-card__intro {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  padding: var(--space-3) var(--space-4) 0;
+  margin: 0;
+}
+
 /* ── Grid row ──────────────────────────────────────────────────────────── */
 
 .ov-card__row {

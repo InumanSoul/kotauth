@@ -5,12 +5,8 @@ import com.kauth.adapter.web.EnglishStrings
 import com.kauth.adapter.web.JsIntegrity
 import com.kauth.adapter.web.inlineSvgIcon
 import com.kauth.domain.model.Application
-import com.kauth.domain.model.EMAIL_OTP_LOCKOUT_THRESHOLD
 import com.kauth.domain.model.IdentityProvider
-import com.kauth.domain.model.LoginIdentifierMode
-import com.kauth.domain.model.SignInFlow
 import com.kauth.domain.model.LoginLayout
-import com.kauth.domain.model.MAGIC_LINK_TTL_MINUTES
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.WorkspaceSettingsUpdate
 import kotlinx.html.*
@@ -132,7 +128,7 @@ internal fun workspaceDetailPageImpl(
 
                 // Identity Providers
                 a(
-                    href = "/admin/workspaces/${workspace.slug}/settings/identity-providers",
+                    href = "/admin/workspaces/${workspace.slug}/authentication/sign-in-methods#providers",
                     classes = "insight-item",
                 ) {
                     span("insight-item__label") { +"Identity providers" }
@@ -557,187 +553,6 @@ internal fun workspaceSettingsPageImpl(
                         }
                     }
                 }
-            }
-                    }
-}
-    }
-
-// Security policy page.
-internal fun securityPolicyPageImpl(
-    workspace: Tenant,
-    allWorkspaces: List<WorkspaceStub>,
-    loggedInAs: String,
-    error: String? = null,
-    savedParam: String? = null,
-): HTML.() -> Unit =
-    {
-        val slug = workspace.slug
-
-        adminShell(
-            pageTitle = "Security policy · ${workspace.displayName}",
-            activeRail = Rail.AUTHENTICATION,
-            activeAppSection = "sign-in-methods",
-            allWorkspaces = allWorkspaces,
-            workspaceName = workspace.displayName,
-            workspaceSlug = slug,
-            workspaceLogoUrl = workspace.theme.logoUrl,
-            loggedInAs = loggedInAs,
-            toastMessage = if (savedParam == "true") EnglishStrings.TOAST_SECURITY_POLICY_SAVED else null,
-        ) {
-            pageBody(PageKind.FORM) {
-            adminPage(
-                "Workspaces" to "/admin",
-                slug to "/admin/workspaces/$slug",
-                EnglishStrings.ADMIN_RAIL_AUTHENTICATION to "/admin/workspaces/$slug/authentication/sign-in-methods",
-                title = "Security policy",
-                subtitle = "Configure MFA and sign-in options for ${workspace.displayName}.",
-                sticky = true,
-                actions = {
-                    saveBarActions("security-form", saved = savedParam == "true")
-                },
-            )
-            if (error != null) {
-                errorNotice(error)
-            }
-
-            // ── Form ──────────────────────────────
-            form(
-                action = "/admin/workspaces/$slug/settings/security",
-                encType = FormEncType.applicationXWwwFormUrlEncoded,
-                method = FormMethod.post,
-            ) {
-                id = "security-form"
-                attributes["data-dirty-form"] = ""
-
-                // ── Multi-Factor Authentication ──────────────────────
-                div("ov-card") {
-                    h2("ov-card__section-label") { +"Multi-factor authentication" }
-                    div("radio-group") {
-                        label("radio-row") {
-                            input(type = InputType.radio, name = "mfaPolicy") {
-                                value = "optional"
-                                if (workspace.mfaPolicy == "optional") checked = true
-                            }
-                            div("radio-row__body") {
-                                span("radio-row__label") { +"Optional" }
-                                span("radio-row__desc") {
-                                    +"Users may enroll in TOTP-based MFA but are not required to."
-                                }
-                            }
-                        }
-                        label("radio-row") {
-                            input(type = InputType.radio, name = "mfaPolicy") {
-                                value = "required"
-                                if (workspace.mfaPolicy == "required") checked = true
-                            }
-                            div("radio-row__body") {
-                                span("radio-row__label") { +"Required" }
-                                span("radio-row__desc") {
-                                    +EnglishStrings.ADMIN_SECURITY_MFA_REQUIRED_DESC
-                                }
-                            }
-                        }
-                        label("radio-row") {
-                            input(type = InputType.radio, name = "mfaPolicy") {
-                                value = "required_admins"
-                                if (workspace.mfaPolicy == "required_admins") checked = true
-                            }
-                            div("radio-row__body") {
-                                span("radio-row__label") { +"Required for admins only" }
-                                span("radio-row__desc") {
-                                    +EnglishStrings.ADMIN_SECURITY_MFA_REQUIRED_ADMINS_DESC
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // ── Sign-In Identifier ───────────────────────────────
-                div("ov-card") {
-                    h2("ov-card__section-label") { +EnglishStrings.ADMIN_SIGNIN_IDENTIFIER_SECTION }
-                    div("radio-group") {
-                        loginIdentifierRow(
-                            workspace.securityConfig.loginIdentifierMode,
-                            LoginIdentifierMode.USERNAME,
-                            EnglishStrings.ADMIN_SIGNIN_IDENTIFIER_USERNAME_LABEL,
-                            EnglishStrings.ADMIN_SIGNIN_IDENTIFIER_USERNAME_DESC,
-                        )
-                        loginIdentifierRow(
-                            workspace.securityConfig.loginIdentifierMode,
-                            LoginIdentifierMode.EMAIL,
-                            EnglishStrings.ADMIN_SIGNIN_IDENTIFIER_EMAIL_LABEL,
-                            EnglishStrings.ADMIN_SIGNIN_IDENTIFIER_EMAIL_DESC,
-                        )
-                        loginIdentifierRow(
-                            workspace.securityConfig.loginIdentifierMode,
-                            LoginIdentifierMode.EITHER,
-                            EnglishStrings.ADMIN_SIGNIN_IDENTIFIER_EITHER_LABEL,
-                            EnglishStrings.ADMIN_SIGNIN_IDENTIFIER_EITHER_DESC,
-                        )
-                    }
-                }
-
-                // ── Sign-In Flow ─────────────────────────────────────
-                div("ov-card") {
-                    h2("ov-card__section-label") { +EnglishStrings.ADMIN_SIGN_IN_FLOW_SECTION }
-                    div("radio-group") {
-                        signInFlowRow(
-                            workspace.securityConfig.signInFlow,
-                            SignInFlow.SINGLE_PAGE,
-                            EnglishStrings.ADMIN_SIGN_IN_FLOW_SINGLE_PAGE_LABEL,
-                            EnglishStrings.ADMIN_SIGN_IN_FLOW_SINGLE_PAGE_DESC,
-                        )
-                        signInFlowRow(
-                            workspace.securityConfig.signInFlow,
-                            SignInFlow.IDENTIFIER_FIRST,
-                            EnglishStrings.ADMIN_IDENTIFIER_FIRST_LABEL,
-                            EnglishStrings.ADMIN_IDENTIFIER_FIRST_DESC,
-                        )
-                    }
-                }
-
-                // ── Magic Links ──────────────────────────────────────
-                div("ov-card") {
-                    h2("ov-card__section-label") { +EnglishStrings.ADMIN_SECURITY_MAGIC_LINK_SECTION }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-magicLinkTokenTtlMinutes"
-                            +EnglishStrings.ADMIN_SECURITY_MAGIC_LINK_TTL_LABEL
-                        }
-                        div {
-                            input(type = InputType.number, name = "magicLinkTokenTtlMinutes") {
-                                this.id = "field-magicLinkTokenTtlMinutes"
-                                classes = setOf("edit-row__field", "edit-row__field--mono")
-                                attributes["min"] = MAGIC_LINK_TTL_MINUTES.first.toString()
-                                attributes["max"] = MAGIC_LINK_TTL_MINUTES.last.toString()
-                                value = workspace.securityConfig.magicLinkTtlMinutes.toString()
-                            }
-                            div("edit-row__hint") { +EnglishStrings.ADMIN_SECURITY_MAGIC_LINK_TTL_HINT }
-                        }
-                    }
-                }
-
-                // ── Email Codes ──────────────────────────────────────
-                div("ov-card") {
-                    h2("ov-card__section-label") { +EnglishStrings.ADMIN_SECURITY_EMAIL_OTP_SECTION }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-emailOtpLockoutThreshold"
-                            +EnglishStrings.ADMIN_SECURITY_EMAIL_OTP_LOCKOUT_LABEL
-                        }
-                        div {
-                            input(type = InputType.number, name = "emailOtpLockoutThreshold") {
-                                this.id = "field-emailOtpLockoutThreshold"
-                                classes = setOf("edit-row__field", "edit-row__field--mono")
-                                attributes["min"] = EMAIL_OTP_LOCKOUT_THRESHOLD.first.toString()
-                                attributes["max"] = EMAIL_OTP_LOCKOUT_THRESHOLD.last.toString()
-                                value = workspace.securityConfig.emailOtpLockoutThreshold.toString()
-                            }
-                            div("edit-row__hint") { +EnglishStrings.ADMIN_SECURITY_EMAIL_OTP_LOCKOUT_HINT }
-                        }
-                    }
-                }
-
             }
                     }
 }
@@ -1193,42 +1008,3 @@ internal fun FlowContent.radioRow(
         }
     }
 }
-
-// ── Sign-in identifier row helper ────────────────────────────────────────
-// One radio row in the Sign-In Identifier ov-card, mirroring the MFA policy radio group.
-private fun FlowContent.signInFlowRow(
-    current: SignInFlow,
-    flow: SignInFlow,
-    label: String,
-    description: String,
-) {
-    label("radio-row") {
-        input(type = InputType.radio, name = "signInFlow") {
-            value = flow.name
-            if (current == flow) checked = true
-        }
-        div("radio-row__body") {
-            span("radio-row__label") { +label }
-            span("radio-row__desc") { +description }
-        }
-    }
-}
-
-private fun FlowContent.loginIdentifierRow(
-    current: LoginIdentifierMode,
-    mode: LoginIdentifierMode,
-    label: String,
-    description: String,
-) {
-    label("radio-row") {
-        input(type = InputType.radio, name = "loginIdentifierMode") {
-            value = mode.name
-            if (current == mode) checked = true
-        }
-        div("radio-row__body") {
-            span("radio-row__label") { +label }
-            span("radio-row__desc") { +description }
-        }
-    }
-}
-

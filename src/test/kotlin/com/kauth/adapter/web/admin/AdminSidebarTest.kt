@@ -133,7 +133,7 @@ class AdminSidebarTest {
             val authed = createClient { install(HttpCookies) }
             login(authed)
 
-            val html = authed.get("/admin/workspaces/acme/mfa").bodyAsText()
+            val html = authed.get("/admin/workspaces/acme/authentication/mfa").bodyAsText()
             val sidebar = html.substringAfter("<div class=\"sidebar\">").substringBefore("<div class=\"main\">")
 
             val signInIdx = sidebar.indexOf("authentication/sign-in-methods\"")
@@ -151,19 +151,6 @@ class AdminSidebarTest {
                 Regex("sidebar__item--active\"><span>MFA and passkeys</span>").containsMatchIn(sidebar),
                 "MFA and passkeys is the active item on the MFA page",
             )
-        }
-
-    @Test
-    fun `passkeys page marks MFA and passkeys active in the Authentication sidebar`() =
-        testApplication {
-            application { installTestApp() }
-            val authed = createClient { install(HttpCookies) }
-            login(authed)
-
-            val html = authed.get("/admin/workspaces/acme/settings/passkeys").bodyAsText()
-
-            assertTrue(html.contains("sidebar__item--active\"><span>MFA and passkeys</span>"))
-            assertTrue(html.contains("class=\"rail__item rail__item--active\" title=\"Authentication\""))
         }
 
     @Test
@@ -187,7 +174,7 @@ class AdminSidebarTest {
             val authed = createClient { install(HttpCookies) }
             login(authed)
 
-            val html = authed.get("/admin/workspaces/acme/mfa").bodyAsText()
+            val html = authed.get("/admin/workspaces/acme/authentication/mfa").bodyAsText()
 
             assertTrue(
                 html.contains(
@@ -199,81 +186,28 @@ class AdminSidebarTest {
         }
 
     @Test
-    fun `GET settings sign-in-methods returns 200`() =
+    fun `sign-in methods marks its own item active in the Authentication sidebar`() =
         testApplication {
             application { installTestApp() }
             val authed = createClient { install(HttpCookies) }
             login(authed)
 
-            val response = authed.get("/admin/workspaces/acme/settings/sign-in-methods")
+            val response = authed.get("/admin/workspaces/acme/authentication/sign-in-methods")
 
             assertEquals(HttpStatusCode.OK, response.status)
+            assertTrue(response.bodyAsText().contains("sidebar__item--active\"><span>Sign-in methods</span>"))
         }
 
     @Test
-    fun `GET settings passkeys returns 200`() =
+    fun `the old MFA, passkeys and sign-in methods pages are gone`() =
         testApplication {
             application { installTestApp() }
             val authed = createClient { install(HttpCookies) }
             login(authed)
 
-            val response = authed.get("/admin/workspaces/acme/settings/passkeys")
-
-            assertEquals(HttpStatusCode.OK, response.status)
-        }
-
-    @Test
-    fun `passkeys page renders 2-column insight bar and policy badge`() =
-        testApplication {
-            application { installTestApp() }
-            val authed = createClient { install(HttpCookies) }
-            login(authed)
-
-            val html = authed.get("/admin/workspaces/acme/settings/passkeys").bodyAsText()
-
-            assertTrue(html.contains("Enrolled users"), "Enrolled users insight label missing")
-            assertTrue(html.contains("Not enrolled"), "Not enrolled insight label missing")
-            // workspace uses default passkeysEnabled=true → badge should read Enabled
-            assertTrue(html.contains("Enabled"), "Policy badge missing")
-        }
-
-    @Test
-    fun `passkeys page renders alert with sign-in methods link when passkeys disabled`() =
-        testApplication {
-            val disabledWorkspace = workspace.copy(passkeysEnabled = false)
-            tenantRepo.update(disabledWorkspace)
-            application { installTestApp() }
-            val authed = createClient { install(HttpCookies) }
-            login(authed)
-
-            val html = authed.get("/admin/workspaces/acme/settings/passkeys").bodyAsText()
-
-            assertTrue(html.contains("Passkey sign-in is disabled"), "Alert title missing")
-            assertTrue(html.contains("sign-in-methods"), "Sign-in methods link missing")
-        }
-
-    @Test
-    fun `passkeys page renders users table with not-enrolled badge`() =
-        testApplication {
-            userRepo.add(
-                User(
-                    id = UserId(10),
-                    tenantId = TenantId(2),
-                    username = "alice",
-                    email = "alice@acme.dev",
-                    fullName = "Alice",
-                    passwordHash = hasher.hash("pass"),
-                    enabled = true,
-                ),
-            )
-            application { installTestApp() }
-            val authed = createClient { install(HttpCookies) }
-            login(authed)
-
-            val html = authed.get("/admin/workspaces/acme/settings/passkeys").bodyAsText()
-
-            assertTrue(html.contains("alice"), "User row missing")
-            assertTrue(html.contains("Not enrolled"), "Not-enrolled badge missing")
+            for (old in listOf("mfa", "settings/passkeys", "settings/sign-in-methods", "settings/security")) {
+                assertEquals(HttpStatusCode.NotFound, authed.get("/admin/workspaces/acme/$old").status, old)
+            }
         }
 
     // ─── Helpers ────────────────────────────────────────────────────────────
