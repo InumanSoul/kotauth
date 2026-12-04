@@ -4,6 +4,7 @@ import com.kauth.domain.model.RequiredAction
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
+import com.kauth.domain.model.UserStatusFilter
 import com.kauth.domain.port.UserRepository
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
@@ -106,12 +107,12 @@ class PostgresUserRepository : UserRepository {
             emptyList()
         } else {
             transaction {
-                UsersTable
-                    .selectAll()
-                    .where {
-                        (UsersTable.id inList ids.map { it.value }) and
-                            (UsersTable.tenantId eq tenantId.value)
-                    }.map { it.toUser() }
+                ids.map { it.value }.distinct().chunked(IN_LIST_CHUNK).flatMap { chunk ->
+                    UsersTable
+                        .selectAll()
+                        .where { (UsersTable.id inList chunk) and (UsersTable.tenantId eq tenantId.value) }
+                        .map { it.toUser() }
+                }
             }
         }
 
@@ -120,6 +121,7 @@ class PostgresUserRepository : UserRepository {
         search: String?,
         limit: Int,
         offset: Int,
+        status: UserStatusFilter?,
     ): List<User> =
         transaction {
             val query =
@@ -127,6 +129,7 @@ class PostgresUserRepository : UserRepository {
                     .selectAll()
                     .where { UsersTable.tenantId eq tenantId.value }
             if (!search.isNullOrBlank()) query.andWhere { matchesSearch(search) }
+            if (status != null) query.andWhere { UsersTable.enabled eq (status == UserStatusFilter.ACTIVE) }
             query
                 .orderBy(UsersTable.id)
                 .limit(limit)
@@ -137,6 +140,7 @@ class PostgresUserRepository : UserRepository {
     override fun countByTenantId(
         tenantId: TenantId,
         search: String?,
+        status: UserStatusFilter?,
     ): Long =
         transaction {
             val query =
@@ -144,6 +148,7 @@ class PostgresUserRepository : UserRepository {
                     .selectAll()
                     .where { UsersTable.tenantId eq tenantId.value }
             if (!search.isNullOrBlank()) query.andWhere { matchesSearch(search) }
+            if (status != null) query.andWhere { UsersTable.enabled eq (status == UserStatusFilter.ACTIVE) }
             query.count()
         }
 
@@ -276,6 +281,20 @@ class PostgresUserRepository : UserRepository {
             Unit
         }
 
+    override fun recordLogin(
+        userId: UserId,
+        at: Instant,
+    ) = transaction {
+        val ts = at.toOffsetDateTime()
+        UsersTable.update({
+            (UsersTable.id eq userId.value) and
+                (UsersTable.lastLoginAt.isNull() or (UsersTable.lastLoginAt less ts))
+        }) {
+            it[lastLoginAt] = ts
+        }
+        Unit
+    }
+
     private fun ResultRow.toUser(): User =
         User(
             id = UserId(this[UsersTable.id]),
@@ -301,7 +320,14 @@ class PostgresUserRepository : UserRepository {
             createdAt = this[UsersTable.createdAt].toInstant(),
             subject = this[UsersTable.subject],
             usernameSelfChangedAt = this[UsersTable.usernameSelfChangedAt]?.toInstant(),
+            lastLoginAt = this[UsersTable.lastLoginAt]?.toInstant(),
         )
 
     private fun Instant.toOffsetDateTime(): OffsetDateTime = OffsetDateTime.ofInstant(this, ZoneOffset.UTC)
 }
+
+/**
+ * Ids per `IN (…)` query. Postgres takes at most 65,535 bind parameters in one statement, so a
+ * caller-sized list (every holder of a role, say) is queried in chunks and the results merged.
+ */
+internal const val IN_LIST_CHUNK = 1_000

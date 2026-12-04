@@ -1,0 +1,283 @@
+/* frontend/css/pages/directory-detail.css
+ *
+ * Role and group detail pages, and the provisioning page's setup steps.
+ *
+ * Components:
+ *   .detail-columns         — main column and a narrower side column; the side wraps under below ~860px
+ *   .detail-card__head      — card heading row: title, count and hint on the left, an action on the right
+ *   .detail-card__empty     — one muted line for an empty card
+ *   .detail-card__foot      — add form or picker under a card's rows
+ *   .detail-card__note      — small print under the foot
+ *   .detail-list__row       — a row of name, muted meta and a red-text action
+ *   .reason-tags            — the "Has it because" tags on a role holder
+ *   .token-claim            — a claim path and its JSON value in the In tokens card
+ *   .setup-steps            — numbered setup steps in a card, with a status line under them
+ */
+
+.detail-columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.detail-columns__main {
+  flex: 999 1 520px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.detail-columns__aside {
+  flex: 1 1 320px;
+  max-width: 400px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+@media (max-width: 900px) {
+  .detail-columns__aside { max-width: none; }
+}
+
+/* ── Card parts ────────────────────────────────────────────────────────── */
+
+.detail-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 0.5px solid var(--color-border-md);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.detail-card__title {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-tight);
+  color: var(--color-text);
+}
+
+.detail-card__count {
+  margin-left: var(--space-2);
+  font-weight: var(--weight-normal);
+  color: var(--color-muted);
+}
+
+.detail-card__hint {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.detail-card__empty {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-muted);
+}
+
+.detail-card__foot {
+  padding: var(--space-3) var(--space-4);
+  border-top: 0.5px solid var(--color-border);
+}
+
+.detail-card__note {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-subtle);
+}
+
+.detail-card__foot + .detail-card__note { margin-top: calc(-1 * var(--space-1)); }
+
+.detail-card__body {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-muted);
+}
+
+.detail-card__body a { color: var(--color-accent); }
+
+/* ── Rows ──────────────────────────────────────────────────────────────── */
+
+.detail-list__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: var(--space-2) var(--space-4);
+  border-top: 0.5px solid var(--color-border);
+}
+
+.detail-list__row:first-child { border-top: none; }
+
+.detail-list__main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.detail-list__name { color: var(--color-text); }
+
+.detail-list__name--mono { font-family: var(--font-mono); }
+
+a.detail-list__name:hover { color: var(--color-accent); }
+
+.detail-list__meta {
+  font-size: 12px;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.detail-add {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.detail-add .edit-row__field {
+  width: auto;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+/* ── Role holders ──────────────────────────────────────────────────────── */
+
+.reason-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.holder__username {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+/* ── In tokens ─────────────────────────────────────────────────────────── */
+
+.token-claim {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.token-claim__path,
+.token-claim__value {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.token-claim__path { color: var(--color-muted); }
+
+.token-claim__value { color: var(--color-text); }
+
+.token-claim__note {
+  font-size: 12px;
+  color: var(--color-subtle);
+}
+
+/* ── Setup steps (provisioning) ────────────────────────────────────────── */
+
+.setup-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setup-steps__step {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-top: 0.5px solid var(--color-border);
+}
+
+.setup-steps__step:first-child { border-top: none; }
+
+.setup-steps__num {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 0.5px solid var(--color-border-em);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.setup-steps__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.setup-steps__title {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  color: var(--color-text);
+}
+
+.setup-steps__hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.setup-steps__hint a { color: var(--color-accent); }
+
+.setup-steps__hint code {
+  font-family: var(--font-mono);
+  color: var(--color-text);
+}
+
+.setup-steps__hint--warn { color: var(--color-amber); }
+
+/* A key is read in full before it is copied, so it wraps instead of truncating. */
+.setup-steps__secret .copy-field__value {
+  color: var(--color-text);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.setup-steps__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.setup-steps__field {
+  flex: 1 1 200px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.setup-steps__label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--color-text);
+}
+
+.setup-steps__status {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-top: 0.5px solid var(--color-border);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}

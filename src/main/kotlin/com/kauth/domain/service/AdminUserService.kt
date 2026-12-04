@@ -9,6 +9,7 @@ import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
+import com.kauth.domain.model.UserStatusFilter
 import com.kauth.domain.model.UserSubject
 import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.AuditLogPort
@@ -72,74 +73,16 @@ class AdminUserService(
         val resolvedEmail = email.trim().lowercase()
 
         val resolvedUsername =
-            if (username.isBlank()) {
-                usernameGenerator.generate(tenantId, givenName, resolvedEmail)
-            } else {
-                UsernamePolicy.normalize(username)
+            when (val r = resolveNewUsername(tenantId, username, givenName, resolvedEmail)) {
+                is AdminResult.Success -> r.value
+                is AdminResult.Failure -> return r
             }
-        when (UsernamePolicy.validate(resolvedUsername)) {
-            UsernamePolicy.Violation.INVALID_FORMAT ->
-                return AdminResult.Failure(
-                    AdminError.Validation(
-                        "Username may only contain letters, digits, dots, underscores, hyphens, @, and +.",
-                    ),
-                )
-            UsernamePolicy.Violation.TOO_LONG ->
-                return AdminResult.Failure(
-                    AdminError.Validation("Username must be ${UsernamePolicy.MAX_LENGTH} characters or fewer."),
-                )
-            null -> Unit
-        }
-
-        collisionCheck
-            .check(tenantId, resolvedUsername, resolvedEmail)
-            ?.let { return AdminResult.Failure(AdminError.Validation(it)) }
-
-        val resolvedPasswordHash: String
-        val resolvedRequiredActions: Set<RequiredAction>
-
-        if (sendInvite) {
-            resolvedPasswordHash = User.SENTINEL_PASSWORD_HASH
-            resolvedRequiredActions = setOf(RequiredAction.SET_PASSWORD)
-        } else {
-            if (!tenant.securityConfig.passwordLoginEnabled) {
-                return AdminResult.Failure(
-                    AdminError.Validation(
-                        "Password sign-in is disabled for this workspace. Send an invite instead.",
-                    ),
-                )
+        val credentials =
+            when (val r = initialCredentials(tenant, password, sendInvite)) {
+                is AdminResult.Success -> r.value
+                is AdminResult.Failure -> return r
             }
-            val pw =
-                password
-                    ?: return AdminResult.Failure(AdminError.Validation("Password is required."))
-            val policyError = passwordPolicy?.validate(pw, tenant)
-            if (policyError != null) {
-                return AdminResult.Failure(AdminError.Validation(policyError))
-            } else if (passwordPolicy == null && pw.length < tenant.passwordPolicyMinLength) {
-                return AdminResult.Failure(
-                    AdminError.Validation(
-                        "Password must be at least ${tenant.passwordPolicyMinLength} characters.",
-                    ),
-                )
-            }
-            resolvedPasswordHash = passwordHasher.hash(pw)
-            resolvedRequiredActions = emptySet()
-        }
-
-        if (userRepository.existsByUsername(tenantId, resolvedUsername)) {
-            return AdminResult.Failure(AdminError.Conflict("Username '$resolvedUsername' is already taken."))
-        }
-        if (userRepository.existsByEmail(tenantId, resolvedEmail)) {
-            return AdminResult.Failure(AdminError.Conflict("Email '$resolvedEmail' is already registered."))
-        }
-        if (subject != null) {
-            UserSubject.problemWith(subject)?.let { return AdminResult.Failure(AdminError.Validation(it)) }
-            if (userRepository.findBySubject(tenantId, subject) != null) {
-                return AdminResult.Failure(
-                    AdminError.Conflict("Another user in this workspace already has that subject."),
-                )
-            }
-        }
+        newUserConflict(tenantId, resolvedUsername, resolvedEmail, subject)?.let { return AdminResult.Failure(it) }
 
         val user =
             userRepository.save(
@@ -148,10 +91,10 @@ class AdminUserService(
                     username = resolvedUsername,
                     email = resolvedEmail,
                     fullName = fullName.trim(),
-                    passwordHash = resolvedPasswordHash,
+                    passwordHash = credentials.passwordHash,
                     emailVerified = !sendInvite,
                     enabled = true,
-                    requiredActions = resolvedRequiredActions,
+                    requiredActions = credentials.requiredActions,
                     externalId = externalId,
                     givenName = givenName,
                     familyName = familyName,
@@ -160,7 +103,7 @@ class AdminUserService(
             )
 
         if (!sendInvite && passwordPolicy != null && tenant.passwordPolicyHistoryCount > 0) {
-            passwordPolicy.recordPasswordHistory(user.id!!, tenantId, resolvedPasswordHash)
+            passwordPolicy.recordPasswordHistory(user.id!!, tenantId, credentials.passwordHash)
         }
 
         auditLog.record(
@@ -182,19 +125,93 @@ class AdminUserService(
         return AdminResult.Success(user)
     }
 
+    /** The username a new user gets: [username] normalized, or one generated when it is blank. */
+    private fun resolveNewUsername(
+        tenantId: TenantId,
+        username: String,
+        givenName: String?,
+        email: String,
+    ): AdminResult<String> {
+        val resolved =
+            if (username.isBlank()) {
+                usernameGenerator.generate(tenantId, givenName, email)
+            } else {
+                UsernamePolicy.normalize(username)
+            }
+        val problem =
+            when (UsernamePolicy.validate(resolved)) {
+                UsernamePolicy.Violation.INVALID_FORMAT ->
+                    "Username may only contain letters, digits, dots, underscores, hyphens, @, and +."
+                UsernamePolicy.Violation.TOO_LONG ->
+                    "Username must be ${UsernamePolicy.MAX_LENGTH} characters or fewer."
+                null -> collisionCheck.check(tenantId, resolved, email)
+            }
+        return problem?.let { AdminResult.Failure(AdminError.Validation(it)) } ?: AdminResult.Success(resolved)
+    }
+
+    private data class InitialCredentials(
+        val passwordHash: String,
+        val requiredActions: Set<RequiredAction>,
+    )
+
+    /** An invitee gets the sentinel hash and sets their own password; anyone else gets [password]. */
+    private fun initialCredentials(
+        tenant: Tenant,
+        password: String?,
+        sendInvite: Boolean,
+    ): AdminResult<InitialCredentials> {
+        if (sendInvite) {
+            return AdminResult.Success(
+                InitialCredentials(User.SENTINEL_PASSWORD_HASH, setOf(RequiredAction.SET_PASSWORD)),
+            )
+        }
+        if (!tenant.securityConfig.passwordLoginEnabled) {
+            return AdminResult.Failure(
+                AdminError.Validation("Password sign-in is disabled for this workspace. Send an invite instead."),
+            )
+        }
+        val pw = password ?: return AdminResult.Failure(AdminError.Validation("Password is required."))
+        val policyError =
+            passwordPolicy?.validate(pw, tenant)
+                ?: "Password must be at least ${tenant.passwordPolicyMinLength} characters."
+                    .takeIf { passwordPolicy == null && pw.length < tenant.passwordPolicyMinLength }
+        if (policyError != null) return AdminResult.Failure(AdminError.Validation(policyError))
+        return AdminResult.Success(InitialCredentials(passwordHasher.hash(pw), emptySet()))
+    }
+
+    private fun newUserConflict(
+        tenantId: TenantId,
+        username: String,
+        email: String,
+        subject: String?,
+    ): AdminError? =
+        when {
+            userRepository.existsByUsername(tenantId, username) ->
+                AdminError.Conflict("Username '$username' is already taken.")
+            userRepository.existsByEmail(tenantId, email) ->
+                AdminError.Conflict("Email '$email' is already registered.")
+            subject == null -> null
+            else ->
+                UserSubject.problemWith(subject)?.let { AdminError.Validation(it) }
+                    ?: AdminError
+                        .Conflict("Another user in this workspace already has that subject.")
+                        .takeIf { userRepository.findBySubject(tenantId, subject) != null }
+        }
+
     /**
      * Sends the invite email [createUser] would otherwise send inline, for a user created with
      * `dispatchInvite = false`. Exists so a caller holding a DB transaction across create — e.g.
      * SCIM provisioning, which must also roll back an enable/disable failure — can commit first
      * and only then pay for the SMTP round-trip, instead of holding a pool connection across it.
      * A no-op (not a failure) when there's no pending invite or SMTP isn't configured, mirroring
-     * [createUser]'s own silent skip in those cases.
+     * [createUser]'s own silent skip in those cases. Succeeds with whether the invite email went out.
      */
     fun dispatchPendingInvite(
         userId: UserId,
         tenantId: TenantId,
         baseUrl: String,
-    ): AdminResult<Unit> {
+        applicationId: ApplicationId? = null,
+    ): AdminResult<Boolean> {
         val tenant =
             tenantRepository.findById(tenantId)
                 ?: return AdminResult.Failure(AdminError.NotFound("Workspace not found."))
@@ -202,11 +219,15 @@ class AdminUserService(
             userRepository.findById(userId, tenantId)
                 ?: return AdminResult.Failure(AdminError.NotFound("User ${userId.value} not found."))
 
-        if (RequiredAction.SET_PASSWORD in user.requiredActions && tenant.isSmtpReady) {
-            dispatchInviteEmail(user, tenant, baseUrl)
-        }
-        return AdminResult.Success(Unit)
+        val sent =
+            RequiredAction.SET_PASSWORD in user.requiredActions &&
+                tenant.isSmtpReady &&
+                dispatchInviteEmail(user, tenant, baseUrl, applicationId)
+        return AdminResult.Success(sent)
     }
+
+    /** Every application in the workspace, to name the ones a user's sessions and roles belong to. */
+    fun applications(tenantId: TenantId): List<Application> = applicationRepository?.findByTenantId(tenantId).orEmpty()
 
     /** Applications an invite can return the user to: enabled, with an http(s) launcher URL. */
     fun inviteApplications(tenantId: TenantId): List<Application> =
@@ -243,9 +264,9 @@ class AdminUserService(
         tenant: Tenant,
         baseUrl: String,
         applicationId: ApplicationId? = null,
-    ) {
+    ): Boolean =
         when (credentialFlowService.initiateInvite(user, tenant, baseUrl, applicationId)) {
-            is SelfServiceResult.Success ->
+            is SelfServiceResult.Success -> {
                 auditLog.record(
                     AuditEvent(
                         tenantId = tenant.id,
@@ -257,9 +278,10 @@ class AdminUserService(
                         details = mapOf("username" to user.username),
                     ),
                 )
-            is SelfServiceResult.Failure -> Unit
+                true
+            }
+            is SelfServiceResult.Failure -> false
         }
-    }
 
     fun resendInvite(
         userId: UserId,
@@ -317,7 +339,8 @@ class AdminUserService(
         search: String? = null,
         limit: Int = Int.MAX_VALUE,
         offset: Int = 0,
-    ): List<User> = userRepository.findByTenantId(tenantId, search, limit, offset)
+        status: UserStatusFilter? = null,
+    ): List<User> = userRepository.findByTenantId(tenantId, search, limit, offset, status)
 
     /** Tenant-scoped username lookup — the indexed fast path for SCIM's `userName eq` filter. */
     fun findByUsername(
@@ -345,7 +368,8 @@ class AdminUserService(
     fun countUsers(
         tenantId: TenantId,
         search: String? = null,
-    ): Long = userRepository.countByTenantId(tenantId, search)
+        status: UserStatusFilter? = null,
+    ): Long = userRepository.countByTenantId(tenantId, search, status)
 
     fun toggleUserEnabled(
         userId: UserId,

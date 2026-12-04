@@ -37,8 +37,10 @@ import java.util.UUID
  *
  * Role claims:
  *   - `realm_access` → { "roles": ["admin", "user"] } for tenant-scoped roles
- *   - `resource_access` → { "my-client": { "roles": ["editor"] } } for client-scoped roles
- *   These follow the Keycloak convention for maximum compatibility.
+ *   - `resource_access` → { "my-client": { "roles": ["editor"] } } for the issuing client's own roles
+ *     only; another application's roles never appear, and a token with no client has no resource_access
+ *   The claim shape follows Keycloak's (realm_access / resource_access), but only the issuing
+ *   application's roles are included.
  *
  * Key loading is cached via a simple in-memory map (tenant_id → Algorithm).
  */
@@ -85,10 +87,13 @@ class JwtTokenAdapter(
         val expiresAt = Date(System.currentTimeMillis() + expiryMs)
 
         val tenantRoles = roles.filter { it.scope == RoleScope.TENANT }.map { it.name }
-        val clientRolesMap =
-            roles
-                .filter { it.scope == RoleScope.CLIENT }
-                .groupBy { it.clientId }
+        // Only the issuing application's own roles; a token with no client carries none.
+        val ownClientRoles =
+            if (client == null) {
+                emptyList()
+            } else {
+                roles.filter { it.scope == RoleScope.CLIENT && it.clientId == client.id }.map { it.name }
+            }
 
         val accessTokenBuilder =
             JWT
@@ -113,30 +118,13 @@ class JwtTokenAdapter(
             accessTokenBuilder.withClaim("realm_access", mapOf("roles" to tenantRoles))
         }
 
-        // Embed resource_access (client-scoped roles, keyed by the client's string clientId).
-        // Roles carry the integer FK (clientId: Int?) from the DB. We resolve the human-readable
-        // string identifier by matching against the Application passed to this call.
-        // In Authorization Code Flow the user authenticates against exactly one client, so the
-        // client param covers all CLIENT-scoped roles in the resolved list.
-        if (clientRolesMap.isNotEmpty()) {
-            val resourceAccess = mutableMapOf<String, Map<String, List<String>>>()
-            for ((_, clientRoles) in clientRolesMap) {
-                val appClientIdInt = clientRoles.firstOrNull()?.clientId ?: continue
-                // Prefer the string clientId from the Application domain object.
-                // Falls back to the integer-as-string only if the role belongs to a different
-                // client than the one being issued tokens for (edge case in multi-app tenants).
-                val stringClientId =
-                    if (client != null && client.id == appClientIdInt) {
-                        client.clientId
-                    } else {
-                        appClientIdInt.toString()
-                    }
-                val roleNames = clientRoles.map { it.name }
-                resourceAccess[stringClientId] = mapOf("roles" to roleNames)
-            }
-            if (resourceAccess.isNotEmpty()) {
-                accessTokenBuilder.withClaim("resource_access", resourceAccess as Map<String, *>)
-            }
+        // resource_access: the issuing application's roles under its client id. Other applications'
+        // roles stay out: each application reads its own roles from tokens issued to it.
+        if (client != null && ownClientRoles.isNotEmpty()) {
+            accessTokenBuilder.withClaim(
+                "resource_access",
+                mapOf(client.clientId to mapOf("roles" to ownClientRoles)),
+            )
         }
 
         // RFC 9470: a resource server enforcing step-up reads these from the access token.

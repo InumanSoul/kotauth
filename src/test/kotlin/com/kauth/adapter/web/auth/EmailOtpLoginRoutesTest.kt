@@ -3,6 +3,7 @@ package com.kauth.adapter.web.auth
 import com.kauth.domain.model.AccessType
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
+import com.kauth.domain.model.GrantType
 import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.MfaEnrollment
 import com.kauth.domain.model.SecurityConfig
@@ -55,6 +56,8 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class EmailOtpLoginRoutesTest {
@@ -261,6 +264,8 @@ class EmailOtpLoginRoutesTest {
                     .any { it.startsWith("KOTAUTH_MFA_PENDING=") },
                 "The challenge needs its pending cookie",
             )
+
+            assertNull(users.findById(alice.id!!, tenant.id)!!.lastLoginAt, "Not until the second factor")
         }
 
     @Test
@@ -469,5 +474,31 @@ class EmailOtpLoginRoutesTest {
 
             assertEquals("/t/acme/mfa-challenge", verify.headers["Location"])
             assertTrue(authCodes.all().isEmpty(), "No authorization code before the second factor")
+        }
+
+    @Test
+    fun `a correct email code with an application waiting issues its code and records the sign-in`() =
+        testApplication {
+            apps.add(spaApp.copy(grantTypes = GrantType.defaultsFor(AccessType.PUBLIC)))
+            application(appBlock())
+            val noFollow = createClient { followRedirects = false }
+            val send =
+                noFollow.submitForm(
+                    url = "/t/acme/email-otp/send",
+                    formParameters = Parameters.build { append("email", "alice@acme.com") },
+                ) { header("Cookie", "KOTAUTH_AUTH_CONTEXT=${oauthContextCookie()}") }
+            val cookie = send.headers["Set-Cookie"]!!.substringAfter("KOTAUTH_AUTH_CONTEXT=").substringBefore(";")
+
+            val verify =
+                noFollow.submitForm(
+                    url = "/t/acme/email-otp/verify",
+                    formParameters = Parameters.build { append("code", emails.otps.single().code) },
+                ) { header("Cookie", "KOTAUTH_AUTH_CONTEXT=$cookie") }
+
+            assertTrue(
+                verify.headers["Location"].orEmpty().startsWith("https://app.example.com/callback?code="),
+                "${verify.status} ${verify.headers["Location"]}",
+            )
+            assertNotNull(users.findById(alice.id!!, tenant.id)!!.lastLoginAt)
         }
 }

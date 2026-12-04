@@ -6,6 +6,7 @@ import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.Group
 import com.kauth.domain.model.GroupId
 import com.kauth.domain.model.Role
+import com.kauth.domain.model.RoleHolder
 import com.kauth.domain.model.RoleId
 import com.kauth.domain.model.RoleScope
 import com.kauth.domain.model.TenantId
@@ -220,7 +221,9 @@ class RoleGroupService(
             )
         }
 
-        roleRepository.addChildRole(parentRoleId, childRoleId)
+        if (childRoleId !in roleRepository.findChildRoleIds(parentRoleId)) {
+            roleRepository.addChildRole(parentRoleId, childRoleId)
+        }
         return AdminResult.Success(Unit)
     }
 
@@ -278,6 +281,8 @@ class RoleGroupService(
             return AdminResult.Failure(AdminError.Validation("User and role must belong to the same workspace."))
         }
 
+        // Already held: nothing changes, so nothing is recorded.
+        if (holdsRole(userId, roleId)) return AdminResult.Success(Unit)
         roleRepository.assignRoleToUser(userId, roleId)
 
         auditLog.record(
@@ -310,6 +315,7 @@ class RoleGroupService(
             return AdminResult.Failure(AdminError.Validation("User and role must belong to the same workspace."))
         }
 
+        if (!holdsRole(userId, roleId)) return AdminResult.Success(Unit)
         roleRepository.unassignRoleFromUser(userId, roleId)
 
         auditLog.record(
@@ -360,6 +366,28 @@ class RoleGroupService(
     }
 
     fun getRolesForUser(userId: UserId): List<Role> = roleRepository.findRolesForUser(userId)
+
+    private fun holdsRole(
+        userId: UserId,
+        roleId: RoleId,
+    ): Boolean = roleRepository.findRolesForUser(userId).any { it.id == roleId }
+
+    private fun isMember(
+        userId: UserId,
+        groupId: GroupId,
+    ): Boolean = groupRepository.findGroupsForUser(userId).any { it.id == groupId }
+
+    /**
+     * Everyone in [tenantId] who ends up with [roleId], and why; empty when the role is not in [tenantId].
+     * A caller that already loaded [listRoles] and [listGroups] passes them to save loading them again.
+     */
+    fun whoHasRole(
+        tenantId: TenantId,
+        roleId: RoleId,
+        roles: List<Role> = listRoles(tenantId),
+        groups: List<Group> = listGroups(tenantId),
+    ): List<RoleHolder> =
+        RoleHolders(roleRepository, groupRepository, userRepository).of(tenantId, roleId, roles, groups)
 
     fun getEffectiveRolesForUser(
         userId: UserId,
@@ -592,6 +620,7 @@ class RoleGroupService(
             return AdminResult.Failure(AdminError.Validation("Group and role must belong to the same workspace."))
         }
 
+        if (roleId in groupRepository.findRoleIdsForGroup(groupId)) return AdminResult.Success(Unit)
         groupRepository.assignRoleToGroup(groupId, roleId)
 
         auditLog.record(
@@ -644,6 +673,7 @@ class RoleGroupService(
             return AdminResult.Failure(AdminError.Validation("User and group must belong to the same workspace."))
         }
 
+        if (isMember(userId, groupId)) return AdminResult.Success(Unit)
         groupRepository.addUserToGroup(userId, groupId)
 
         auditLog.record(
@@ -676,6 +706,7 @@ class RoleGroupService(
             return AdminResult.Failure(AdminError.Validation("User and group must belong to the same workspace."))
         }
 
+        if (!isMember(userId, groupId)) return AdminResult.Success(Unit)
         groupRepository.removeUserFromGroup(userId, groupId)
 
         auditLog.record(

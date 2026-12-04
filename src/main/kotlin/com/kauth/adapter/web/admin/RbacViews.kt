@@ -3,9 +3,9 @@ package com.kauth.adapter.web.admin
 import com.kauth.adapter.web.EnglishStrings
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.Group
+import com.kauth.domain.model.GroupId
 import com.kauth.domain.model.Role
 import com.kauth.domain.model.Tenant
-import com.kauth.domain.model.User
 import kotlinx.html.*
 
 internal fun rolesListPageImpl(
@@ -28,58 +28,58 @@ internal fun rolesListPageImpl(
             loggedInAs = loggedInAs,
         ) {
             pageBody(PageKind.WIDE) {
-            adminPage(
-                "Workspaces" to "/admin",
-                slug to "/admin/workspaces/$slug",
-                title = "Roles",
-                subtitle = "${roles.size} role${if (roles.size != 1) "s" else ""} in this workspace",
-                actions = {
-                    primaryLink("/admin/workspaces/$slug/roles/create", "Create role", iconName = "plus")
-                },
-            )
+                adminPage(
+                    "Workspaces" to "/admin",
+                    slug to "/admin/workspaces/$slug",
+                    title = "Roles",
+                    subtitle = "${roles.size} role${if (roles.size != 1) "s" else ""} in this workspace",
+                    actions = {
+                        primaryLink("/admin/workspaces/$slug/roles/create", "Create role", iconName = "plus")
+                    },
+                )
 
-            if (roles.isEmpty()) {
-                emptyLine(EnglishStrings.EMPTY_ROLES)
-            } else {
-                scrollingDataTable {
-                    thead {
-                        tr {
-                            th { +EnglishStrings.COL_NAME }
-                            th { +"Scope" }
-                            th { +EnglishStrings.COL_DESCRIPTION }
-                            th { +"Composite" }
-                            th { style = "width:32px;" }
-                        }
-                    }
-                    tbody {
-                        roles.forEach { role ->
+                if (roles.isEmpty()) {
+                    emptyLine(EnglishStrings.EMPTY_ROLES)
+                } else {
+                    scrollingDataTable {
+                        thead {
                             tr {
-                                td {
-                                    a(
-                                        href = "/admin/workspaces/$slug/roles/${role.id?.value}",
-                                        classes = "data-table__name",
-                                    ) { +role.name }
-                                }
-                                td {
-                                    val isWorkspace = role.scope.value == "tenant"
-                                    span("data-table__meta") {
-                                        +(if (isWorkspace) "Workspace" else "Application")
+                                th { +EnglishStrings.COL_NAME }
+                                th { +"Scope" }
+                                th { +EnglishStrings.COL_DESCRIPTION }
+                                th { +"Composite" }
+                                th { style = "width:32px;" }
+                            }
+                        }
+                        tbody {
+                            roles.forEach { role ->
+                                tr {
+                                    td {
+                                        a(
+                                            href = "/admin/workspaces/$slug/roles/${role.id?.value}",
+                                            classes = "data-table__name",
+                                        ) { +role.name }
                                     }
-                                }
-                                td { span("data-table__name") { +(role.description ?: "\u2014") } }
-                                td {
-                                    span("data-table__name") {
-                                        +(if (role.childRoleIds.isNotEmpty()) "${role.childRoleIds.size} children" else "\u2014")
+                                    td {
+                                        val isWorkspace = role.scope.value == "tenant"
+                                        span("data-table__meta") {
+                                            +(if (isWorkspace) "Workspace" else "Application")
+                                        }
                                     }
+                                    td { span("data-table__name") { +(role.description ?: "\u2014") } }
+                                    td {
+                                        span("data-table__name") {
+                                            +(if (role.childRoleIds.isNotEmpty()) "${role.childRoleIds.size} children" else "\u2014")
+                                        }
+                                    }
+                                    rowChevronCell()
                                 }
-                                rowChevronCell()
                             }
                         }
                     }
                 }
             }
-                    }
-}
+        }
     }
 
 internal fun createRolePageImpl(
@@ -103,323 +103,118 @@ internal fun createRolePageImpl(
             loggedInAs = loggedInAs,
         ) {
             pageBody(PageKind.FORM) {
-            adminPage(
-                "Workspaces" to "/admin",
-                slug to "/admin/workspaces/$slug",
-                "Roles" to "/admin/workspaces/$slug/roles",
-                title = "Create role",
-                subtitle = "Add a role to ${workspace.displayName}.",
-                sticky = true,
-                actions = {
-                    button(type = ButtonType.submit) {
-                        classes = setOf("btn", "btn--primary")
-                        attributes["form"] = "create-role-form"
-                        +"Create role"
-                    }
-                },
-            )
-
-            if (error != null) {
-                errorNotice(error)
-            }
-
-            form(
-                action = "/admin/workspaces/$slug/roles",
-                encType = FormEncType.applicationXWwwFormUrlEncoded,
-                method = FormMethod.post,
-            ) {
-                id = "create-role-form"
-
-                div("ov-card") {
-                    h2("ov-card__section-label") { +"Role details" }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-name"
-                            +"Name"
-                        }
-                        div {
-                            input(type = InputType.text, name = "name") {
-                                this.id = "field-name"
-                                classes = setOf("edit-row__field")
-                                required = true
-                                placeholder = "e.g. admin, editor, viewer"
-                                attributes["pattern"] = "[a-zA-Z0-9._-]+"
-                            }
-                            div("edit-row__hint") { +"Letters, digits, dots, underscores, hyphens only." }
-                        }
-                    }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-description"
-                            +"Description"
-                        }
-                        input(type = InputType.text, name = "description") {
-                            this.id = "field-description"
-                            classes = setOf("edit-row__field")
-                            placeholder = "Short description of what this role grants"
-                        }
-                    }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "roleScope"
-                            +"Scope"
-                        }
-                        div {
-                            select {
-                                classes = setOf("edit-row__field", "edit-row__field--select")
-                                name = "scope"
-                                id = "roleScope"
-                                attributes["data-scope-toggle"] = "appField"
-                                option {
-                                    value = "tenant"
-                                    +"Workspace (realm-level)"
-                                }
-                                option {
-                                    value = "client"
-                                    +"Application (app-scoped)"
-                                }
-                            }
-                            div("edit-row__hint") {
-                                +"Workspace roles apply across the entire workspace. Application roles are scoped to a specific app."
-                            }
-                        }
-                    }
-                    div("edit-row") {
-                        id = "appField"
-                        style = "display:none;"
-                        label("edit-row__label") {
-                            htmlFor = "field-clientId"
-                            +"Application"
-                        }
-                        if (apps.isEmpty()) {
-                            div("edit-row__hint") { +"No applications in this workspace yet. Create one first." }
-                        } else {
-                            select {
-                                this.id = "field-clientId"
-                                classes = setOf("edit-row__field", "edit-row__field--select")
-                                name = "clientId"
-                                option {
-                                    value = ""
-                                    +"\u2014 select application \u2014"
-                                }
-                                apps.forEach { app ->
-                                    option {
-                                        value = app.id.value.toString()
-                                        +app.name
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-                    }
-}
-    }
-
-internal fun roleDetailPageImpl(
-    workspace: Tenant,
-    role: Role,
-    allRoles: List<Role>,
-    assignedUsers: List<User> = emptyList(),
-    allWorkspaces: List<WorkspaceStub>,
-    loggedInAs: String,
-    toastMessage: String? = null,
-): HTML.() -> Unit =
-    {
-        val slug = workspace.slug
-
-        adminShell(
-            pageTitle = "${role.name} · Roles",
-            activeRail = Rail.DIRECTORY,
-            allWorkspaces = allWorkspaces,
-            workspaceName = workspace.displayName,
-            workspaceSlug = slug,
-            workspaceLogoUrl = workspace.theme.logoUrl,
-            activeAppSection = "roles",
-            loggedInAs = loggedInAs,
-            toastMessage = toastMessage,
-        ) {
-            pageBody(PageKind.WIDE) {
-            adminPage(
-                "Workspaces" to "/admin",
-                slug to "/admin/workspaces/$slug",
-                "Roles" to "/admin/workspaces/$slug/roles",
-                title = role.name,
-                subtitle = "${role.scope.value} role \u00b7 ${role.description ?: "no description"}",
-                sticky = true,
-                actions = {
-                    form(
-                        action = "/admin/workspaces/$slug/roles/${role.id?.value}/delete",
-                        method = FormMethod.post,
-                    ) {
+                adminPage(
+                    "Workspaces" to "/admin",
+                    slug to "/admin/workspaces/$slug",
+                    "Roles" to "/admin/workspaces/$slug/roles",
+                    title = "Create role",
+                    subtitle = "Add a role to ${workspace.displayName}.",
+                    sticky = true,
+                    actions = {
                         button(type = ButtonType.submit) {
-                            classes = setOf("btn", "btn--danger")
-                            attributes["data-confirm"] = "Delete role ${role.name}?"
-                            +"Delete"
+                            classes = setOf("btn", "btn--primary")
+                            attributes["form"] = "create-role-form"
+                            +"Create role"
                         }
-                    }
-                    saveBarActions("edit-role-form", saved = false)
-                },
-            )
-
-            // ── Edit name/description ────────────────────────────────
-            form(
-                action = "/admin/workspaces/$slug/roles/${role.id?.value}/edit",
-                encType = FormEncType.applicationXWwwFormUrlEncoded,
-                method = FormMethod.post,
-            ) {
-                id = "edit-role-form"
-                attributes["data-dirty-form"] = ""
-
-                div("ov-card") {
-                    h2("ov-card__section-label") { +"Edit role" }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-name"
-                            +"Name"
-                        }
-                        input(type = InputType.text, name = "name") {
-                            this.id = "field-name"
-                            classes = setOf("edit-row__field")
-                            required = true
-                            value = role.name
-                        }
-                    }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-description"
-                            +"Description"
-                        }
-                        input(type = InputType.text, name = "description") {
-                            this.id = "field-description"
-                            classes = setOf("edit-row__field")
-                            value = role.description ?: ""
-                        }
-                    }
-                }
-            }
-
-            // ── Composite children ───────────────────────────────────
-            div("ov-card") {
-                h2("ov-card__section-label") { +"Composite children" }
-                if (role.childRoleIds.isEmpty()) {
-                    p("edit-row__hint") {
-                        style = "padding:12px 16px;"
-                        +"No child roles."
-                    }
-                } else {
-                    table("data-table") {
-                        thead {
-                            tr {
-                                th { +"Child role" }
-                                th { style = "width:80px;" }
-                            }
-                        }
-                        tbody {
-                            role.childRoleIds.forEach { childId ->
-                                val child = allRoles.find { it.id == childId }
-                                tr {
-                                    td { span("data-table__name") { +(child?.name ?: "#${childId.value}") } }
-                                    td {
-                                        form(
-                                            action = "/admin/workspaces/$slug/roles/${role.id?.value}/remove-child",
-                                            method = FormMethod.post,
-                                        ) {
-                                            input(type = InputType.hidden, name = "childRoleId") {
-                                                value = childId.value.toString()
-                                            }
-                                            button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--danger-text", "btn--sm")
-                                                +"Remove"
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                val availableChildren = allRoles.filter { it.id != role.id && it.id !in role.childRoleIds }
-                if (availableChildren.isNotEmpty()) {
-                    div("edit-actions") {
-                        form(
-                            action = "/admin/workspaces/$slug/roles/${role.id?.value}/children",
-                            method = FormMethod.post,
-                        ) {
-                            style = "display:flex; align-items:center; gap:8px;"
-                            select {
-                                classes = setOf("edit-row__field", "edit-row__field--select")
-                                name = "childRoleId"
-                                attributes["aria-label"] = EnglishStrings.ADMIN_ROLE_CHILD_PICKER_LABEL
-                                availableChildren.forEach { r ->
-                                    option {
-                                        value = r.id?.value.toString()
-                                        +r.name
-                                    }
-                                }
-                            }
-                            button(type = ButtonType.submit) {
-                                classes = setOf("btn", "btn--primary")
-                                +"Add child"
-                            }
-                        }
-                    }
-                }
-            }
-
-            // ── Assigned users ───────────────────────────────────────
-            div("ov-card") {
-                h2("ov-card__section-label") { +"Assigned users" }
-                if (assignedUsers.isNotEmpty()) {
-                    table("data-table") {
-                        thead {
-                            tr {
-                                th { +EnglishStrings.COL_USERNAME }
-                                th { +EnglishStrings.COL_EMAIL }
-                                th { style = "width:80px;" }
-                            }
-                        }
-                        tbody {
-                            assignedUsers.forEach { u ->
-                                tr {
-                                    td {
-                                        a(
-                                            href = "/admin/workspaces/$slug/users/${u.id?.value}",
-                                            classes = "data-table__name",
-                                        ) { +u.username }
-                                    }
-                                    td { span("data-table__email") { +u.email } }
-                                    td {
-                                        form(
-                                            action = "/admin/workspaces/$slug/roles/${role.id?.value}/unassign-user",
-                                            method = FormMethod.post,
-                                        ) {
-                                            input(type = InputType.hidden, name = "userId") {
-                                                value = u.id?.value.toString()
-                                            }
-                                            button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--danger-text", "btn--sm")
-                                                +"Remove"
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                val excludeParam =
-                    assignedUsers.mapNotNull { it.id?.value }.joinToString(",")
-                entityPicker(
-                    pickerId = "role-user-picker",
-                    searchUrl = "/admin/workspaces/$slug/roles/${role.id?.value}/search-users" +
-                        if (excludeParam.isNotEmpty()) "?exclude=$excludeParam" else "",
-                    placeholder = "Search users to assign\u2026",
+                    },
                 )
-            }
+
+                if (error != null) {
+                    errorNotice(error)
+                }
+
+                form(
+                    action = "/admin/workspaces/$slug/roles",
+                    encType = FormEncType.applicationXWwwFormUrlEncoded,
+                    method = FormMethod.post,
+                ) {
+                    id = "create-role-form"
+
+                    div("ov-card") {
+                        h2("ov-card__section-label") { +"Role details" }
+                        div("edit-row") {
+                            label("edit-row__label") {
+                                htmlFor = "field-name"
+                                +"Name"
+                            }
+                            div {
+                                input(type = InputType.text, name = "name") {
+                                    this.id = "field-name"
+                                    classes = setOf("edit-row__field")
+                                    required = true
+                                    placeholder = "e.g. admin, editor, viewer"
+                                    attributes["pattern"] = "[a-zA-Z0-9._-]+"
+                                }
+                                div("edit-row__hint") { +"Letters, digits, dots, underscores, hyphens only." }
+                            }
+                        }
+                        div("edit-row") {
+                            label("edit-row__label") {
+                                htmlFor = "field-description"
+                                +"Description"
+                            }
+                            input(type = InputType.text, name = "description") {
+                                this.id = "field-description"
+                                classes = setOf("edit-row__field")
+                                placeholder = "Short description of what this role grants"
+                            }
+                        }
+                        div("edit-row") {
+                            label("edit-row__label") {
+                                htmlFor = "roleScope"
+                                +"Scope"
+                            }
+                            div {
+                                select {
+                                    classes = setOf("edit-row__field", "edit-row__field--select")
+                                    name = "scope"
+                                    id = "roleScope"
+                                    attributes["data-scope-toggle"] = "appField"
+                                    option {
+                                        value = "tenant"
+                                        +"Workspace (realm-level)"
+                                    }
+                                    option {
+                                        value = "client"
+                                        +"Application (app-scoped)"
+                                    }
+                                }
+                                div("edit-row__hint") {
+                                    +"Workspace roles apply across the entire workspace. Application roles are scoped to a specific app."
+                                }
+                            }
+                        }
+                        div("edit-row") {
+                            id = "appField"
+                            style = "display:none;"
+                            label("edit-row__label") {
+                                htmlFor = "field-clientId"
+                                +"Application"
+                            }
+                            if (apps.isEmpty()) {
+                                div("edit-row__hint") { +"No applications in this workspace yet. Create one first." }
+                            } else {
+                                select {
+                                    this.id = "field-clientId"
+                                    classes = setOf("edit-row__field", "edit-row__field--select")
+                                    name = "clientId"
+                                    option {
+                                        value = ""
+                                        +"\u2014 select application \u2014"
+                                    }
+                                    apps.forEach { app ->
+                                        option {
+                                            value = app.id.value.toString()
+                                            +app.name
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
-}
+                }
+            }
+        }
     }
 
 internal fun groupsListPageImpl(
@@ -443,58 +238,58 @@ internal fun groupsListPageImpl(
             loggedInAs = loggedInAs,
         ) {
             pageBody(PageKind.WIDE) {
-            adminPage(
-                "Workspaces" to "/admin",
-                slug to "/admin/workspaces/$slug",
-                title = "Groups",
-                subtitle = "${groups.size} group${if (groups.size != 1) "s" else ""} in this workspace",
-                actions = {
-                    primaryLink("/admin/workspaces/$slug/groups/create", "Create group", iconName = "plus")
-                },
-            )
+                adminPage(
+                    "Workspaces" to "/admin",
+                    slug to "/admin/workspaces/$slug",
+                    title = "Groups",
+                    subtitle = "${groups.size} group${if (groups.size != 1) "s" else ""} in this workspace",
+                    actions = {
+                        primaryLink("/admin/workspaces/$slug/groups/create", "Create group", iconName = "plus")
+                    },
+                )
 
-            if (groups.isEmpty()) {
-                emptyLine(EnglishStrings.EMPTY_GROUPS)
-            } else {
-                scrollingDataTable {
-                    thead {
-                        tr {
-                            th { +EnglishStrings.COL_NAME }
-                            th { +"Parent" }
-                            th { +EnglishStrings.COL_ROLES }
-                            th { +EnglishStrings.COL_DESCRIPTION }
-                            th { style = "width:32px;" }
-                        }
-                    }
-                    tbody {
-                        groups.forEach { group ->
-                            val parent = groups.find { it.id == group.parentGroupId }
-                            val roleNames =
-                                group.roleIds.mapNotNull { rid ->
-                                    roles.find { it.id == rid }?.name
-                                }
+                if (groups.isEmpty()) {
+                    emptyLine(EnglishStrings.EMPTY_GROUPS)
+                } else {
+                    scrollingDataTable {
+                        thead {
                             tr {
-                                td {
-                                    a(
-                                        href = "/admin/workspaces/$slug/groups/${group.id?.value}",
-                                        classes = "data-table__name",
-                                    ) { +group.name }
-                                }
-                                td { span("data-table__name") { +(parent?.name ?: "\u2014") } }
-                                td {
-                                    span("data-table__name") {
-                                        +(if (roleNames.isNotEmpty()) roleNames.joinToString(", ") else "\u2014")
+                                th { +EnglishStrings.COL_NAME }
+                                th { +"Parent" }
+                                th { +EnglishStrings.COL_ROLES }
+                                th { +EnglishStrings.COL_DESCRIPTION }
+                                th { style = "width:32px;" }
+                            }
+                        }
+                        tbody {
+                            groups.forEach { group ->
+                                val parent = groups.find { it.id == group.parentGroupId }
+                                val roleNames =
+                                    group.roleIds.mapNotNull { rid ->
+                                        roles.find { it.id == rid }?.name
                                     }
+                                tr {
+                                    td {
+                                        a(
+                                            href = "/admin/workspaces/$slug/groups/${group.id?.value}",
+                                            classes = "data-table__name",
+                                        ) { +group.name }
+                                    }
+                                    td { span("data-table__name") { +(parent?.name ?: "\u2014") } }
+                                    td {
+                                        span("data-table__name") {
+                                            +(if (roleNames.isNotEmpty()) roleNames.joinToString(", ") else "\u2014")
+                                        }
+                                    }
+                                    td { span("data-table__name") { +(group.description ?: "\u2014") } }
+                                    rowChevronCell()
                                 }
-                                td { span("data-table__name") { +(group.description ?: "\u2014") } }
-                                rowChevronCell()
                             }
                         }
                     }
                 }
             }
-                    }
-}
+        }
     }
 
 internal fun createGroupPageImpl(
@@ -503,6 +298,7 @@ internal fun createGroupPageImpl(
     allWorkspaces: List<WorkspaceStub>,
     loggedInAs: String,
     error: String? = null,
+    parentId: GroupId? = null,
 ): HTML.() -> Unit =
     {
         val slug = workspace.slug
@@ -518,336 +314,130 @@ internal fun createGroupPageImpl(
             loggedInAs = loggedInAs,
         ) {
             pageBody(PageKind.FORM) {
-            adminPage(
-                "Workspaces" to "/admin",
-                slug to "/admin/workspaces/$slug",
-                "Groups" to "/admin/workspaces/$slug/groups",
-                title = "Create group",
-                subtitle = "Add a group to ${workspace.displayName}.",
-                sticky = true,
-                actions = {
-                    button(type = ButtonType.submit) {
-                        classes = setOf("btn", "btn--primary")
-                        attributes["form"] = "create-group-form"
-                        +"Create group"
-                    }
-                },
-            )
-
-            if (error != null) {
-                errorNotice(error)
-            }
-
-            form(
-                action = "/admin/workspaces/$slug/groups",
-                encType = FormEncType.applicationXWwwFormUrlEncoded,
-                method = FormMethod.post,
-            ) {
-                id = "create-group-form"
-
-                div("ov-card") {
-                    h2("ov-card__section-label") { +"Group details" }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-name"
-                            +"Name"
-                        }
-                        input(type = InputType.text, name = "name") {
-                            this.id = "field-name"
-                            classes = setOf("edit-row__field")
-                            required = true
-                            placeholder = "e.g. engineering, marketing, ops"
-                        }
-                    }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-description"
-                            +"Description"
-                        }
-                        input(type = InputType.text, name = "description") {
-                            this.id = "field-description"
-                            classes = setOf("edit-row__field")
-                            placeholder = "What this group represents"
-                        }
-                    }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-parentGroupId"
-                            +"Parent group"
-                        }
-                        div {
-                            select {
-                                this.id = "field-parentGroupId"
-                                classes = setOf("edit-row__field", "edit-row__field--select")
-                                name = "parentGroupId"
-                                option {
-                                    value = ""
-                                    +"\u2014 None (top-level) \u2014"
-                                }
-                                groups.forEach { g ->
-                                    option {
-                                        value = g.id?.value.toString()
-                                        +g.name
-                                    }
-                                }
-                            }
-                            div("edit-row__hint") { +"Nested groups inherit the roles assigned to their parent." }
-                        }
-                    }
-                }
-            }
-                    }
-}
-    }
-
-internal fun groupDetailPageImpl(
-    workspace: Tenant,
-    group: Group,
-    allGroups: List<Group>,
-    allRoles: List<Role>,
-    members: List<User>,
-    allWorkspaces: List<WorkspaceStub>,
-    loggedInAs: String,
-    toastMessage: String? = null,
-    error: String? = null,
-): HTML.() -> Unit =
-    {
-        val slug = workspace.slug
-        val childGroups = allGroups.filter { it.parentGroupId == group.id }
-
-        adminShell(
-            pageTitle = "${group.name} · Groups",
-            activeRail = Rail.DIRECTORY,
-            allWorkspaces = allWorkspaces,
-            workspaceName = workspace.displayName,
-            workspaceSlug = slug,
-            workspaceLogoUrl = workspace.theme.logoUrl,
-            activeAppSection = "groups",
-            loggedInAs = loggedInAs,
-            toastMessage = toastMessage,
-        ) {
-            pageBody(PageKind.WIDE) {
-            adminPage(
-                "Workspaces" to "/admin",
-                slug to "/admin/workspaces/$slug",
-                "Groups" to "/admin/workspaces/$slug/groups",
-                title = group.name,
-                titleSuffix = {
-                    if (group.externalId != null) {
-                        idpManagedBadge()
-                    }
-                },
-                subtitleContent = {
-                    val parent = allGroups.find { it.id == group.parentGroupId }
-                    +(if (parent != null) "Child of ${parent.name}" else "Top-level group")
-                    +" \u00b7 ${group.description ?: "no description"}"
-                },
-                sticky = true,
-                actions = {
-                    form(
-                        action = "/admin/workspaces/$slug/groups/${group.id?.value}/delete",
-                        method = FormMethod.post,
-                    ) {
+                adminPage(
+                    "Workspaces" to "/admin",
+                    slug to "/admin/workspaces/$slug",
+                    "Groups" to "/admin/workspaces/$slug/groups",
+                    title = "Create group",
+                    subtitle = "Add a group to ${workspace.displayName}.",
+                    sticky = true,
+                    actions = {
                         button(type = ButtonType.submit) {
-                            classes = setOf("btn", "btn--danger")
-                            if (childGroups.isEmpty()) {
-                                attributes["data-confirm"] = EnglishStrings.groupDeleteConfirm(group.name)
-                            } else {
-                                disabled = true
-                                title = EnglishStrings.GROUP_DELETE_BLOCKED_TITLE
-                            }
-                            +EnglishStrings.GROUP_DELETE
+                            classes = setOf("btn", "btn--primary")
+                            attributes["form"] = "create-group-form"
+                            +"Create group"
                         }
-                    }
-                    saveBarActions("edit-group-form", saved = false)
-                },
-            )
-
-            if (error != null) {
-                errorNotice(error)
-            }
-
-            if (childGroups.isNotEmpty()) {
-                notice(modifier = "notice--warn") {
-                    span("notice__title") {
-                        +EnglishStrings.groupDeleteBlockedBySubgroups(group.name, childGroups)
-                    }
-                }
-            }
-
-            // ── Identity provider ────────────────────────────────────
-            // Roles ride along as the editable exception: SCIM carries no roles, so this page is
-            // the only place they are ever set.
-            group.externalId?.let {
-                idpManagedCard(it, alsoEditable = EnglishStrings.SCIM_IDP_MANAGED_ROLES_EDITABLE)
-            }
-
-            // ── Edit name/description ────────────────────────────────
-            form(
-                action = "/admin/workspaces/$slug/groups/${group.id?.value}/edit",
-                encType = FormEncType.applicationXWwwFormUrlEncoded,
-                method = FormMethod.post,
-            ) {
-                id = "edit-group-form"
-                attributes["data-dirty-form"] = ""
-
-                div("ov-card") {
-                    h2("ov-card__section-label") { +"Edit group" }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-name"
-                            +"Name"
-                        }
-                        input(type = InputType.text, name = "name") {
-                            this.id = "field-name"
-                            classes = setOf("edit-row__field")
-                            required = true
-                            value = group.name
-                        }
-                    }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-description"
-                            +"Description"
-                        }
-                        input(type = InputType.text, name = "description") {
-                            this.id = "field-description"
-                            classes = setOf("edit-row__field")
-                            value = group.description ?: ""
-                        }
-                    }
-                }
-            }
-
-            // ── Assigned roles ───────────────────────────────────────
-            div("ov-card") {
-                h2("ov-card__section-label") { +"Assigned roles" }
-                if (group.roleIds.isEmpty()) {
-                    p("edit-row__hint") {
-                        style = "padding:12px 16px;"
-                        +"No roles assigned."
-                    }
-                } else {
-                    table("data-table") {
-                        thead {
-                            tr {
-                                th { +"Role" }
-                                th { +"Scope" }
-                                th { style = "width:80px;" }
-                            }
-                        }
-                        tbody {
-                            group.roleIds.forEach { rid ->
-                                val r = allRoles.find { it.id == rid }
-                                tr {
-                                    td { span("data-table__name") { +(r?.name ?: "#${rid.value}") } }
-                                    td {
-                                        span("data-table__meta") { +(r?.scope?.value ?: "\u2014") }
-                                    }
-                                    td {
-                                        form(
-                                            action = "/admin/workspaces/$slug/groups/${group.id?.value}/unassign-role",
-                                            method = FormMethod.post,
-                                        ) {
-                                            input(type = InputType.hidden, name = "roleId") {
-                                                value = rid.value.toString()
-                                            }
-                                            button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--danger-text", "btn--sm")
-                                                +"Remove"
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                val availableRoles = allRoles.filter { it.id !in group.roleIds }
-                if (availableRoles.isNotEmpty()) {
-                    div("edit-actions") {
-                        form(
-                            action = "/admin/workspaces/$slug/groups/${group.id?.value}/assign-role",
-                            method = FormMethod.post,
-                        ) {
-                            style = "display:flex; align-items:center; gap:8px;"
-                            select {
-                                classes = setOf("edit-row__field", "edit-row__field--select")
-                                name = "roleId"
-                                attributes["aria-label"] = EnglishStrings.ADMIN_GROUP_ROLE_PICKER_LABEL
-                                availableRoles.forEach { r ->
-                                    option {
-                                        value = r.id?.value.toString()
-                                        +r.name
-                                    }
-                                }
-                            }
-                            button(type = ButtonType.submit) {
-                                classes = setOf("btn", "btn--primary", "btn--sm")
-                                +"Assign role"
-                            }
-                        }
-                    }
-                }
-            }
-
-            // ── Members ──────────────────────────────────────────────
-            div("ov-card") {
-                h2("ov-card__section-label") { +"Members (${members.size})" }
-                if (members.isEmpty()) {
-                    p("edit-row__hint") {
-                        style = "padding:12px 16px;"
-                        +"No members."
-                    }
-                } else {
-                    table("data-table") {
-                        thead {
-                            tr {
-                                th { +EnglishStrings.COL_USERNAME }
-                                th { +EnglishStrings.COL_EMAIL }
-                                th { style = "width:80px;" }
-                            }
-                        }
-                        tbody {
-                            members.forEach { u ->
-                                tr {
-                                    // Every other table reaches the user record from the
-                                    // username; this one alone left it inert.
-                                    td {
-                                        a(
-                                            href = "/admin/workspaces/$slug/users/${u.id?.value}",
-                                            classes = "data-table__name",
-                                        ) { +u.username }
-                                    }
-                                    td { span("data-table__email") { +u.email } }
-                                    td {
-                                        form(
-                                            action = "/admin/workspaces/$slug/groups/${group.id?.value}/remove-member",
-                                            method = FormMethod.post,
-                                        ) {
-                                            input(type = InputType.hidden, name = "userId") {
-                                                value = u.id?.value.toString()
-                                            }
-                                            button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--danger-text", "btn--sm")
-                                                +"Remove"
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                val memberExclude =
-                    members.mapNotNull { it.id?.value }.joinToString(",")
-                entityPicker(
-                    pickerId = "group-member-picker",
-                    searchUrl = "/admin/workspaces/$slug/groups/${group.id?.value}/search-users" +
-                        if (memberExclude.isNotEmpty()) "?exclude=$memberExclude" else "",
-                    placeholder = "Search users to add\u2026",
+                    },
                 )
-            }
+
+                if (error != null) {
+                    errorNotice(error)
+                }
+
+                form(
+                    action = "/admin/workspaces/$slug/groups",
+                    encType = FormEncType.applicationXWwwFormUrlEncoded,
+                    method = FormMethod.post,
+                ) {
+                    id = "create-group-form"
+
+                    div("ov-card") {
+                        h2("ov-card__section-label") { +"Group details" }
+                        div("edit-row") {
+                            label("edit-row__label") {
+                                htmlFor = "field-name"
+                                +"Name"
+                            }
+                            input(type = InputType.text, name = "name") {
+                                this.id = "field-name"
+                                classes = setOf("edit-row__field")
+                                required = true
+                                placeholder = "e.g. engineering, marketing, ops"
+                            }
+                        }
+                        div("edit-row") {
+                            label("edit-row__label") {
+                                htmlFor = "field-description"
+                                +"Description"
+                            }
+                            input(type = InputType.text, name = "description") {
+                                this.id = "field-description"
+                                classes = setOf("edit-row__field")
+                                placeholder = "What this group represents"
+                            }
+                        }
+                        div("edit-row") {
+                            label("edit-row__label") {
+                                htmlFor = "field-parentGroupId"
+                                +"Parent group"
+                            }
+                            div {
+                                select {
+                                    this.id = "field-parentGroupId"
+                                    classes = setOf("edit-row__field", "edit-row__field--select")
+                                    name = "parentGroupId"
+                                    option {
+                                        value = ""
+                                        +"\u2014 None (top-level) \u2014"
+                                    }
+                                    groups.forEach { g ->
+                                        option {
+                                            value = g.id?.value.toString()
+                                            selected = g.id == parentId
+                                            +g.name
+                                        }
+                                    }
+                                }
+                                div("edit-row__hint") { +"Nested groups inherit the roles assigned to their parent." }
+                            }
+                        }
                     }
-}
+                }
+            }
+        }
     }
+
+/** What the admin typed into a name/description form, shown again when the change is refused. */
+data class EditDraft(
+    val name: String,
+    val description: String?,
+)
+
+internal fun FlowContent.editNameCard(
+    action: String,
+    formId: String,
+    heading: String,
+    values: EditDraft,
+) {
+    form(action = action, encType = FormEncType.applicationXWwwFormUrlEncoded, method = FormMethod.post) {
+        id = formId
+        attributes["data-dirty-form"] = ""
+
+        div("ov-card") {
+            h2("ov-card__section-label") { +heading }
+            div("edit-row") {
+                label("edit-row__label") {
+                    htmlFor = "field-name"
+                    +"Name"
+                }
+                input(type = InputType.text, name = "name") {
+                    this.id = "field-name"
+                    classes = setOf("edit-row__field")
+                    required = true
+                    value = values.name
+                }
+            }
+            div("edit-row") {
+                label("edit-row__label") {
+                    htmlFor = "field-description"
+                    +"Description"
+                }
+                input(type = InputType.text, name = "description") {
+                    this.id = "field-description"
+                    classes = setOf("edit-row__field")
+                    value = values.description ?: ""
+                }
+            }
+        }
+    }
+}

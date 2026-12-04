@@ -122,7 +122,7 @@ class PostgresRoleRepository : RoleRepository {
         childRoleId: RoleId,
     ): Unit =
         transaction {
-            CompositeRoleMappingsTable.insert {
+            CompositeRoleMappingsTable.insertIgnore {
                 it[this.parentRoleId] = parentRoleId.value
                 it[this.childRoleId] = childRoleId.value
             }
@@ -174,7 +174,7 @@ class PostgresRoleRepository : RoleRepository {
         roleId: RoleId,
     ): Unit =
         transaction {
-            UserRolesTable.insert {
+            UserRolesTable.insertIgnore {
                 it[this.userId] = userId.value
                 it[this.roleId] = roleId.value
                 it[this.assignedAt] = OffsetDateTime.now(ZoneOffset.UTC)

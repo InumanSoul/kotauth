@@ -53,6 +53,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -309,6 +310,8 @@ class MagicLinkRoutesTest {
                     .any { it.startsWith("KOTAUTH_MFA_PENDING=") },
                 "The challenge needs its pending cookie",
             )
+
+            assertNull(users.findById(UserId(10), TenantId(1))!!.lastLoginAt, "Not until the second factor")
         }
 
     @Test
@@ -514,6 +517,8 @@ class MagicLinkRoutesTest {
 
             val token = prTokens.all().single { it.purpose == TokenPurpose.MAGIC_LINK }
             assertEquals(true, token.isUsed, "Token must be consumed on successful same-device sign-in")
+
+            assertNotNull(users.findById(UserId(10), TenantId(1))!!.lastLoginAt, "A magic-link sign-in is recorded")
         }
 
     @Test

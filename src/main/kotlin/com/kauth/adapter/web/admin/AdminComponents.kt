@@ -198,30 +198,6 @@ private fun DIV.pageTitle(
     }
 }
 
-/**
- * A button that can't be used right now, with the reason shown on hover and keyboard focus
- * and announced to screen readers. `aria-disabled` keeps it focusable, unlike `disabled`.
- */
-fun FlowContent.disabledButtonWithReason(
-    label: String,
-    reason: String,
-    reasonId: String,
-    btnClass: String = "btn btn--ghost",
-) {
-    span("tooltip-wrap") {
-        attributes["data-tooltip"] = reason
-        button(type = ButtonType.button, classes = btnClass) {
-            attributes["aria-disabled"] = "true"
-            attributes["aria-describedby"] = reasonId
-            +label
-        }
-        span("sr-only") {
-            id = reasonId
-            +reason
-        }
-    }
-}
-
 /** Starts an ov-card block. Content lambda receives the DIV to add rows. */
 fun DIV.ovCard(content: DIV.() -> Unit) {
     div("ov-card") { content() }
@@ -746,4 +722,87 @@ fun FlowContent.timestampOr(
     dateOnly: Boolean = false,
 ) {
     if (instant != null) timestamp(instant, dateOnly) else +fallback
+}
+
+// ─── Dropdown Menu ──────────────────────────────────────────────────────────
+
+enum class MenuAlign(
+    internal val modifier: String,
+) {
+    START("menu__list--start"),
+    END("menu__list--end"),
+}
+
+/** Items of a [dropdownMenu], rendered in the order they are declared. */
+class MenuItems internal constructor(
+    private val list: DIV,
+) {
+    fun link(
+        href: String,
+        label: String,
+        hint: String? = null,
+    ) {
+        list.a(href, classes = "menu__item") {
+            itemText(label, hint)
+        }
+    }
+
+    fun post(
+        action: String,
+        label: String,
+        hint: String? = null,
+        confirm: String? = null,
+        danger: Boolean = false,
+        disabledReason: String? = null,
+    ) {
+        val itemClass = if (danger) "menu__item menu__item--danger" else "menu__item"
+        if (disabledReason != null) {
+            list.button(type = ButtonType.button, classes = "$itemClass menu__item--disabled") {
+                attributes["aria-disabled"] = "true"
+                itemText(label, disabledReason)
+            }
+            return
+        }
+        list.form(action = action, method = FormMethod.post, classes = "menu__form") {
+            button(type = ButtonType.submit, classes = itemClass) {
+                if (confirm != null) attributes["data-confirm"] = confirm
+                itemText(label, hint)
+            }
+        }
+    }
+
+    fun divider() {
+        list.hr("menu__divider")
+    }
+
+    private fun FlowOrPhrasingContent.itemText(
+        label: String,
+        hint: String?,
+    ) {
+        span("menu__label") { +label }
+        if (hint != null) span("menu__hint") { +hint }
+    }
+}
+
+/**
+ * A `<details>` disclosure of actions, not an ARIA menu: there is no arrow-key navigation, so
+ * Tab moves through the items. Works without JS; menu.js adds Esc, outside click and one-open-at-a-time.
+ */
+fun FlowContent.dropdownMenu(
+    label: String,
+    align: MenuAlign = MenuAlign.END,
+    items: MenuItems.() -> Unit,
+) {
+    details("menu") {
+        summary("btn btn--ghost menu__trigger") {
+            +label
+            span("menu__caret") {
+                attributes["aria-hidden"] = "true"
+                +"▾"
+            }
+        }
+        div("menu__list ${align.modifier}") {
+            MenuItems(this).items()
+        }
+    }
 }

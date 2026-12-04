@@ -194,6 +194,9 @@ class WebAuthnService(
         tenantId: TenantId,
     ): List<WebAuthnCredential> = credentialRepository.findByUserId(userId, tenantId)
 
+    /** Every user of [tenantId] with at least one passkey, in one query. */
+    fun usersWithPasskey(tenantId: TenantId): Set<UserId> = credentialRepository.findUserIdsWithCredential(tenantId)
+
     fun rename(
         userId: UserId,
         credentialPk: Long,

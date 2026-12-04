@@ -55,6 +55,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -281,12 +282,21 @@ class MfaEnrollmentRoutesTest {
 
             val reload = browser.get("/t/acme/mfa-enroll")
             assertFalse(Regex("<li><code>").containsMatchIn(reload.bodyAsText()), "Recovery codes are shown once")
+            assertNull(
+                users.findById(alice.id!!, alice.tenantId)!!.lastLoginAt,
+                "Not signed in until the code is issued",
+            )
 
             val finish = browser.post("/t/acme/mfa-enroll/complete")
             assertEquals(HttpStatusCode.Found, finish.status)
             assertTrue(finish.headers["Location"].orEmpty().startsWith("https://app.example.com/callback?code="))
             assertEquals(1, authCodes.all().size)
             assertFalse(MFA_ENROLL_COOKIE in browser.cookies, "The setup cookie is spent")
+
+            assertNotNull(
+                users.findById(alice.id!!, alice.tenantId)!!.lastLoginAt,
+                "Finishing the second factor signs in",
+            )
         }
 
     @Test

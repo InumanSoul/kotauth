@@ -1,8 +1,6 @@
 package com.kauth.adapter.web
 
-import com.kauth.domain.model.Group
 import com.kauth.domain.model.ProviderKey
-import com.kauth.domain.service.childGroupsBlockDeleteMessage
 import java.lang.reflect.Modifier
 
 @Suppress("unused")
@@ -11,7 +9,6 @@ object EnglishStrings {
     const val PASSWORD = "Password"
     const val NEW_PASSWORD = "New password"
     const val CONFIRM_PASSWORD = "Confirm Password"
-    const val PASSWORD_HINT_USER_CAN_CHANGE = "The user can change it after login."
 
     fun passwordMinPlaceholder(minLength: Int) = "Minimum $minLength characters"
 
@@ -28,9 +25,9 @@ object EnglishStrings {
     const val EMPTY_AUDIT_FILTERED = "No events match this filter."
     const val EMPTY_AUDIT = "No audit events recorded yet."
     const val EMPTY_USER_SESSIONS = "No active sessions."
-    const val EMPTY_USER_PASSKEYS = "No passkeys enrolled."
     const val EMPTY_USERS = "No users yet."
-    const val EMPTY_USERS_CLEAR_FILTER = "Clear filter"
+    const val EMPTY_USERS_CLEAR_FILTER = "Clear filters"
+    const val EMPTY_USERS_FILTERED = "No users match this filter."
     const val EMPTY_USER_ATTRIBUTES = "No custom attributes. They reach tokens only once mapped to a claim in"
     const val EMPTY_USER_ATTRIBUTES_ACTION = "Settings → Claim mappers"
     const val EMPTY_WEBHOOKS = "No webhook endpoints yet."
@@ -39,6 +36,176 @@ object EnglishStrings {
         "No claim mappers yet. Attributes don't appear in tokens until they are mapped to a claim."
 
     fun emptyUsersSearch(search: String) = "No users match \u201c$search\u201d."
+
+    // Users list
+    const val USERS_COL_USER = "User"
+    const val USERS_COL_SECOND_FACTOR = "Second factor"
+    const val USERS_COL_LAST_SIGN_IN = "Last sign-in"
+    const val USERS_COL_STATUS = "Status"
+    const val USERS_LAST_SIGN_IN_NEVER = "Never"
+    const val USERS_SECOND_FACTOR_AUTHENTICATOR = "Authenticator"
+    const val USERS_SECOND_FACTOR_PASSKEY = "Passkey"
+    const val USERS_SECOND_FACTOR_BOTH = "Authenticator and passkey"
+    const val USERS_SECOND_FACTOR_NONE = "None"
+    const val USERS_STATUS_FILTER_LABEL = "Filter by status"
+    const val USERS_STATUS_ALL = "All"
+    const val USERS_STATUS_ACTIVE = "Active"
+    const val USERS_STATUS_DISABLED = "Disabled"
+    const val USERS_STATUS_LOCKED = "Locked"
+
+    /** The list's range, as "Showing 26–50 of 92 users". */
+    fun usersShowing(
+        start: Long,
+        end: Long,
+        total: Long,
+    ): String {
+        val noun = if (total == 1L) "user" else "users"
+        return if (start == end) "Showing $start of $total $noun" else "Showing $start\u2013$end of $total $noun"
+    }
+
+    // Create user
+    const val CREATE_USER_TITLE = "Create user"
+    const val CREATE_USER_CRUMB = "New"
+    const val CREATE_USER_CANCEL = "Cancel"
+    const val CREATE_USER_WHO_HEADING = "Who they are"
+    const val CREATE_USER_ACCESS_HEADING = "How they get in the first time"
+    const val USER_CREATED = "User created."
+    const val USER_CREATED_INVITED = "User created and invite email sent."
+    const val USER_CREATED_CREATE_ANOTHER = "Create another"
+
+    // User detail — header actions
+    const val USER_EDIT_PROFILE = "Edit profile"
+    const val USER_RESET_PASSWORD_MENU = "Reset password"
+    const val USER_MORE_MENU = "More"
+    const val USER_EMAIL_RESET_LINK = "Email a reset link"
+    const val USER_EMAIL_RESET_LINK_HINT = "The user picks a new password."
+    const val USER_TEMP_PASSWORD = "Set a temporary password"
+    const val USER_TEMP_PASSWORD_HINT = "They must change it at next sign-in."
+    const val USER_TEMP_PASSWORD_CONFIRM =
+        "Make this user set a new password at their next sign-in? A one-time link is shown for you to share with them."
+    const val USER_TEMP_PASSWORD_INVITE_PENDING = "The invite is still pending. Resend it instead."
+    const val USER_IMPERSONATE_HINT = "Recorded in the audit log."
+    const val USER_REVOKE_ALL_SESSIONS = "Revoke all sessions"
+    const val USER_REVOKE_ALL_SESSIONS_CONFIRM =
+        "Revoke all active sessions for this user? They will be signed out everywhere."
+    const val USER_REVOKE_ALL_SESSIONS_NONE = "No active sessions to revoke."
+    const val USER_SEND_VERIFICATION = "Send verification email"
+    const val USER_SEND_VERIFICATION_NEEDS_SMTP = "Set up email delivery to send verification emails."
+    const val USER_RESEND_INVITE_NEEDS_SMTP = "Set up email delivery to resend the invite."
+    const val USER_UNLOCK = "Unlock"
+    const val USER_UNLOCK_HINT = "Clears the failed sign-in count."
+    const val USER_DISABLE = "Disable user"
+    const val USER_DISABLE_CONFIRM = "Disable this user? They will be unable to sign in until re-enabled."
+    const val USER_ENABLE = "Enable user"
+    const val USER_LOCKED_TITLE = "Account temporarily locked"
+    const val USER_LOCKED_DESC =
+        "Locked after repeated failed sign-in attempts. It unlocks when the lockout period ends, or unlock it " +
+            "now from More."
+    const val USER_TEMP_LINK_TITLE = "Temporary change-password link generated"
+    const val USER_TEMP_LINK_COPY_NOW = "Copy it now. It is valid for 24 hours and will be displayed only once."
+    const val USER_TEMP_LINK_SHARE =
+        "Send this link to the user over a secure channel. The next time they sign in normally, they are " +
+            "sent there too."
+
+    // User detail — profile
+    const val USER_PROFILE_HEADING = "Profile"
+    const val USER_FULL_NAME_LABEL = "Full name"
+    const val USER_EMAIL_LABEL = "Email"
+    const val USER_EMAIL_VERIFIED = "Verified"
+    const val USER_EMAIL_NOT_VERIFIED = "Not verified"
+    const val USER_MEMBER_SINCE = "Member since"
+
+    // User detail — roles and groups
+    const val USER_ACCESS_HEADING = "Roles and groups"
+    const val USER_ACCESS_MANAGE = "Manage"
+
+    /** Read after [USER_ACCESS_MANAGE] by screen readers only, so the toggle names what it manages. */
+    const val USER_ACCESS_MANAGE_HIDDEN = " roles and groups"
+    const val USER_ACCESS_DONE = "Done"
+    const val USER_ACCESS_ROLES = "Roles"
+    const val USER_ACCESS_GROUPS = "Groups"
+    const val USER_ACCESS_NONE = "None"
+    const val USER_ACCESS_ADD = "Add"
+    const val USER_ACCESS_REMOVE = "Remove"
+    const val USER_ACCESS_ADD_ROLE = "Add a role"
+    const val USER_ACCESS_ADD_GROUP = "Add to a group"
+    const val USER_ACCESS_CHOOSE_ROLE = "Choose a role"
+    const val USER_ACCESS_CHOOSE_GROUP = "Choose a group"
+    const val USER_ACCESS_WORKSPACE_ROLES = "Workspace roles"
+    const val USER_ACCESS_NO_ROLES_LEFT = "Every role in this workspace is already assigned."
+    const val USER_ACCESS_NO_GROUPS_LEFT = "This user is already in every group."
+    const val USER_ACCESS_GROUP_ROLES_HINT = "Roles a group adds go away when the user leaves the group."
+    const val USER_ACCESS_APP_ROLES = "{app} roles"
+    const val USER_ACCESS_GROUP_ADDS = "adds {roles}"
+    const val USER_ACCESS_REMOVE_ROLE_CONFIRM =
+        "Remove the role “{role}” from this user? Roles they get through a group stay."
+    const val USER_ACCESS_REMOVE_GROUP_CONFIRM =
+        "Remove this user from “{group}”? They lose the roles the group adds."
+
+    // User detail — sessions
+    const val USER_SESSIONS_HEADING = "Active sessions"
+    const val USER_SESSIONS_COL_STARTED = "Started"
+    const val USER_SESSIONS_COL_APPLICATION = "Application"
+    const val USER_SESSIONS_COL_IP = "IP address"
+    const val USER_SESSION_REVOKE = "Revoke"
+    const val USER_SESSION_REVOKE_CONFIRM = "Revoke this session? The user will be signed out."
+
+    // User detail — sign-in
+    const val USER_SIGN_IN_HEADING = "Sign-in"
+    const val USER_PASSWORD_LABEL = "Password"
+    const val USER_PASSWORD_SET = "Set"
+    const val USER_PASSWORD_SET_CHANGED = "Set · changed"
+    const val USER_PASSWORD_NOT_SET = "Not set"
+    const val USER_AUTHENTICATOR_LABEL = "Authenticator"
+    const val USER_AUTHENTICATOR_ENROLLED = "Enrolled"
+    const val USER_AUTHENTICATOR_NOT_ENROLLED = "Not enrolled"
+    const val USER_AUTHENTICATOR_RESET = "Reset"
+    const val USER_AUTHENTICATOR_RESET_CONFIRM =
+        "Reset MFA for this user? All enrollments and recovery codes will be removed."
+    const val USER_PASSKEYS_LABEL = "Passkeys"
+    const val USER_PASSKEYS_NONE = "None"
+    const val USER_PASSKEYS_RESET_ALL = "Reset all"
+    const val USER_PASSKEYS_RESET_ALL_CONFIRM = "Remove all passkeys for this user? They will need to register again."
+    const val USER_PASSKEY_REVOKE_CONFIRM = "Revoke this passkey? The user will need to register it again."
+    const val USER_LINKED_ACCOUNTS_LABEL = "Linked accounts"
+    const val USER_LINKED_ACCOUNTS_NONE = "None"
+    const val USER_LINKED_ACCOUNTS_NONE_PASSWORD = "None — signs in with a password"
+    const val USER_LAST_SIGN_IN_LABEL = "Last sign-in"
+    const val USER_LINKED_ACCOUNT_LINKED = "linked"
+    const val LINKED_IDENTITIES_HINT =
+        "A link is what lets this person sign in through that provider. Unlinking removes it, and the " +
+            "user is emailed. Removing a provider instead leaves the link in place but unusable."
+    const val USER_PASSKEY_COUNT_ONE = "1 passkey"
+    const val USER_PASSKEY_COUNT_MANY = "{count} passkeys"
+
+    // User detail — custom attributes
+    const val USER_ATTRIBUTES_HEADING = "Custom attributes"
+    const val USER_ATTRIBUTES_ADD = "Add"
+    const val USER_ATTRIBUTES_COL_KEY = "Key"
+    const val USER_ATTRIBUTES_COL_VALUE = "Value"
+    const val USER_ATTRIBUTE_DELETE = "Delete"
+    const val USER_ATTRIBUTE_CONFIGURE_MAPPING = "Configure mapping \u2192"
+    const val USER_ATTRIBUTE_DELETE_CONFIRM = "Delete attribute \u201c{key}\u201d?"
+    const val USER_ATTRIBUTE_DELETE_MAPPED_CONFIRM =
+        "Delete attribute \u201c{key}\u201d? The \u201c{claim}\u201d claim will stop appearing in tokens for this user."
+
+    // User detail — impersonation and OTP activity
+    const val USER_IMPERSONATIONS_HEADING = "Recent impersonations"
+    const val USER_IMPERSONATIONS_COL_ADMIN = "Admin"
+    const val USER_IMPERSONATIONS_COL_STARTED = "Started"
+    const val USER_OTP_ACTIVITY_HEADING = "Recent OTP activity"
+    const val USER_OTP_ACTIVITY_COL_IP = "IP"
+    const val USER_OTP_ACTIVITY_COL_REASON = "Reason"
+    const val USER_OTP_ACTIVITY_COL_WHEN = "When"
+    const val USER_TEMP_LINK_COPY = "Copy"
+
+    // User detail — outcomes named by ?saved=
+    const val TOAST_ATTRIBUTE_SAVED = "Attribute saved."
+    const val TOAST_ATTRIBUTE_DELETED = "Attribute deleted."
+    const val TOAST_IMPERSONATION_ENDED = "Impersonation session ended."
+    const val USER_RESET_EMAIL_FAILED = "Failed to send password reset email. Check SMTP configuration."
+    const val USER_VERIFICATION_FAILED = "Failed to send verification email. Check SMTP configuration."
+    const val USER_TEMP_PASSWORD_FAILED = "Could not generate a temporary password link. Try again."
 
     // Save bar — the status, Discard and Save in a settings page's sticky header
     const val SAVE_BAR_SAVE = "Save changes"
@@ -77,6 +244,10 @@ object EnglishStrings {
     const val TOAST_PASSKEYS_RESET = "All passkeys reset for this user."
     const val TOAST_MFA_RESET = "MFA reset for this user."
     const val TOAST_CONSENT_REVOKED = "Application access revoked."
+    const val TOAST_ROLE_USER_ASSIGNED = "User assigned to role."
+    const val TOAST_ROLE_USER_REMOVED = "User removed from role."
+    const val TOAST_GROUP_MEMBER_ADDED = "Member added to group."
+    const val TOAST_GROUP_MEMBER_REMOVED = "Member removed from group."
 
     // Sign-in errors
     const val SIGN_IN_WRONG_WORKSPACE =
@@ -278,8 +449,8 @@ object EnglishStrings {
     const val ADMIN_USERS_FILTER_LABEL = "Filter users"
     const val ADMIN_USERS_FILTER_PLACEHOLDER = "Filter by username, email, name or exact subject…"
     const val ADMIN_AUDIT_EVENT_FILTER_LABEL = "Event type"
-    const val ADMIN_ROLE_CHILD_PICKER_LABEL = "Child role to add"
-    const val ADMIN_GROUP_ROLE_PICKER_LABEL = "Role to assign"
+    const val ADMIN_ROLE_CHILD_PICKER_LABEL = "Role to include"
+    const val ADMIN_GROUP_ROLE_PICKER_LABEL = "Role to add"
 
     const val BRANDING_COLOR_PICKER_SUFFIX = "color"
     const val BRANDING_COLOR_HEX_SUFFIX = "hex value"
@@ -342,9 +513,10 @@ object EnglishStrings {
     const val INVITE_LOGIN_BLOCKED =
         "This account has a pending invitation. Check your email for the invite link, " +
             "or ask your administrator to resend it."
-    const val INVITE_RADIO_SEND = "Send invite email"
-    const val INVITE_RADIO_SEND_HINT = "An email will be sent with a link to set their password."
-    const val INVITE_RADIO_PASSWORD = "Set password now"
+    const val INVITE_RADIO_SEND = "Email them an invitation"
+    const val INVITE_RADIO_SEND_HINT = "They choose their own password from a link that works once."
+    const val INVITE_RADIO_PASSWORD = "Set a password now"
+    const val INVITE_RADIO_PASSWORD_HINT = "You pass it to them yourself. No email is sent."
     const val INVITE_RADIO_SMTP_HINT =
         "SMTP is not configured for this workspace. Set it up in Settings \u203a Email delivery to enable invite emails."
     const val TOAST_INVITE_SENT = "Invite email sent."
@@ -514,7 +686,6 @@ object EnglishStrings {
     const val COL_STATUS = "Status"
     const val COL_CLIENT_ID = "Client ID"
     const val COL_TYPE = "Type"
-    const val COL_USERNAME = "Username"
     const val COL_EMAIL = "Email"
     const val COL_CREATED = "Created"
     const val COL_EXPIRES = "Expires"
@@ -581,16 +752,14 @@ object EnglishStrings {
         "Disabling passwords requires ≥1 other method and configured SMTP for magic-link recovery."
 
     // Passkeys card (Authentication → MFA and passkeys — v1.20)
-    const val ADMIN_PASSKEYS_HEADING = "Passkeys"
     const val ADMIN_PASSKEYS_ENABLED_LABEL = "Passkey sign-in enabled"
-    const val ADMIN_PASSKEYS_RESET_ALL_BUTTON = "Reset all passkeys"
-    const val ADMIN_MFA_RESET_BUTTON = "Reset MFA"
 
     // Admin rail
     const val ADMIN_RAIL_OVERVIEW = "Overview"
     const val ADMIN_RAIL_APPS = "Apps"
     const val ADMIN_RAIL_DIRECTORY = "Directory"
     const val ADMIN_RAIL_AUTHENTICATION = "Authentication"
+    const val ADMIN_RAIL_AUTHENTICATION_SHORT = "Auth"
     const val ADMIN_RAIL_LOGS = "Logs"
     const val ADMIN_RAIL_SETTINGS = "Settings"
     const val ADMIN_RAIL_NO_WORKSPACE_SUFFIX = ". Select a workspace first"
@@ -1333,21 +1502,102 @@ object EnglishStrings {
     const val POST_MAGIC_LINK_SKIP_CTA = "Continue without a passkey"
     const val POST_MAGIC_LINK_PASSKEY_DEFAULT_NAME = "This device"
 
-    // Admin — groups
-    const val GROUP_DELETE = "Delete"
-    const val GROUP_DELETE_BLOCKED_TITLE = "Subgroups must be resolved first"
+    // Admin — role and group detail
+    const val RBAC_EDIT = "Edit"
+    const val RBAC_CANCEL = "Cancel"
+    const val RBAC_MORE_MENU = "More"
+    const val RBAC_REMOVE = "Remove"
+    const val RBAC_ADD = "Add"
+    const val RBAC_NO_DESCRIPTION = "No description"
+    const val RBAC_ADD_USER_PLACEHOLDER = "Add a user by name or username"
+
+    const val ROLE_EDIT_HEADING = "Edit role"
+    const val ROLE_DELETE = "Delete role\u2026"
+    const val ROLE_KIND_WORKSPACE = "Workspace role"
+    const val ROLE_KIND_APPLICATION = "Application role \u00b7 {app}"
+    const val ROLE_HOLDERS_HEADING = "Who has this role"
+    const val ROLE_HOLDERS_HINT = "Everyone who ends up with it, however they got it."
+    const val ROLE_HOLDERS_COL_USER = "User"
+    const val ROLE_HOLDERS_COL_REASON = "Has it because"
+    const val ROLE_HOLDERS_EMPTY = "Nobody has this role yet."
+    const val ROLE_HOLDERS_CAPPED = "Showing {shown} of {total}."
+    const val ROLE_HOLDERS_ADD_HINT =
+        "Adding someone here assigns the role directly. To remove an inherited one, change the group."
+    const val ROLE_REASON_DIRECT = "Assigned directly"
+    const val ROLE_REASON_GROUP = "Group: {group}"
+    const val ROLE_REASON_GROUP_FROM = "Group: {group}, from {parent}"
+    const val ROLE_REASON_ROLE = "Role: {role}"
+    const val ROLE_REASON_ROLE_THROUGH = "Role: {role}, through group {group}"
+    const val ROLE_INCLUDES_HEADING = "Also grants"
+    const val ROLE_INCLUDES_SOME = "Anyone with {role} also gets: {roles}."
+    const val ROLE_INCLUDES_NONE = "Nothing else. Include other roles so {role} carries them too."
+    const val ROLE_INCLUDE = "Include"
+    const val ROLE_INCLUDES_CYCLE_HINT = "A role cannot include one that already includes it."
+    const val ROLE_GROUPS_HEADING = "Given through groups"
+    const val ROLE_GROUPS_HINT =
+        "The groups this role is assigned to. Their members, and members of their subgroups, get it."
+    const val ROLE_GROUPS_EMPTY = "This role is not assigned to any group."
+    const val ROLE_TOKENS_HEADING = "In tokens"
+    const val ROLE_TOKENS_HINT_WORKSPACE =
+        "Every access token issued to a signed-in user carries it, with every role it also grants:"
+    const val ROLE_TOKENS_HINT_APPLICATION = "Access tokens issued to {app} carry it, with every role it also grants:"
+    const val ROLE_TOKENS_ONLY_FOR = "(only in tokens issued to {app})"
+    const val ROLE_REMOVE_KEEPS = "{user} keeps it through {reasons}."
+
+    const val MEMBER_COUNT_ONE = "1 member"
+    const val MEMBER_COUNT_MANY = "{count} members"
+
+    const val GROUP_EDIT_HEADING = "Edit group"
+    const val GROUP_DELETE = "Delete group\u2026"
+    const val GROUP_DELETE_BLOCKED = "Delete or move its subgroups first."
+    const val GROUP_TOP_LEVEL = "Top-level group"
+    const val GROUP_INSIDE = "Inside "
+    const val GROUP_MEMBERS_HEADING = "Members"
+    const val GROUP_MEMBERS_EMPTY = "No members yet."
+    const val GROUP_SUBGROUPS_HEADING = "Subgroups"
+    const val GROUP_SUBGROUPS_HINT = "A subgroup\u2019s members get this group\u2019s roles too."
+    const val GROUP_SUBGROUPS_EMPTY = "None."
+    const val GROUP_CREATE_SUBGROUP = "Create subgroup"
+    const val GROUP_ROLES_HEADING = "Roles every member gets"
+    const val GROUP_ROLES_NONE = "None. Members get no roles from this group."
+    const val GROUP_INHERITED_HEADING = "Inherited from parent"
+    const val GROUP_INHERITED_TOP_LEVEL = "Nothing. This is a top-level group."
+    const val GROUP_INHERITED_NONE = "Nothing. The groups above add no roles."
+    const val GROUP_INHERITED_FROM = "from {group}"
+    const val GROUP_PROVISIONING_HEADING = "Provisioning"
+    const val GROUP_PROVISIONING_LOCAL_BEFORE = "Managed here. Groups an identity provider sends through "
+    const val GROUP_PROVISIONING_LOCAL_LINK = "provisioning"
+    const val GROUP_PROVISIONING_LOCAL_AFTER = " are managed by it."
+
+    const val GROUP_ROLES_NOTE_ONE = "1 direct member gets {roles}."
+    const val GROUP_ROLES_NOTE_MANY = "{count} direct members get {roles}."
 
     fun groupDeleteConfirm(groupName: String) = "Delete group $groupName?"
 
-    /**
-     * One wording for one rule. The service's copy is the one that reaches API and SCIM clients,
-     * so it is the source; this re-export keeps a view author finding the string here rather than
-     * writing a second, subtly different sentence for the same refusal.
-     */
-    fun groupDeleteBlockedBySubgroups(
-        groupName: String,
-        subgroups: List<Group>,
-    ) = childGroupsBlockDeleteMessage(groupName, subgroups)
+    const val ROLE_DELETE_CONFIRM = "Delete role {role}?"
+
+    /** Confirmations for the Remove buttons on role and group detail. */
+    object RbacRemoveConfirm {
+        fun roleFromGroup(
+            roleName: String,
+            groupName: String,
+        ) = "Remove role $roleName from group $groupName?"
+
+        fun memberFromGroup(
+            username: String,
+            groupName: String,
+        ) = "Remove $username from group $groupName?"
+
+        fun childFromRole(
+            childName: String,
+            roleName: String,
+        ) = "Remove $childName from role $roleName?"
+
+        fun roleFromUser(
+            roleName: String,
+            username: String,
+        ) = "Remove role $roleName from $username?"
+    }
 
     // Admin — SCIM provisioning
     const val SCIM_NAV_LABEL = "Provisioning"
@@ -1355,11 +1605,26 @@ object EnglishStrings {
     const val SCIM_PAGE_SUBTITLE =
         "Let an identity provider create, update, and deactivate this workspace's users and groups over SCIM 2.0."
 
-    const val SCIM_ENDPOINT_HEADING = "Endpoint"
-    const val SCIM_ENDPOINT_LABEL = "Base URL"
-    const val SCIM_ENDPOINT_HINT =
-        "The same for every provisioning client in this workspace. Paste it wherever your identity provider " +
-            "asks for the SCIM base or tenant URL."
+    const val SCIM_BADGE_NOT_CONNECTED = "Not connected"
+    const val SCIM_SETUP_HEADING = "Connect an identity provider"
+    const val SCIM_STEP_URL_TITLE = "Copy the base URL"
+    const val SCIM_STEP_URL_HINT = "The same for every provisioning client in this workspace."
+    const val SCIM_STEP_KEY_TITLE = "Create a provisioning key"
+    const val SCIM_STEP_KEY_HINT_BEFORE = "An API key with the "
+    const val SCIM_STEP_KEY_HINT_AFTER = " scope, sent as a bearer token."
+    const val SCIM_KEY_NAME_LABEL = "Key name"
+    const val SCIM_KEY_NAME_DEFAULT = "Provisioning"
+    const val SCIM_KEY_DIALECT_HINT = "Pick your identity provider if it is listed. You can change it later."
+    const val SCIM_KEY_CREATE_CTA = "Create key"
+    const val SCIM_KEY_CREATE_ANOTHER = "Create another key"
+    const val SCIM_KEY_SHOWN_ONCE = "Copy it now. It is shown once."
+    const val SCIM_KEY_MANAGE_ONE = "Manage or revoke it under "
+    const val SCIM_KEY_MANAGE_MANY = "Manage or revoke keys under "
+    const val SCIM_API_KEYS_LINK = "Settings › API keys"
+    const val SCIM_STEP_PASTE_TITLE = "Paste both into your identity provider"
+    const val SCIM_PASTE_COL_IDP = "Identity provider"
+    const val SCIM_PASTE_COL_URL = "Base URL goes in"
+    const val SCIM_PASTE_COL_KEY = "Key goes in"
 
     /**
      * The one sentence that follows a freshly created secret.
@@ -1372,22 +1637,11 @@ object EnglishStrings {
     /** The same policy stated as a standing fact rather than as a banner. */
     const val API_KEY_SHOWN_ONCE = "A key value is shown once, when you create it."
 
-    const val SCIM_TOKEN_HEADING = "Token"
-    const val SCIM_TOKEN_HINT =
-        "Provisioning authenticates with an API key holding the scim scope, sent as a bearer token. " +
-            API_KEY_SHOWN_ONCE
-    const val SCIM_TOKEN_MANAGE_CTA = "Manage API keys"
-    const val SCIM_TOKEN_CREATE_CTA = "Create a provisioning key"
-    const val SCIM_KEYS_EMPTY_LINE =
-        "No provisioning key yet. Create an API key with the scim scope, then paste it into your identity provider " +
-            "as the secret token."
     const val SCIM_KEYS_COL_NAME = "Key"
     const val SCIM_KEYS_COL_DIALECT = "Dialect"
     const val SCIM_KEYS_COL_LAST_USED = "Last API use"
     const val SCIM_KEYS_COL_STATE = "State"
     const val SCIM_KEYS_NEVER_USED = "Never"
-
-    const val SCIM_STATUS_HEADING = "Status"
 
     /**
      * Deliberately not a green "connected" badge. Nothing in the audit log records an individual
@@ -1403,7 +1657,7 @@ object EnglishStrings {
             "is rejected."
 
     /**
-     * Distinct from [SCIM_STATUS_NO_KEY]: the table right below this row lists the revoked keys
+     * Distinct from [SCIM_STATUS_NO_KEY]: the key table on the same page lists the revoked keys
      * with their badge, so telling the operator there is no such key contradicts the screen.
      */
     const val SCIM_STATUS_KEYS_REVOKED =
@@ -1413,22 +1667,16 @@ object EnglishStrings {
         "Last API use counts any request made with the key, not only provisioning requests."
 
     const val SCIM_BEHAVIOUR_HEADING = "What provisioning does"
-    const val SCIM_DEPROVISION_HEADING = "Deprovisioning"
-    const val SCIM_DELETE_DEACTIVATES =
-        "DELETE deactivates a user instead of deleting it. The account stays in the directory, disabled, " +
-            "so audit history and group membership survive a deprovision."
-    const val SCIM_BEHAVIOUR_GROUPS =
-        "Groups map to KotAuth groups. Member pushes carry user ids; a member the workspace does not have " +
-            "is rejected rather than created."
-
-    /**
-     * The counterpart to [SCIM_DELETE_DEACTIVATES], and the reason it is spelled out: the notice
-     * above it explains that deleting a user is reversible, which reads as a promise about DELETE
-     * in general unless the group case says otherwise.
-     */
-    const val SCIM_DELETE_GROUP_PERMANENT =
-        "DELETE on a group is permanent. Unlike a user, it is removed outright, along with its " +
-            "memberships and role grants. A group that still has subgroups is refused rather than deleted."
+    const val SCIM_DOES_USERS_TITLE = "Removed users are disabled, not deleted"
+    const val SCIM_DOES_USERS_TEXT =
+        "The account stays in the directory, so audit history and group membership survive."
+    const val SCIM_DOES_GROUPS_TITLE = "Groups map to groups here"
+    const val SCIM_DOES_GROUPS_TEXT =
+        "Members are named by user id. A push that names a user this workspace does not have is rejected " +
+            "as a whole, and no user is created."
+    const val SCIM_DOES_GROUP_DELETE_TITLE = "Removed groups are deleted for good"
+    const val SCIM_DOES_GROUP_DELETE_TEXT =
+        "Memberships and role grants go with them. A group that still has subgroups is refused instead."
 
     const val SCIM_NOTES_HEADING = "Identity provider notes"
     const val SCIM_NOTES_INTRO =
@@ -1467,6 +1715,14 @@ object EnglishStrings {
     const val SCIM_DIALECT_RFC_LABEL = "Standard SCIM 2.0 (RFC 7644)"
     const val SCIM_DIALECT_ENTRA_LABEL = "Microsoft Entra ID"
     const val SCIM_DIALECT_OKTA_LABEL = "Okta"
+
+    // Where each value goes, named as the identity provider's own form names the field.
+    const val SCIM_DIALECT_RFC_URL_FIELD = "The SCIM base, endpoint or tenant URL field"
+    const val SCIM_DIALECT_RFC_KEY_FIELD = "The bearer or secret token field"
+    const val SCIM_DIALECT_ENTRA_URL_FIELD = "Tenant URL"
+    const val SCIM_DIALECT_ENTRA_KEY_FIELD = "Secret Token"
+    const val SCIM_DIALECT_OKTA_URL_FIELD = "SCIM connector base URL"
+    const val SCIM_DIALECT_OKTA_KEY_FIELD = "API Token, with authentication mode HTTP Header"
 
     val SCIM_DIALECT_RFC_NOTES =
         listOf(
@@ -1547,8 +1803,10 @@ object EnglishStrings {
     /** Usernames are stored lowercased; uppercase input is accepted and normalized, not rejected. */
     const val USERNAME_LOWERCASE_HINT = "Saved in lowercase, regardless of how it's typed here."
 
-    /** Create-user form only: the username field is optional there, unlike on the edit form. */
-    const val USERNAME_GENERATE_HINT = "Leave blank to generate one from the name and email."
+    /** Create-user form only: username-suggest.js fills the field from the email until it is edited. */
+    const val USERNAME_SUGGEST_HINT =
+        "Suggested from the email. Edit it if you prefer another; it is saved in lowercase. " +
+            "Left blank, one is generated."
 
     /** Group detail only: provisioning carries no roles, so the one thing the UI owns is safe to edit. */
     const val SCIM_IDP_MANAGED_ROLES_EDITABLE =
@@ -1559,8 +1817,6 @@ object EnglishStrings {
 
     const val APP_ACCESS_HEADING = "Application access"
     const val APP_ACCESS_EMPTY = "This user hasn't approved any application on a consent screen."
-    const val APP_ACCESS_COL_APP = "Application"
-    const val APP_ACCESS_COL_SCOPES = "Scopes"
     const val APP_ACCESS_COL_UPDATED = "Last approved"
     const val APP_ACCESS_REVOKE = "Revoke"
     const val APP_ACCESS_REVOKE_CONFIRM =
@@ -1569,16 +1825,6 @@ object EnglishStrings {
     const val APP_ACCESS_HINT =
         "Applications that ask for consent, and what this user allowed them. Revoking ends that " +
             "application's sessions for the user."
-    const val LINKED_IDENTITIES_HEADING = "Linked identities"
-    const val LINKED_IDENTITIES_EMPTY =
-        "This account signs in with its own credentials. Nothing is linked to an identity provider."
-    const val LINKED_IDENTITIES_COL_PROVIDER = "Provider"
-    const val LINKED_IDENTITIES_COL_ACCOUNT = "Account at the provider"
-    const val LINKED_IDENTITIES_COL_SUBJECT = "Subject"
-    const val LINKED_IDENTITIES_COL_LINKED = "Linked"
-    const val LINKED_IDENTITIES_HINT =
-        "A link is what lets this person sign in through that provider. Unlinking removes it, and the " +
-            "user is emailed. Removing a provider instead leaves the link in place but unusable."
     const val LINKED_IDENTITIES_UNLINK = "Unlink"
     const val LINKED_IDENTITIES_UNLINK_CONFIRM =
         "Unlink this identity? The user can no longer sign in through it. If the provider links " +

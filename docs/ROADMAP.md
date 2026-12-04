@@ -97,7 +97,7 @@ Full RFC 6749 / RFC 7636 / OpenID Connect Core compliance. Every OAuth2-compatib
 - Client Credentials (machine-to-machine)
 - Refresh Token with rotation — each use issues a new refresh token; the old one is immediately invalidated
 
-**Token claims:** `sub`, `iss`, `aud`, `exp`, `iat`, `jti`, `email`, `email_verified`, `name`, `preferred_username`, `realm_access.roles`, `resource_access.{clientId}.roles`
+**Token claims:** `sub`, `iss`, `aud`, `exp`, `iat`, `jti`, `email`, `email_verified`, `name`, `preferred_username`, `realm_access.roles` (workspace roles), `resource_access.{clientId}.roles` (the issuing application's own roles only)
 
 **Session management:** per-user session tracking, user-initiated revocation, admin-initiated revocation, absolute refresh token expiry
 
@@ -231,7 +231,7 @@ This is the phase previously listed below as "Phase 7 — Advanced Authenticatio
 - Deleting a group removes the group and its memberships — the member accounts themselves are untouched
 - A group that still has subgroups is refused rather than cascaded, so a delete cannot silently destroy a subtree
 - Per-key wire dialects — chosen explicitly by the operator on the API key, never sniffed from a request header; the non-default dialects normalise the wire-format deviations the major identity providers document, leaving the spec-compliant path untouched
-- Admin provisioning page — endpoint URL, SCIM-scoped keys, in-place dialect correction, and a marker on every record a provisioning client owns
+- Admin provisioning page — three setup steps (copy the base URL, create a SCIM-scoped key shown once, where each value goes in the identity provider), in-place dialect correction, and a marker on every record a provisioning client owns
 
 Conformance target is RFC 7644 and RFC 7643. No verification against, or certification for, any particular identity product is claimed.
 

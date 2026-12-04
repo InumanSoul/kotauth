@@ -196,13 +196,25 @@ export default function RootLayout() {
 
 Inside route components, prefer `useAuth()` from `react-oidc-context` (the foundation guide covers this). For role-based UI:
 
+Roles are in the **access token**, not in `auth.user.profile` (the ID token and userinfo carry no roles). Decode the access token's payload:
+
 ```ts
+function accessTokenClaims(token: string | undefined): Record<string, any> {
+  if (!token) return {};
+  const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+  return JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, "=")));
+}
+
 const auth = useAuth();
-const roles: string[] = (auth.user?.profile as any)?.realm_access?.roles ?? [];
-const isAdmin = roles.includes("admin");
+const claims = accessTokenClaims(auth.user?.access_token);
+const workspaceRoles: string[] = claims.realm_access?.roles ?? [];
+const appRoles: string[] = claims.resource_access?.[import.meta.env.VITE_KOTAUTH_CLIENT_ID]?.roles ?? [];
+const isAdmin = workspaceRoles.includes("admin");
 ```
 
-The `realm_access.roles` claim is populated automatically when the user has any role assignments in the workspace. Custom claim mappers can add tenant- or app-scoped role arrays.
+This only reads the token to shape the UI; it does not verify it. Your API must still verify every token it receives (section 6).
+
+`realm_access.roles` holds the user's workspace roles. Roles of your own application arrive in `resource_access.<your client id>.roles`; roles of other applications are never in your tokens. Custom claim mappers can add further claims.
 
 ---
 

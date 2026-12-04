@@ -179,7 +179,7 @@ class AdminSidebarTest {
             assertTrue(
                 html.contains(
                     "href=\"/admin/workspaces/acme/authentication/sign-in-methods\" " +
-                        "class=\"rail__item rail__item--active\" title=\"Authentication\"",
+                        "class=\"rail__item rail__item--active\" title=\"Auth\"",
                 ),
                 "Authentication rail item must point to /authentication/sign-in-methods and be active",
             )

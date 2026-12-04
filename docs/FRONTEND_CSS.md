@@ -94,6 +94,7 @@ project-root/
 │       │   ├── workspace-overview.css ← Workspace overview page
 │       │   ├── app-detail.css         ← Application detail page
 │       │   ├── user-detail.css        ← .user-header, .lock-icon, .edit-row/actions (BEM)
+│       │   ├── directory-detail.css   ← Role/group detail columns, cards, rows; provisioning steps (BEM)
 │       │   ├── branding.css           ← Branding settings page
 │       │   └── settings.css           ← .toggle-row, .provider-header, .copy-field,
 │       │                                 .key-table, .setup-row (settings pages)
@@ -376,6 +377,7 @@ Most existing classes in the admin console use a single-dash modifier convention
 | `pages/workspace-overview.css` | Admin | Workspace overview page |
 | `pages/app-detail.css` | Admin | Application detail page |
 | `pages/user-detail.css` | Admin | `.user-header`, `.lock-icon`, `.edit-row`, `.edit-actions` |
+| `pages/directory-detail.css` | Admin | Role and group detail: `.detail-columns`, `.detail-card__*`, `.detail-list__row`, `.reason-tags`, `.token-claim`; Provisioning: `.setup-steps` |
 | `pages/branding.css` | Admin | Branding settings (preset-group, color-grid) |
 | `pages/settings.css` | Admin | `.toggle-row`, `.provider-header`, `.copy-field`, `.key-table`, `.setup-row` |
 | `admin/login.css` | Admin | Admin login page layout |
@@ -465,7 +467,7 @@ Used inside ov-cards for settings and edit forms. Grid layout matching ov-card__
 .data-table__name        /* the row's identity; on an <a> in column one, the row link */
 .data-table__email       /* secondary text cell */
 .data-table__meta        /* monospace muted technical value (slug, client_id, UUID) */
-.data-table__actions     /* right-aligned action buttons */
+.data-table__actions     /* right-aligned action buttons: a div inside the cell (or the cell itself, kept a table cell) */
 ```
 
 **Row identity rule.** The thing a human uses to tell one row from another leads
@@ -633,6 +635,42 @@ runs on load and after every htmx swap. `timestamp(instant, dateOnly = true)` re
 `Dec 3, 2026` for date-only values (`data-local-time="date"`). Without JS the UTC text
 stays.
 
+### Menu — `dropdownMenu`
+
+A short list of actions behind one button ("More ▾", "Reset password ▾"):
+
+```kotlin
+dropdownMenu("More", align = MenuAlign.END) {
+    link("/admin/…/sessions", "View sessions")
+    divider()
+    post("/admin/…/reset", "Send reset link", hint = "Emails a one-time link")
+    post("/admin/…/delete", "Delete user", confirm = "Delete user alice?", danger = true)
+    post("/admin/…/verify", "Send verification", disabledReason = "Email delivery is off.")
+}
+```
+
+It renders `details.menu > summary.btn.btn--ghost` (the label, then an `aria-hidden` ▾)
+and `div.menu__list` with the items in order (`menu.css`); `divider()` is an `hr`. It is a
+disclosure, not an ARIA `menu`: there is no arrow-key navigation, so it carries no
+`menu`/`menuitem` roles and Tab moves through the items. `link` is a plain link; `post` is a
+one-button form; `confirm` goes through the in-page confirm dialog; `danger` is red text;
+`disabledReason` renders an `aria-disabled` button with the reason in place of the hint
+and no form. `MenuAlign.END` anchors the list to the button's right edge, `START` to its left.
+
+Without JS the summary opens and closes the menu. `menu.js` adds: Esc inside an open
+menu closes it and returns focus to the summary; a click outside closes it (clicks in a
+`<dialog>`, such as the confirm dialog, do not count); opening one menu closes the others,
+the workspace switcher included.
+
+### List toolbar — search and a segmented filter
+
+A list page puts its search box and its filter on one row, `div.list-toolbar`, with the
+summary and a Clear filters link under the table in `div.list-footer` (`table.css`). The
+filter is a `nav.segmented` of plain links, one per view of the list, the current one marked
+`aria-current="true"` (`segmented.css`); it works without JS. On the user list the search
+box swaps `#user-list-content` through htmx and refreshes the filter links out of band, so a
+link keeps the search term typed since the page loaded.
+
 ### Console layout rules
 
 | Area | Rule |
@@ -656,6 +694,8 @@ stays.
 | `.check-row` | `check-row.css` | Labeled checkbox with description |
 | `.radio-row` | `radio-row.css` | Labeled radio button with description |
 | `.notice` | `notice.css` | Alert banner (`--success`, `--error`) |
+| `.segmented` | `segmented.css` | Row of links showing one list several ways (All / Active / Disabled) |
+| `.setup-steps` | `directory-detail.css` | Numbered setup steps in a card (`__step` with `id="step-N"`, `__num`, `__title`, `__hint`, `__form`), a status line under them (`__status`) |
 | `.badge` | `badge.css` | Status pills (`--active`, `--inactive`, `--confidential`, `--danger`) |
 | `.page-header` | `content.css` | Page title with breadcrumb and action buttons |
 | `.breadcrumb` | `content.css` | Navigation breadcrumb trail |

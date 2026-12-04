@@ -14,8 +14,9 @@
  *                          elsewhere a primary text cell. Body colour, underline on hover.
  *   .data-table__email   — monospace muted email cell
  *   .data-table__meta    — monospace muted secondary cell (URLs, counts, timestamps)
+ *   .data-table__sub     — a second line under the row's name, such as a username
  *   .data-table__meta--with-icon — meta cell carrying a trailing .inline-help icon
- *   .data-table__actions — right-aligned action buttons cell
+ *   .data-table__actions — right-aligned action buttons: a wrapper div in a cell, or the cell itself
  *   .data-table__chevron — trailing cell marking the row as a link
  *
  * ROW LINK: the __name link in column one is stretched over its row with ::after, so the whole
@@ -27,6 +28,9 @@
  * Inline filter: .filter-bar (reusable above any data-table)
  *   .filter-bar__icon    — positioned search icon
  *   .filter-bar__input   — full-width search input
+ *
+ * List toolbar and footer: .list-toolbar holds the search beside a .segmented filter;
+ * .list-footer holds the "Showing 1–25 of 92" summary and a Clear filters link.
  *
  * Legacy classes (kept for backward compat with AdminView.kt):
  *   .td-muted, .td-code
@@ -149,6 +153,21 @@
   gap: var(--space-2);
 }
 
+/* On the cell itself it stays a table cell, so an empty one keeps the row's height and border. */
+td.data-table__actions {
+  display: table-cell;
+  text-align: right;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+td.data-table__actions > * {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+td.data-table__actions > * + * { margin-left: var(--space-2); }
+
 /* ── Inline filter bar (reusable above any data-table) ─────────────────── */
 
 .filter-bar {
@@ -182,6 +201,32 @@
 
 .filter-bar__input::placeholder { color: var(--color-subtle); }
 .filter-bar__input:focus { border-color: var(--color-accent); }
+
+/* ── List toolbar and footer ────────────────────────────────────────────── */
+
+.list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.list-toolbar__search { flex: 1 1 280px; min-width: 0; }
+.list-toolbar .filter-bar { margin-bottom: 0; }
+
+.list-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.data-table__sub {
+  display: block;
+  margin-top: 2px;
+}
 
 /* ── Filter bar row variant (select + buttons, used by audit log etc.) ─── */
 

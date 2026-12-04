@@ -671,4 +671,17 @@ class EmailOtpServiceTest {
 
         assertTrue(result is OtpVerifyResult.Success, "got $result")
     }
+
+    @Test
+    fun `an issued code records the user's last sign-in, and an unverified challenge does not`() {
+        val (user, _) = seedChallenge(clientId = clientApp.clientId)
+        val service = newService()
+
+        service.issueAuthorizationCode(tenant.slug, "handle-1", user.id!!)
+        assertNull(users.findById(user.id!!, tenant.id)!!.lastLoginAt)
+
+        service.verifyOtp(tenant.slug, "handle-1", "123456")
+        service.issueAuthorizationCode(tenant.slug, "handle-1", user.id!!)
+        assertNotNull(users.findById(user.id!!, tenant.id)!!.lastLoginAt)
+    }
 }

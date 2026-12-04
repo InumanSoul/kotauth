@@ -6,12 +6,15 @@ import com.kauth.adapter.webauthn.AaguidLookup
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.model.Group
+import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.RequiredAction
 import com.kauth.domain.model.Role
 import com.kauth.domain.model.Session
 import com.kauth.domain.model.SocialAccount
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.User
+import com.kauth.domain.model.UserId
+import com.kauth.domain.model.UserStatusFilter
 import com.kauth.domain.model.WebAuthnCredential
 import com.kauth.domain.service.ConsentedApplication
 import io.ktor.http.encodeURLParameter
@@ -47,646 +50,7 @@ data class OtpActivityRecord(
     val occurredAt: Instant,
 )
 
-internal fun userDetailPageImpl(
-    workspace: Tenant,
-    user: User,
-    sessions: List<Session>,
-    allWorkspaces: List<WorkspaceStub>,
-    loggedInAs: String,
-    successMessage: String? = null,
-    editError: String? = null,
-    roles: List<Role> = emptyList(),
-    groups: List<Group> = emptyList(),
-    userAttributes: Map<String, String> = emptyMap(),
-    /** attribute_key -> claim_name for keys that have a mapper configured. */
-    mappedKeys: Map<String, String> = emptyMap(),
-    attributeError: String? = null,
-    /**
-     * One-time reveal of a forced-change-password link. Shown once when the
-     * admin has just clicked "Set temporary password"; on refresh the flash
-     * slot is empty and the panel is gone.
-     */
-    tempPasswordLink: String? = null,
-    recentImpersonations: List<ImpersonationRecord> = emptyList(),
-    recentOtpActivity: List<OtpActivityRecord> = emptyList(),
-    passkeys: List<WebAuthnCredential> = emptyList(),
-    /**
-     * True when the broker created this account on a first sign-in. It is not derivable from the
-     * user row: a just-in-time account carries no `externalId` — its provider link lives in
-     * `social_accounts`, which a locally registered account acquires too the first time it signs
-     * in through a provider. The provisioning event is the only record of which one created it.
-     */
-    brokeredOrigin: Boolean = false,
-    linkedIdentities: List<SocialAccount> = emptyList(),
-    /** Null when consent isn't wired; the card is left out. */
-    appAccess: List<ConsentedApplication>? = null,
-    /** Linked providers that are the user's last way to sign in; unlinking one warns first. */
-    onlyWayIn: Set<ProviderKey> = emptySet(),
-    canUnlink: Boolean = false,
-    activeImpersonation: ActiveImpersonation? = null,
-    inviteApps: List<Application> = emptyList(),
-): HTML.() -> Unit =
-    {
-        adminShell(
-            pageTitle = "${user.username} · ${workspace.displayName}",
-            activeRail = Rail.DIRECTORY,
-            allWorkspaces = allWorkspaces,
-            workspaceName = workspace.displayName,
-            workspaceSlug = workspace.slug,
-            workspaceLogoUrl = workspace.theme.logoUrl,
-            activeAppSection = "users",
-            loggedInAs = loggedInAs,
-            toastMessage = successMessage,
-        ) {
-            pageBody(PageKind.WIDE) {
-            adminPage(
-                "Workspaces" to "/admin",
-                workspace.slug to "/admin/workspaces/${workspace.slug}",
-                "Users" to "/admin/workspaces/${workspace.slug}/users",
-                title = user.fullName.ifBlank { user.username },
-                crumb = user.username,
-                left = {
-                    div("user-header__avatar") {
-                        +userInitials(user.fullName, user.username)
-                    }
-                },
-                meta = {
-                    span("badge badge--id-muted") { +user.username }
-                    if (user.enabled) {
-                        span("badge badge--active") {
-                            span("badge__dot") {}
-                            +"Active"
-                        }
-                    } else {
-                        span("badge badge--inactive") {
-                            span("badge__dot") {}
-                            +"Disabled"
-                        }
-                    }
-                    if (!user.emailVerified) {
-                        span("badge badge--inactive") { +"Email unverified" }
-                    }
-                    if (user.isLocked) {
-                        span("badge badge--warn") {
-                            span("badge__dot") {}
-                            +"Locked"
-                        }
-                    }
-                    if (RequiredAction.SET_PASSWORD in user.requiredActions) {
-                        span("badge badge--warn") {
-                            span("badge__dot") {}
-                            +EnglishStrings.BADGE_INVITE_PENDING
-                        }
-                    }
-                    when {
-                        user.externalId != null -> idpManagedBadge()
-                        brokeredOrigin -> idpManagedBadge(EnglishStrings.IDP_MANAGED_BROKERED_ORIGIN)
-                    }
-                },
-                actions = {
-                    if (RequiredAction.SET_PASSWORD in user.requiredActions && workspace.isSmtpReady) {
-                        form(
-                            action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/resend-invite",
-                            method = FormMethod.post,
-                            classes = "inline-form",
-                        ) {
-                            style = "display:flex; align-items:center; gap:8px;"
-                            if (inviteApps.isNotEmpty()) {
-                                inviteAppSelect(inviteApps, id = "resend-invite-app", emptyLabel = EnglishStrings.INVITE_APP_KEEP)
-                            }
-                            button(type = ButtonType.submit, classes = "btn btn--ghost") {
-                                +EnglishStrings.INVITE_RESEND_BUTTON
-                            }
-                        }
-                    }
-                    if (RequiredAction.SET_PASSWORD !in user.requiredActions) {
-                        postButton(
-                            action =
-                                "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/set-temporary-password",
-                            label = "Set temporary password",
-                            btnClass = "btn btn--ghost",
-                            confirmMessage =
-                                "Force this user to change their password on next login? " +
-                                    "A one-time link will be displayed for you to share with them.",
-                        )
-                    }
-                    if (workspace.isSmtpReady) {
-                        postButton(
-                            action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/send-reset-email",
-                            label = "Send reset email",
-                            btnClass = "btn btn--ghost",
-                        )
-                    } else {
-                        disabledButtonWithReason(
-                            label = "Send reset email",
-                            reason = EnglishStrings.ADMIN_RESET_EMAIL_NEEDS_SMTP,
-                            reasonId = "reset-email-reason",
-                        )
-                    }
-                    button(classes = "btn btn--ghost") {
-                        attributes["hx-get"] =
-                            "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/edit-fragment"
-                        attributes["hx-target"] = "#profile-section"
-                        attributes["hx-swap"] = "outerHTML"
-                        +"Edit profile"
-                    }
-                    if (!workspace.isMaster) {
-                        val impersonateBlockedReason =
-                            when {
-                                !user.enabled -> EnglishStrings.IMPERSONATE_BLOCKED_DISABLED
-                                user.isLocked -> EnglishStrings.IMPERSONATE_BLOCKED_LOCKED
-                                RequiredAction.SET_PASSWORD in user.requiredActions ->
-                                    EnglishStrings.IMPERSONATE_BLOCKED_PENDING
-                                else -> null
-                            }
-                        if (impersonateBlockedReason == null) {
-                            val isThisUser = activeImpersonation?.targetUserId == user.id?.value
-                            postButton(
-                                action =
-                                    "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/impersonate",
-                                label = EnglishStrings.IMPERSONATE_BUTTON,
-                                btnClass = "btn btn--warning",
-                                confirmMessage =
-                                    when {
-                                        activeImpersonation == null || isThisUser ->
-                                            EnglishStrings.IMPERSONATE_CONFIRM
-                                        else ->
-                                            EnglishStrings.impersonateReplaceConfirm(
-                                                activeImpersonation.targetUsername,
-                                            )
-                                    },
-                            )
-                        } else {
-                            disabledButtonWithReason(
-                                label = EnglishStrings.IMPERSONATE_BUTTON,
-                                reason = impersonateBlockedReason,
-                                reasonId = "impersonate-reason",
-                            )
-                        }
-                    }
-                },
-            )
-
-            if (editError != null) {
-                errorNotice(editError)
-            }
-            if (user.isLocked) {
-                notice(
-                    title = "Account temporarily locked",
-                    description = "Locked due to repeated failed login attempts. The account will auto-unlock after the lockout period expires, or you can unlock it immediately.",
-                )
-            }
-
-            if (tempPasswordLink != null) {
-                notice(modifier = "notice--success", iconName = "check-circle") {
-                    div("notice__title") { +"Temporary change-password link generated" }
-                    div("notice__desc") {
-                        +"Copy it now. It is valid for 24 hours and will be displayed only once."
-                    }
-                    div("copy-field") {
-                        span("copy-field__value") { +tempPasswordLink }
-                        button(type = ButtonType.button) {
-                            classes = setOf("copy-field__btn")
-                            attributes["data-copy"] = tempPasswordLink
-                            title = "Copy"
-                            inlineSvgIcon("copy", "Copy")
-                        }
-                    }
-                    div("notice__desc") {
-                        +"Send this link to the user over a secure channel. "
-                        +"The next time they log in normally, they'll also be redirected here."
-                    }
-                }
-            }
-
-            // ── Identity provider ────────────────────────────────────
-            // Above the profile card, because the profile is what a sync overwrites.
-            user.externalId?.let { idpManagedCard(it) }
-
-            // ── Linked identities ────────────────────────────────────
-            linkedIdentitiesCard(
-                linkedIdentities,
-                unlinkBase =
-                    if (canUnlink) "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/identities" else null,
-                onlyWayIn = onlyWayIn,
-            )
-
-            // ── Application access (consent) ─────────────────────────
-            appAccess?.let { appAccessCard(workspace.slug, user, it) }
-
-            // ── Profile (read mode — swapped via htmx) ──────────────
-            userProfileReadFragment(user, roles = roles, groups = groups)
-
-            // ── Custom Attributes ────────────────────────────────────
-            userAttributesSection(
-                workspace = workspace,
-                user = user,
-                attributes = userAttributes,
-                mappedKeys = mappedKeys,
-                error = attributeError,
-            )
-
-            // ── Active Sessions ──────────────────────────────────────
-            div("ov-card") {
-                div("ov-card__section-label") {
-                    h2("ov-card__heading") { +"Active sessions" }
-                    div {
-                        style = "display:flex;align-items:center;gap:10px;"
-                        span {
-                            style = "font-size:11px;color:var(--color-subtle);text-transform:none;letter-spacing:normal;"
-                            +"${sessions.size} session${if (sessions.size != 1) "s" else ""}"
-                        }
-                        if (sessions.isNotEmpty()) {
-                            postButton(
-                                action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/revoke-sessions",
-                                label = "Revoke all",
-                                btnClass = "btn btn--warning btn--sm",
-                                confirmMessage = "Revoke all active sessions for this user? They will be signed out everywhere.",
-                            )
-                        } else {
-                            button(classes = "btn btn--warning btn--sm") {
-                                disabled = true
-                                title = "No active sessions to revoke"
-                                +"Revoke all"
-                            }
-                        }
-                    }
-                }
-                if (sessions.isEmpty()) {
-                    emptyLine(EnglishStrings.EMPTY_USER_SESSIONS)
-                } else {
-                    table("data-table") {
-                        thead {
-                            tr {
-                                th { +EnglishStrings.COL_CREATED }
-                                th { +EnglishStrings.COL_EXPIRES }
-                                th { +"IP address" }
-                                th { style = "width:80px;" }
-                            }
-                        }
-                        tbody {
-                            sessions.forEach { s ->
-                                tr {
-                                    td { timestamp(s.createdAt) }
-                                    td { timestamp(s.expiresAt) }
-                                    td {
-                                        span("ov-card__value--mono") { +(s.ipAddress ?: "—") }
-                                    }
-                                    td {
-                                        div("data-table__actions") {
-                                            postButton(
-                                                action = "/admin/workspaces/${workspace.slug}/sessions/${s.id?.value}/revoke",
-                                                label = "Revoke",
-                                                btnClass = "btn btn--danger-text btn--sm",
-                                                confirmMessage = "Revoke this session? The user will be signed out.",
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // ── The impersonation running right now ──────────────────
-            activeImpersonation?.let { active -> activeImpersonationCard(active) }
-
-            // ── Recent impersonations ────────────────────────────────
-            if (recentImpersonations.isNotEmpty()) {
-                div("ov-card") {
-                    h2("ov-card__section-label") { +"Recent impersonations" }
-                    table("data-table") {
-                        thead {
-                            tr {
-                                th { +"Admin" }
-                                th { +"Started" }
-                            }
-                        }
-                        tbody {
-                            recentImpersonations.forEach { record ->
-                                tr {
-                                    td { span("data-table__name") { +record.adminUsername } }
-                                    td { timestamp(record.startedAt) }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (recentOtpActivity.isNotEmpty()) {
-                div("ov-card") {
-                    h2("ov-card__section-label") { +"Recent OTP activity" }
-                    table("data-table") {
-                        thead {
-                            tr {
-                                th { +EnglishStrings.COL_EVENT }
-                                th { +"IP" }
-                                th { +"Reason" }
-                                th { +"When" }
-                            }
-                        }
-                        tbody {
-                            recentOtpActivity.forEach { record ->
-                                tr {
-                                    td {
-                                        span("data-table__name") {
-                                            +record.eventType.removePrefix("EMAIL_OTP_").lowercase()
-                                        }
-                                    }
-                                    td { +(record.ipAddress ?: "—") }
-                                    td { +(record.reason ?: "—") }
-                                    td { timestamp(record.occurredAt) }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // ── Passkeys ─────────────────────────────────────────────
-            div("ov-card") {
-                div("ov-card__section-label") {
-                    h2("ov-card__heading") { +EnglishStrings.ADMIN_PASSKEYS_HEADING }
-                }
-                if (passkeys.isEmpty()) {
-                    emptyLine(EnglishStrings.EMPTY_USER_PASSKEYS)
-                } else {
-                    table("data-table") {
-                        thead {
-                            tr {
-                                th { +EnglishStrings.COL_NAME }
-                                th { +"Device" }
-                                th { +"Registered" }
-                                th { style = "width:80px;" }
-                            }
-                        }
-                        tbody {
-                            passkeys.forEach { cred ->
-                                tr {
-                                    td { span("data-table__name") { +cred.name } }
-                                    td { +(AaguidLookup.displayName(cred.aaguid)) }
-                                    td { timestamp(cred.createdAt) }
-                                    td {
-                                        div("data-table__actions") {
-                                            postButton(
-                                                action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/passkeys/${cred.id}/revoke",
-                                                label = EnglishStrings.PORTAL_PASSKEYS_REVOKE,
-                                                btnClass = "btn btn--danger-text btn--sm",
-                                                confirmMessage = "Revoke this passkey? The user will need to re-register it.",
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                if (passkeys.isNotEmpty()) {
-                    div {
-                        style = "margin-top:var(--space-3);"
-                        postButton(
-                            action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/passkeys/reset-all",
-                            label = EnglishStrings.ADMIN_PASSKEYS_RESET_ALL_BUTTON,
-                            btnClass = "btn btn--danger btn--sm",
-                            confirmMessage = "Remove all passkeys for this user? They will need to re-register.",
-                        )
-                    }
-                }
-            }
-
-            // ── Danger zone ──────────────────────────────────────────
-            dangerZone {
-                if (user.isLocked) {
-                    dangerZoneCard(
-                        title = "Unlock this account",
-                        description = "Reset the failed login counter and allow the user to log in immediately.",
-                    ) {
-                        postButton(
-                            action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/unlock",
-                            label = "Unlock",
-                            btnClass = "btn btn--ghost btn--sm",
-                        )
-                    }
-                }
-                dangerZoneCard(
-                    title = if (user.enabled) "Disable this user" else "Enable this user",
-                    description = if (user.enabled) {
-                        "Blocks all login attempts. Account data is preserved and this can be reversed."
-                    } else {
-                        "This user is currently disabled. Re-enable to allow login."
-                    },
-                ) {
-                    postButton(
-                        action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/toggle",
-                        label = if (user.enabled) "Disable" else "Enable",
-                        btnClass = enableToggleButtonClass(currentlyEnabled = user.enabled),
-                        confirmMessage = if (user.enabled) {
-                            "Disable this user? They will be unable to log in until re-enabled."
-                        } else {
-                            null
-                        },
-                    )
-                }
-                if (user.mfaEnabled) {
-                    dangerZoneCard(
-                        title = "Reset MFA",
-                        description = "Removes all MFA enrollments and recovery codes for this user. They will need to re-enroll.",
-                    ) {
-                        postButton(
-                            action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/mfa/reset",
-                            label = EnglishStrings.ADMIN_MFA_RESET_BUTTON,
-                            btnClass = "btn btn--danger btn--sm",
-                            confirmMessage = "Reset MFA for this user? All enrollments and recovery codes will be removed.",
-                        )
-                    }
-                }
-            }
-                    }
-}
-    }
-
-// ─── htmx fragments ────────────────────────────────────────────────────────
-
-/**
- * Profile read-only section — rendered as a swappable fragment.
- * Used both in the full page and returned standalone for htmx swaps.
- */
-internal fun DIV.userProfileReadFragment(
-    user: User,
-    successMessage: String? = null,
-    roles: List<Role> = emptyList(),
-    groups: List<Group> = emptyList(),
-) {
-    div {
-        id = "profile-section"
-        if (successMessage != null) {
-            notice(modifier = "notice--success notice--tight", iconName = "check-circle") {
-                span("notice__title") { +successMessage }
-            }
-        }
-        div("ov-card") {
-            h2("ov-card__section-label") { +"Profile" }
-            div("ov-card__row") {
-                span("ov-card__label") { +EnglishStrings.USERNAME_LABEL }
-                span("ov-card__value") {
-                    span("ov-card__value--mono") { +user.username }
-                    copyBtn(user.username)
-                }
-            }
-            div("ov-card__row") {
-                span("ov-card__label") { +EnglishStrings.USER_SUBJECT_LABEL }
-                span("ov-card__value") {
-                    span("ov-card__value--mono") { +user.tokenSubject }
-                    copyBtn(user.tokenSubject)
-                }
-            }
-            ovRow("Email") {
-                +user.email
-                copyBtn(user.email)
-            }
-            ovRowText("Full name", user.fullName.ifBlank { "—" })
-            ovRowText(EnglishStrings.USER_GIVEN_NAME_LABEL, user.givenName ?: "—")
-            ovRowText(EnglishStrings.USER_FAMILY_NAME_LABEL, user.familyName ?: "—")
-
-            div("ov-card__row") {
-                span("ov-card__label") { +"Member since" }
-                span("ov-card__value ov-card__value--muted") { timestampOr(user.createdAt, "—", dateOnly = true) }
-            }
-
-            if (roles.isNotEmpty()) {
-                div("ov-card__row") {
-                    span("ov-card__label") { +"Roles" }
-                    span("ov-card__value") {
-                        style = "display:flex;flex-wrap:wrap;gap:6px;"
-                        for (role in roles) {
-                            span("badge badge--id-muted") { +role.name }
-                        }
-                    }
-                }
-            }
-
-            if (groups.isNotEmpty()) {
-                div("ov-card__row") {
-                    span("ov-card__label") { +"Groups" }
-                    span("ov-card__value") {
-                        style = "display:flex;flex-wrap:wrap;gap:6px;"
-                        for (group in groups) {
-                            span("badge badge--id-muted") { +group.name }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Profile edit form section — returned as a standalone fragment for htmx swap.
- * Replaces #profile-section when the user clicks "Edit profile".
- */
-internal fun DIV.userProfileEditFragment(
-    workspace: Tenant,
-    user: User,
-    editError: String? = null,
-    roles: List<Role> = emptyList(),
-    groups: List<Group> = emptyList(),
-) {
-    div {
-        id = "profile-section"
-        if (editError != null) {
-            errorNotice(editError)
-        }
-        div("ov-card") {
-            h2("ov-card__section-label") { +"Edit profile" }
-            form(
-                action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/edit",
-                encType = FormEncType.applicationXWwwFormUrlEncoded,
-                method = FormMethod.post,
-            ) {
-                attributes["hx-post"] = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/edit"
-                attributes["hx-target"] = "#profile-section"
-                attributes["hx-swap"] = "outerHTML"
-                div("edit-row") {
-                    label("edit-row__label") {
-                        htmlFor = "field-username"
-                        +EnglishStrings.USERNAME_LABEL
-                    }
-                    div {
-                        input(classes = "edit-row__field edit-row__field--mono") {
-                            this.id = "field-username"
-                            type = InputType.text
-                            name = "username"
-                            value = user.username
-                            autoComplete = "off"
-                            attributes["spellcheck"] = "false"
-                            attributes["pattern"] = "[a-zA-Z0-9._@+-]+"
-                        }
-                        div("edit-row__hint") { +EnglishStrings.USERNAME_FORMAT_HINT }
-                        div("edit-row__hint") { +EnglishStrings.USERNAME_LOWERCASE_HINT }
-                    }
-                }
-                div("edit-row") {
-                    label("edit-row__label") {
-                        htmlFor = "field-email"
-                        +"Email"
-                    }
-                    input(classes = "edit-row__field") {
-                        this.id = "field-email"
-                        type = InputType.email
-                        name = "email"
-                        value = user.email
-                    }
-                }
-                div("edit-row") {
-                    label("edit-row__label") {
-                        htmlFor = "field-fullName"
-                        +"Full name"
-                    }
-                    input(classes = "edit-row__field") {
-                        this.id = "field-fullName"
-                        type = InputType.text
-                        name = "fullName"
-                        value = user.fullName
-                    }
-                }
-                namePartRows(givenName = user.givenName ?: "", familyName = user.familyName ?: "")
-                readOnlyBadgesRow(
-                    label = "Roles",
-                    items = roles.map { it.name },
-                    manageUrl = "/admin/workspaces/${workspace.slug}/roles",
-                )
-                readOnlyBadgesRow(
-                    label = "Groups",
-                    items = groups.map { it.name },
-                    manageUrl = "/admin/workspaces/${workspace.slug}/groups",
-                )
-                div("edit-actions") {
-                    button(type = ButtonType.submit, classes = "btn btn--primary btn--sm") {
-                        +"Save changes"
-                    }
-                    button(classes = "btn btn--ghost btn--sm") {
-                        type = ButtonType.button
-                        attributes["hx-get"] =
-                            "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/profile-fragment"
-                        attributes["hx-target"] = "#profile-section"
-                        attributes["hx-swap"] = "outerHTML"
-                        +"Cancel"
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * The SCIM name parts, rendered identically on the create and edit forms.
- *
- * They sit under Full Name rather than replacing it: the display name is the source of truth and
- * these never rewrite it, which the shared hint says out loud.
- */
-private fun FlowContent.namePartRows(
+internal fun FlowContent.namePartRows(
     givenName: String,
     familyName: String,
 ) {
@@ -721,46 +85,6 @@ private fun FlowContent.namePartRows(
     }
 }
 
-private fun FlowContent.readOnlyBadgesRow(
-    label: String,
-    items: List<String>,
-    manageUrl: String,
-) {
-    div("edit-row") {
-        span("edit-row__label") { +label }
-        div {
-            div("read-only-badges") {
-                if (items.isEmpty()) {
-                    span("edit-row__hint") { +"None assigned" }
-                } else {
-                    items.forEach { name ->
-                        span("badge badge--id-muted") { +name }
-                    }
-                }
-            }
-            div("edit-row__hint") {
-                +"Managed elsewhere. "
-                a(href = manageUrl) { +"manage ${label.lowercase()}" }
-            }
-        }
-    }
-}
-
-// ─── Private helpers ────────────────────────────────────────────────────────
-
-private fun userInitials(
-    fullName: String,
-    username: String,
-): String {
-    if (fullName.isBlank()) return username.take(2).uppercase()
-    val parts = fullName.trim().split("\\s+".toRegex())
-    return if (parts.size >= 2) {
-        "${parts.first().first().uppercaseChar()}${parts.last().first().uppercaseChar()}"
-    } else {
-        fullName.take(2).uppercase()
-    }
-}
-
 /**
  * Holds create-user form values for prefill after a failed submission.
  */
@@ -770,7 +94,35 @@ data class UserPrefill(
     val fullName: String = "",
     val givenName: String = "",
     val familyName: String = "",
+    /** `invite` or `password`; null picks the default for the workspace. */
+    val setupMode: String? = null,
 )
+
+/** The user list's filter and the page of it being shown. */
+data class UserListPaging(
+    val search: String? = null,
+    val status: UserStatusFilter? = null,
+    val page: Int = 1,
+    val totalPages: Int = 1,
+    val totalCount: Long = 0,
+    val pageSize: Int = DEFAULT_USER_PAGE_SIZE,
+) {
+    val filtered: Boolean get() = search != null || status != null
+
+    /** The list URL for [status], keeping the search term. */
+    fun href(
+        slug: String,
+        status: UserStatusFilter? = this.status,
+    ): String {
+        val params =
+            listOfNotNull(
+                search?.let { "q=${it.encodeURLParameter()}" },
+                status?.let { "status=${it.name.lowercase()}" },
+            )
+        val base = "/admin/workspaces/$slug/users"
+        return if (params.isEmpty()) base else "$base?${params.joinToString("&")}"
+    }
+}
 
 // User list page.
 internal fun userListPageImpl(
@@ -778,11 +130,8 @@ internal fun userListPageImpl(
     users: List<User>,
     allWorkspaces: List<WorkspaceStub>,
     loggedInAs: String,
-    search: String? = null,
-    page: Int = 1,
-    totalPages: Int = 1,
-    totalCount: Long = 0,
-    pageSize: Int = DEFAULT_USER_PAGE_SIZE,
+    paging: UserListPaging = UserListPaging(),
+    passkeyUserIds: Set<UserId> = emptySet(),
 ): HTML.() -> Unit =
     {
         adminShell(
@@ -796,135 +145,187 @@ internal fun userListPageImpl(
             loggedInAs = loggedInAs,
         ) {
             pageBody(PageKind.WIDE) {
-            adminPage(
-                "Workspaces" to "/admin",
-                workspace.slug to "/admin/workspaces/${workspace.slug}",
-                title = "Users",
-                actions = {
-                    primaryLink(
-                        "/admin/workspaces/${workspace.slug}/users/new",
-                        "Create user",
-                        "plus",
-                    )
-                },
-            )
-
-            // ── Search bar (server-side GET, htmx-enhanced) ──────────
-            form(
-                action = "/admin/workspaces/${workspace.slug}/users",
-                method = FormMethod.get,
-            ) {
-                div("filter-bar") {
-                    inlineSvgIcon("search", "search", cssClass = "filter-bar__icon")
-                    input(type = InputType.search, name = "q", classes = "filter-bar__input") {
-                        placeholder = EnglishStrings.ADMIN_USERS_FILTER_PLACEHOLDER
-                        attributes["aria-label"] = EnglishStrings.ADMIN_USERS_FILTER_LABEL
-                        value = search ?: ""
-                        attributes["hx-get"] = "/admin/workspaces/${workspace.slug}/users"
-                        attributes["hx-target"] = "#user-list-content"
-                        attributes["hx-trigger"] = "input changed delay:300ms, search"
-                        attributes["hx-replace-url"] = "true"
-                        attributes["hx-select"] = "#user-list-content"
-                        attributes["hx-indicator"] = ".htmx-loader"
-                    }
-                    span("htmx-loader") { +"Loading…" }
-                }
-            }
-
-            // ── Users table (htmx swap target) ───────────────────────
-            div {
-                id = "user-list-content"
-
-                span("page-header__sub") {
-                    val suffix = if (totalCount != 1L) "s" else ""
-                    if (search != null) {
-                        if (totalPages > 1) {
-                            val start = (page - 1) * pageSize + 1
-                            val end = start + users.size - 1
-                            +"Showing $start\u2013$end of $totalCount result$suffix for \u201c$search\u201d"
-                        } else {
-                            +"$totalCount result$suffix for \u201c$search\u201d"
-                        }
-                    } else if (totalPages > 1) {
-                        val start = (page - 1) * pageSize + 1
-                        val end = start + users.size - 1
-                        +"Showing $start\u2013$end of $totalCount user$suffix"
-                    } else {
-                        +"$totalCount user$suffix in this workspace"
-                    }
-                }
-
-                if (users.isEmpty()) {
-                    if (search != null) {
-                        emptyLine(EnglishStrings.emptyUsersSearch(search)) {
-                            a("/admin/workspaces/${workspace.slug}/users", classes = "empty-line__action") { +EnglishStrings.EMPTY_USERS_CLEAR_FILTER }
-                        }
-                    } else {
-                        emptyLine(EnglishStrings.EMPTY_USERS)
-                    }
-                } else {
-                    scrollingDataTable {
-                        thead {
-                            tr {
-                                th { style = "width:200px;"; +"Username" }
-                                th { +"Full name" }
-                                th { +EnglishStrings.COL_EMAIL }
-                                th { style = "width:110px;"; +"Status" }
-                                th { style = "width:32px;" }
-                            }
-                        }
-                        tbody {
-                            id = "user-table-body"
-                            users.forEach { user ->
-                                tr {
-                                    td {
-                                        a(
-                                            href = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}",
-                                            classes = "data-table__name",
-                                        ) { +user.username }
-                                    }
-                                    td {
-                                        span("data-table__name") { +user.fullName }
-                                    }
-                                    td {
-                                        span("data-table__email") { +user.email }
-                                    }
-                                    td {
-                                        if (!user.enabled) {
-                                            span("badge badge--inactive") {
-                                                span("badge__dot") {}
-                                                +"Disabled"
-                                            }
-                                        } else if (user.isLocked) {
-                                            span("badge badge--warn") {
-                                                span("badge__dot") {}
-                                                +"Locked"
-                                            }
-                                        } else {
-                                            span("badge badge--active") {
-                                                span("badge__dot") {}
-                                                +"Active"
-                                            }
-                                        }
-                                    }
-                                    rowChevronCell()
-                                }
-                            }
-                        }
-                    }
-                }
-
-                paginationControls(
-                    currentPage = page,
-                    totalPages = totalPages,
-                    baseUrl = "/admin/workspaces/${workspace.slug}/users" +
-                        if (search != null) "?q=${search.encodeURLParameter()}&" else "?",
-                    htmxTarget = "#user-list-content",
+                adminPage(
+                    "Workspaces" to "/admin",
+                    workspace.slug to "/admin/workspaces/${workspace.slug}",
+                    title = "Users",
+                    actions = {
+                        primaryLink(
+                            "/admin/workspaces/${workspace.slug}/users/new",
+                            EnglishStrings.CREATE_USER_TITLE,
+                            "plus",
+                        )
+                    },
                 )
-            }
+                userListToolbar(workspace.slug, paging)
+                // htmx swap target for the search box
+                div {
+                    id = "user-list-content"
+                    if (users.isEmpty()) {
+                        userListEmpty(workspace.slug, paging)
+                    } else {
+                        userTable(workspace.slug, users, passkeyUserIds)
                     }
-}
+                    userListFooter(workspace.slug, paging, users.size)
+                }
+            }
+        }
     }
+
+private fun DIV.userListToolbar(
+    slug: String,
+    paging: UserListPaging,
+) {
+    val listUrl = "/admin/workspaces/$slug/users"
+    div("list-toolbar") {
+        form(action = listUrl, method = FormMethod.get, classes = "list-toolbar__search") {
+            div("filter-bar") {
+                inlineSvgIcon("search", "search", cssClass = "filter-bar__icon")
+                input(type = InputType.search, name = "q", classes = "filter-bar__input") {
+                    placeholder = EnglishStrings.ADMIN_USERS_FILTER_PLACEHOLDER
+                    attributes["aria-label"] = EnglishStrings.ADMIN_USERS_FILTER_LABEL
+                    value = paging.search ?: ""
+                    attributes["hx-get"] = listUrl
+                    attributes["hx-include"] = "closest form"
+                    attributes["hx-target"] = "#user-list-content"
+                    attributes["hx-trigger"] = "input changed delay:300ms, search"
+                    attributes["hx-replace-url"] = "true"
+                    attributes["hx-select"] = "#user-list-content"
+                    attributes["hx-select-oob"] = "#user-status-filter"
+                    attributes["hx-indicator"] = ".htmx-loader"
+                }
+                span("htmx-loader") { +"Loading…" }
+            }
+            paging.status?.let { status ->
+                input(type = InputType.hidden, name = "status") { value = status.name.lowercase() }
+            }
+        }
+        nav("segmented") {
+            id = "user-status-filter"
+            attributes["aria-label"] = EnglishStrings.USERS_STATUS_FILTER_LABEL
+            listOf(
+                null to EnglishStrings.USERS_STATUS_ALL,
+                UserStatusFilter.ACTIVE to EnglishStrings.USERS_STATUS_ACTIVE,
+                UserStatusFilter.DISABLED to EnglishStrings.USERS_STATUS_DISABLED,
+            ).forEach { (status, label) ->
+                a(paging.href(slug, status), classes = "segmented__item") {
+                    if (status == paging.status) attributes["aria-current"] = "true"
+                    +label
+                }
+            }
+        }
+    }
+}
+
+private fun DIV.userListEmpty(
+    slug: String,
+    paging: UserListPaging,
+) {
+    if (!paging.filtered) {
+        emptyLine(EnglishStrings.EMPTY_USERS)
+        return
+    }
+    val text = paging.search?.let { EnglishStrings.emptyUsersSearch(it) } ?: EnglishStrings.EMPTY_USERS_FILTERED
+    emptyLine(text) {
+        a("/admin/workspaces/$slug/users", classes = "empty-line__action") { +EnglishStrings.EMPTY_USERS_CLEAR_FILTER }
+    }
+}
+
+private fun DIV.userTable(
+    slug: String,
+    users: List<User>,
+    passkeyUserIds: Set<UserId>,
+) {
+    scrollingDataTable {
+        thead {
+            tr {
+                th { +EnglishStrings.USERS_COL_USER }
+                th { +EnglishStrings.COL_EMAIL }
+                th { +EnglishStrings.USERS_COL_SECOND_FACTOR }
+                th { +EnglishStrings.USERS_COL_LAST_SIGN_IN }
+                th { style = "width:110px;"; +EnglishStrings.USERS_COL_STATUS }
+                th { style = "width:32px;" }
+            }
+        }
+        tbody {
+            id = "user-table-body"
+            users.forEach { user ->
+                tr {
+                    td {
+                        a(href = "/admin/workspaces/$slug/users/${user.id?.value}", classes = "data-table__name") {
+                            +user.fullName.ifBlank { user.username }
+                        }
+                        if (user.fullName.isNotBlank()) {
+                            span("data-table__meta data-table__sub") { +user.username }
+                        }
+                    }
+                    td { span("data-table__email") { +user.email } }
+                    td { secondFactorCell(user, user.id in passkeyUserIds) }
+                    td {
+                        span("data-table__meta") {
+                            timestampOr(user.lastLoginAt, EnglishStrings.USERS_LAST_SIGN_IN_NEVER)
+                        }
+                    }
+                    td { userStatusBadge(user) }
+                    rowChevronCell()
+                }
+            }
+        }
+    }
+}
+
+private fun FlowContent.secondFactorCell(
+    user: User,
+    hasPasskey: Boolean,
+) {
+    when {
+        user.mfaEnabled && hasPasskey -> +EnglishStrings.USERS_SECOND_FACTOR_BOTH
+        user.mfaEnabled -> +EnglishStrings.USERS_SECOND_FACTOR_AUTHENTICATOR
+        hasPasskey -> +EnglishStrings.USERS_SECOND_FACTOR_PASSKEY
+        else -> span("td-muted") { +EnglishStrings.USERS_SECOND_FACTOR_NONE }
+    }
+}
+
+/** A locked account is still active, so it is badged Locked but counted under Active. */
+internal fun FlowContent.userStatusBadge(user: User) {
+    val (modifier, label) =
+        when {
+            !user.enabled -> "badge--inactive" to EnglishStrings.USERS_STATUS_DISABLED
+            user.isLocked -> "badge--warn" to EnglishStrings.USERS_STATUS_LOCKED
+            else -> "badge--active" to EnglishStrings.USERS_STATUS_ACTIVE
+        }
+    span("badge $modifier") {
+        span("badge__dot") {}
+        +label
+    }
+}
+
+private fun DIV.userListFooter(
+    slug: String,
+    paging: UserListPaging,
+    rows: Int,
+) {
+    if (rows > 0) {
+        div("list-footer") {
+            val start = (paging.page - 1) * paging.pageSize + 1
+            span("list-footer__summary") {
+                +EnglishStrings.usersShowing(start.toLong(), (start + rows - 1).toLong(), paging.totalCount)
+            }
+            if (paging.filtered) {
+                a("/admin/workspaces/$slug/users", classes = "list-footer__action") {
+                    +EnglishStrings.EMPTY_USERS_CLEAR_FILTER
+                }
+            }
+        }
+    }
+    val href = paging.href(slug)
+    paginationControls(
+        currentPage = paging.page,
+        totalPages = paging.totalPages,
+        baseUrl = href + if (href.contains('?')) "&" else "?",
+        htmxTarget = "#user-list-content",
+    )
+}
 
 // Create user form.
 internal fun createUserPageImpl(
@@ -937,7 +338,7 @@ internal fun createUserPageImpl(
 ): HTML.() -> Unit =
     {
         adminShell(
-            pageTitle = "Create user · ${workspace.displayName}",
+            pageTitle = "${EnglishStrings.CREATE_USER_TITLE} · ${workspace.displayName}",
             activeRail = Rail.DIRECTORY,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -947,277 +348,186 @@ internal fun createUserPageImpl(
             loggedInAs = loggedInAs,
         ) {
             pageBody(PageKind.FORM) {
-            adminPage(
-                "Workspaces" to "/admin",
-                workspace.slug to "/admin/workspaces/${workspace.slug}",
-                "Users" to "/admin/workspaces/${workspace.slug}/users",
-                title = "Create user",
-                subtitleContent = {
-                    +"Add a user to the "
-                    strong { +workspace.displayName }
-                    +" workspace."
-                },
-                sticky = true,
-                actions = {
-                    a(
-                        href = "/admin/workspaces/${workspace.slug}/users",
-                        classes = "btn btn--ghost",
-                    ) { +"Cancel" }
-                    button(type = ButtonType.submit, classes = "btn btn--primary") {
-                        attributes["form"] = "create-user-form"
-                        +"Create user"
-                    }
-                },
-            )
-
-            if (error != null) {
-                errorNotice(error)
-            }
-
-            // ── Form ─────────────────────────────────────────────────
-            div("ov-card") {
+                adminPage(
+                    "Workspaces" to "/admin",
+                    workspace.slug to "/admin/workspaces/${workspace.slug}",
+                    "Users" to "/admin/workspaces/${workspace.slug}/users",
+                    title = EnglishStrings.CREATE_USER_TITLE,
+                    crumb = EnglishStrings.CREATE_USER_CRUMB,
+                    sticky = true,
+                    actions = {
+                        a(href = "/admin/workspaces/${workspace.slug}/users", classes = "btn btn--ghost") {
+                            +EnglishStrings.CREATE_USER_CANCEL
+                        }
+                        button(type = ButtonType.submit, classes = "btn btn--primary") {
+                            attributes["form"] = "create-user-form"
+                            +EnglishStrings.CREATE_USER_TITLE
+                        }
+                    },
+                )
+                if (error != null) errorNotice(error)
                 form(
                     action = "/admin/workspaces/${workspace.slug}/users",
                     encType = FormEncType.applicationXWwwFormUrlEncoded,
                     method = FormMethod.post,
                 ) {
                     id = "create-user-form"
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-username"
-                            +EnglishStrings.USERNAME_LABEL
-                        }
-                        div {
-                            input(classes = "edit-row__field edit-row__field--mono") {
-                                this.id = "field-username"
-                                type = InputType.text
-                                name = "username"
-                                value = prefill.username
-                                placeholder = "johndoe"
-                                autoComplete = "off"
-                                attributes["spellcheck"] = "false"
-                                attributes["pattern"] = "[a-zA-Z0-9._@+-]+"
-                            }
-                            div("edit-row__hint") { +EnglishStrings.USERNAME_FORMAT_HINT }
-                            div("edit-row__hint") { +EnglishStrings.USERNAME_LOWERCASE_HINT }
-                            div("edit-row__hint") { +EnglishStrings.USERNAME_GENERATE_HINT }
-                        }
+                    attributes["data-username-suggest"] = ""
+                    div("ov-card") {
+                        ovSectionLabel(EnglishStrings.CREATE_USER_WHO_HEADING)
+                        createUserNameRows(workspace.nameFormat, prefill)
+                        createUserEmailRow(prefill.email)
+                        createUserUsernameRow(prefill.username)
                     }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-email"
-                            +"Email"
-                        }
-                        input(classes = "edit-row__field") {
-                            this.id = "field-email"
-                            type = InputType.email
-                            name = "email"
-                            required = true
-                            value = prefill.email
-                            placeholder = "john@example.com"
-                            autoComplete = "off"
-                        }
-                    }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-fullName"
-                            +"Full name"
-                        }
-                        input(classes = "edit-row__field") {
-                            this.id = "field-fullName"
-                            type = InputType.text
-                            name = "fullName"
-                            value = prefill.fullName
-                            placeholder = "John Doe"
-                        }
-                    }
-                    namePartRows(givenName = prefill.givenName, familyName = prefill.familyName)
-                    // ── Credential setup radio ──────────────────
-                    div("edit-row") {
-                        span("edit-row__label") { +"Credential setup" }
-                        div("radio-group") {
-                            label("radio-row") {
-                                input(type = InputType.radio, name = "setupMode") {
-                                    value = "invite"
-                                    id = "setupMode_invite"
-                                    if (workspace.isSmtpReady) {
-                                        checked = true
-                                    } else {
-                                        disabled = true
-                                    }
-                                    attributes["data-setup-toggle"] = "invite"
-                                }
-                                div("radio-row__body") {
-                                    span("radio-row__label") { +EnglishStrings.INVITE_RADIO_SEND }
-                                    span("radio-row__desc") {
-                                        if (workspace.isSmtpReady) {
-                                            +EnglishStrings.INVITE_RADIO_SEND_HINT
-                                        } else {
-                                            +EnglishStrings.INVITE_RADIO_SMTP_HINT
-                                        }
-                                    }
-                                }
-                            }
-                            label("radio-row") {
-                                input(type = InputType.radio, name = "setupMode") {
-                                    value = "password"
-                                    id = "setupMode_password"
-                                    if (!workspace.isSmtpReady) checked = true
-                                    attributes["data-setup-toggle"] = "password"
-                                }
-                                div("radio-row__body") {
-                                    span("radio-row__label") { +EnglishStrings.INVITE_RADIO_PASSWORD }
-                                    span("radio-row__desc") {
-                                        +EnglishStrings.PASSWORD_HINT_USER_CAN_CHANGE
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (inviteApps.isNotEmpty()) {
-                        div("edit-row") {
-                            id = "inviteAppField"
-                            if (!workspace.isSmtpReady) style = "display:none;"
-                            label("edit-row__label") {
-                                htmlFor = "field-invite-app"
-                                +EnglishStrings.INVITE_APP_LABEL
-                            }
-                            div {
-                                inviteAppSelect(inviteApps, id = "field-invite-app", emptyLabel = EnglishStrings.INVITE_APP_NONE)
-                                div("edit-row__hint") { +EnglishStrings.INVITE_APP_HINT }
-                            }
-                        }
-                    }
-                    // ── Password field (hidden when invite selected) ────
-                    div("edit-row") {
-                        id = "passwordField"
-                        if (workspace.isSmtpReady) {
-                            style = "display:none;"
-                        }
-                        label("edit-row__label") {
-                            htmlFor = "field-password"
-                            +EnglishStrings.PASSWORD
-                        }
-                        div {
-                            input(classes = "edit-row__field") {
-                                this.id = "field-password"
-                                type = InputType.password
-                                name = "password"
-                                placeholder =
-                                    EnglishStrings.passwordMinPlaceholder(workspace.securityConfig.passwordMinLength)
-                                attributes["data-pw-min-length"] =
-                                    workspace.securityConfig.passwordMinLength.toString()
-                                if (workspace.securityConfig.passwordRequireUppercase) {
-                                    attributes["data-pw-require-upper"] = "true"
-                                }
-                                if (workspace.securityConfig.passwordRequireNumber) {
-                                    attributes["data-pw-require-number"] = "true"
-                                }
-                                if (workspace.securityConfig.passwordRequireSpecial) {
-                                    attributes["data-pw-require-special"] = "true"
-                                }
-                            }
-                            div("edit-row__hint") { +EnglishStrings.PASSWORD_HINT_USER_CAN_CHANGE }
-                        }
+                    div("ov-card") {
+                        ovSectionLabel(EnglishStrings.CREATE_USER_ACCESS_HEADING)
+                        createUserAccessOptions(workspace, prefill, inviteApps)
                     }
                 }
             }
-                    }
-}
+        }
     }
 
-// ─── User Attributes section (rendered on user detail page) ─────────────────
-
-private fun FlowContent.userAttributesSection(
-    workspace: Tenant,
-    user: User,
-    attributes: Map<String, String>,
-    mappedKeys: Map<String, String>,
-    error: String?,
+private fun FlowContent.createUserTextRow(
+    fieldId: String,
+    fieldName: String,
+    label: String,
+    fieldValue: String,
+    type: InputType = InputType.text,
+    hints: List<String> = emptyList(),
+    configure: INPUT.() -> Unit = {},
 ) {
-    val slug = workspace.slug
-    val userIdValue = user.id?.value ?: return
-    val base = "/admin/workspaces/$slug/users/$userIdValue/attributes"
+    div("edit-row") {
+        label("edit-row__label") {
+            htmlFor = fieldId
+            +label
+        }
+        div {
+            input(classes = "edit-row__field") {
+                this.id = fieldId
+                this.type = type
+                name = fieldName
+                value = fieldValue
+                configure()
+            }
+            hints.forEach { div("edit-row__hint") { +it } }
+        }
+    }
+}
 
-    div("ov-card") {
-        div("ov-card__section-label") {
-            h2("ov-card__heading") { +"Custom attributes" }
-            a(href = "$base/new", classes = "btn btn--ghost btn--sm") {
-                +"Create attribute"
+/** One full name, or first and last name, as the workspace's sign-up asks for it. */
+private fun FlowContent.createUserNameRows(
+    format: NameFormat,
+    prefill: UserPrefill,
+) {
+    when (format) {
+        NameFormat.FULL_NAME ->
+            createUserTextRow("field-fullName", "fullName", EnglishStrings.ADMIN_NAME_FORMAT_FULL_LABEL, prefill.fullName) {
+                autoComplete = "off"
+            }
+        NameFormat.GIVEN_FAMILY -> {
+            createUserTextRow("field-givenName", "givenName", EnglishStrings.NAME_GIVEN, prefill.givenName) {
+                autoComplete = "off"
+            }
+            createUserTextRow("field-familyName", "familyName", EnglishStrings.NAME_FAMILY, prefill.familyName) {
+                autoComplete = "off"
             }
         }
+    }
+}
 
-        if (error != null) {
-            errorNotice(error)
-        }
+private fun FlowContent.createUserEmailRow(email: String) {
+    createUserTextRow("field-email", "email", EnglishStrings.COL_EMAIL, email, type = InputType.email) {
+        required = true
+        autoComplete = "off"
+        attributes["data-username-source"] = ""
+    }
+}
 
-        if (attributes.isEmpty()) {
-            emptyLine(EnglishStrings.EMPTY_USER_ATTRIBUTES) {
-                a("/admin/workspaces/$slug/settings/claim-mappers", classes = "empty-line__action") {
-                    +EnglishStrings.EMPTY_USER_ATTRIBUTES_ACTION
-                }
-                +"."
+private fun FlowContent.createUserUsernameRow(username: String) {
+    createUserTextRow(
+        "field-username",
+        "username",
+        EnglishStrings.USERNAME_LABEL,
+        username,
+        hints = listOf(EnglishStrings.USERNAME_SUGGEST_HINT, EnglishStrings.USERNAME_FORMAT_HINT),
+    ) {
+        classes = classes + "edit-row__field--mono"
+        autoComplete = "off"
+        attributes["spellcheck"] = "false"
+        attributes["pattern"] = "[a-zA-Z0-9._@+-]+"
+        attributes["data-username-target"] = ""
+        // A username already on the form is the admin's; the email no longer rewrites it.
+        if (username.isNotBlank()) attributes["data-edited"] = "true"
+    }
+}
+
+/** Invite or password, the application an invitee returns to, and the password itself. */
+private fun FlowContent.createUserAccessOptions(
+    workspace: Tenant,
+    prefill: UserPrefill,
+    inviteApps: List<Application>,
+) {
+    val invite = workspace.isSmtpReady && prefill.setupMode != "password"
+    div("radio-group") {
+        label("radio-row") {
+            input(type = InputType.radio, name = "setupMode") {
+                value = "invite"
+                id = "setupMode_invite"
+                if (!workspace.isSmtpReady) disabled = true
+                checked = invite
+                attributes["data-setup-toggle"] = "invite"
             }
-        } else {
-            table("data-table") {
-                thead {
-                    tr {
-                        th { +"Key" }
-                        th { +"Value" }
-                        th { style = "width:80px;" }
-                        th { style = "width:32px;" }
-                    }
-                }
-                tbody {
-                    attributes.entries
-                        .sortedBy { it.key }
-                        .forEach { (key, value) ->
-                            tr {
-                                td {
-                                    a(
-                                        href = "$base/${encodeUriComponent(key)}/edit",
-                                        classes = "data-table__name",
-                                    ) { +key }
-                                    val claimName = mappedKeys[key]
-                                    if (claimName != null) {
-                                        div {
-                                            style = "margin-top:4px;"
-                                            span("badge badge--id-muted") { +"→ $claimName" }
-                                        }
-                                    } else {
-                                        div {
-                                            style = "margin-top:4px;font-size:11px;color:var(--color-subtle);"
-                                            a(
-                                                href =
-                                                    "/admin/workspaces/$slug/settings/claim-mappers/new" +
-                                                        "?attributeKey=$key",
-                                            ) { +"Configure mapping →" }
-                                        }
-                                    }
-                                }
-                                td { +value }
-                                td {
-                                    div("data-table__actions") {
-                                        postButton(
-                                            action = "$base/${encodeUriComponent(key)}/delete",
-                                            label = "Delete",
-                                            btnClass = "btn btn--danger-text btn--sm",
-                                            confirmMessage =
-                                                if (mappedKeys.containsKey(key)) {
-                                                    "Delete attribute '$key'? The '${mappedKeys[key]}' claim " +
-                                                        "will stop appearing in tokens for this user."
-                                                } else {
-                                                    "Delete attribute '$key'?"
-                                                },
-                                        )
-                                    }
-                                }
-                                rowChevronCell()
-                            }
-                        }
+            div("radio-row__body") {
+                span("radio-row__label") { +EnglishStrings.INVITE_RADIO_SEND }
+                span("radio-row__desc") {
+                    +(if (workspace.isSmtpReady) EnglishStrings.INVITE_RADIO_SEND_HINT else EnglishStrings.INVITE_RADIO_SMTP_HINT)
                 }
             }
         }
+        label("radio-row") {
+            input(type = InputType.radio, name = "setupMode") {
+                value = "password"
+                id = "setupMode_password"
+                checked = !invite
+                attributes["data-setup-toggle"] = "password"
+            }
+            div("radio-row__body") {
+                span("radio-row__label") { +EnglishStrings.INVITE_RADIO_PASSWORD }
+                span("radio-row__desc") { +EnglishStrings.INVITE_RADIO_PASSWORD_HINT }
+            }
+        }
+    }
+    if (inviteApps.isNotEmpty()) {
+        div("edit-row") {
+            id = "inviteAppField"
+            if (!invite) style = "display:none;"
+            label("edit-row__label") {
+                htmlFor = "field-invite-app"
+                +EnglishStrings.INVITE_APP_LABEL
+            }
+            div {
+                inviteAppSelect(inviteApps, id = "field-invite-app", emptyLabel = EnglishStrings.INVITE_APP_NONE)
+                div("edit-row__hint") { +EnglishStrings.INVITE_APP_HINT }
+            }
+        }
+    }
+    div {
+        id = "passwordField"
+        if (invite) style = "display:none;"
+        createUserPasswordRow(workspace)
+    }
+}
+
+private fun FlowContent.createUserPasswordRow(workspace: Tenant) {
+    val policy = workspace.securityConfig
+    createUserTextRow("field-password", "password", EnglishStrings.PASSWORD, "", type = InputType.password) {
+        placeholder = EnglishStrings.passwordMinPlaceholder(policy.passwordMinLength)
+        autoComplete = "new-password"
+        attributes["data-pw-min-length"] = policy.passwordMinLength.toString()
+        if (policy.passwordRequireUppercase) attributes["data-pw-require-upper"] = "true"
+        if (policy.passwordRequireNumber) attributes["data-pw-require-number"] = "true"
+        if (policy.passwordRequireSpecial) attributes["data-pw-require-special"] = "true"
     }
 }
 
@@ -1338,164 +648,10 @@ internal fun userAttributeFormPageImpl(
         }
     }
 
-private fun encodeUriComponent(input: String): String =
+internal fun encodeUriComponent(input: String): String =
     java.net.URLEncoder.encode(input, "UTF-8").replace("+", "%20")
 
-
-/**
- * The providers this account can sign in through.
- *
- * The end user could already see this on their own portal; the administrator supporting them
- * could not, so "why can this person not sign in with SSO" had no answer on this page.
- */
-private fun FlowContent.appAccessCard(
-    slug: String,
-    user: User,
-    grants: List<ConsentedApplication>,
-) {
-    div("ov-card") {
-        h2("ov-card__section-label") { +EnglishStrings.APP_ACCESS_HEADING }
-        if (grants.isEmpty()) {
-            div("ov-card__row--stacked") {
-                span("ov-card__value--muted") { +EnglishStrings.APP_ACCESS_EMPTY }
-            }
-            return@div
-        }
-        table("data-table") {
-            thead {
-                tr {
-                    th { +EnglishStrings.APP_ACCESS_COL_APP }
-                    th { +EnglishStrings.APP_ACCESS_COL_SCOPES }
-                    th { +EnglishStrings.APP_ACCESS_COL_UPDATED }
-                    th { }
-                }
-            }
-            tbody {
-                grants.forEach { grant ->
-                    tr {
-                        td { span("data-table__name") { +grant.application.name } }
-                        td {
-                            span("data-table__meta") { +grant.consent.scopes.sorted().joinToString(" ") }
-                        }
-                        td { span("data-table__meta") { timestamp(grant.consent.updatedAt) } }
-                        td {
-                            div("data-table__actions") {
-                                postButton(
-                                    action =
-                                        "/admin/workspaces/$slug/users/${user.id?.value}/app-access/" +
-                                            "${grant.application.id.value}/revoke",
-                                    label = EnglishStrings.APP_ACCESS_REVOKE,
-                                    btnClass = "btn btn--danger-text btn--sm",
-                                    confirmMessage = EnglishStrings.APP_ACCESS_REVOKE_CONFIRM,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        div("ov-card__row--stacked") {
-            span("ov-card__value--muted") { +EnglishStrings.APP_ACCESS_HINT }
-        }
-    }
-}
-
-private fun FlowContent.linkedIdentitiesCard(
-    accounts: List<SocialAccount>,
-    unlinkBase: String?,
-    onlyWayIn: Set<ProviderKey>,
-) {
-    div("ov-card") {
-        h2("ov-card__section-label") { +EnglishStrings.LINKED_IDENTITIES_HEADING }
-        if (accounts.isEmpty()) {
-            div("ov-card__row--stacked") {
-                span("ov-card__value--muted") { +EnglishStrings.LINKED_IDENTITIES_EMPTY }
-            }
-        } else {
-            table("data-table") {
-                thead {
-                    tr {
-                        th { +EnglishStrings.LINKED_IDENTITIES_COL_PROVIDER }
-                        th { +EnglishStrings.LINKED_IDENTITIES_COL_ACCOUNT }
-                        th { +EnglishStrings.LINKED_IDENTITIES_COL_SUBJECT }
-                        th { +EnglishStrings.LINKED_IDENTITIES_COL_LINKED }
-                        if (unlinkBase != null) th { span("sr-only") { +EnglishStrings.LINKED_IDENTITIES_UNLINK } }
-                    }
-                }
-                tbody {
-                    accounts.sortedBy { it.provider.value }.forEach { account ->
-                        tr {
-                            td { span("data-table__name") { +EnglishStrings.providerDisplayName(account.provider) } }
-                            td {
-                                span("data-table__email") {
-                                    +(account.providerEmail?.takeIf { it.isNotBlank() } ?: "\u2014")
-                                }
-                            }
-                            // The provider's own subject claim is the identity the link is keyed
-                            // on; the email beside it can change without the link changing.
-                            td { span("data-table__meta") { +account.providerUserId } }
-                            td { span("data-table__meta") { timestamp(account.linkedAt) } }
-                            if (unlinkBase != null) {
-                                td {
-                                    div("data-table__actions") {
-                                        postButton(
-                                            action = "$unlinkBase/${account.provider.value}/unlink",
-                                            label = EnglishStrings.LINKED_IDENTITIES_UNLINK,
-                                            confirmMessage =
-                                                if (account.provider in onlyWayIn) {
-                                                    EnglishStrings.LINKED_IDENTITIES_UNLINK_LAST_CONFIRM
-                                                } else {
-                                                    EnglishStrings.LINKED_IDENTITIES_UNLINK_CONFIRM
-                                                },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            div("ov-card__row--stacked") {
-                span("ov-card__value--muted") { +EnglishStrings.LINKED_IDENTITIES_HINT }
-            }
-        }
-    }
-}
-
-
-/**
- * The impersonation this admin session is holding, wherever they are in the console.
- *
- * Without it the only way to notice one was running was to start another and watch the first
- * disappear, which is the case the standing warning was written for and never wired to.
- */
-private fun FlowContent.activeImpersonationCard(active: ActiveImpersonation) {
-    div("ov-card") {
-        h2("ov-card__section-label") { +EnglishStrings.IMPERSONATION_ACTIVE_HEADING }
-        div("ov-card__row") {
-            span("ov-card__label") { +EnglishStrings.IMPERSONATION_ACTIVE_USER }
-            span("ov-card__value ov-card__value--mono") {
-                a(
-                    href = "/admin/workspaces/${active.targetWorkspaceSlug}/users/${active.targetUserId}",
-                ) { +active.targetUsername }
-            }
-        }
-        div("ov-card__row") {
-            span("ov-card__label") { +EnglishStrings.IMPERSONATION_ACTIVE_SINCE }
-            span("ov-card__value ov-card__value--muted") { timestamp(active.startedAt) }
-        }
-        div("ov-card__actions") {
-            postButton(
-                action = "/admin/impersonation/${active.sessionId}/stop",
-                label = EnglishStrings.IMPERSONATION_STOP_BUTTON,
-                btnClass = "btn btn--danger btn--sm",
-                confirmMessage = EnglishStrings.IMPERSONATION_STOP_CONFIRM,
-            )
-        }
-    }
-}
-
-private fun FlowContent.inviteAppSelect(
+internal fun FlowContent.inviteAppSelect(
     apps: List<Application>,
     id: String,
     emptyLabel: String,

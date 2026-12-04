@@ -5,7 +5,7 @@ The user opens it, chooses a password, and is signed in.
 
 ## Sending an invite
 
-- **Console:** Users → **New user**, choose **Send an invite**.
+- **Console:** Directory → Users → **Create user**, choose **Email them an invitation**.
 - **Admin API:** `POST /t/{slug}/api/v1/users/invite` with a key that has `users:write`.
 
 The workspace needs SMTP configured (**Settings → Email delivery**). Without it the console

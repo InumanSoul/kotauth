@@ -62,6 +62,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -290,6 +291,11 @@ class AuthRoutesTest {
             assertTrue(
                 setCookie.any { it.contains("KOTAUTH_MFA_PENDING") },
                 "KOTAUTH_MFA_PENDING cookie must be set on MFA redirect",
+            )
+
+            assertNull(
+                userRepo.findById(UserId(10), TenantId(1))!!.lastLoginAt,
+                "A sign-in waiting on its second factor has no session yet, so no last sign-in",
             )
         }
 
@@ -579,6 +585,8 @@ class AuthRoutesTest {
                 location.contains("state=random-state-123"),
                 "Redirect must echo back the state param, got: $location",
             )
+
+            assertNotNull(userRepo.findById(UserId(10), TenantId(1))!!.lastLoginAt, "The sign-in is recorded")
         }
 
     @Test
@@ -760,6 +768,8 @@ class AuthRoutesTest {
                 body.contains("Invalid") || body.contains("password") || body.contains("login"),
                 "Response must re-render the login page with an error message, got: $body",
             )
+
+            assertNull(userRepo.findById(UserId(10), TenantId(1))!!.lastLoginAt)
         }
 
     // =========================================================================

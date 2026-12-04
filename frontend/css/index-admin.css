@@ -48,11 +48,14 @@
 @import "./components/entity-picker.css";
 @import "./components/image-slot.css";
 @import "./components/save-bar.css";
+@import "./components/menu.css";
+@import "./components/segmented.css";
 
 /* ── Page-specific ───────────────────────────────────────────────────────── */
 @import "./pages/workspace-overview.css";
 @import "./pages/app-detail.css";
 @import "./pages/user-detail.css";
+@import "./pages/directory-detail.css";
 @import "./pages/branding.css";
 @import "./pages/settings.css";
 @import "./pages/security-mfa.css";

@@ -1633,4 +1633,29 @@ class AccountSelfServiceTest {
         assertEquals("Ally L", user.fullName)
         assertEquals("Alice", user.givenName)
     }
+
+    @Test
+    fun `accepting an invite signs the user in, so it records their last sign-in`() {
+        users.add(
+            alice.copy(
+                passwordHash = User.SENTINEL_PASSWORD_HASH,
+                requiredActions = setOf(RequiredAction.SET_PASSWORD),
+            ),
+        )
+        val rawToken = seedInviteToken()
+
+        credSvc.confirmAcceptInvite(rawToken, "new-pass-123")
+
+        assertNotNull(users.findById(UserId(10), TenantId(1))!!.lastLoginAt)
+    }
+
+    @Test
+    fun `a refused invite acceptance records no sign-in`() {
+        users.add(alice)
+        val rawToken = seedInviteToken(expired = true)
+
+        credSvc.confirmAcceptInvite(rawToken, "new-pass-123")
+
+        assertNull(users.findById(UserId(10), TenantId(1))!!.lastLoginAt)
+    }
 }

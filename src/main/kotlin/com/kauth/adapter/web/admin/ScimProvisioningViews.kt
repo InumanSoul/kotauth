@@ -11,12 +11,12 @@ import com.kauth.domain.model.Tenant
 import kotlinx.html.*
 
 /**
- * Workspace provisioning page — the operator-facing surface for SCIM 2.0.
+ * Workspace provisioning page — the operator-facing surface for SCIM 2.0, laid out as the three
+ * setup steps: copy the base URL, create a key, paste both into the identity provider.
  *
- * The dialect selector and the per-provider notes are both derived from the registered
- * dialects, so a dialect added to the registry shows up here without a second list to update.
- * This page is also the one place an identity provider vendor is named: the names arrive as
- * copy on the dialect, never as a branch in this file.
+ * The dialect selector, the field names in step 3 and the per-provider notes are all derived
+ * from the registered dialects, so a dialect added to the registry shows up here without a
+ * second list to update. Vendor names arrive as copy on the dialect, never as a branch here.
  */
 internal fun scimProvisioningPageImpl(
     workspace: Tenant,
@@ -25,10 +25,10 @@ internal fun scimProvisioningPageImpl(
     allWorkspaces: List<WorkspaceStub>,
     loggedInAs: String,
     toastMessage: String? = null,
+    keyForm: ScimKeyForm = ScimKeyForm(),
 ): HTML.() -> Unit = {
     val slug = workspace.slug
-    val apiKeysHref = "/admin/workspaces/$slug/settings/api-keys"
-    val createKeyHref = "$apiKeysHref/new?scope=${ApiScope.SCIM}"
+    val connected = scimKeys.any { it.enabled }
 
     adminShell(
         pageTitle = "${EnglishStrings.SCIM_PAGE_TITLE} · ${workspace.displayName}",
@@ -47,72 +47,188 @@ internal fun scimProvisioningPageImpl(
                 slug to "/admin/workspaces/$slug",
                 title = EnglishStrings.SCIM_PAGE_TITLE,
                 subtitle = EnglishStrings.SCIM_PAGE_SUBTITLE,
-                actions = { primaryLink(createKeyHref, EnglishStrings.SCIM_TOKEN_CREATE_CTA, "plus") },
-            )
-
-            // ── Endpoint ─────────────────────────────────────────────
-            ovCard {
-                ovSectionLabel(EnglishStrings.SCIM_ENDPOINT_HEADING)
-                ovRowMono(EnglishStrings.SCIM_ENDPOINT_LABEL, endpointUrl, copyable = true)
-                ovProse(EnglishStrings.SCIM_ENDPOINT_HINT)
-            }
-
-            // ── Status ───────────────────────────────────────────────
-            ovCard {
-                ovSectionLabel(EnglishStrings.SCIM_STATUS_HEADING)
-                ovProse(
-                    when {
-                        scimKeys.isEmpty() -> EnglishStrings.SCIM_STATUS_NO_KEY
-                        // The table below lists these keys with a Revoked badge, so "no such key"
-                        // would contradict the screen it sits on.
-                        scimKeys.none { it.enabled } -> EnglishStrings.SCIM_STATUS_KEYS_REVOKED
-                        else -> EnglishStrings.SCIM_STATUS_UNKNOWN
+                titleSuffix =
+                    if (connected) {
+                        null
+                    } else {
+                        { span("badge badge--inactive") { +EnglishStrings.SCIM_BADGE_NOT_CONNECTED } }
                     },
-                )
-            }
-
-            // ── Token / keys ─────────────────────────────────────────
-            ovCard {
-                ovSectionLabel(EnglishStrings.SCIM_TOKEN_HEADING)
-                ovProse(EnglishStrings.SCIM_TOKEN_HINT)
-                if (scimKeys.isEmpty()) {
-                    emptyLine(EnglishStrings.SCIM_KEYS_EMPTY_LINE)
-                } else {
-                    scimKeyTable(scimKeys, slug)
-                    div("ov-card__row") {
-                        span("ov-card__value ov-card__value--muted") { +EnglishStrings.SCIM_STATUS_LAST_USE_HINT }
+            )
+            keyForm.error?.let { errorNotice(it) }
+            div("detail-columns") {
+                div("detail-columns__main") {
+                    div("ov-card") {
+                        detailCardHead(EnglishStrings.SCIM_SETUP_HEADING)
+                        ol("setup-steps") {
+                            setupStep(1, EnglishStrings.SCIM_STEP_URL_TITLE) {
+                                copyField(endpointUrl)
+                                p("setup-steps__hint") { +EnglishStrings.SCIM_STEP_URL_HINT }
+                            }
+                            setupStep(2, EnglishStrings.SCIM_STEP_KEY_TITLE) {
+                                keyStep(slug, scimKeys, keyForm)
+                            }
+                            setupStep(3, EnglishStrings.SCIM_STEP_PASTE_TITLE) { pasteStep() }
+                        }
+                        p("setup-steps__status") {
+                            +when {
+                                scimKeys.isEmpty() -> EnglishStrings.SCIM_STATUS_NO_KEY
+                                // The key table in step 2 lists these with a Revoked badge, so "no
+                                // such key" would contradict the screen it sits on.
+                                !connected -> EnglishStrings.SCIM_STATUS_KEYS_REVOKED
+                                else -> EnglishStrings.SCIM_STATUS_UNKNOWN
+                            }
+                        }
                     }
                 }
-                div("ov-card__row") {
-                    a(apiKeysHref, classes = "btn btn--ghost") {
-                        +EnglishStrings.SCIM_TOKEN_MANAGE_CTA
-                        inlineSvgIcon("arrow-small", "arrow")
+                div("detail-columns__aside") {
+                    div("ov-card") {
+                        detailCardHead(EnglishStrings.SCIM_BEHAVIOUR_HEADING)
+                        ovProseTerm(EnglishStrings.SCIM_DOES_USERS_TITLE, EnglishStrings.SCIM_DOES_USERS_TEXT)
+                        ovProseTerm(EnglishStrings.SCIM_DOES_GROUPS_TITLE, EnglishStrings.SCIM_DOES_GROUPS_TEXT)
+                        ovProseTerm(
+                            EnglishStrings.SCIM_DOES_GROUP_DELETE_TITLE,
+                            EnglishStrings.SCIM_DOES_GROUP_DELETE_TEXT,
+                        )
+                    }
+                    details("ov-card disclosure") {
+                        summary("ov-card__section-label") { +EnglishStrings.SCIM_NOTES_HEADING }
+                        ovProse(EnglishStrings.SCIM_NOTES_INTRO)
+                        // Each dialect keeps its own name, so the notes do not run together.
+                        scimDialects.forEach { dialect ->
+                            dialect.setupNotes.forEachIndexed { index, note ->
+                                if (index == 0) ovProseTerm(dialect.label, note) else ovProse(note)
+                            }
+                        }
                     }
                 }
             }
+        }
+    }
+}
 
-            // ── Behaviour ────────────────────────────────────────────
-            details("ov-card disclosure") {
-                summary("ov-card__section-label") { +EnglishStrings.SCIM_BEHAVIOUR_HEADING }
-                notice(
-                    title = EnglishStrings.SCIM_DEPROVISION_HEADING,
-                    description = EnglishStrings.SCIM_DELETE_DEACTIVATES,
-                    modifier = "notice--info",
-                    iconName = "info",
-                )
-                ovProse(EnglishStrings.SCIM_BEHAVIOUR_GROUPS)
-                ovProse(EnglishStrings.SCIM_DELETE_GROUP_PERMANENT)
+private fun OL.setupStep(
+    number: Int,
+    title: String,
+    body: DIV.() -> Unit,
+) {
+    li("setup-steps__step") {
+        id = "step-$number"
+        span("setup-steps__num") {
+            attributes["aria-hidden"] = "true"
+            +number.toString()
+        }
+        div("setup-steps__body") {
+            h3("setup-steps__title") { +title }
+            body()
+        }
+    }
+}
+
+private fun FlowContent.copyField(value: String) {
+    div("copy-field") {
+        span("copy-field__value") { +value }
+        button(type = ButtonType.button, classes = "copy-field__btn") {
+            attributes["data-copy"] = value
+            title = "Copy"
+            inlineSvgIcon("copy", "Copy")
+        }
+    }
+}
+
+/**
+ * Step 2: the key just created, shown once; the workspace's SCIM keys; and the create form while
+ * no key is active. Once one is, another key is a rotation, made where keys are managed.
+ */
+private fun DIV.keyStep(
+    slug: String,
+    scimKeys: List<ApiKey>,
+    keyForm: ScimKeyForm,
+) {
+    val apiKeysHref = "/admin/workspaces/$slug/settings/api-keys"
+    val newKey = keyForm.newKey
+    if (newKey != null) {
+        div("setup-steps__secret") { copyField(newKey) }
+        p("setup-steps__hint setup-steps__hint--warn") {
+            +"${EnglishStrings.SCIM_KEY_SHOWN_ONCE} ${EnglishStrings.SCIM_KEY_MANAGE_ONE}"
+            a(apiKeysHref) { +EnglishStrings.SCIM_API_KEYS_LINK }
+            +"."
+        }
+    }
+    if (scimKeys.any { it.enabled }) {
+        scimKeyTable(scimKeys, slug)
+        p("setup-steps__hint") { +EnglishStrings.SCIM_STATUS_LAST_USE_HINT }
+        if (newKey == null) {
+            p("setup-steps__hint") {
+                +EnglishStrings.SCIM_KEY_MANAGE_MANY
+                a(apiKeysHref) { +EnglishStrings.SCIM_API_KEYS_LINK }
+                +". "
+                a("$apiKeysHref/new?scope=${ApiScope.SCIM}") { +EnglishStrings.SCIM_KEY_CREATE_ANOTHER }
             }
+        }
+        return
+    }
+    if (scimKeys.isNotEmpty()) scimKeyTable(scimKeys, slug)
+    p("setup-steps__hint") {
+        +EnglishStrings.SCIM_STEP_KEY_HINT_BEFORE
+        code { +ApiScope.SCIM }
+        +EnglishStrings.SCIM_STEP_KEY_HINT_AFTER
+    }
+    createKeyForm(slug, keyForm)
+}
 
-            // ── Per-provider notes ───────────────────────────────────
-            details("ov-card disclosure") {
-                summary("ov-card__section-label") { +EnglishStrings.SCIM_NOTES_HEADING }
-                ovProse(EnglishStrings.SCIM_NOTES_INTRO)
-                // Each dialect keeps its own name. Dropping the name from every note but the
-                // first ran the dialects together into one undifferentiated block of text.
+private fun DIV.createKeyForm(
+    slug: String,
+    keyForm: ScimKeyForm,
+) {
+    form(
+        action = "/admin/workspaces/$slug/provisioning/keys",
+        method = FormMethod.post,
+        classes = "setup-steps__form",
+    ) {
+        label("setup-steps__field") {
+            span("setup-steps__label") { +EnglishStrings.SCIM_KEY_NAME_LABEL }
+            input(type = InputType.text, name = "name", classes = "edit-row__field") {
+                value = keyForm.name.orEmpty()
+                required = true
+                maxLength = "128"
+                attributes["autocomplete"] = "off"
+            }
+        }
+        label("setup-steps__field") {
+            span("setup-steps__label") { +EnglishStrings.SCIM_DIALECT_FIELD_LABEL }
+            select("edit-row__field edit-row__field--select") {
+                name = "dialect"
                 scimDialects.forEach { dialect ->
-                    dialect.setupNotes.forEachIndexed { index, note ->
-                        if (index == 0) ovProseTerm(dialect.label, note) else ovProse(note)
+                    option {
+                        value = dialect.id
+                        if (dialect.id == keyForm.dialect) selected = true
+                        +dialect.label
+                    }
+                }
+            }
+        }
+        button(type = ButtonType.submit, classes = "btn btn--primary") { +EnglishStrings.SCIM_KEY_CREATE_CTA }
+    }
+    p("setup-steps__hint") { +EnglishStrings.SCIM_KEY_DIALECT_HINT }
+}
+
+/** Step 3: where each value goes, in each identity provider's own words. */
+private fun DIV.pasteStep() {
+    div("table-scroll") {
+        table("data-table") {
+            thead {
+                tr {
+                    th { +EnglishStrings.SCIM_PASTE_COL_IDP }
+                    th { +EnglishStrings.SCIM_PASTE_COL_URL }
+                    th { +EnglishStrings.SCIM_PASTE_COL_KEY }
+                }
+            }
+            tbody {
+                scimDialects.forEach { dialect ->
+                    tr {
+                        td { span("data-table__name") { +dialect.label } }
+                        td { +dialect.baseUrlField }
+                        td { +dialect.keyField }
                     }
                 }
             }
