@@ -85,6 +85,7 @@ dependencies {
     implementation("com.auth0:java-jwt:4.6.2")
     implementation("at.favre.lib:bcrypt:0.10.2")
     implementation("com.yubico:webauthn-server-core:2.10.1")
+    implementation("com.twelvemonkeys.imageio:imageio-webp:3.15.3")
     constraints {
         // webauthn-server-core declares an open range that otherwise resolves to a pre-release.
         implementation("org.apache.httpcomponents.client5:httpclient5:5.6.4")
