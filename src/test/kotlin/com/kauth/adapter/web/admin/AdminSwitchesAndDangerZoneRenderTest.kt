@@ -83,7 +83,7 @@ class AdminSwitchesAndDangerZoneRenderTest {
     }
 
     @Test
-    fun `a user's danger zone is a red-bordered card with no primary button`() {
+    fun `a user's destructive actions sit in menus and confirm, never as a primary button`() {
         val locked =
             User(
                 id = UserId(9),
@@ -92,19 +92,25 @@ class AdminSwitchesAndDangerZoneRenderTest {
                 email = "ada@acme.example",
                 fullName = "Ada Lovelace",
                 passwordHash = "x",
+                mfaEnabled = true,
                 lockedUntil = Instant.now().plusSeconds(600),
             )
-        val html = render(userDetailPageImpl(workspace, locked, emptyList(), emptyList(), "admin"))
-        val zone = html.substringAfter("class=\"ov-card danger-zone\"")
+        val html = render(userDetailPageView(UserDetailPage(workspace, locked, emptyList(), "admin")))
+        val more = html.substringAfter(">More<").substringBefore("</details>")
 
-        assertTrue(zone.length < html.length, "the danger zone renders")
-        assertContains(zone, "Unlock this account")
-        assertFalse(zone.contains("btn--primary"), "danger zone actions are never primary")
-        assertContains(zone, "btn btn--danger btn--sm")
+        assertFalse(html.contains("danger-zone"), "the user page has no danger zone left")
+        assertContains(more, "/users/9/unlock")
+        val disable = more.substringAfter("/users/9/toggle").substringBefore("</button>")
+        assertContains(disable, "menu__item--danger")
+        assertContains(disable, "data-confirm=")
+        assertFalse(html.substringBefore(">More<").contains("btn--primary"), "no primary action in the header")
+        val reset = html.substringAfter("/users/9/mfa/reset").substringBefore("</button>")
+        assertContains(reset, "btn--danger-text")
+        assertContains(reset, "data-confirm=")
     }
 
     @Test
-    fun `enabling a disabled user is a ghost button, not a red one`() {
+    fun `enabling a disabled user is a plain menu item without a confirm`() {
         val disabled =
             User(
                 id = UserId(10),
@@ -115,11 +121,12 @@ class AdminSwitchesAndDangerZoneRenderTest {
                 passwordHash = "x",
                 enabled = false,
             )
-        val html = render(userDetailPageImpl(workspace, disabled, emptyList(), emptyList(), "admin"))
+        val html = render(userDetailPageView(UserDetailPage(workspace, disabled, emptyList(), "admin")))
         val enableButton = html.substringAfter("/users/10/toggle").substringBefore("</button>")
 
-        assertContains(enableButton, "btn btn--ghost btn--sm")
-        assertFalse(enableButton.contains("btn--danger"))
+        assertContains(enableButton, "Enable user")
+        assertFalse(enableButton.contains("menu__item--danger"))
+        assertFalse(enableButton.contains("data-confirm"))
     }
 
     @Test
@@ -133,7 +140,7 @@ class AdminSwitchesAndDangerZoneRenderTest {
                 fullName = "Cy",
                 passwordHash = "x",
             )
-        val html = render(userDetailPageImpl(workspace, user, emptyList(), emptyList(), "admin"))
+        val html = render(userDetailPageView(UserDetailPage(workspace, user, emptyList(), "admin")))
 
         assertContains(html, "No custom attributes.")
         assertContains(html, "href=\"/admin/workspaces/acme/settings/claim-mappers\"")

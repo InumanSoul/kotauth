@@ -246,56 +246,7 @@ object AdminView {
         inviteApps: List<Application> = emptyList(),
     ): HTML.() -> Unit = createUserPageImpl(workspace, allWorkspaces, loggedInAs, error, prefill, inviteApps)
 
-    fun userDetailPage(
-        workspace: Tenant,
-        user: User,
-        sessions: List<Session>,
-        allWorkspaces: List<WorkspaceStub>,
-        loggedInAs: String,
-        successMessage: String? = null,
-        editError: String? = null,
-        roles: List<Role> = emptyList(),
-        groups: List<Group> = emptyList(),
-        userAttributes: Map<String, String> = emptyMap(),
-        mappedKeys: Map<String, String> = emptyMap(),
-        attributeError: String? = null,
-        tempPasswordLink: String? = null,
-        recentImpersonations: List<ImpersonationRecord> = emptyList(),
-        recentOtpActivity: List<OtpActivityRecord> = emptyList(),
-        passkeys: List<com.kauth.domain.model.WebAuthnCredential> = emptyList(),
-        brokeredOrigin: Boolean = false,
-        linkedIdentities: List<com.kauth.domain.model.SocialAccount> = emptyList(),
-        appAccess: List<com.kauth.domain.service.ConsentedApplication>? = null,
-        onlyWayIn: Set<com.kauth.domain.model.ProviderKey> = emptySet(),
-        canUnlink: Boolean = false,
-        activeImpersonation: ActiveImpersonation? = null,
-        inviteApps: List<Application> = emptyList(),
-    ): HTML.() -> Unit =
-        userDetailPageImpl(
-            workspace,
-            user,
-            sessions,
-            allWorkspaces,
-            loggedInAs,
-            successMessage,
-            editError,
-            roles,
-            groups,
-            userAttributes,
-            mappedKeys,
-            attributeError,
-            tempPasswordLink,
-            recentImpersonations,
-            recentOtpActivity,
-            passkeys,
-            brokeredOrigin,
-            linkedIdentities = linkedIdentities,
-            appAccess = appAccess,
-            onlyWayIn = onlyWayIn,
-            canUnlink = canUnlink,
-            activeImpersonation = activeImpersonation,
-            inviteApps = inviteApps,
-        )
+    fun userDetailPage(page: UserDetailPage): HTML.() -> Unit = userDetailPageView(page)
 
     fun userAttributeFormPage(
         workspace: Tenant,
@@ -324,18 +275,14 @@ object AdminView {
     fun userProfileReadFragment(
         user: User,
         successMessage: String? = null,
-        roles: List<Role> = emptyList(),
-        groups: List<Group> = emptyList(),
-    ): String = renderFragment { userProfileReadFragment(user, successMessage, roles, groups) }
+    ): String = renderFragment { userProfileReadFragment(user, successMessage) }
 
     /** Returns the edit profile form section as an HTML fragment string. */
     fun userProfileEditFragment(
         workspace: Tenant,
         user: User,
         editError: String? = null,
-        roles: List<Role> = emptyList(),
-        groups: List<Group> = emptyList(),
-    ): String = renderFragment { userProfileEditFragment(workspace, user, editError, roles, groups) }
+    ): String = renderFragment { userProfileEditFragment(workspace, user, editError) }
 
     // ── Sessions & Audit ────────────────────────────────────────────────
 

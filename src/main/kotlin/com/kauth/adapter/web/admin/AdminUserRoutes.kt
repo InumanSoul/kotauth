@@ -6,7 +6,6 @@ import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.ProviderKey
-import com.kauth.domain.model.SessionId
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.UserId
 import com.kauth.domain.model.UserStatusFilter
@@ -28,7 +27,6 @@ import com.kauth.domain.service.WebAuthnService
 import com.kauth.infrastructure.CachingClaimMapperService
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
-import io.ktor.server.application.ApplicationCall
 import io.ktor.server.html.respondHtml
 import io.ktor.server.plugins.origin
 import io.ktor.server.request.receiveParameters
@@ -41,21 +39,6 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import io.ktor.server.sessions.get
 import io.ktor.server.sessions.sessions
-
-/**
- * Whether the broker created this account on a first sign-in.
- *
- * The provisioning event is the only durable record of it: a just-in-time user carries no
- * `externalId`, and the `social_accounts` link it does have is one a locally registered user
- * acquires too the first time it signs in through a provider.
- */
-private fun AuditLogRepository?.recordedJitProvisioning(
-    tenantId: TenantId,
-    userId: UserId,
-): Boolean =
-    this
-        ?.findByTenant(tenantId, AuditEventType.JIT_USER_PROVISIONED, userId = userId, limit = 1)
-        ?.isNotEmpty() ?: false
 
 /** Sends a new user's invite and names the detail page's notice by whether the email actually went out. */
 private fun com.kauth.domain.service.AdminUserService.newUserInviteOutcome(
@@ -102,6 +85,21 @@ fun Route.adminUserRoutes(
     linkedIdentityService: com.kauth.domain.service.LinkedIdentityService? = null,
     flash: FlashCookies,
 ) {
+    val detail =
+        UserDetailLoader(
+            adminUserService = adminUserService,
+            roleGroupService = roleGroupService,
+            sessionRepository = sessionRepository,
+            userAttributeService = userAttributeService,
+            claimMapperService = claimMapperService,
+            flash = flash,
+            userRepository = userRepository,
+            auditLogRepository = auditLogRepository,
+            webAuthnService = webAuthnService,
+            socialAccountRepository = socialAccountRepository,
+            consentService = consentService,
+            linkedIdentityService = linkedIdentityService,
+        )
     route("/users") {
         get {
             val ctx = call.adminContext()
@@ -197,6 +195,10 @@ fun Route.adminUserRoutes(
                         } else {
                             "created=true"
                         }
+                    if (outcome.startsWith("created=")) {
+                        val purpose = userCreatedFlashPurpose(ctx.slug, userId)
+                        flash.put(call, purpose, ctx.session.username, outcome.substringAfter("="))
+                    }
                     call.respondRedirect("/admin/workspaces/${ctx.slug}/users/${userId.value}?$outcome")
                 }
                 is AdminResult.Failure -> {
@@ -226,127 +228,13 @@ fun Route.adminUserRoutes(
 
         route("/{userId}") {
             get {
-                val ctx = call.adminContext()
                 val userId =
                     call.parameters.typedId("userId", ::UserId)
                         ?: return@get call.respond(HttpStatusCode.BadRequest)
-                val user =
-                    when (val r = adminUserService.getUser(userId, ctx.workspace.id)) {
-                        is AdminResult.Success -> r.value
-                        is AdminResult.Failure -> return@get call.respond(HttpStatusCode.NotFound)
-                    }
-                val sessions = sessionRepository.findActiveByUser(ctx.workspace.id, userId)
-                val userRoles = roleGroupService.getRolesForUser(userId)
-                val userGroups = roleGroupService.getGroupsForUser(userId)
-                val attributes =
-                    (userAttributeService.list(userId, ctx.workspace.id) as? AttributeResult.Success)
-                        ?.value
-                        ?: emptyMap()
-                val mappedKeys =
-                    claimMapperService
-                        .list(ctx.workspace.id)
-                        .associate { it.attributeKey to it.claimName }
-                val savedParam = call.request.queryParameters["saved"]
-                val successMsg =
-                    when (savedParam) {
-                        "true" -> EnglishStrings.TOAST_PROFILE_SAVED
-                        "reset_email_sent" -> EnglishStrings.TOAST_RESET_EMAIL_SENT
-                        "unlocked" -> EnglishStrings.TOAST_UNLOCKED
-                        "disabled" -> EnglishStrings.TOAST_USER_DISABLED
-                        "enabled" -> EnglishStrings.TOAST_USER_ENABLED
-                        "sessions_revoked" -> EnglishStrings.TOAST_USER_SESSIONS_REVOKED
-                        "verification_sent" -> EnglishStrings.TOAST_VERIFICATION_SENT
-                        "invite_sent" -> EnglishStrings.TOAST_INVITE_SENT
-                        "invite_resent" -> EnglishStrings.TOAST_INVITE_RESENT
-                        "attribute_saved" -> "Attribute saved."
-                        "attribute_deleted" -> "Attribute deleted."
-                        "impersonation_ended" -> "Impersonation session ended."
-                        "passkey_revoked" -> EnglishStrings.TOAST_PASSKEY_REVOKED
-                        "identity_unlinked" -> EnglishStrings.TOAST_IDENTITY_UNLINKED
-                        "passkeys_reset" -> EnglishStrings.TOAST_PASSKEYS_RESET
-                        "mfa_reset" -> EnglishStrings.TOAST_MFA_RESET
-                        "consent_revoked" -> EnglishStrings.TOAST_CONSENT_REVOKED
-                        else -> null
-                    }
-                val errorParam =
-                    when (savedParam) {
-                        "reset_email_failed" -> "Failed to send password reset email. Check SMTP configuration."
-                        "verification_failed" -> "Failed to send verification email. Check SMTP configuration."
-                        "invite_send_failed" -> EnglishStrings.TOAST_INVITE_SEND_FAILED
-                        "temp_password_failed" -> "Could not generate a temporary password link. Try again."
-                        "impersonation_disabled" -> EnglishStrings.IMPERSONATE_FAILED_DISABLED
-                        "impersonation_locked" -> EnglishStrings.IMPERSONATE_FAILED_LOCKED
-                        "impersonation_not_found" -> EnglishStrings.IMPERSONATE_FAILED_GENERIC
-                        "impersonation_failed" -> EnglishStrings.IMPERSONATE_FAILED_GENERIC
-                        else -> null
-                    }
-                val tempPasswordLink =
-                    if (savedParam == "temp_password_set") {
-                        flash.take(call, "temp-password:${ctx.slug}/${userId.value}", ctx.session.username)
-                    } else {
-                        null
-                    }
-                val recentImpersonations =
-                    auditLogRepository?.let { repo ->
-                        repo
-                            .findByTenant(
-                                ctx.workspace.id,
-                                AuditEventType.ADMIN_IMPERSONATION_STARTED,
-                                limit = 200,
-                            ).filter { it.details["target_user_id"] == userId.value.toString() }
-                            .take(5)
-                            .map {
-                                ImpersonationRecord(
-                                    adminUsername = it.details["admin_username"].orEmpty().ifBlank { "—" },
-                                    startedAt = it.createdAt,
-                                )
-                            }
-                    } ?: emptyList()
-                val passkeys =
-                    webAuthnService?.listForUser(userId, ctx.workspace.id) ?: emptyList()
-                val brokeredOrigin = auditLogRepository.recordedJitProvisioning(ctx.workspace.id, userId)
-                val linkedIdentities = socialAccountRepository?.findByUserId(userId).orEmpty()
-                val onlyWayIn =
-                    linkedIdentityService
-                        ?.let { service ->
-                            linkedIdentities
-                                .map { it.provider }
-                                .filter { service.isOnlyWayToSignIn(ctx.workspace.id, userId, it) }
-                                .toSet()
-                        }.orEmpty()
-                val createdMsg =
-                    when (call.request.queryParameters["created"]) {
-                        "true" -> EnglishStrings.USER_CREATED
-                        "invited" -> EnglishStrings.USER_CREATED_INVITED
-                        else -> null
-                    }
-                call.respondHtml(
-                    HttpStatusCode.OK,
-                    AdminView.userDetailPage(
-                        ctx.workspace,
-                        user,
-                        sessions,
-                        ctx.wsPairs,
-                        ctx.session.username,
-                        successMessage = createdMsg ?: successMsg,
-                        editError = errorParam,
-                        roles = userRoles,
-                        groups = userGroups,
-                        userAttributes = attributes,
-                        mappedKeys = mappedKeys,
-                        tempPasswordLink = tempPasswordLink,
-                        recentImpersonations = recentImpersonations,
-                        passkeys = passkeys,
-                        brokeredOrigin = brokeredOrigin,
-                        appAccess = consentService?.grantsFor(ctx.workspace.id, userId),
-                        linkedIdentities = linkedIdentities,
-                        onlyWayIn = onlyWayIn,
-                        canUnlink = linkedIdentityService != null,
-                        activeImpersonation = call.activeImpersonation(sessionRepository, userRepository),
-                        inviteApps = adminUserService.inviteApplications(ctx.workspace.id),
-                    ),
-                )
+                detail.respond(call, userId, HttpStatusCode.OK, detail.noticesFromRequest(call, userId))
             }
+
+            adminUserAccessRoutes(roleGroupService, detail)
 
             get("/profile-fragment") {
                 val userId =
@@ -358,16 +246,7 @@ fun Route.adminUserRoutes(
                         is AdminResult.Success -> r.value
                         is AdminResult.Failure -> return@get call.respond(HttpStatusCode.NotFound)
                     }
-                val userRoles = roleGroupService.getRolesForUser(userId)
-                val userGroups = roleGroupService.getGroupsForUser(userId)
-                call.respondText(
-                    AdminView.userProfileReadFragment(
-                        user,
-                        roles = userRoles,
-                        groups = userGroups,
-                    ),
-                    ContentType.Text.Html,
-                )
+                call.respondText(AdminView.userProfileReadFragment(user), ContentType.Text.Html)
             }
 
             get("/edit-fragment") {
@@ -459,15 +338,10 @@ fun Route.adminUserRoutes(
                 when (result) {
                     is AdminResult.Success -> {
                         if (isHtmx) {
-                            val updatedUser = result.value
-                            val userRoles = roleGroupService.getRolesForUser(userId)
-                            val userGroups = roleGroupService.getGroupsForUser(userId)
                             call.respondText(
                                 AdminView.userProfileReadFragment(
-                                    updatedUser,
-                                    successMessage = "Profile saved.",
-                                    roles = userRoles,
-                                    groups = userGroups,
+                                    result.value,
+                                    successMessage = EnglishStrings.TOAST_PROFILE_SAVED,
                                 ),
                                 ContentType.Text.Html,
                             )
@@ -482,30 +356,16 @@ fun Route.adminUserRoutes(
                                     ctx.workspace,
                                     user,
                                     editError = result.error.message,
-                                    roles = roleGroupService.getRolesForUser(userId),
-                                    groups = roleGroupService.getGroupsForUser(userId),
                                 ),
                                 ContentType.Text.Html,
                                 HttpStatusCode.UnprocessableEntity,
                             )
                         } else {
-                            val sessions = sessionRepository.findActiveByUser(ctx.workspace.id, userId)
-                            val userRoles = roleGroupService.getRolesForUser(userId)
-                            val userGroups = roleGroupService.getGroupsForUser(userId)
-                            call.respondHtml(
+                            detail.respond(
+                                call,
+                                userId,
                                 HttpStatusCode.UnprocessableEntity,
-                                AdminView.userDetailPage(
-                                    ctx.workspace,
-                                    user,
-                                    sessions,
-                                    ctx.wsPairs,
-                                    ctx.session.username,
-                                    editError = result.error.message,
-                                    roles = userRoles,
-                                    groups = userGroups,
-                                    brokeredOrigin =
-                                        auditLogRepository.recordedJitProvisioning(ctx.workspace.id, userId),
-                                ),
+                                UserDetailNotices(error = result.error.message),
                             )
                         }
                     }
@@ -575,7 +435,7 @@ fun Route.adminUserRoutes(
                 when (val result = accountService.setTemporaryPassword(userId, workspace.id)) {
                     is AdminResult.Success -> {
                         val changeUrl = "${workspace.publicPrefix(baseUrl)}/change-password?token=${result.value}"
-                        flash.put(call, "temp-password:$slug/${userId.value}", session.username, changeUrl)
+                        flash.put(call, tempPasswordFlashPurpose(slug, userId), session.username, changeUrl)
                         call.respondRedirect("/admin/workspaces/$slug/users/${userId.value}?saved=temp_password_set")
                     }
                     is AdminResult.Failure ->
@@ -921,27 +781,3 @@ private fun attributeErrorMessage(result: AttributeResult<*>): String =
         is AttributeResult.LimitReached ->
             "Mapper limit of ${result.max} reached."
     }
-
-/**
- * The impersonation this admin session currently holds, if any.
- *
- * Starting a second one revokes the first, so the page that offers the button needs to know
- * whether there is anything to revoke before it asks.
- */
-private fun ApplicationCall.activeImpersonation(
-    sessionRepository: SessionRepository,
-    userRepository: UserRepository?,
-): ActiveImpersonation? {
-    val session = sessions.get<AdminSession>() ?: return null
-    val adminSessionId = session.adminSessionId?.let(::SessionId) ?: return null
-    val running = sessionRepository.findActiveByImpersonator(adminSessionId).firstOrNull() ?: return null
-    val targetUserId = running.userId ?: return null
-    val target = userRepository?.findById(targetUserId, running.tenantId)
-    return ActiveImpersonation(
-        targetUserId = targetUserId.value,
-        targetUsername = target?.username ?: "#${targetUserId.value}",
-        targetWorkspaceSlug = attributes[WorkspaceAttr].slug,
-        sessionId = running.id?.value ?: return null,
-        startedAt = running.createdAt,
-    )
-}

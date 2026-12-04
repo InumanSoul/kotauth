@@ -1,6 +1,8 @@
 package com.kauth.e2e
 
 import com.kauth.domain.model.RequiredAction
+import com.kauth.domain.model.Role
+import com.kauth.domain.model.RoleScope
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
@@ -71,28 +73,76 @@ class AdminUserE2ETest : E2ETestBase() {
     }
 
     @Test
-    fun `toggle user enabled redirects to user detail with numeric URL`() {
+    fun `disable user sits in the More menu and asks before it acts`() {
         loginAsAdmin()
 
         navigateSafe("$baseUrl/admin/workspaces/master/users/1")
+        val more = page.locator("details.menu:has(summary:has-text('More'))")
+        more.locator("summary").click()
 
-        val toggleForm = page.querySelector("form[action*='/toggle']")
-        if (toggleForm != null) {
-            val action = toggleForm.getAttribute("action").orEmpty()
-            // Action must use numeric user ID
-            assertTrue(
-                action.matches(Regex(".*/users/\\d+/toggle")),
-                "Toggle form action must use numeric ID, got: $action",
-            )
-            toggleForm.querySelector("button[type=submit]")?.click()
-            waitForUrlPattern("**/users/**")
+        val toggleForm = more.locator("form[action*='/toggle']")
+        assertTrue(
+            toggleForm.getAttribute("action").orEmpty().matches(Regex(".*/users/\\d+/toggle")),
+            "Toggle form action must use numeric ID",
+        )
+        toggleForm.locator("button[type=submit]").click()
+        page.waitForSelector("#confirm-dialog[open]")
+        page.click("#confirm-dialog-cancel")
 
-            val url = page.url()
-            assertTrue(
-                url.matches(Regex(".*/users/\\d+.*")),
-                "Redirect URL must contain numeric user ID, got: $url",
+        assertTrue(userRepo.findById(UserId(1), TenantId(1))!!.enabled, "cancelling the dialog disables nothing")
+    }
+
+    @Test
+    fun `a menu closes on Escape and gives focus back to its button`() {
+        loginAsAdmin()
+
+        navigateSafe("$baseUrl/admin/workspaces/master/users/1")
+        val menu = page.locator("details.menu:has(summary:has-text('Reset password'))")
+        menu.locator("summary").click()
+        assertTrue(menu.getAttribute("open") != null, "the menu opens")
+        page.keyboard().press("Tab")
+        page.keyboard().press("Escape")
+
+        assertTrue(menu.getAttribute("open") == null, "Escape closes the menu")
+        assertTrue(
+            page.evaluate("() => document.activeElement.textContent").toString().contains("Reset password"),
+            "focus returns to the menu's button",
+        )
+    }
+
+    @Test
+    fun `a role is added to a user from the user's own page`() {
+        val ada =
+            userRepo.add(
+                User(
+                    id = UserId(60),
+                    tenantId = TenantId(1),
+                    username = "ada",
+                    email = "ada@test.dev",
+                    fullName = "Ada Lovelace",
+                    passwordHash = hasher.hash("pw"),
+                ),
             )
-        }
+        val editor = roleRepo.add(Role(tenantId = TenantId(1), name = "editor", scope = RoleScope.TENANT))
+        loginAsAdmin()
+
+        navigateSafe("$baseUrl/admin/workspaces/master/users/${ada.id!!.value}")
+        page.locator("#roles summary").click()
+        page.selectOption("#add-role", editor.id!!.value.toString())
+        page.locator("form[action$='/roles'] button[type=submit]").click()
+        page.waitForURL(
+            Pattern.compile(".*/users/${ada.id!!.value}#roles"),
+            Page.WaitForURLOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED).setTimeout(5000.0),
+        )
+
+        assertEquals(listOf("editor"), roleRepo.findRolesForUser(ada.id!!).map { it.name })
+        assertTrue(
+            page
+                .locator("#roles")
+                .textContent()
+                .orEmpty()
+                .contains("editor"),
+        )
     }
 
     @Test

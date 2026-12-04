@@ -226,6 +226,9 @@ class AdminUserService(
         return AdminResult.Success(sent)
     }
 
+    /** Every application in the workspace, to name the ones a user's sessions and roles belong to. */
+    fun applications(tenantId: TenantId): List<Application> = applicationRepository?.findByTenantId(tenantId).orEmpty()
+
     /** Applications an invite can return the user to: enabled, with an http(s) launcher URL. */
     fun inviteApplications(tenantId: TenantId): List<Application> =
         applicationRepository

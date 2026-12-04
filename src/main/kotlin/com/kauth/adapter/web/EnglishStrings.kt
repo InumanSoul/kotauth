@@ -27,7 +27,6 @@ object EnglishStrings {
     const val EMPTY_AUDIT_FILTERED = "No events match this filter."
     const val EMPTY_AUDIT = "No audit events recorded yet."
     const val EMPTY_USER_SESSIONS = "No active sessions."
-    const val EMPTY_USER_PASSKEYS = "No passkeys enrolled."
     const val EMPTY_USERS = "No users yet."
     const val EMPTY_USERS_CLEAR_FILTER = "Clear filters"
     const val EMPTY_USERS_FILTERED = "No users match this filter."
@@ -75,6 +74,108 @@ object EnglishStrings {
     const val USER_CREATED = "User created."
     const val USER_CREATED_INVITED = "User created and invite email sent."
     const val USER_CREATED_CREATE_ANOTHER = "Create another"
+
+    // User detail — header actions
+    const val USER_EDIT_PROFILE = "Edit profile"
+    const val USER_RESET_PASSWORD_MENU = "Reset password"
+    const val USER_MORE_MENU = "More"
+    const val USER_EMAIL_RESET_LINK = "Email a reset link"
+    const val USER_EMAIL_RESET_LINK_HINT = "The user picks a new password."
+    const val USER_TEMP_PASSWORD = "Set a temporary password"
+    const val USER_TEMP_PASSWORD_HINT = "They must change it at next sign-in."
+    const val USER_TEMP_PASSWORD_CONFIRM =
+        "Make this user set a new password at their next sign-in? A one-time link is shown for you to share with them."
+    const val USER_TEMP_PASSWORD_INVITE_PENDING = "The invite is still pending. Resend it instead."
+    const val USER_IMPERSONATE_HINT = "Recorded in the audit log."
+    const val USER_REVOKE_ALL_SESSIONS = "Revoke all sessions"
+    const val USER_REVOKE_ALL_SESSIONS_CONFIRM =
+        "Revoke all active sessions for this user? They will be signed out everywhere."
+    const val USER_REVOKE_ALL_SESSIONS_NONE = "No active sessions to revoke."
+    const val USER_SEND_VERIFICATION = "Send verification email"
+    const val USER_SEND_VERIFICATION_NEEDS_SMTP = "Set up email delivery to send verification emails."
+    const val USER_RESEND_INVITE_NEEDS_SMTP = "Set up email delivery to resend the invite."
+    const val USER_UNLOCK = "Unlock"
+    const val USER_UNLOCK_HINT = "Clears the failed sign-in count."
+    const val USER_DISABLE = "Disable user"
+    const val USER_DISABLE_CONFIRM = "Disable this user? They will be unable to sign in until re-enabled."
+    const val USER_ENABLE = "Enable user"
+    const val USER_LOCKED_TITLE = "Account temporarily locked"
+    const val USER_LOCKED_DESC =
+        "Locked after repeated failed sign-in attempts. It unlocks when the lockout period ends, or unlock it " +
+            "now from More."
+    const val USER_TEMP_LINK_TITLE = "Temporary change-password link generated"
+    const val USER_TEMP_LINK_COPY_NOW = "Copy it now. It is valid for 24 hours and will be displayed only once."
+    const val USER_TEMP_LINK_SHARE =
+        "Send this link to the user over a secure channel. The next time they sign in normally, they are " +
+            "sent there too."
+
+    // User detail — profile
+    const val USER_PROFILE_HEADING = "Profile"
+    const val USER_FULL_NAME_LABEL = "Full name"
+    const val USER_EMAIL_LABEL = "Email"
+    const val USER_EMAIL_VERIFIED = "Verified"
+    const val USER_EMAIL_NOT_VERIFIED = "Not verified"
+    const val USER_MEMBER_SINCE = "Member since"
+
+    // User detail — roles and groups
+    const val USER_ACCESS_HEADING = "Roles and groups"
+    const val USER_ACCESS_MANAGE = "Manage"
+    const val USER_ACCESS_DONE = "Done"
+    const val USER_ACCESS_ROLES = "Roles"
+    const val USER_ACCESS_GROUPS = "Groups"
+    const val USER_ACCESS_NONE = "None"
+    const val USER_ACCESS_ADD = "Add"
+    const val USER_ACCESS_REMOVE = "Remove"
+    const val USER_ACCESS_ADD_ROLE = "Add a role"
+    const val USER_ACCESS_ADD_GROUP = "Add to a group"
+    const val USER_ACCESS_CHOOSE_ROLE = "Choose a role"
+    const val USER_ACCESS_CHOOSE_GROUP = "Choose a group"
+    const val USER_ACCESS_WORKSPACE_ROLES = "Workspace roles"
+    const val USER_ACCESS_NO_ROLES_LEFT = "Every role in this workspace is already assigned."
+    const val USER_ACCESS_NO_GROUPS_LEFT = "This user is already in every group."
+    const val USER_ACCESS_GROUP_ROLES_HINT = "Roles a group adds go away when the user leaves the group."
+    const val USER_ACCESS_APP_ROLES = "{app} roles"
+    const val USER_ACCESS_GROUP_ADDS = "adds {roles}"
+    const val USER_ACCESS_REMOVE_ROLE_CONFIRM =
+        "Remove the role “{role}” from this user? Roles they get through a group stay."
+    const val USER_ACCESS_REMOVE_GROUP_CONFIRM =
+        "Remove this user from “{group}”? They lose the roles the group adds."
+
+    // User detail — sessions
+    const val USER_SESSIONS_HEADING = "Active sessions"
+    const val USER_SESSIONS_COL_STARTED = "Started"
+    const val USER_SESSIONS_COL_APPLICATION = "Application"
+    const val USER_SESSIONS_COL_IP = "IP address"
+    const val USER_SESSION_REVOKE = "Revoke"
+    const val USER_SESSION_REVOKE_CONFIRM = "Revoke this session? The user will be signed out."
+
+    // User detail — sign-in
+    const val USER_SIGN_IN_HEADING = "Sign-in"
+    const val USER_PASSWORD_LABEL = "Password"
+    const val USER_PASSWORD_SET = "Set"
+    const val USER_PASSWORD_SET_CHANGED = "Set · changed"
+    const val USER_PASSWORD_NOT_SET = "Not set"
+    const val USER_AUTHENTICATOR_LABEL = "Authenticator"
+    const val USER_AUTHENTICATOR_ENROLLED = "Enrolled"
+    const val USER_AUTHENTICATOR_NOT_ENROLLED = "Not enrolled"
+    const val USER_AUTHENTICATOR_RESET = "Reset"
+    const val USER_AUTHENTICATOR_RESET_CONFIRM =
+        "Reset MFA for this user? All enrollments and recovery codes will be removed."
+    const val USER_PASSKEYS_LABEL = "Passkeys"
+    const val USER_PASSKEYS_NONE = "None"
+    const val USER_PASSKEYS_RESET_ALL = "Reset all"
+    const val USER_PASSKEYS_RESET_ALL_CONFIRM = "Remove all passkeys for this user? They will need to register again."
+    const val USER_PASSKEY_REVOKE_CONFIRM = "Revoke this passkey? The user will need to register it again."
+    const val USER_LINKED_ACCOUNTS_LABEL = "Linked accounts"
+    const val USER_LINKED_ACCOUNTS_NONE = "None"
+    const val USER_LINKED_ACCOUNTS_NONE_PASSWORD = "None — signs in with a password"
+    const val USER_LAST_SIGN_IN_LABEL = "Last sign-in"
+    const val USER_PASSKEY_COUNT_ONE = "1 passkey"
+    const val USER_PASSKEY_COUNT_MANY = "{count} passkeys"
+
+    // User detail — custom attributes
+    const val USER_ATTRIBUTES_HEADING = "Custom attributes"
+    const val USER_ATTRIBUTES_ADD = "Add"
 
     // Save bar — the status, Discard and Save in a settings page's sticky header
     const val SAVE_BAR_SAVE = "Save changes"
@@ -618,10 +719,7 @@ object EnglishStrings {
         "Disabling passwords requires ≥1 other method and configured SMTP for magic-link recovery."
 
     // Passkeys card (Authentication → MFA and passkeys — v1.20)
-    const val ADMIN_PASSKEYS_HEADING = "Passkeys"
     const val ADMIN_PASSKEYS_ENABLED_LABEL = "Passkey sign-in enabled"
-    const val ADMIN_PASSKEYS_RESET_ALL_BUTTON = "Reset all passkeys"
-    const val ADMIN_MFA_RESET_BUTTON = "Reset MFA"
 
     // Admin rail
     const val ADMIN_RAIL_OVERVIEW = "Overview"
@@ -1622,8 +1720,6 @@ object EnglishStrings {
 
     const val APP_ACCESS_HEADING = "Application access"
     const val APP_ACCESS_EMPTY = "This user hasn't approved any application on a consent screen."
-    const val APP_ACCESS_COL_APP = "Application"
-    const val APP_ACCESS_COL_SCOPES = "Scopes"
     const val APP_ACCESS_COL_UPDATED = "Last approved"
     const val APP_ACCESS_REVOKE = "Revoke"
     const val APP_ACCESS_REVOKE_CONFIRM =
@@ -1632,16 +1728,6 @@ object EnglishStrings {
     const val APP_ACCESS_HINT =
         "Applications that ask for consent, and what this user allowed them. Revoking ends that " +
             "application's sessions for the user."
-    const val LINKED_IDENTITIES_HEADING = "Linked identities"
-    const val LINKED_IDENTITIES_EMPTY =
-        "This account signs in with its own credentials. Nothing is linked to an identity provider."
-    const val LINKED_IDENTITIES_COL_PROVIDER = "Provider"
-    const val LINKED_IDENTITIES_COL_ACCOUNT = "Account at the provider"
-    const val LINKED_IDENTITIES_COL_SUBJECT = "Subject"
-    const val LINKED_IDENTITIES_COL_LINKED = "Linked"
-    const val LINKED_IDENTITIES_HINT =
-        "A link is what lets this person sign in through that provider. Unlinking removes it, and the " +
-            "user is emailed. Removing a provider instead leaves the link in place but unusable."
     const val LINKED_IDENTITIES_UNLINK = "Unlink"
     const val LINKED_IDENTITIES_UNLINK_CONFIRM =
         "Unlink this identity? The user can no longer sign in through it. If the provider links " +

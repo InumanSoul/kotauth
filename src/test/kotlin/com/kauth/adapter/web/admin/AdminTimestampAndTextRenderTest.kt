@@ -73,7 +73,10 @@ class AdminTimestampAndTextRenderTest {
                 createdAt = at,
                 expiresAt = at.plusSeconds(3600),
             )
-        val html = render(userDetailPageImpl(workspace, user, listOf(session), emptyList(), "admin"))
+        val html =
+            render(
+                userDetailPageView(UserDetailPage(workspace, user, emptyList(), "admin", sessions = listOf(session))),
+            )
 
         assertContains(html, "data-local-time")
         assertContains(html, "Dec 3, 2026 21:48 UTC")
