@@ -226,6 +226,7 @@ internal fun roleDetailPageImpl(
     loggedInAs: String,
     toastMessage: String? = null,
     error: String? = null,
+    draft: EditDraft? = null,
 ): HTML.() -> Unit =
     {
         val slug = workspace.slug
@@ -269,41 +270,12 @@ internal fun roleDetailPageImpl(
             }
 
             // ── Edit name/description ────────────────────────────────
-            form(
+            editNameCard(
                 action = "/admin/workspaces/$slug/roles/${role.id?.value}/edit",
-                encType = FormEncType.applicationXWwwFormUrlEncoded,
-                method = FormMethod.post,
-            ) {
-                id = "edit-role-form"
-                attributes["data-dirty-form"] = ""
-
-                div("ov-card") {
-                    h2("ov-card__section-label") { +"Edit role" }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-name"
-                            +"Name"
-                        }
-                        input(type = InputType.text, name = "name") {
-                            this.id = "field-name"
-                            classes = setOf("edit-row__field")
-                            required = true
-                            value = role.name
-                        }
-                    }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-description"
-                            +"Description"
-                        }
-                        input(type = InputType.text, name = "description") {
-                            this.id = "field-description"
-                            classes = setOf("edit-row__field")
-                            value = role.description ?: ""
-                        }
-                    }
-                }
-            }
+                formId = "edit-role-form",
+                heading = "Edit role",
+                values = draft ?: EditDraft(role.name, role.description),
+            )
 
             // ── Composite children ───────────────────────────────────
             div("ov-card") {
@@ -622,6 +594,7 @@ internal fun groupDetailPageImpl(
     loggedInAs: String,
     toastMessage: String? = null,
     error: String? = null,
+    draft: EditDraft? = null,
 ): HTML.() -> Unit =
     {
         val slug = workspace.slug
@@ -695,41 +668,12 @@ internal fun groupDetailPageImpl(
             }
 
             // ── Edit name/description ────────────────────────────────
-            form(
+            editNameCard(
                 action = "/admin/workspaces/$slug/groups/${group.id?.value}/edit",
-                encType = FormEncType.applicationXWwwFormUrlEncoded,
-                method = FormMethod.post,
-            ) {
-                id = "edit-group-form"
-                attributes["data-dirty-form"] = ""
-
-                div("ov-card") {
-                    h2("ov-card__section-label") { +"Edit group" }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-name"
-                            +"Name"
-                        }
-                        input(type = InputType.text, name = "name") {
-                            this.id = "field-name"
-                            classes = setOf("edit-row__field")
-                            required = true
-                            value = group.name
-                        }
-                    }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-description"
-                            +"Description"
-                        }
-                        input(type = InputType.text, name = "description") {
-                            this.id = "field-description"
-                            classes = setOf("edit-row__field")
-                            value = group.description ?: ""
-                        }
-                    }
-                }
-            }
+                formId = "edit-group-form",
+                heading = "Edit group",
+                values = draft ?: EditDraft(group.name, group.description),
+            )
 
             // ── Assigned roles ───────────────────────────────────────
             div("ov-card") {
@@ -809,64 +753,117 @@ internal fun groupDetailPageImpl(
             }
 
             // ── Members ──────────────────────────────────────────────
-            div("ov-card") {
-                h2("ov-card__section-label") { +"Members (${members.size})" }
-                if (members.isEmpty()) {
-                    p("edit-row__hint") {
-                        style = "padding:12px 16px;"
-                        +"No members."
+            groupMembersCard(slug, group, members)
                     }
-                } else {
-                    table("data-table") {
-                        thead {
-                            tr {
-                                th { +EnglishStrings.COL_USERNAME }
-                                th { +EnglishStrings.COL_EMAIL }
-                                th { style = "width:80px;" }
+}
+    }
+
+/** What the admin typed into a name/description form, shown again when the change is refused. */
+data class EditDraft(
+    val name: String,
+    val description: String?,
+)
+
+private fun FlowContent.editNameCard(
+    action: String,
+    formId: String,
+    heading: String,
+    values: EditDraft,
+) {
+    form(action = action, encType = FormEncType.applicationXWwwFormUrlEncoded, method = FormMethod.post) {
+        id = formId
+        attributes["data-dirty-form"] = ""
+
+        div("ov-card") {
+            h2("ov-card__section-label") { +heading }
+            div("edit-row") {
+                label("edit-row__label") {
+                    htmlFor = "field-name"
+                    +"Name"
+                }
+                input(type = InputType.text, name = "name") {
+                    this.id = "field-name"
+                    classes = setOf("edit-row__field")
+                    required = true
+                    value = values.name
+                }
+            }
+            div("edit-row") {
+                label("edit-row__label") {
+                    htmlFor = "field-description"
+                    +"Description"
+                }
+                input(type = InputType.text, name = "description") {
+                    this.id = "field-description"
+                    classes = setOf("edit-row__field")
+                    value = values.description ?: ""
+                }
+            }
+        }
+    }
+}
+
+private fun FlowContent.groupMembersCard(
+    slug: String,
+    group: Group,
+    members: List<User>,
+) {
+    div("ov-card") {
+        h2("ov-card__section-label") { +"Members (${members.size})" }
+        if (members.isEmpty()) {
+            p("edit-row__hint") {
+                style = "padding:12px 16px;"
+                +"No members."
+            }
+        } else {
+            table("data-table") {
+                thead {
+                    tr {
+                        th { +EnglishStrings.COL_USERNAME }
+                        th { +EnglishStrings.COL_EMAIL }
+                        th { style = "width:80px;" }
+                    }
+                }
+                tbody {
+                    members.forEach { u ->
+                        tr {
+                            // Every other table reaches the user record from the
+                            // username; this one alone left it inert.
+                            td {
+                                a(
+                                    href = "/admin/workspaces/$slug/users/${u.id?.value}",
+                                    classes = "data-table__name",
+                                ) { +u.username }
                             }
-                        }
-                        tbody {
-                            members.forEach { u ->
-                                tr {
-                                    // Every other table reaches the user record from the
-                                    // username; this one alone left it inert.
-                                    td {
-                                        a(
-                                            href = "/admin/workspaces/$slug/users/${u.id?.value}",
-                                            classes = "data-table__name",
-                                        ) { +u.username }
+                            td { span("data-table__email") { +u.email } }
+                            td {
+                                form(
+                                    action = "/admin/workspaces/$slug/groups/${group.id?.value}/remove-member",
+                                    method = FormMethod.post,
+                                ) {
+                                    input(type = InputType.hidden, name = "userId") {
+                                        value = u.id?.value.toString()
                                     }
-                                    td { span("data-table__email") { +u.email } }
-                                    td {
-                                        form(
-                                            action = "/admin/workspaces/$slug/groups/${group.id?.value}/remove-member",
-                                            method = FormMethod.post,
-                                        ) {
-                                            input(type = InputType.hidden, name = "userId") {
-                                                value = u.id?.value.toString()
-                                            }
-                                            button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--danger-text", "btn--sm")
-                                                attributes["data-confirm"] =
-                                                    EnglishStrings.RbacRemoveConfirm.memberFromGroup(u.username, group.name)
-                                                +"Remove"
-                                            }
-                                        }
+                                    button(type = ButtonType.submit) {
+                                        classes = setOf("btn", "btn--danger-text", "btn--sm")
+                                        attributes["data-confirm"] =
+                                            EnglishStrings.RbacRemoveConfirm.memberFromGroup(u.username, group.name)
+                                        +"Remove"
                                     }
                                 }
                             }
                         }
                     }
                 }
-                val memberExclude =
-                    members.mapNotNull { it.id?.value }.joinToString(",")
-                entityPicker(
-                    pickerId = "group-member-picker",
-                    searchUrl = "/admin/workspaces/$slug/groups/${group.id?.value}/search-users" +
-                        if (memberExclude.isNotEmpty()) "?exclude=$memberExclude" else "",
-                    placeholder = "Search users to add\u2026",
-                )
             }
-                    }
-}
+        }
+        val memberExclude =
+            members.mapNotNull { it.id?.value }.joinToString(",")
+        entityPicker(
+            pickerId = "group-member-picker",
+            searchUrl = "/admin/workspaces/$slug/groups/${group.id?.value}/search-users" +
+                if (memberExclude.isNotEmpty()) "?exclude=$memberExclude" else "",
+            placeholder = "Search users to add\u2026",
+        )
     }
+}

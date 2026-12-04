@@ -143,6 +143,7 @@ fun Route.adminRbacRoutes(
                     roleGroupService,
                     roleId,
                     "/admin/workspaces/$slug/roles/${roleId.value}",
+                    draft = EditDraft(params["name"] ?: "", params["description"]),
                 )
             }
 
@@ -153,7 +154,13 @@ fun Route.adminRbacRoutes(
                 val workspace = call.attributes[WorkspaceAttr]
                 val slug = workspace.slug
                 val result = roleGroupService.deleteRole(roleId, workspace.id)
-                call.redirectOrRefuseRole(result, roleGroupService, roleId, "/admin/workspaces/$slug/roles")
+                call.redirectOrRefuseRole(
+                    result,
+                    roleGroupService,
+                    roleId,
+                    "/admin/workspaces/$slug/roles",
+                    goneIsDone = true,
+                )
             }
 
             post("/children") {
@@ -333,6 +340,7 @@ fun Route.adminRbacRoutes(
                     roleGroupService,
                     groupId,
                     "/admin/workspaces/$slug/groups/${groupId.value}",
+                    draft = EditDraft(params["name"] ?: "", params["description"]),
                 )
             }
 
@@ -345,7 +353,13 @@ fun Route.adminRbacRoutes(
                 // The delete button is already disabled while subgroups exist; this covers a
                 // stale page or a direct POST, so the reason is stated instead of swallowed.
                 val result = roleGroupService.deleteGroup(groupId, workspace.id)
-                call.redirectOrRefuseGroup(result, roleGroupService, groupId, "/admin/workspaces/$slug/groups")
+                call.redirectOrRefuseGroup(
+                    result,
+                    roleGroupService,
+                    groupId,
+                    "/admin/workspaces/$slug/groups",
+                    goneIsDone = true,
+                )
             }
 
             post("/assign-role") {
@@ -424,16 +438,26 @@ fun Route.adminRbacRoutes(
 }
 
 // A refused change re-renders the detail page with the service's reason; the page itself
-// answers 404 when the role or group is not in this workspace.
+// answers 404 when the role or group is not in this workspace. With [goneIsDone] (delete), a
+// target that is already gone, such as on a double submit, goes to [successUrl] instead.
 private suspend fun ApplicationCall.redirectOrRefuseRole(
     result: AdminResult<*>,
     roleGroupService: RoleGroupService,
     roleId: RoleId,
     successUrl: String,
+    draft: EditDraft? = null,
+    goneIsDone: Boolean = false,
 ) = when (result) {
     is AdminResult.Success -> respondRedirect(successUrl)
     is AdminResult.Failure ->
-        respondRoleDetail(roleGroupService, roleId, HttpStatusCode.UnprocessableEntity, error = result.error.message)
+        respondRoleDetail(
+            roleGroupService,
+            roleId,
+            HttpStatusCode.UnprocessableEntity,
+            error = result.error.message,
+            draft = draft,
+            goneUrl = successUrl.takeIf { goneIsDone },
+        )
 }
 
 private suspend fun ApplicationCall.redirectOrRefuseGroup(
@@ -441,10 +465,19 @@ private suspend fun ApplicationCall.redirectOrRefuseGroup(
     roleGroupService: RoleGroupService,
     groupId: GroupId,
     successUrl: String,
+    draft: EditDraft? = null,
+    goneIsDone: Boolean = false,
 ) = when (result) {
     is AdminResult.Success -> respondRedirect(successUrl)
     is AdminResult.Failure ->
-        respondGroupDetail(roleGroupService, groupId, HttpStatusCode.UnprocessableEntity, error = result.error.message)
+        respondGroupDetail(
+            roleGroupService,
+            groupId,
+            HttpStatusCode.UnprocessableEntity,
+            error = result.error.message,
+            draft = draft,
+            goneUrl = successUrl.takeIf { goneIsDone },
+        )
 }
 
 private suspend fun ApplicationCall.respondRoleDetail(
@@ -453,10 +486,12 @@ private suspend fun ApplicationCall.respondRoleDetail(
     status: HttpStatusCode,
     toastMessage: String? = null,
     error: String? = null,
+    draft: EditDraft? = null,
+    goneUrl: String? = null,
 ) {
     val workspace = attributes[WorkspaceAttr]
     val roles = roleGroupService.listRoles(workspace.id)
-    val role = roles.find { it.id == roleId } ?: return respond(HttpStatusCode.NotFound)
+    val role = roles.find { it.id == roleId } ?: return respondGone(goneUrl)
     respondHtml(
         status,
         AdminView.roleDetailPage(
@@ -468,6 +503,7 @@ private suspend fun ApplicationCall.respondRoleDetail(
             sessions.get<AdminSession>()!!.username,
             toastMessage = toastMessage,
             error = error,
+            draft = draft,
         ),
     )
 }
@@ -478,10 +514,12 @@ private suspend fun ApplicationCall.respondGroupDetail(
     status: HttpStatusCode,
     toastMessage: String? = null,
     error: String? = null,
+    draft: EditDraft? = null,
+    goneUrl: String? = null,
 ) {
     val workspace = attributes[WorkspaceAttr]
     val groups = roleGroupService.listGroups(workspace.id)
-    val group = groups.find { it.id == groupId } ?: return respond(HttpStatusCode.NotFound)
+    val group = groups.find { it.id == groupId } ?: return respondGone(goneUrl)
     respondHtml(
         status,
         AdminView.groupDetailPage(
@@ -494,9 +532,13 @@ private suspend fun ApplicationCall.respondGroupDetail(
             sessions.get<AdminSession>()!!.username,
             toastMessage = toastMessage,
             error = error,
+            draft = draft,
         ),
     )
 }
+
+private suspend fun ApplicationCall.respondGone(goneUrl: String?) =
+    if (goneUrl != null) respondRedirect(goneUrl) else respond(HttpStatusCode.NotFound)
 
 private const val MAX_SEARCH_QUERY_LENGTH = 100
 private const val MAX_SEARCH_RESULTS = 20

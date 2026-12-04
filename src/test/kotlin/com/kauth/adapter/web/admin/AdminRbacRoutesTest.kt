@@ -300,7 +300,7 @@ class AdminRbacRoutesTest {
         }
 
     @Test
-    fun `role changes against a role outside the workspace answer 404 and change nothing`() =
+    fun `child changes against a role outside the workspace answer 404 and change nothing`() =
         testApplication {
             application { installTestApp() }
             val client = noRedirectClient(this)
@@ -310,13 +310,114 @@ class AdminRbacRoutesTest {
             roleRepo.addChildRole(foreign.id!!, child.id!!)
             val base = "/admin/workspaces/acme/roles/${foreign.id!!.value}"
 
-            assertEquals(HttpStatusCode.NotFound, client.post("$base/delete").status)
             assertEquals(
                 HttpStatusCode.NotFound,
                 client.post("$base/remove-child", "childRoleId" to child.id!!.value.toString()).status,
             )
             assertNotNull(roleRepo.findById(foreign.id!!))
             assertEquals(listOf(child.id), roleRepo.findChildRoleIds(foreign.id!!))
+        }
+
+    private fun editFormValue(
+        html: String,
+        formId: String,
+        field: String,
+    ): String? {
+        val form = html.substringAfter("""id="$formId"""").substringBefore("</form>")
+        val input = Regex("""<input[^>]*name="$field"[^>]*>""").find(form)?.value ?: return null
+        return Regex("""value="([^"]*)"""").find(input)?.groupValues?.get(1)
+    }
+
+    @Test
+    fun `a refused role edit shows what the admin typed, not the stored values`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+            val role = workspaceRole("editor")
+            workspaceRole("viewer")
+
+            val response =
+                client.post(
+                    "/admin/workspaces/acme/roles/${role.id!!.value}/edit",
+                    "name" to "viewer",
+                    "description" to "Typed description",
+                )
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            val body = response.bodyAsText()
+            assertContains(body, "already exists in this scope.")
+            assertContains(
+                body,
+                """<h1 class="page-header__title">editor</h1>""",
+                message = "the title keeps the stored name",
+            )
+            assertEquals("viewer", editFormValue(body, "edit-role-form", "name"))
+            assertEquals("Typed description", editFormValue(body, "edit-role-form", "description"))
+            assertEquals("editor", roleRepo.findById(role.id!!)?.name)
+        }
+
+    @Test
+    fun `a refused group edit shows what the admin typed, not the stored values`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+            val group = groupRepo.add(Group(tenantId = workspace.id, name = "Engineering", description = "Stored"))
+            groupRepo.add(Group(tenantId = workspace.id, name = "Platform"))
+
+            val response =
+                client.post(
+                    "/admin/workspaces/acme/groups/${group.id!!.value}/edit",
+                    "name" to "Platform",
+                    "description" to "Typed description",
+                )
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            val body = response.bodyAsText()
+            assertContains(body, "already exists at this level.")
+            assertContains(body, """<h1 class="page-header__title">Engineering</h1>""")
+            assertEquals("Platform", editFormValue(body, "edit-group-form", "name"))
+            assertEquals("Typed description", editFormValue(body, "edit-group-form", "description"))
+            assertEquals("Stored", groupRepo.findById(group.id!!)?.description)
+        }
+
+    @Test
+    fun `deleting a role or group that is already gone goes back to the list`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+            val role = workspaceRole("editor")
+            val group = groupRepo.add(Group(tenantId = workspace.id, name = "Engineering"))
+            val roleDelete = "/admin/workspaces/acme/roles/${role.id!!.value}/delete"
+            val groupDelete = "/admin/workspaces/acme/groups/${group.id!!.value}/delete"
+
+            // The second submit of a double click finds nothing left to delete.
+            client.post(roleDelete)
+            client.post(groupDelete)
+            val roleAgain = client.post(roleDelete)
+            val groupAgain = client.post(groupDelete)
+
+            assertEquals(HttpStatusCode.Found, roleAgain.status)
+            assertEquals("/admin/workspaces/acme/roles", roleAgain.headers["Location"])
+            assertEquals(HttpStatusCode.Found, groupAgain.status)
+            assertEquals("/admin/workspaces/acme/groups", groupAgain.headers["Location"])
+        }
+
+    @Test
+    fun `deleting a role from another workspace goes to the list and leaves it in place`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+            val foreign = roleRepo.add(Role(tenantId = masterTenant.id, name = "other", scope = RoleScope.TENANT))
+
+            val response = client.post("/admin/workspaces/acme/roles/${foreign.id!!.value}/delete")
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertEquals("/admin/workspaces/acme/roles", response.headers["Location"])
+            assertNotNull(roleRepo.findById(foreign.id!!))
         }
 
     @Test

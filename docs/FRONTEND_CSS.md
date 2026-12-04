@@ -648,8 +648,9 @@ dropdownMenu("More", align = MenuAlign.END) {
 ```
 
 It renders `details.menu > summary.btn.btn--ghost` (the label, then an `aria-hidden` ▾)
-and `div.menu__list[role=menu]` with the items in order (`menu.css`). `post` is a one-button
-form; `confirm` goes through the in-page confirm dialog; `danger` is red text;
+and `div.menu__list` with the items in order (`menu.css`); `divider()` is an `hr`. It is a
+disclosure, not an ARIA `menu`: there is no arrow-key navigation, so it carries no
+`menu`/`menuitem` roles and Tab moves through the items. `post` is a one-button form; `confirm` goes through the in-page confirm dialog; `danger` is red text;
 `disabledReason` renders an `aria-disabled` button with the reason in place of the hint
 and no form. `MenuAlign.END` anchors the list to the button's right edge, `START` to its left.
 

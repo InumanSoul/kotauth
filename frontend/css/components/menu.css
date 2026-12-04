@@ -93,6 +93,7 @@
 
 .menu__divider {
   height: 1px;
+  border: 0;
   margin: var(--space-1) 0;
   background: var(--color-border-md);
 }

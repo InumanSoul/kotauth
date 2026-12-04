@@ -767,7 +767,6 @@ class MenuItems internal constructor(
         hint: String? = null,
     ) {
         list.a(href, classes = "menu__item") {
-            attributes["role"] = "menuitem"
             itemText(label, hint)
         }
     }
@@ -783,16 +782,13 @@ class MenuItems internal constructor(
         val itemClass = if (danger) "menu__item menu__item--danger" else "menu__item"
         if (disabledReason != null) {
             list.button(type = ButtonType.button, classes = "$itemClass menu__item--disabled") {
-                attributes["role"] = "menuitem"
                 attributes["aria-disabled"] = "true"
                 itemText(label, disabledReason)
             }
             return
         }
         list.form(action = action, method = FormMethod.post, classes = "menu__form") {
-            attributes["role"] = "none"
             button(type = ButtonType.submit, classes = itemClass) {
-                attributes["role"] = "menuitem"
                 if (confirm != null) attributes["data-confirm"] = confirm
                 itemText(label, hint)
             }
@@ -800,7 +796,7 @@ class MenuItems internal constructor(
     }
 
     fun divider() {
-        list.div("menu__divider") { attributes["role"] = "separator" }
+        list.hr("menu__divider")
     }
 
     private fun FlowOrPhrasingContent.itemText(
@@ -813,8 +809,8 @@ class MenuItems internal constructor(
 }
 
 /**
- * A `<details>` menu: works without JS (the summary toggles it); menu.js adds Esc, outside
- * click and one-open-at-a-time.
+ * A `<details>` disclosure of actions, not an ARIA menu: there is no arrow-key navigation, so
+ * Tab moves through the items. Works without JS; menu.js adds Esc, outside click and one-open-at-a-time.
  */
 fun FlowContent.dropdownMenu(
     label: String,
@@ -823,7 +819,6 @@ fun FlowContent.dropdownMenu(
 ) {
     details("menu") {
         summary("btn btn--ghost menu__trigger") {
-            attributes["aria-haspopup"] = "menu"
             +label
             span("menu__caret") {
                 attributes["aria-hidden"] = "true"
@@ -831,8 +826,6 @@ fun FlowContent.dropdownMenu(
             }
         }
         div("menu__list ${align.modifier}") {
-            attributes["role"] = "menu"
-            attributes["aria-label"] = label
             MenuItems(this).items()
         }
     }

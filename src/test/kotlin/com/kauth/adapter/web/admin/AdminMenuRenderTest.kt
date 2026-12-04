@@ -22,7 +22,21 @@ class AdminMenuRenderTest {
         assertContains(summary, """class="btn btn--ghost menu__trigger"""")
         assertTrue(summary.substringAfter(">").startsWith("More"), "the label comes first: $summary")
         assertContains(summary, """<span class="menu__caret" aria-hidden="true">▾</span>""")
-        assertContains(html, """<div class="menu__list menu__list--end" role="menu" aria-label="More">""")
+        assertContains(html, """<div class="menu__list menu__list--end">""")
+    }
+
+    @Test
+    fun `the menu is a disclosure, not an ARIA menu, because it has no arrow-key navigation`() {
+        val html =
+            menu {
+                link("/a", "Open")
+                divider()
+                post("/b", "Run")
+                post("/c", "Off", disabledReason = "Not now.")
+            }
+
+        assertFalse(html.contains("role="), "no menu, menuitem, none or separator roles: $html")
+        assertFalse(html.contains("aria-haspopup"), html)
     }
 
     @Test
@@ -44,8 +58,8 @@ class AdminMenuRenderTest {
         assertEquals(listOf("First", "Second", "Third"), labels.toList())
         assertTrue(html.indexOf("First") < html.indexOf("menu__divider"))
         assertTrue(html.indexOf("menu__divider") < html.indexOf("Second"))
-        assertContains(html, """<div class="menu__divider" role="separator"></div>""")
-        assertContains(html, """<a href="/one" class="menu__item" role="menuitem">""")
+        assertContains(html, """<hr class="menu__divider">""")
+        assertContains(html, """<a href="/one" class="menu__item">""")
         assertContains(html, """<span class="menu__hint">The first item</span>""")
     }
 
@@ -58,8 +72,8 @@ class AdminMenuRenderTest {
             }
 
         val reset = html.substringAfter("""action="/reset"""").substringBefore("</form>")
-        assertContains(html, """<form action="/reset" method="post" class="menu__form" role="none">""")
-        assertContains(reset, """<button type="submit" class="menu__item" role="menuitem">""")
+        assertContains(html, """<form action="/reset" method="post" class="menu__form">""")
+        assertContains(reset, """<button type="submit" class="menu__item">""")
         assertFalse(reset.contains("data-confirm"), "an item without confirm submits directly")
 
         val delete = html.substringAfter("""action="/delete"""").substringBefore("</form>")

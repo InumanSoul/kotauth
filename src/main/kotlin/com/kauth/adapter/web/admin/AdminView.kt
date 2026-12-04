@@ -421,8 +421,19 @@ object AdminView {
         loggedInAs: String,
         toastMessage: String? = null,
         error: String? = null,
+        draft: EditDraft? = null,
     ): HTML.() -> Unit =
-        roleDetailPageImpl(workspace, role, allRoles, assignedUsers, allWorkspaces, loggedInAs, toastMessage, error)
+        roleDetailPageImpl(
+            workspace,
+            role,
+            allRoles,
+            assignedUsers,
+            allWorkspaces,
+            loggedInAs,
+            toastMessage,
+            error,
+            draft,
+        )
 
     fun groupsListPage(
         workspace: Tenant,
@@ -450,6 +461,7 @@ object AdminView {
         loggedInAs: String,
         toastMessage: String? = null,
         error: String? = null,
+        draft: EditDraft? = null,
     ): HTML.() -> Unit =
         groupDetailPageImpl(
             workspace,
@@ -461,6 +473,7 @@ object AdminView {
             loggedInAs,
             toastMessage,
             error,
+            draft,
         )
 
     // ── Security ────────────────────────────────────────────────────────
