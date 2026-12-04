@@ -12,7 +12,7 @@
 }
 
 .save-bar__status {
-  font-size: 12px;
+  font-size: var(--save-bar-text);
   color: var(--color-muted);
 }
 

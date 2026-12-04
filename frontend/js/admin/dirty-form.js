@@ -10,8 +10,13 @@
  *   form[data-dirty-form][id]                         — the tracked form
  *   [data-save-status=<form id>][data-clean][data-one][data-many][data-invalid] — status text
  *   button[data-discard][form=<form id>]              — hidden until the form has edits
- *   button[type=submit][form=<form id>].btn--primary  — Save, disabled while the form is invalid
+ *   button[type=submit][form=<form id>].btn--primary  — Save; while the form is invalid it is
+ *                                                       aria-disabled and a press shows the browser's
+ *                                                       validation instead of submitting
  *   [data-unsaved-dot]                                — hidden sidebar dot
+ *
+ * Discard fires input and change on each restored control, then kotauth:discard on the form,
+ * so dependent UI (branding preview and presets, conditional sections) can follow.
  *
  * Also exposes window.KotauthFormState for image-slot.js, which shares the snapshot logic.
  */
@@ -67,14 +72,11 @@
       edited: false,
       dirty: false,
       invalid: false,
-      submitted: false,
     });
   });
   if (!tracked.length) return;
 
   const render = (entry) => {
-    // Once sent, the Save button belongs to the "Saving…" guard in settings.js.
-    if (entry.submitted) return;
     const count = changedControls(entry.form, entry.initial).length;
     if (count > 0) entry.edited = true;
     entry.dirty = count > 0;
@@ -98,25 +100,36 @@
     if (entry.discard) entry.discard.hidden = !entry.dirty;
     if (entry.invalid !== (state === 'invalid')) {
       entry.invalid = state === 'invalid';
-      entry.saves.forEach((b) => { b.disabled = entry.invalid; });
+      // aria-disabled, not disabled: the button stays focusable and its press can explain itself.
+      entry.saves.forEach((b) => {
+        if (entry.invalid) b.setAttribute('aria-disabled', 'true');
+        else b.removeAttribute('aria-disabled');
+      });
     }
     if (unsavedDot) unsavedDot.hidden = !tracked.some((t) => t.dirty);
   };
 
-  const renderFor = (el) => {
-    const form = el && el.form;
-    const entry = form && tracked.find((t) => t.form === form);
-    if (entry) render(entry);
-  };
+  const renderAll = () => tracked.forEach(render);
 
-  document.addEventListener('submit', (e) => {
-    const entry = tracked.find((t) => t.form === e.target);
-    if (entry) entry.submitted = true;
-  });
-  document.addEventListener('input', (e) => renderFor(e.target));
-  document.addEventListener('change', (e) => renderFor(e.target));
+  // Every entry, not just the event's form: a control outside the form can set a tracked one
+  // without an event of its own (branding's hex fields set the colour input). Document listeners
+  // run after the target's own, so the value is already set.
+  document.addEventListener('input', renderAll);
+  document.addEventListener('change', renderAll);
   // Some buttons set values without an event (chip-grid All/None, radius presets): look again after them.
-  document.addEventListener('click', () => { setTimeout(() => tracked.forEach(render), 0); });
+  document.addEventListener('click', () => { setTimeout(renderAll, 0); });
+  // Back from the next page restores this one from the cache, edited values and all.
+  window.addEventListener('pageshow', (e) => { if (e.persisted) renderAll(); });
+
+  tracked.forEach((entry) => {
+    entry.saves.forEach((save) => {
+      save.addEventListener('click', (e) => {
+        if (save.getAttribute('aria-disabled') !== 'true') return;
+        e.preventDefault();
+        entry.form.reportValidity();
+      });
+    });
+  });
 
   tracked.forEach((entry) => {
     if (!entry.discard) return;
@@ -131,6 +144,7 @@
           el.dispatchEvent(new Event('input', { bubbles: true }));
           el.dispatchEvent(new Event('change', { bubbles: true }));
         });
+      entry.form.dispatchEvent(new CustomEvent('kotauth:discard', { bubbles: true }));
       render(entry);
       // Discard hides itself; keep keyboard focus in the header rather than dropping it on the page.
       if (entry.saves[0]) entry.saves[0].focus();

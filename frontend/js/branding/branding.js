@@ -135,6 +135,22 @@
 
   markActivePreset();
 
+  // The radius preset that matches the radius field, if any.
+  const markActiveRadius = () => {
+    const field = document.getElementById('field-radius');
+    const group = document.querySelector('[data-radius]')?.closest('.preset-group');
+    if (!field || !group) return;
+    group.querySelectorAll('.preset-btn').forEach((b) => {
+      b.classList.toggle('preset-btn--active', b.dataset.radius === field.value);
+    });
+  };
+
+  // The save bar's Discard put the saved values back (dirty-form.js); the presets follow them.
+  document.addEventListener('kotauth:discard', () => {
+    markActivePreset();
+    markActiveRadius();
+  });
+
   /* ── event wiring ── */
 
   // Theme preset buttons: [data-preset]

@@ -157,6 +157,7 @@ fun DIV.saveBarActions(
 ) {
     div("save-bar") {
         span("save-bar__status") {
+            id = "$formId-status"
             attributes["aria-live"] = "polite"
             attributes["data-save-status"] = formId
             attributes["data-state"] = if (saved) "saved" else "clean"
@@ -174,6 +175,8 @@ fun DIV.saveBarActions(
         }
         button(type = ButtonType.submit, classes = "btn btn--primary") {
             attributes["form"] = formId
+            // While the form is invalid the status says why Save won't send it.
+            attributes["aria-describedby"] = "$formId-status"
             +saveLabel
         }
     }

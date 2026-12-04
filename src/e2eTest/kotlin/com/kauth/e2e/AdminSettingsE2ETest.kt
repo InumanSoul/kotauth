@@ -120,23 +120,72 @@ class AdminSettingsE2ETest : E2ETestBase() {
 
         name.fill("")
         assertEquals("Fix the highlighted fields", status.textContent())
-        assertTrue(page.locator("button[type=submit][form=general-form]").isDisabled())
+        val save = page.locator("button[type=submit][form=general-form]")
+        assertEquals("true", save.getAttribute("aria-disabled"))
+        // A press shows the browser's validation on the field instead of sending the form.
+        // Forced: Playwright won't press an aria-disabled button on its own.
+        save.click(Locator.ClickOptions().setForce(true))
+        assertEquals("displayName", page.evaluate("document.activeElement.name"))
+        assertTrue(page.url().endsWith("/settings"), "an invalid form is not sent")
 
         discard.click()
         assertEquals(original, name.inputValue())
         assertEquals("No unsaved changes", status.textContent())
         assertTrue(isHidden(discard))
         assertTrue(isHidden(dot))
-        assertTrue(page.locator("button[type=submit][form=general-form]").isEnabled())
+        assertEquals(null, save.getAttribute("aria-disabled"))
     }
 
     @Test
     fun `branding with colour inputs reads clean on load`() {
         loginAsAdmin()
         navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings/branding")
+        // The stored colours are upper case and the browser reports them lower case, so a
+        // comparison against defaultValue would count every colour input as changed.
+        assertEquals(
+            true,
+            page.evaluate(
+                "[...document.querySelectorAll('input[type=color]')].some((i) => i.value !== i.defaultValue)",
+            ),
+        )
+
+        // Make the script count: a click on something inert, then a tick for the deferred recount.
+        page.locator("h1.page-header__title").click()
+        page.evaluate("() => new Promise((r) => setTimeout(r, 0))")
 
         assertEquals("No unsaved changes", page.locator("[data-save-status=branding-form]").textContent())
         assertTrue(isHidden(page.locator("[data-unsaved-dot]")))
+    }
+
+    @Test
+    fun `a typed hex colour counts at once, and Discard puts the preview and presets back`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings/branding")
+        val status = page.locator("[data-save-status=branding-form]")
+        val mock = page.locator("#preview-mock")
+        val layout = page.locator("#themeLoginLayout")
+        val rounded = page.locator("[data-radius='8px']")
+
+        page.locator("#hex-accent").fill("#123456")
+        assertEquals("1 unsaved change", status.textContent())
+
+        layout.selectOption("SPLIT")
+        assertTrue(mock.getAttribute("class").orEmpty().contains("auth-mock--split"))
+        page.locator("#field-radius").fill("12px")
+        assertFalse(rounded.getAttribute("class").orEmpty().contains("preset-btn--active"))
+        assertEquals("3 unsaved changes", status.textContent())
+
+        page.locator("[data-discard][form=branding-form]").click()
+
+        assertEquals("No unsaved changes", status.textContent())
+        assertEquals("CENTERED", layout.inputValue())
+        assertFalse(
+            mock.getAttribute("class").orEmpty().contains("auth-mock--split"),
+            "the preview follows the restored layout",
+        )
+        assertEquals("#1fbcff", page.locator("#native-accent").inputValue())
+        assertEquals("#1FBCFF", page.locator("#hex-accent").inputValue(), "the hex field follows the restored colour")
+        assertTrue(rounded.getAttribute("class").orEmpty().contains("preset-btn--active"), "the radius preset follows")
     }
 
     @Test
@@ -153,6 +202,11 @@ class AdminSettingsE2ETest : E2ETestBase() {
 
         assertEquals("Saving\u2026", save.textContent())
         assertTrue(save.isDisabled())
+
+        // Back restores the page from the cache; Save must be usable again.
+        page.evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))")
+        assertEquals("Save changes", save.textContent())
+        assertTrue(save.isEnabled())
     }
 
     @Test

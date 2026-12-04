@@ -112,6 +112,16 @@
     btn.textContent = 'Saving\u2026';
   });
 
+  // Back restores the page from the cache with its Save still showing "Saving…" and disabled.
+  window.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    document.querySelectorAll('button[data-original-text]').forEach((btn) => {
+      btn.textContent = btn.getAttribute('data-original-text');
+      btn.removeAttribute('data-original-text');
+      btn.disabled = false;
+    });
+  });
+
   // ── invite/password radio toggle on create-user form ────
   document.addEventListener('change', (e) => {
     const radio = e.target.closest('[data-setup-toggle]');
