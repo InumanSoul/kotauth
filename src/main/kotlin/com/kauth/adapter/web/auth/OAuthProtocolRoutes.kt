@@ -379,8 +379,20 @@ internal fun Route.oauthProtocolRoutes(
         // second factor (workspace policy, `acr_values`, or a factor enrolled since), and only
         // that is asked for, since the session already proves the first.
         if (!forceReauth && !opensRegistration) {
-            val sso = call.getSsoCookie(encryptionService)
-            if (sso != null && sso.tenantId == tenant.id.value) {
+            val sso =
+                call.getSsoCookie(encryptionService)?.takeIf { it.tenantId == tenant.id.value }?.let { cookie ->
+                    // The cookie outlives the account: a user deleted or disabled since gets the
+                    // sign-in page (or login_required), and the stale cookie goes.
+                    val cookieUser =
+                        com.kauth.domain.model
+                            .UserId(cookie.userId)
+                    cookie.takeIf { oauthService.userCanSignIn(cookieUser, tenant.id) }
+                        ?: run {
+                            call.clearSsoCookie(slug)
+                            null
+                        }
+                }
+            if (sso != null) {
                 val maxAge = q["max_age"]?.toLongOrNull()
                 // max_age=0 is the OIDC sentinel for "force a fresh credential proof now",
                 // so any prior cookie — however recent — fails the check.

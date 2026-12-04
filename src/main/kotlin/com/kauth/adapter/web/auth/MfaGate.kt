@@ -88,7 +88,7 @@ internal suspend fun ApplicationCall.signInRedirectUrl(
     firstFactor: List<String>,
 ): String? {
     // Refuse a user of another workspace before anything else, so not even the challenge starts.
-    if (!oauthService.userBelongsToTenant(userId, tenant.id)) {
+    if (!oauthService.userCanSignIn(userId, tenant.id)) {
         renderError(EnglishStrings.SIGN_IN_WRONG_WORKSPACE)
         return null
     }

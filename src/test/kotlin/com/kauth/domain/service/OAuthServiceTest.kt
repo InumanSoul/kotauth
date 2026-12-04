@@ -163,6 +163,33 @@ class OAuthServiceTest {
     }
 
     @Test
+    fun `issueAuthorizationCode refuses a disabled or missing user and writes no code`() {
+        fun issue(userId: UserId) =
+            svc.issueAuthorizationCode(
+                tenantSlug = "acme",
+                userId = userId,
+                clientId = "spa-app",
+                redirectUri = "https://app.example.com/callback",
+                scopes = "openid",
+                codeChallenge = pkceChallenge,
+                codeChallengeMethod = "S256",
+                nonce = null,
+                state = null,
+            )
+
+        val missing = issue(UserId(404))
+        assertIs<OAuthResult.Failure>(missing)
+        assertIs<OAuthError.UserInactive>(missing.error)
+
+        users.add(testUser.copy(id = UserId(11), username = "bob", email = "bob@example.com", enabled = false))
+        val disabled = issue(UserId(11))
+        assertIs<OAuthResult.Failure>(disabled)
+        assertIs<OAuthError.UserInactive>(disabled.error)
+
+        assertTrue(authCodes.all().isEmpty())
+    }
+
+    @Test
     fun `checkAuthorizeTarget names why a client and redirect_uri pair is not trusted`() {
         assertEquals(
             OAuthService.AuthorizeTarget.TRUSTED,

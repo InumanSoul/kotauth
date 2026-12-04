@@ -163,17 +163,17 @@ class OAuthService(
     }
 
     /**
-     * Whether [userId] is a user of [tenantId].
+     * Whether [userId] is an enabled user of [tenantId].
      *
-     * The authorization-code flow is handed a user id by whichever login leg completed and a
-     * tenant by the URL, and not every leg proves the two belong together — a magic-link token is
-     * consumed without one. Asked before [issueAuthorizationCode] so a mismatched pair writes no
-     * code row and no SSO witness; the token exchange would refuse it later either way.
+     * The authorization-code flow is handed a user id by whichever login leg completed, or by an SSO
+     * cookie that may outlive the account, and a tenant by the URL. Asked before
+     * [issueAuthorizationCode] so a mismatched pair, a deleted or a disabled user writes no code row
+     * and no SSO witness; the token exchange would refuse it later either way.
      */
-    fun userBelongsToTenant(
+    fun userCanSignIn(
         userId: UserId,
         tenantId: TenantId,
-    ): Boolean = userRepository.findById(userId, tenantId) != null
+    ): Boolean = userRepository.findById(userId, tenantId)?.enabled == true
 
     /**
      * Validates an authorization request and issues a short-lived code.
@@ -243,6 +243,11 @@ class OAuthService(
             if (codeChallengeMethod != null && codeChallengeMethod != "S256") {
                 return OAuthResult.Failure(OAuthError.InvalidRequest("Only S256 code_challenge_method is supported"))
             }
+        }
+
+        // A silent sign-in hands over a user id from a cookie that may outlive the account.
+        if (!userCanSignIn(userId, tenant.id)) {
+            return OAuthResult.Failure(OAuthError.UserInactive)
         }
 
         // Last, so a request that would fail anyway never reaches the consent screen.
@@ -1230,6 +1235,9 @@ sealed class OAuthError {
     data class InvalidScope(
         val rejected: List<String>,
     ) : OAuthError()
+
+    /** The user no longer exists in the workspace, or is disabled. */
+    object UserInactive : OAuthError()
 
     /** The application asks for consent and the user hasn't given it for these scopes. */
     data class ConsentRequired(
