@@ -3,6 +3,7 @@ package com.kauth.adapter.email
 import com.kauth.domain.model.FactorChange
 import com.kauth.domain.model.SignUpNotice
 import com.kauth.domain.model.Tenant
+import com.kauth.domain.model.absoluteAssetUrl
 import com.kauth.domain.model.workspacePageUrl
 import com.kauth.domain.port.TranslationPort
 import java.time.Instant
@@ -468,7 +469,8 @@ internal class EmailTemplates(
         val workspace = htmlEscape(branding?.brandName ?: tenant.displayName)
         val font = "${htmlEscape(theme.fontFamily)}, sans-serif"
         val accent = branding?.brandColorHex ?: theme.accentColor
-        val logoUrl = branding?.brandLogoUrl ?: theme.logoUrl
+        val logoUrl =
+            (branding?.brandLogoUrl ?: theme.logoUrl)?.let { absoluteAssetUrl(it, tenant, instanceBaseUrl) }
 
         val logoSection =
             if (logoUrl != null) {

@@ -553,4 +553,60 @@ class ApplicationManagementServiceTest {
 
     private fun acmeTenant() =
         Tenant(id = tenantId, slug = "acme", displayName = "Acme", issuerUrl = null, securityConfig = SecurityConfig())
+
+    @Test
+    fun `updateApplication treats the echoed absolute icon URL as unchanged and keeps the upload`() {
+        val assets = com.kauth.fakes.FakeAssetStore()
+        val tenant =
+            com.kauth.domain.model.Tenant(
+                id = tenantId,
+                slug = "acme",
+                displayName = "Acme",
+                issuerUrl = null,
+            )
+        tenantRepo.add(tenant)
+        val svc =
+            ApplicationManagementService(
+                applicationRepo,
+                tenantRepo,
+                passwordHasher,
+                auditLog,
+                assetStore = assets,
+                instanceBaseUrl = "https://id.example.com",
+            )
+        val app =
+            applicationRepo.create(
+                tenantId = tenantId,
+                clientId = "echo",
+                name = "Echo",
+                description = null,
+                accessType = "public",
+                redirectUris = listOf("https://x/cb"),
+                grantTypes = GrantType.defaultsFor(AccessType.PUBLIC),
+                clientSecretHash = null,
+                audience = null,
+            )
+        val hash = "c".repeat(64)
+        val path = "/t/acme/assets/$hash.png"
+        assets.replace(
+            com.kauth.domain.model.Asset(
+                tenantId = tenantId,
+                applicationId = app.id,
+                slot = com.kauth.domain.model.AssetSlot.APP_ICON,
+                format = com.kauth.domain.model.AssetFormat.PNG,
+                sha256 = hash,
+                bytes = byteArrayOf(1),
+                width = 1,
+                height = 1,
+                createdAt = java.time.Instant.now(),
+            ),
+        )
+        svc.updateApplication(app.id, tenantId, iconUrl = path)
+
+        val result = svc.updateApplication(app.id, tenantId, iconUrl = "https://id.example.com$path")
+
+        assertTrue(result is AdminResult.Success)
+        assertEquals(path, applicationRepo.findById(app.id)!!.iconUrl)
+        assertTrue(assets.findCurrent(tenantId, com.kauth.domain.model.AssetSlot.APP_ICON, app.id) != null)
+    }
 }

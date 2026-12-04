@@ -478,6 +478,7 @@ data class ServiceGraph(
                     auditLog = auditLogAdapter,
                     corsPort = corsOriginCache,
                     assetStore = assetStore,
+                    instanceBaseUrl = config.baseUrl,
                 )
             val usernameGenerator = UsernameGenerator(userRepository)
             val adminUserService =
