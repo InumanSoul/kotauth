@@ -697,6 +697,24 @@ class AdminUserRoutesTest {
         }
 
     @Test
+    fun `create user keeps Create and Cancel in the sticky header, submitting the form by id`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val body = authed.get("/admin/workspaces/acme/users/new").bodyAsText()
+            val actions = body.substringAfter("page-header__actions").substringBefore("</div>")
+
+            assertTrue(body.contains("content-inner content-inner--form"))
+            assertTrue(body.contains("page-header page-header--sticky"))
+            assertTrue(actions.contains("form=\"create-user-form\""), actions)
+            assertTrue(actions.contains(">Cancel<"), actions)
+            assertTrue(body.contains("id=\"create-user-form\""))
+            assertFalse(body.contains("edit-actions"), "The bottom action row moved into the header")
+        }
+
+    @Test
     fun `creating a user in invite mode stores the chosen application`() =
         testApplication {
             tenantRepo.add(smtpWorkspace)

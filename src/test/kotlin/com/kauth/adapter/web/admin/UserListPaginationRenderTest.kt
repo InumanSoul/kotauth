@@ -63,6 +63,14 @@ class UserListPaginationRenderTest {
         )
 
     @Test
+    fun `the user list is a wide page whose header does not stick`() {
+        val html = listPage(rows = 3, page = 1, totalPages = 1, totalCount = 3)
+
+        assertContains(html, "content-inner content-inner--wide")
+        assertFalse(html.contains("page-header--sticky"), "A list page has no Save, so its header scrolls away")
+    }
+
+    @Test
     fun `a full page reports the range that page actually covers`() {
         val html = listPage(rows = 25, page = 2, totalPages = 4, totalCount = 92)
 

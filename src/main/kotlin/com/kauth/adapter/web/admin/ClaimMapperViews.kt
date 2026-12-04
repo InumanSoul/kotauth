@@ -29,7 +29,7 @@ internal fun claimMappersListPageImpl(
             activeAppSection = "claim-mappers",
             toastMessage = toastMessage,
         ) {
-            div("content-inner") {
+            pageBody(PageKind.WIDE) {
                 adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
@@ -131,33 +131,22 @@ internal fun claimMapperFormPageImpl(
             loggedInAs = loggedInAs,
             activeAppSection = "claim-mappers",
         ) {
-            div("content-inner") {
-                breadcrumb(
+            pageBody(PageKind.FORM) {
+                adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
                     "Settings" to "/admin/workspaces/$slug/settings",
                     "Claim Mappers" to "/admin/workspaces/$slug/settings/claim-mappers",
-                    (if (isEdit) "Edit Mapper" else "Create Mapper") to null,
-                )
-
-                div("page-header") {
-                    div("page-header__left") {
-                        div("page-header__identity") {
-                            h1("page-header__title") {
-                                +(if (isEdit) "Edit Mapper" else "Create Mapper")
-                            }
-                            p("page-header__sub") {
-                                +"Project a user attribute into JWT claims under a custom name."
-                            }
-                        }
-                    }
-                    div("page-header__actions") {
+                    title = if (isEdit) "Edit Mapper" else "Create Mapper",
+                    subtitle = "Project a user attribute into JWT claims under a custom name.",
+                    sticky = true,
+                    actions = {
                         button(type = ButtonType.submit, classes = "btn btn--primary") {
                             attributes["form"] = "claim-mapper-form"
                             +(if (isEdit) "Save Changes" else "Create Mapper")
                         }
-                    }
-                }
+                    },
+                )
 
                 if (error != null) {
                     errorNotice(error)

@@ -85,6 +85,10 @@
   --space-10: 40px;
   --space-20: 80px;
 
+  /* ── Page width ──────────────────────────────────────────────────────── */
+  --page-width-wide: 1200px;  /* lists, detail and status pages            */
+  --page-width-form: 720px;   /* settings, create and edit forms           */
+
   /* ── Radius scale ────────────────────────────────────────────────────── */
   --radius-none: 0;
   --radius-sm:   0;

@@ -50,15 +50,12 @@ internal fun workspaceDetailPageImpl(
             apps = appPairs,
             loggedInAs = loggedInAs,
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.WIDE) {
+            adminPage(
                 "Workspaces" to "/admin",
-                workspace.slug to null,
-            )
-
-            // ── Page header with workspace avatar ────────────────────
-            div("page-header") {
-                div("page-header__left") {
+                title = workspace.displayName,
+                crumb = workspace.slug,
+                left = {
                     // Square workspace avatar with edit overlay
                     div("ws-avatar-wrap") {
                         workspaceAvatar(workspace.displayName, workspace.theme.logoUrl, "ws-avatar-wrap")
@@ -70,16 +67,13 @@ internal fun workspaceDetailPageImpl(
                             inlineSvgIcon("edit", "edit")
                         }
                     }
-                    div("page-header__identity") {
-                        h1("page-header__title") { +workspace.displayName }
-                        div("page-header__meta") {
-                            span("page-header__slug") {
-                                +workspace.slug
-                            }
-                        }
+                },
+                meta = {
+                    span("page-header__slug") {
+                        +workspace.slug
                     }
-                }
-                div("page-header__actions") {
+                },
+                actions = {
                     ghostLinkExternal("/t/${workspace.slug}/authorize", "Open Login")
                     ghostLinkExternal("/t/${workspace.slug}/account/login", "Open Portal")
                     primaryLink(
@@ -87,8 +81,8 @@ internal fun workspaceDetailPageImpl(
                         "Create Application",
                         "plus",
                     )
-                }
-            }
+                },
+            )
 
             // ── Notice banner (conditional: SMTP not configured) ─────
             if (!workspace.isSmtpReady) {
@@ -301,30 +295,20 @@ internal fun createWorkspacePageImpl(
             workspaceSlug = null,
             loggedInAs = loggedInAs,
         ) {
-            div("content-inner content-inner--wide") {
-            breadcrumb(
+            pageBody(PageKind.FORM) {
+            adminPage(
                 "Workspaces" to "/admin",
-                "Create Workspace" to null,
-            )
-
-            // ── Page header with external submit ───────────────────
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"Create Workspace" }
-                        p("page-header__sub") {
-                            +"A workspace is an isolated authorization boundary."
-                        }
-                    }
-                }
-                div("page-header__actions") {
+                title = "Create Workspace",
+                subtitle = "A workspace is an isolated authorization boundary.",
+                sticky = true,
+                actions = {
                     a("/admin", classes = "btn btn--ghost") { +"Cancel" }
                     button(type = ButtonType.submit, classes = "btn btn--primary") {
                         attributes["form"] = "create-workspace-form"
                         +"Create Workspace"
                     }
-                }
-            }
+                },
+            )
 
             if (error != null) {
                 errorNotice(error)
@@ -451,31 +435,23 @@ internal fun workspaceSettingsPageImpl(
             loggedInAs = loggedInAs,
             toastMessage = if (saved) EnglishStrings.TOAST_SETTINGS_SAVED else null,
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.FORM) {
+            adminPage(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
                 "Settings" to "/admin/workspaces/$slug/settings",
-                "General" to null,
-            )
-
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"General Settings" }
-                        p("page-header__sub") {
-                            +"Configure identity, token lifetimes and registration policy for ${workspace.displayName}."
-                        }
-                    }
-                }
-                div("page-header__actions") {
+                title = "General Settings",
+                crumb = "General",
+                subtitle = "Configure identity, token lifetimes and registration policy for ${workspace.displayName}.",
+                sticky = true,
+                actions = {
                     button(type = ButtonType.submit) {
                         classes = setOf("btn", "btn--primary")
                         attributes["form"] = "general-form"
                         +"Save Changes"
                     }
-                }
-            }
+                },
+            )
             if (error != null) {
                 errorNotice(error)
             }
@@ -716,31 +692,22 @@ internal fun securityPolicyPageImpl(
             loggedInAs = loggedInAs,
             toastMessage = if (savedParam == "true") EnglishStrings.TOAST_SECURITY_POLICY_SAVED else null,
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.FORM) {
+            adminPage(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
                 "Security" to "/admin/workspaces/$slug/settings/security",
-                "Security Policy" to null,
-            )
-
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"Security Policy" }
-                        p("page-header__sub") {
-                            +"Configure password rules and MFA requirements for ${workspace.displayName}."
-                        }
-                    }
-                }
-                div("page-header__actions") {
+                title = "Security Policy",
+                subtitle = "Configure password rules and MFA requirements for ${workspace.displayName}.",
+                sticky = true,
+                actions = {
                     button(type = ButtonType.submit) {
                         classes = setOf("btn", "btn--primary")
                         attributes["form"] = "security-form"
                         +"Save Changes"
                     }
-                }
-            }
+                },
+            )
             if (error != null) {
                 errorNotice(error)
             }
@@ -1126,34 +1093,26 @@ internal fun brandingPageImpl(
             loggedInAs = loggedInAs,
             toastMessage = if (saved) EnglishStrings.TOAST_BRANDING_SAVED else null,
         ) {
-            div("content-inner content-inner--wide") {
+            // Wide despite being a settings form: the live preview sits beside the fields.
+            pageBody(PageKind.WIDE) {
             val t = workspace.theme
             val slug = workspace.slug
 
-            breadcrumb(
+            adminPage(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
                 "Settings" to "/admin/workspaces/$slug/settings",
-                "Branding" to null,
-            )
-
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"Branding" }
-                        p("page-header__sub") {
-                            +"Customize the appearance of ${workspace.displayName}'s auth pages and email identity."
-                        }
-                    }
-                }
-                div("page-header__actions") {
+                title = "Branding",
+                subtitle = "Customize the appearance of ${workspace.displayName}'s auth pages and email identity.",
+                sticky = true,
+                actions = {
                     button(type = ButtonType.submit) {
                         classes = setOf("btn", "btn--primary")
                         attributes["form"] = "branding-form"
                         +"Save Changes"
                     }
-                }
-            }
+                },
+            )
             if (error != null) {
                 errorNotice(error)
             }

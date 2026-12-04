@@ -36,7 +36,7 @@ internal fun activeSessionsPageImpl(
                 else -> null
             },
         ) {
-            div("content-inner") {
+            pageBody(PageKind.WIDE) {
                 val sessionSubtitle =
                     if (totalCount > sessions.size) {
                         "Showing the ${sessions.size} most recent of $totalCount active sessions"
@@ -153,7 +153,7 @@ internal fun auditLogPageImpl(
             loggedInAs = loggedInAs,
             showSidebar = false,
         ) {
-            div("content-inner content-inner--wide") {
+            pageBody(PageKind.WIDE) {
                 adminPage(
                     "Workspaces" to "/admin",
                     workspace.slug to "/admin/workspaces/${workspace.slug}",

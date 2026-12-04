@@ -29,8 +29,7 @@
   margin-bottom: 0.5rem;
 }
 
-/* Constrained width — keeps alert banners aligned with form-card content
- * on settings / edit pages where the surrounding content area is wide. */
+/* Constrained width for alert banners inside a wider content area. */
 .alert--constrained { max-width: 640px; }
 
 /* Monospace reveal box for one-time secrets / API keys.

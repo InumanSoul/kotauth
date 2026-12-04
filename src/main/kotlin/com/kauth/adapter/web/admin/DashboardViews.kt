@@ -25,21 +25,17 @@ internal fun workspaceListPageImpl(
             loggedInAs = loggedInAs,
             toastMessage = toastMessage,
         ) {
-            div("content-inner content-inner--wide") {
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"Workspaces" }
-                        p("page-header__sub") { +"All authorization boundary workspaces" }
-                    }
-                }
-                div("page-header__actions") {
+            pageBody(PageKind.WIDE) {
+            pageHeader(
+                title = "Workspaces",
+                subtitle = "All authorization boundary workspaces",
+                actions = {
                     a("/admin/workspaces/import", classes = "btn btn--ghost") {
                         +EnglishStrings.IMPORT_LINK_FROM_LIST
                     }
                     primaryLink("/admin/workspaces/new", "Create Workspace")
-                }
-            }
+                },
+            )
 
             if (workspaces.isEmpty()) {
                 emptyState(

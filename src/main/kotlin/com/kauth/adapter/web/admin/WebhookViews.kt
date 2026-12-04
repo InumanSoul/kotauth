@@ -34,33 +34,21 @@ internal fun webhooksListPageImpl(
             loggedInAs = loggedInAs,
             activeAppSection = "webhooks",
         ) {
-            div("content-inner") {
-            // ── Breadcrumb ───────────────────────────────────────────
-            breadcrumb(
+            pageBody(PageKind.WIDE) {
+            adminPage(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
                 "Settings" to "/admin/workspaces/$slug/settings",
-                "Webhooks" to null,
-            )
-
-            // ── Page header ──────────────────────────────────────────
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"Webhooks" }
-                        p("page-header__sub") {
-                            +"Receive HTTP callbacks when security events occur. Payloads signed with HMAC-SHA256."
-                        }
-                    }
-                }
-                div("page-header__actions") {
+                title = "Webhooks",
+                subtitle = "Receive HTTP callbacks when security events occur. Payloads signed with HMAC-SHA256.",
+                actions = {
                     primaryLink(
                         "/admin/workspaces/$slug/settings/webhooks/new",
                         "Create Endpoint",
                         "plus",
                     )
-                }
-            }
+                },
+            )
 
             // ── One-time secret reveal ───────────────────────────────
             if (newSecret != null) {
@@ -255,33 +243,22 @@ internal fun createWebhookPageImpl(
             loggedInAs = loggedInAs,
             activeAppSection = "webhooks",
         ) {
-            div("content-inner") {
-            // ── Breadcrumb ───────────────────────────────────────────
-            breadcrumb(
+            pageBody(PageKind.FORM) {
+            adminPage(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
                 "Settings" to "/admin/workspaces/$slug/settings",
                 "Webhooks" to "/admin/workspaces/$slug/settings/webhooks",
-                "Create Endpoint" to null,
-            )
-
-            // ── Page header ──────────────────────────────────────────
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"Create Endpoint" }
-                        p("page-header__sub") {
-                            +"KotAuth will POST signed JSON payloads to your endpoint."
-                        }
-                    }
-                }
-                div("page-header__actions") {
+                title = "Create Endpoint",
+                subtitle = "KotAuth will POST signed JSON payloads to your endpoint.",
+                sticky = true,
+                actions = {
                     button(type = ButtonType.submit, classes = "btn btn--primary") {
                         attributes["form"] = "create-webhook-form"
                         +"Create Endpoint"
                     }
-                }
-            }
+                },
+            )
 
             if (error != null) {
                 errorNotice(error)

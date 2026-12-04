@@ -110,45 +110,37 @@ internal fun applicationDetailPageImpl(
             activeAppSection = "overview",
             loggedInAs = loggedInAs,
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.WIDE) {
+            adminPage(
                 "Workspaces" to "/admin",
                 workspace.slug to "/admin/workspaces/${workspace.slug}",
-                application.clientId to null,
-            )
-
-            // ── Page header ──────────────────────────────────────────
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        div("page-header__title-row") {
-                            h1("page-header__title") { +application.name }
-                            if (application.enabled) {
-                                span("badge badge--active") {
-                                    span("badge__dot") {}
-                                    +"Active"
-                                }
-                            } else {
-                                span("badge badge--inactive") {
-                                    span("badge__dot") {}
-                                    +"Disabled"
-                                }
-                            }
+                title = application.name,
+                crumb = application.clientId,
+                titleSuffix = {
+                    if (application.enabled) {
+                        span("badge badge--active") {
+                            span("badge__dot") {}
+                            +"Active"
                         }
-                        div("page-header__meta") {
-                            span("badge badge--id") { +application.clientId }
-                            accessTypeLabel(application.accessType)
+                    } else {
+                        span("badge badge--inactive") {
+                            span("badge__dot") {}
+                            +"Disabled"
                         }
                     }
-                }
-                div("page-header__actions") {
+                },
+                meta = {
+                    span("badge badge--id") { +application.clientId }
+                    accessTypeLabel(application.accessType)
+                },
+                actions = {
                     loginPreviewUrl(workspace.slug, application)?.let { ghostLinkExternal(it, "Open Login") }
                     primaryLink(
                         "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/edit",
                         "Edit Application",
                     )
-                }
-            }
+                },
+            )
 
             // ── New secret banner (shown once after regeneration) ────
             if (newSecret != null) {
@@ -488,33 +480,25 @@ internal fun createApplicationPageImpl(
             loggedInAs = loggedInAs,
             showSidebar = false,
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.FORM) {
+            adminPage(
                 "Workspaces" to "/admin",
                 workspace.slug to "/admin/workspaces/${workspace.slug}",
-                "Create Application" to null,
-            )
-
-            // ── Page header with external submit ───────────────────
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"Create Application" }
-                        p("page-header__sub") {
-                            +"Register a new OAuth2 / OIDC application in the "
-                            strong { +workspace.displayName }
-                            +" workspace."
-                        }
-                    }
-                }
-                div("page-header__actions") {
+                title = "Create Application",
+                subtitleContent = {
+                    +"Register a new OAuth2 / OIDC application in the "
+                    strong { +workspace.displayName }
+                    +" workspace."
+                },
+                sticky = true,
+                actions = {
                     a("/admin/workspaces/${workspace.slug}", classes = "btn btn--ghost") { +"Cancel" }
                     button(type = ButtonType.submit, classes = "btn btn--primary") {
                         attributes["form"] = "create-app-form"
                         +"Create Application"
                     }
-                }
-            }
+                },
+            )
 
             if (error != null) {
                 errorNotice(error)
@@ -686,24 +670,15 @@ internal fun editApplicationPageImpl(
             activeAppSection = "overview",
             loggedInAs = loggedInAs,
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.FORM) {
+            adminPage(
                 "Workspaces" to "/admin",
                 workspace.slug to "/admin/workspaces/${workspace.slug}",
-                application.clientId to
-                    "/admin/workspaces/${workspace.slug}/applications/${application.clientId}",
-                "Edit Application" to null,
-            )
-
-            // ── Page header with external submit ───────────────────
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"Edit Application" }
-                        p("page-header__sub") { +"Update settings for ${application.name}." }
-                    }
-                }
-                div("page-header__actions") {
+                application.clientId to "/admin/workspaces/${workspace.slug}/applications/${application.clientId}",
+                title = "Edit Application",
+                subtitle = "Update settings for ${application.name}.",
+                sticky = true,
+                actions = {
                     a(
                         "/admin/workspaces/${workspace.slug}/applications/${application.clientId}",
                         classes = "btn btn--ghost",
@@ -712,8 +687,8 @@ internal fun editApplicationPageImpl(
                         attributes["form"] = "edit-app-form"
                         +"Save Changes"
                     }
-                }
-            }
+                },
+            )
 
             if (error != null) {
                 errorNotice(error)

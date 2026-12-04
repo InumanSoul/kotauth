@@ -38,7 +38,7 @@ internal fun adminErrorPageImpl(
             allWorkspaces = allWorkspaces,
             loggedInAs = loggedInAs,
         ) {
-            div("content-inner content-inner--wide") {
+            pageBody(PageKind.WIDE) {
                 pageHeader(
                     title = "Something went wrong",
                     subtitle = "An unexpected error occurred. The details have been logged for the operator.",

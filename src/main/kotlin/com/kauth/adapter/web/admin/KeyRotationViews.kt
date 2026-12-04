@@ -27,7 +27,7 @@ internal fun keyManagementPageImpl(
             loggedInAs = loggedInAs,
             toastMessage = toastMessage,
         ) {
-            div("content-inner") {
+            pageBody(PageKind.WIDE) {
                 adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",

@@ -26,7 +26,7 @@ internal fun resourceServersListPageImpl(
             activeAppSection = "apis",
             toastMessage = toastMessage,
         ) {
-            div("content-inner") {
+            pageBody(PageKind.WIDE) {
                 adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
@@ -145,17 +145,14 @@ internal fun clientAuthorizedApisPageImpl(
             activeAppSection = "applications",
             toastMessage = toastMessage,
         ) {
-            div("content-inner") {
-                breadcrumb(
+            pageBody(PageKind.FORM) {
+                val formId = "authorized-apis-form"
+                adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
                     application.clientId to "/admin/workspaces/$slug/applications/${application.clientId}",
-                    EnglishStrings.API_AUTHORIZED_CLIENTS_HEADING to null,
-                )
-
-                val formId = "authorized-apis-form"
-                pageHeader(
                     title = EnglishStrings.API_AUTHORIZED_CLIENTS_HEADING,
+                    sticky = true,
                     actions = {
                         a(
                             href = "/admin/workspaces/$slug/applications/${application.clientId}",
@@ -305,19 +302,16 @@ internal fun resourceServerFormPageImpl(
             loggedInAs = loggedInAs,
             activeAppSection = "apis",
         ) {
-            div("content-inner") {
-                breadcrumb(
-                    "Workspaces" to "/admin",
-                    slug to "/admin/workspaces/$slug",
-                    EnglishStrings.API_NAV_LABEL to "/admin/workspaces/$slug/apis",
-                    title to null,
-                )
-
+            pageBody(PageKind.FORM) {
                 val formId = "api-form"
                 val submitLabel = if (isEdit) "Save Changes" else "Register API"
 
-                pageHeader(
+                adminPage(
+                    "Workspaces" to "/admin",
+                    slug to "/admin/workspaces/$slug",
+                    EnglishStrings.API_NAV_LABEL to "/admin/workspaces/$slug/apis",
                     title = title,
+                    sticky = true,
                     actions = {
                         a(
                             href = "/admin/workspaces/$slug/apis",

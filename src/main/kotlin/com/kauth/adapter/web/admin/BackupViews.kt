@@ -32,30 +32,23 @@ internal fun workspaceBackupPageImpl(
             loggedInAs = loggedInAs,
             activeAppSection = "backup",
         ) {
-            div("content-inner") {
-                breadcrumb(
+            pageBody(PageKind.FORM) {
+                adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
                     "Settings" to "/admin/workspaces/$slug/settings",
-                    EnglishStrings.BACKUP_PAGE_TITLE to null,
-                )
-
-                div("page-header") {
-                    div("page-header__left") {
-                        div("page-header__identity") {
-                            h1("page-header__title") { +EnglishStrings.BACKUP_PAGE_TITLE }
-                            p("page-header__sub") { +EnglishStrings.BACKUP_PAGE_SUBTITLE }
-                        }
-                    }
-                    div("page-header__actions") {
+                    title = EnglishStrings.BACKUP_PAGE_TITLE,
+                    subtitle = EnglishStrings.BACKUP_PAGE_SUBTITLE,
+                    sticky = true,
+                    actions = {
                         button(type = ButtonType.submit) {
                             id = "backup-export-button"
                             classes = setOf("btn", "btn--primary")
                             attributes["form"] = "backup-export-form"
                             +EnglishStrings.BACKUP_DOWNLOAD_BUTTON
                         }
-                    }
-                }
+                    },
+                )
 
                 if (error != null) {
                     errorNotice(error)
@@ -186,27 +179,20 @@ internal fun importTenantPageImpl(
             allWorkspaces = allWorkspaces,
             loggedInAs = loggedInAs,
         ) {
-            div("content-inner") {
-                breadcrumb(
+            pageBody(PageKind.FORM) {
+                adminPage(
                     "Workspaces" to "/admin",
-                    EnglishStrings.IMPORT_PAGE_TITLE to null,
-                )
-
-                div("page-header") {
-                    div("page-header__left") {
-                        div("page-header__identity") {
-                            h1("page-header__title") { +EnglishStrings.IMPORT_PAGE_TITLE }
-                            p("page-header__sub") { +EnglishStrings.IMPORT_PAGE_SUBTITLE }
-                        }
-                    }
-                    div("page-header__actions") {
+                    title = EnglishStrings.IMPORT_PAGE_TITLE,
+                    subtitle = EnglishStrings.IMPORT_PAGE_SUBTITLE,
+                    sticky = true,
+                    actions = {
                         button(type = ButtonType.submit) {
                             classes = setOf("btn", "btn--primary")
                             attributes["form"] = "backup-import-form"
                             +EnglishStrings.IMPORT_SUBMIT_BUTTON
                         }
-                    }
-                }
+                    },
+                )
 
                 if (error != null) {
                     errorNotice(error)

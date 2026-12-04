@@ -436,6 +436,24 @@ class AdminSettingsTest {
         }
 
     @Test
+    fun `smtp settings is a form-width page whose header stays in reach with its Save button`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val body = authed.get("/admin/workspaces/acme/settings/smtp").bodyAsText()
+
+            assertTrue(body.contains("content-inner content-inner--form"), "SMTP settings must render at form width")
+            assertTrue(body.contains("page-header page-header--sticky"), "A page with Save must have a sticky header")
+            assertTrue(
+                Regex("""page-header__actions.*?<button[^>]*form="smtp-form"""", RegexOption.DOT_MATCHES_ALL)
+                    .containsMatchIn(body),
+                "Save must sit in the sticky header's actions",
+            )
+        }
+
+    @Test
     fun `POST smtp settings saves and redirects with saved flag`() =
         testApplication {
             application { installTestApp() }

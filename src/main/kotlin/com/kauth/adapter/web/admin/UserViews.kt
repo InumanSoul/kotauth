@@ -100,56 +100,52 @@ internal fun userDetailPageImpl(
             loggedInAs = loggedInAs,
             toastMessage = successMessage,
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.WIDE) {
+            adminPage(
                 "Workspaces" to "/admin",
                 workspace.slug to "/admin/workspaces/${workspace.slug}",
                 "Users" to "/admin/workspaces/${workspace.slug}/users",
-                user.username to null,
-            )
-            div("user-header") {
-                div("user-header__left") {
+                title = user.fullName.ifBlank { user.username },
+                crumb = user.username,
+                left = {
                     div("user-header__avatar") {
                         +userInitials(user.fullName, user.username)
                     }
-                    div {
-                        h1("user-header__name") { +user.fullName.ifBlank { user.username } }
-                        div("user-header__meta") {
-                            span("badge badge--id-muted") { +user.username }
-                            if (user.enabled) {
-                                span("badge badge--active") {
-                                    span("badge__dot") {}
-                                    +"Active"
-                                }
-                            } else {
-                                span("badge badge--inactive") {
-                                    span("badge__dot") {}
-                                    +"Disabled"
-                                }
-                            }
-                            if (!user.emailVerified) {
-                                span("badge badge--inactive") { +"Email unverified" }
-                            }
-                            if (user.isLocked) {
-                                span("badge badge--warn") {
-                                    span("badge__dot") {}
-                                    +"Locked"
-                                }
-                            }
-                            if (RequiredAction.SET_PASSWORD in user.requiredActions) {
-                                span("badge badge--warn") {
-                                    span("badge__dot") {}
-                                    +EnglishStrings.BADGE_INVITE_PENDING
-                                }
-                            }
-                            when {
-                                user.externalId != null -> idpManagedBadge()
-                                brokeredOrigin -> idpManagedBadge(EnglishStrings.IDP_MANAGED_BROKERED_ORIGIN)
-                            }
+                },
+                meta = {
+                    span("badge badge--id-muted") { +user.username }
+                    if (user.enabled) {
+                        span("badge badge--active") {
+                            span("badge__dot") {}
+                            +"Active"
+                        }
+                    } else {
+                        span("badge badge--inactive") {
+                            span("badge__dot") {}
+                            +"Disabled"
                         }
                     }
-                }
-                div("user-header__actions") {
+                    if (!user.emailVerified) {
+                        span("badge badge--inactive") { +"Email unverified" }
+                    }
+                    if (user.isLocked) {
+                        span("badge badge--warn") {
+                            span("badge__dot") {}
+                            +"Locked"
+                        }
+                    }
+                    if (RequiredAction.SET_PASSWORD in user.requiredActions) {
+                        span("badge badge--warn") {
+                            span("badge__dot") {}
+                            +EnglishStrings.BADGE_INVITE_PENDING
+                        }
+                    }
+                    when {
+                        user.externalId != null -> idpManagedBadge()
+                        brokeredOrigin -> idpManagedBadge(EnglishStrings.IDP_MANAGED_BROKERED_ORIGIN)
+                    }
+                },
+                actions = {
                     if (RequiredAction.SET_PASSWORD in user.requiredActions && workspace.isSmtpReady) {
                         form(
                             action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/resend-invite",
@@ -230,8 +226,8 @@ internal fun userDetailPageImpl(
                             )
                         }
                     }
-                }
-            }
+                },
+            )
 
             if (editError != null) {
                 errorNotice(editError)
@@ -815,28 +811,19 @@ internal fun userListPageImpl(
             activeAppSection = "users",
             loggedInAs = loggedInAs,
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.WIDE) {
+            adminPage(
                 "Workspaces" to "/admin",
                 workspace.slug to "/admin/workspaces/${workspace.slug}",
-                "Users" to null,
-            )
-
-            // ── Page header ──────────────────────────────────────────
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"Users" }
-                    }
-                }
-                div("page-header__actions") {
+                title = "Users",
+                actions = {
                     primaryLink(
                         "/admin/workspaces/${workspace.slug}/users/new",
                         "Create User",
                         "plus",
                     )
-                }
-            }
+                },
+            )
 
             // ── Search bar (server-side GET, htmx-enhanced) ──────────
             form(
@@ -996,27 +983,29 @@ internal fun createUserPageImpl(
             activeAppSection = "users",
             loggedInAs = loggedInAs,
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.FORM) {
+            adminPage(
                 "Workspaces" to "/admin",
                 workspace.slug to "/admin/workspaces/${workspace.slug}",
                 "Users" to "/admin/workspaces/${workspace.slug}/users",
-                "Create User" to null,
-            )
-
-            // ── Page header (narrow form variant) ────────────────────
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"Create User" }
-                        p("page-header__sub") {
-                            +"Add a user to the "
-                            strong { +workspace.displayName }
-                            +" workspace."
-                        }
+                title = "Create User",
+                subtitleContent = {
+                    +"Add a user to the "
+                    strong { +workspace.displayName }
+                    +" workspace."
+                },
+                sticky = true,
+                actions = {
+                    a(
+                        href = "/admin/workspaces/${workspace.slug}/users",
+                        classes = "btn btn--ghost",
+                    ) { +"Cancel" }
+                    button(type = ButtonType.submit, classes = "btn btn--primary") {
+                        attributes["form"] = "create-user-form"
+                        +"Create User"
                     }
-                }
-            }
+                },
+            )
 
             if (error != null) {
                 errorNotice(error)
@@ -1029,6 +1018,7 @@ internal fun createUserPageImpl(
                     encType = FormEncType.applicationXWwwFormUrlEncoded,
                     method = FormMethod.post,
                 ) {
+                    id = "create-user-form"
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-username"
@@ -1167,13 +1157,6 @@ internal fun createUserPageImpl(
                             div("edit-row__hint") { +EnglishStrings.PASSWORD_HINT_USER_CAN_CHANGE }
                         }
                     }
-                    div("edit-actions") {
-                        button(type = ButtonType.submit, classes = "btn btn--primary") { +"Create User" }
-                        a(
-                            href = "/admin/workspaces/${workspace.slug}/users",
-                            classes = "btn btn--ghost",
-                        ) { +"Cancel" }
-                    }
                 }
             }
                     }
@@ -1300,34 +1283,25 @@ internal fun userAttributeFormPageImpl(
             loggedInAs = loggedInAs,
             activeAppSection = "users",
         ) {
-            div("content-inner") {
-                breadcrumb(
+            pageBody(PageKind.FORM) {
+                adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
                     "Users" to "/admin/workspaces/$slug/users",
                     user.username to "/admin/workspaces/$slug/users/$userIdValue",
-                    (if (isEdit) "Edit Attribute" else "Create Attribute") to null,
-                )
-
-                div("page-header") {
-                    div("page-header__left") {
-                        div("page-header__identity") {
-                            h1("page-header__title") {
-                                +(if (isEdit) "Edit Attribute" else "Create Attribute")
-                            }
-                            p("page-header__sub") {
-                                +"Attribute values are stored as strings. They appear in JWTs only when a "
-                                +"claim mapper is configured for the key."
-                            }
-                        }
-                    }
-                    div("page-header__actions") {
+                    title = if (isEdit) "Edit Attribute" else "Create Attribute",
+                    subtitleContent = {
+                        +"Attribute values are stored as strings. They appear in JWTs only when a "
+                        +"claim mapper is configured for the key."
+                    },
+                    sticky = true,
+                    actions = {
                         button(type = ButtonType.submit, classes = "btn btn--primary") {
                             attributes["form"] = "attribute-form"
                             +(if (isEdit) "Save Changes" else "Create Attribute")
                         }
-                    }
-                }
+                    },
+                )
 
                 if (error != null) {
                     errorNotice(error)

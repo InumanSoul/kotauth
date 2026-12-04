@@ -35,24 +35,15 @@ internal fun smtpSettingsPageImpl(
                 else -> null
             },
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.FORM) {
+            adminPage(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
                 "Settings" to "/admin/workspaces/$slug/settings",
-                "SMTP" to null,
-            )
-
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"SMTP" }
-                        p("page-header__sub") {
-                            +"Configure outbound email for verification and password reset flows."
-                        }
-                    }
-                }
-                div("page-header__actions") {
+                title = "SMTP",
+                subtitle = "Configure outbound email for verification and password reset flows.",
+                sticky = true,
+                actions = {
                     if (workspace.isSmtpReady) {
                         postButton(
                             action = "/admin/workspaces/$slug/settings/smtp/test",
@@ -65,8 +56,8 @@ internal fun smtpSettingsPageImpl(
                         attributes["form"] = "smtp-form"
                         +"Save Changes"
                     }
-                }
-            }
+                },
+            )
             if (error != null) {
                 errorNotice(error)
             }

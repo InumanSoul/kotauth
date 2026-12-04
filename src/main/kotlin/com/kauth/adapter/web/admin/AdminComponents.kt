@@ -22,23 +22,25 @@ internal fun renderFragment(block: DIV.() -> Unit): String {
     return wrapped.removePrefix("<div>").removeSuffix("</div>").trim()
 }
 
-/**
- * Renders a breadcrumb trail using BEM classes.
- *
- * @param crumbs Pairs of (label, href). The last crumb should have href = null
- *               to render as `.breadcrumb__current`.
- *
- * Usage:
- * ```
- * breadcrumb(
- *     "Workspaces" to "/admin",
- *     workspace.slug to "/admin/workspaces/${workspace.slug}",
- *     "Users" to null
- * )
- * ```
- */
-fun DIV.breadcrumb(vararg crumbs: Pair<String, String?>) {
+/** How wide a page's content column runs: lists, details and status pages are wide; forms are narrow. */
+enum class PageKind(
+    internal val modifier: String,
+) {
+    WIDE("content-inner--wide"),
+    FORM("content-inner--form"),
+}
+
+/** The content column every admin page renders into, at the width its [kind] calls for. */
+fun FlowContent.pageBody(
+    kind: PageKind,
+    block: DIV.() -> Unit,
+) {
+    div("content-inner ${kind.modifier}") { block() }
+}
+
+private fun DIV.breadcrumb(crumbs: List<Pair<String, String?>>) {
     nav("breadcrumb") {
+        attributes["aria-label"] = "Breadcrumb"
         crumbs.forEachIndexed { i, (label, href) ->
             if (i > 0) span("breadcrumb__sep") { +"›" }
             if (href != null) {
@@ -53,17 +55,11 @@ fun DIV.breadcrumb(vararg crumbs: Pair<String, String?>) {
 /**
  * Renders a page's breadcrumb and header together, from one source of truth.
  *
- * The trailing crumb defaults to [title], so the two cannot silently disagree. Before this
- * existed, `breadcrumb()` and `pageHeader()` were independent calls with independently typed
- * strings, and sixteen of thirty-seven pages had drifted — the console said "New Role" in the
- * crumb and "Create Role" in the heading.
+ * The trailing crumb defaults to [title], so the two cannot silently disagree. Pass [crumb] only
+ * where a shorter trailing crumb is deliberate, such as "MFA" for "Multi-Factor Authentication".
  *
- * Pass [crumb] only where a shorter trailing crumb is deliberate: "MFA" in the trail reads better
- * than "Multi-Factor Authentication", and a resource's identifier is often the right crumb for a
- * page titled with its display name. Being explicit makes that a decision a reviewer can see,
- * rather than an accident that looks identical to one.
- *
- * [ancestors] are the crumbs before this page, each a label and its href.
+ * [ancestors] are the crumbs before this page, each a label and its href. Pages with a Save or
+ * Create action pass [sticky] so the action stays in reach while the form scrolls.
  */
 fun DIV.adminPage(
     vararg ancestors: Pair<String, String>,
@@ -72,22 +68,26 @@ fun DIV.adminPage(
     subtitle: String? = null,
     subtitleContent: (P.() -> Unit)? = null,
     left: (DIV.() -> Unit)? = null,
+    titleSuffix: (DIV.() -> Unit)? = null,
     meta: (DIV.() -> Unit)? = null,
     actions: (DIV.() -> Unit)? = null,
+    sticky: Boolean = false,
 ) {
-    breadcrumb(*ancestors.map { it.first to it.second as String? }.toTypedArray(), crumb to null)
-    pageHeader(
+    renderPageHeader(
         title = title,
         subtitle = subtitle,
         subtitleContent = subtitleContent,
         left = left,
+        titleSuffix = titleSuffix,
         meta = meta,
         actions = actions,
+        sticky = sticky,
+        crumbs = ancestors.map { it.first to it.second as String? } + (crumb to null),
     )
 }
 
 /**
- * Renders the standard page header with title, optional meta row, and actions.
+ * Renders a page header without a breadcrumb, for top-level pages that have no trail.
  *
  * subtitleContent takes precedence over subtitle when both are provided.
  */
@@ -98,12 +98,37 @@ fun DIV.pageHeader(
     left: (DIV.() -> Unit)? = null,
     meta: (DIV.() -> Unit)? = null,
     actions: (DIV.() -> Unit)? = null,
+    sticky: Boolean = false,
 ) {
-    div("page-header") {
+    renderPageHeader(
+        title = title,
+        subtitle = subtitle,
+        subtitleContent = subtitleContent,
+        left = left,
+        meta = meta,
+        actions = actions,
+        sticky = sticky,
+    )
+}
+
+/** [titleSuffix] sits on the title's line, for a status badge. */
+private fun DIV.renderPageHeader(
+    title: String,
+    subtitle: String? = null,
+    subtitleContent: (P.() -> Unit)? = null,
+    left: (DIV.() -> Unit)? = null,
+    titleSuffix: (DIV.() -> Unit)? = null,
+    meta: (DIV.() -> Unit)? = null,
+    actions: (DIV.() -> Unit)? = null,
+    sticky: Boolean = false,
+    crumbs: List<Pair<String, String?>> = emptyList(),
+) {
+    div(if (sticky) "page-header page-header--sticky" else "page-header") {
         div("page-header__left") {
             left?.invoke(this)
             div("page-header__identity") {
-                h1("page-header__title") { +title }
+                if (crumbs.isNotEmpty()) breadcrumb(crumbs)
+                pageTitle(title, titleSuffix)
                 when {
                     subtitleContent != null -> p("page-header__sub") { subtitleContent() }
                     subtitle != null -> p("page-header__sub") { +subtitle }
@@ -115,6 +140,20 @@ fun DIV.pageHeader(
         }
         if (actions != null) {
             div("page-header__actions") { actions() }
+        }
+    }
+}
+
+private fun DIV.pageTitle(
+    title: String,
+    suffix: (DIV.() -> Unit)?,
+) {
+    if (suffix == null) {
+        h1("page-header__title") { +title }
+    } else {
+        div("page-header__title-row") {
+            h1("page-header__title") { +title }
+            suffix()
         }
     }
 }

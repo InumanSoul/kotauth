@@ -49,7 +49,7 @@ internal fun mfaSettingsPageImpl(
             activeAppSection = "mfa",
             loggedInAs = loggedInAs,
         ) {
-            div("content-inner") {
+            pageBody(PageKind.WIDE) {
                 // Breadcrumb
                 adminPage(
                     "Workspaces" to "/admin",
@@ -225,22 +225,14 @@ internal fun identityProvidersIndexPageImpl(
                     else -> null
                 },
         ) {
-            div("content-inner") {
-                breadcrumb(
+            pageBody(PageKind.WIDE) {
+                adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
                     "Settings" to "/admin/workspaces/$slug/settings",
-                    EnglishStrings.IDP_PAGE_TITLE to null,
+                    title = EnglishStrings.IDP_PAGE_TITLE,
+                    subtitle = EnglishStrings.IDP_PAGE_SUB,
                 )
-
-                div("page-header") {
-                    div("page-header__left") {
-                        div("page-header__identity") {
-                            h1("page-header__title") { +EnglishStrings.IDP_PAGE_TITLE }
-                            p("page-header__sub") { +EnglishStrings.IDP_PAGE_SUB }
-                        }
-                    }
-                }
 
                 if (error != null) errorNotice(error)
 
@@ -356,6 +348,23 @@ private fun TBODY.providerRow(
  * Three states, not two: a provider that exists but is switched off is not the same as one that
  * was never set up, and reading them as one grey badge hid the difference.
  */
+private fun FlowContent.providerEnabledToggle(
+    action: String,
+    existing: IdentityProvider,
+) {
+    form(
+        action = action,
+        encType = FormEncType.applicationXWwwFormUrlEncoded,
+        method = FormMethod.post,
+    ) {
+        hiddenInput(name = "enabled") { value = (!existing.enabled).toString() }
+        button(type = ButtonType.submit) {
+            classes = setOf("btn", "btn--ghost", "btn--sm")
+            +(if (existing.enabled) EnglishStrings.IDP_DISABLE_ACTION else EnglishStrings.IDP_ENABLE_ACTION)
+        }
+    }
+}
+
 private fun FlowContent.providerStatusBadge(provider: IdentityProvider?) {
     when {
         provider == null -> span("badge badge--inactive") { +EnglishStrings.IDP_STATUS_NOT_CONFIGURED }
@@ -429,48 +438,18 @@ internal fun identityProviderDetailPageImpl(
             activeAppSection = "identity-providers",
             toastMessage = if (saved) EnglishStrings.TOAST_IDP_SAVED else null,
         ) {
-            div("content-inner") {
-                breadcrumb(
+            pageBody(PageKind.FORM) {
+                adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
                     "Settings" to "/admin/workspaces/$slug/settings",
                     EnglishStrings.IDP_PAGE_TITLE to indexUrl,
-                    heading to null,
-                )
-
-                div("page-header") {
-                    div("page-header__left") {
-                        div("page-header__identity") {
-                            div("page-header__title-row") {
-                                h1("page-header__title") { +heading }
-                                providerStatusBadge(existing)
-                            }
-                        }
-                    }
+                    title = heading,
+                    titleSuffix = { providerStatusBadge(existing) },
                     // Its own one-field POST, so the switch means what it looks like it means.
                     // As a field of the edit form it did nothing until a Save far below.
-                    if (existing != null) {
-                        div("page-header__actions") {
-                            form(
-                                action = "$indexUrl/${provider!!.value}/enabled",
-                                encType = FormEncType.applicationXWwwFormUrlEncoded,
-                                method = FormMethod.post,
-                            ) {
-                                hiddenInput(name = "enabled") { value = (!existing.enabled).toString() }
-                                button(type = ButtonType.submit) {
-                                    classes = setOf("btn", "btn--ghost", "btn--sm")
-                                    +(
-                                        if (existing.enabled) {
-                                            EnglishStrings.IDP_DISABLE_ACTION
-                                        } else {
-                                            EnglishStrings.IDP_ENABLE_ACTION
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                    actions = existing?.let { idp -> { providerEnabledToggle("$indexUrl/${provider!!.value}/enabled", idp) } },
+                )
 
                 if (error != null) errorNotice(error)
 
@@ -911,34 +890,24 @@ internal fun apiKeysListPageImpl(
         loggedInAs = loggedInAs,
         activeAppSection = "api-keys",
     ) {
-            div("content-inner") {
-        // ── Breadcrumb ───────────────────────────────────────────
-        breadcrumb(
+            pageBody(PageKind.WIDE) {
+        adminPage(
             "Workspaces" to "/admin",
             slug to "/admin/workspaces/$slug",
             "Settings" to "/admin/workspaces/$slug/settings",
-            "API Keys" to null,
-        )
-
-        // ── Page header ──────────────────────────────────────────
-        div("page-header") {
-            div("page-header__left") {
-                div("page-header__identity") {
-                    h1("page-header__title") { +"API Keys" }
-                    p("page-header__sub") {
-                        +"Machine-to-machine authentication. "
-                        +EnglishStrings.API_KEY_SHOWN_ONCE
-                    }
-                }
-            }
-            div("page-header__actions") {
+            title = "API Keys",
+            subtitleContent = {
+                +"Machine-to-machine authentication. "
+                +EnglishStrings.API_KEY_SHOWN_ONCE
+            },
+            actions = {
                 primaryLink(
                     "/admin/workspaces/$slug/settings/api-keys/new",
                     "Create API Key",
                     "plus",
                 )
-            }
-        }
+            },
+        )
 
         // ── One-time key reveal ──────────────────────────────────
         if (newKeyRaw != null) {
@@ -1103,33 +1072,22 @@ internal fun createApiKeyPageImpl(
         loggedInAs = loggedInAs,
         activeAppSection = "api-keys",
     ) {
-            div("content-inner") {
-        // ── Breadcrumb ───────────────────────────────────────────
-        breadcrumb(
+            pageBody(PageKind.FORM) {
+        adminPage(
             "Workspaces" to "/admin",
             slug to "/admin/workspaces/$slug",
             "Settings" to "/admin/workspaces/$slug/settings",
             "API Keys" to "/admin/workspaces/$slug/settings/api-keys",
-            "Create API Key" to null,
-        )
-
-        // ── Page header ──────────────────────────────────────────
-        div("page-header") {
-            div("page-header__left") {
-                div("page-header__identity") {
-                    h1("page-header__title") { +"Create API Key" }
-                    p("page-header__sub") {
-                        +EnglishStrings.API_KEY_SHOWN_ONCE
-                    }
-                }
-            }
-            div("page-header__actions") {
+            title = "Create API Key",
+            subtitle = EnglishStrings.API_KEY_SHOWN_ONCE,
+            sticky = true,
+            actions = {
                 button(type = ButtonType.submit, classes = "btn btn--primary") {
                     attributes["form"] = "create-api-key-form"
                     +"Create API Key"
                 }
-            }
-        }
+            },
+        )
 
         if (error != null) {
             errorNotice(error)

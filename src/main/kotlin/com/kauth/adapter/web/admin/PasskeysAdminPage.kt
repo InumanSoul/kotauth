@@ -30,7 +30,7 @@ internal fun HTML.passkeysAdminPage(
         workspaceLogoUrl = workspace.theme.logoUrl,
         loggedInAs = loggedInAs,
     ) {
-        div("content-inner") {
+        pageBody(PageKind.WIDE) {
             adminPage(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
