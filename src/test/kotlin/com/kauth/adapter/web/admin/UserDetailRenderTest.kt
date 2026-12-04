@@ -125,4 +125,15 @@ class UserDetailRenderTest {
             !page().contains(EnglishStrings.USER_CREATED) && !page().contains(EnglishStrings.USER_TEMP_LINK_TITLE),
         )
     }
+
+    @Test
+    fun `the manage toggle names what it manages to a screen reader`() {
+        val toggle = page().substringAfter("user-access__toggle").substringBefore("</summary>")
+
+        assertContains(
+            toggle,
+            "${EnglishStrings.USER_ACCESS_MANAGE}<span class=\"sr-only\">${EnglishStrings.USER_ACCESS_MANAGE_HIDDEN}</span>",
+        )
+        assertContains(toggle, EnglishStrings.USER_ACCESS_DONE)
+    }
 }

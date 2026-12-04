@@ -3,6 +3,7 @@ package com.kauth.adapter.persistence
 import com.kauth.domain.model.RequiredAction
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.User
+import com.kauth.domain.model.UserId
 import com.kauth.domain.model.UserStatusFilter
 import com.kauth.domain.port.UserRepository
 import java.time.Instant
@@ -213,6 +214,17 @@ abstract class UserRepositoryContract {
             repo.findById(id, otherTenant) == null,
             "a user must not be readable through another tenant's id",
         )
+    }
+
+    @Test
+    fun `findByIds answers a list longer than one query can bind, within the tenant`() {
+        val tid = tenantId()
+        val saved = List(3) { assertNotNull(repo.save(newUser(tid)).id) }
+        // Past Postgres's 65,535 bind parameters, so one IN (…) of these could not even be sent.
+        val ids = (1..70_000).map { UserId(it + 50_000_000) } + saved
+
+        assertEquals(saved.toSet(), repo.findByIds(ids, tid).mapNotNull { it.id }.toSet())
+        assertTrue(repo.findByIds(ids, TenantId(tid.value + 9_999)).isEmpty(), "the tenant filter holds")
     }
 
     @Test

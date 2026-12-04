@@ -198,30 +198,6 @@ private fun DIV.pageTitle(
     }
 }
 
-/**
- * A button that can't be used right now, with the reason shown on hover and keyboard focus
- * and announced to screen readers. `aria-disabled` keeps it focusable, unlike `disabled`.
- */
-fun FlowContent.disabledButtonWithReason(
-    label: String,
-    reason: String,
-    reasonId: String,
-    btnClass: String = "btn btn--ghost",
-) {
-    span("tooltip-wrap") {
-        attributes["data-tooltip"] = reason
-        button(type = ButtonType.button, classes = btnClass) {
-            attributes["aria-disabled"] = "true"
-            attributes["aria-describedby"] = reasonId
-            +label
-        }
-        span("sr-only") {
-            id = reasonId
-            +reason
-        }
-    }
-}
-
 /** Starts an ov-card block. Content lambda receives the DIV to add rows. */
 fun DIV.ovCard(content: DIV.() -> Unit) {
     div("ov-card") { content() }

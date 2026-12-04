@@ -118,6 +118,9 @@ object EnglishStrings {
     // User detail — roles and groups
     const val USER_ACCESS_HEADING = "Roles and groups"
     const val USER_ACCESS_MANAGE = "Manage"
+
+    /** Read after [USER_ACCESS_MANAGE] by screen readers only, so the toggle names what it manages. */
+    const val USER_ACCESS_MANAGE_HIDDEN = " roles and groups"
     const val USER_ACCESS_DONE = "Done"
     const val USER_ACCESS_ROLES = "Roles"
     const val USER_ACCESS_GROUPS = "Groups"
@@ -241,6 +244,10 @@ object EnglishStrings {
     const val TOAST_PASSKEYS_RESET = "All passkeys reset for this user."
     const val TOAST_MFA_RESET = "MFA reset for this user."
     const val TOAST_CONSENT_REVOKED = "Application access revoked."
+    const val TOAST_ROLE_USER_ASSIGNED = "User assigned to role."
+    const val TOAST_ROLE_USER_REMOVED = "User removed from role."
+    const val TOAST_GROUP_MEMBER_ADDED = "Member added to group."
+    const val TOAST_GROUP_MEMBER_REMOVED = "Member removed from group."
 
     // Sign-in errors
     const val SIGN_IN_WRONG_WORKSPACE =
@@ -679,7 +686,6 @@ object EnglishStrings {
     const val COL_STATUS = "Status"
     const val COL_CLIENT_ID = "Client ID"
     const val COL_TYPE = "Type"
-    const val COL_USERNAME = "Username"
     const val COL_EMAIL = "Email"
     const val COL_CREATED = "Created"
     const val COL_EXPIRES = "Expires"

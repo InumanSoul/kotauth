@@ -1,6 +1,7 @@
 package com.kauth.adapter.persistence
 
 import com.kauth.domain.model.Group
+import com.kauth.domain.model.GroupId
 import com.kauth.domain.model.Role
 import com.kauth.domain.model.RoleScope
 import com.kauth.domain.model.TenantId
@@ -118,5 +119,24 @@ class PostgresGroupRepositoryIntegrationTest {
         assertEquals(listOf(role.id), repo.findRoleIdsForGroup(group.id!!))
         assertEquals(1, roleRepo.findRolesForUser(userId).count { it.id == role.id })
         assertEquals(listOf(child.id), roleRepo.findChildRoleIds(role.id!!))
+    }
+
+    @Test
+    fun `membership lookups answer lists longer than one query can bind`() {
+        val tenantId = masterTenantId()
+        val group = repo.save(Group(tenantId = tenantId, name = "many-ids-group"))
+        val userId =
+            UserId(
+                transaction {
+                    UsersTable.selectAll().where { UsersTable.tenantId eq tenantId.value }.first()[UsersTable.id]
+                },
+            )
+        repo.addUserToGroup(userId, group.id!!)
+        // Past Postgres's 65,535 bind parameters, so one IN (…) of these could not even be sent.
+        val manyUsers = (1..70_000).map { UserId(it + 50_000_000) } + userId
+        val manyGroups = (1..70_000).map { GroupId(it + 50_000_000) } + group.id!!
+
+        assertTrue(repo.findGroupsForUsers(manyUsers)[userId].orEmpty().any { it.id == group.id })
+        assertEquals(mapOf(group.id!! to listOf(userId)), repo.findUserIdsForGroups(manyGroups))
     }
 }

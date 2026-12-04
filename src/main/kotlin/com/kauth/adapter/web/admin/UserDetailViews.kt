@@ -430,7 +430,10 @@ private fun DIV.rolesAndGroupsSection(page: UserDetailPage) {
         details("user-access__manage") {
             if (page.notices.accessError != null) attributes["open"] = ""
             summary("btn btn--ghost btn--sm user-access__toggle") {
-                span("user-access__when-closed") { +EnglishStrings.USER_ACCESS_MANAGE }
+                span("user-access__when-closed") {
+                    +EnglishStrings.USER_ACCESS_MANAGE
+                    span("sr-only") { +EnglishStrings.USER_ACCESS_MANAGE_HIDDEN }
+                }
                 span("user-access__when-open") { +EnglishStrings.USER_ACCESS_DONE }
             }
             div("user-access__panel") {

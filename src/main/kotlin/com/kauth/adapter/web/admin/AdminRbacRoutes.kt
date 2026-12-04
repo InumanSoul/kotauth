@@ -1,5 +1,6 @@
 package com.kauth.adapter.web.admin
 
+import com.kauth.adapter.web.EnglishStrings
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.GroupId
 import com.kauth.domain.model.RoleId
@@ -106,8 +107,8 @@ fun Route.adminRbacRoutes(
                         ?: return@get call.respond(HttpStatusCode.BadRequest)
                 val toastMsg =
                     when (call.request.queryParameters["saved"]) {
-                        "assigned" -> "User assigned to role."
-                        "unassigned" -> "User removed from role."
+                        "assigned" -> EnglishStrings.TOAST_ROLE_USER_ASSIGNED
+                        "unassigned" -> EnglishStrings.TOAST_ROLE_USER_REMOVED
                         else -> null
                     }
                 call.respondRoleDetail(
@@ -312,8 +313,8 @@ fun Route.adminRbacRoutes(
                         ?: return@get call.respond(HttpStatusCode.BadRequest)
                 val toastMsg =
                     when (call.request.queryParameters["saved"]) {
-                        "member_added" -> "Member added to group."
-                        "member_removed" -> "Member removed from group."
+                        "member_added" -> EnglishStrings.TOAST_GROUP_MEMBER_ADDED
+                        "member_removed" -> EnglishStrings.TOAST_GROUP_MEMBER_REMOVED
                         else -> null
                     }
                 call.respondGroupDetail(

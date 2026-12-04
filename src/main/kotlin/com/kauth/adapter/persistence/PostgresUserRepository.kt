@@ -107,12 +107,12 @@ class PostgresUserRepository : UserRepository {
             emptyList()
         } else {
             transaction {
-                UsersTable
-                    .selectAll()
-                    .where {
-                        (UsersTable.id inList ids.map { it.value }) and
-                            (UsersTable.tenantId eq tenantId.value)
-                    }.map { it.toUser() }
+                ids.map { it.value }.distinct().chunked(IN_LIST_CHUNK).flatMap { chunk ->
+                    UsersTable
+                        .selectAll()
+                        .where { (UsersTable.id inList chunk) and (UsersTable.tenantId eq tenantId.value) }
+                        .map { it.toUser() }
+                }
             }
         }
 
@@ -325,3 +325,9 @@ class PostgresUserRepository : UserRepository {
 
     private fun Instant.toOffsetDateTime(): OffsetDateTime = OffsetDateTime.ofInstant(this, ZoneOffset.UTC)
 }
+
+/**
+ * Ids per `IN (…)` query. Postgres takes at most 65,535 bind parameters in one statement, so a
+ * caller-sized list (every holder of a role, say) is queried in chunks and the results merged.
+ */
+internal const val IN_LIST_CHUNK = 1_000
