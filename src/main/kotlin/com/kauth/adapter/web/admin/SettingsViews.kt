@@ -51,11 +51,7 @@ internal fun smtpSettingsPageImpl(
                             btnClass = "btn btn--ghost",
                         )
                     }
-                    button(type = ButtonType.submit) {
-                        classes = setOf("btn", "btn--primary")
-                        attributes["form"] = "smtp-form"
-                        +"Save Changes"
-                    }
+                    saveBarActions("smtp-form", saved = savedParam == "true")
                 },
             )
             if (error != null) {
@@ -69,6 +65,7 @@ internal fun smtpSettingsPageImpl(
                 method = FormMethod.post,
             ) {
                 id = "smtp-form"
+                attributes["data-dirty-form"] = ""
 
                 // ── Enable toggle ────────────────────────────────────
                 div("ov-card") {

@@ -482,6 +482,104 @@ class AdminSettingsTest {
         }
 
     // =========================================================================
+    // Unsaved changes: save bar and sidebar dot
+    // =========================================================================
+
+    private fun tagWith(
+        body: String,
+        marker: String,
+    ): String =
+        Regex("""<[a-z]+[^>]*$marker[^>]*>""").find(body)?.value
+            ?: error("no element carrying $marker")
+
+    private fun assertCleanSaveBar(
+        body: String,
+        formId: String,
+    ) {
+        assertTrue(
+            Regex("""<form[^>]*id="$formId"[^>]*data-dirty-form""").containsMatchIn(body),
+            "$formId must be tracked for unsaved changes",
+        )
+        val status = tagWith(body, """data-save-status="$formId"""")
+        assertContains(status, """aria-live="polite"""")
+        assertContains(status, """data-state="clean"""")
+        assertTrue(
+            body.contains("""$status${EnglishStrings.SAVE_BAR_CLEAN}</span>"""),
+            "a page reached without a save reads as clean",
+        )
+        val discard = tagWith(body, "data-discard")
+        assertContains(discard, """form="$formId"""")
+        assertContains(discard, """type="button"""")
+        assertContains(discard, "hidden")
+        assertTrue(
+            Regex(
+                """page-header__actions.*?<button[^>]*type="submit"[^>]*form="$formId"[^>]*>""" +
+                    EnglishStrings.SAVE_BAR_SAVE,
+                RegexOption.DOT_MATCHES_ALL,
+            ).containsMatchIn(body),
+            "Save changes sits in the sticky header",
+        )
+        val dot = tagWith(body, "data-unsaved-dot")
+        assertContains(dot, "sidebar__dot sidebar__dot--unsaved")
+        assertContains(dot, """aria-label="${EnglishStrings.SAVE_BAR_UNSAVED_DOT}"""")
+        assertContains(dot, "hidden")
+        assertFalse(
+            body.contains("""class="sidebar__dot""""),
+            "the old active-item dot is gone; the dot only means unsaved changes",
+        )
+    }
+
+    @Test
+    fun `smtp and general settings render a clean save bar and a hidden unsaved dot`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            assertCleanSaveBar(authed.get("/admin/workspaces/acme/settings/smtp").bodyAsText(), "smtp-form")
+            assertCleanSaveBar(authed.get("/admin/workspaces/acme/settings").bodyAsText(), "general-form")
+        }
+
+    @Test
+    fun `smtp and general settings read Saved straight after a save`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val pages =
+                listOf(
+                    "/admin/workspaces/acme/settings/smtp" to "smtp-form",
+                    "/admin/workspaces/acme/settings" to "general-form",
+                )
+            for ((url, formId) in pages) {
+                val body = authed.get("$url?saved=true").bodyAsText()
+                val status = tagWith(body, """data-save-status="$formId"""")
+                assertContains(status, """data-state="saved"""")
+                assertTrue(body.contains("""$status${EnglishStrings.SAVE_BAR_SAVED}</span>"""), "$url must read Saved")
+            }
+            val testSent = authed.get("/admin/workspaces/acme/settings/smtp?saved=test_sent").bodyAsText()
+            assertTrue(
+                testSent.contains(">${EnglishStrings.SAVE_BAR_CLEAN}</span>"),
+                "a test email is not a save",
+            )
+        }
+
+    @Test
+    fun `the strings the save bar script needs come from the server`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val status = tagWith(authed.get("/admin/workspaces/acme/settings").bodyAsText(), "data-save-status")
+            assertContains(status, """data-one="${EnglishStrings.SAVE_BAR_ONE_CHANGE}"""")
+            assertContains(status, """data-many="${EnglishStrings.SAVE_BAR_MANY_CHANGES}"""")
+            assertContains(status, """data-invalid="${EnglishStrings.SAVE_BAR_INVALID}"""")
+            assertContains(status, """data-clean="${EnglishStrings.SAVE_BAR_CLEAN}"""")
+        }
+
+    // =========================================================================
     // Security policy settings
     // =========================================================================
 

@@ -17,6 +17,16 @@ object EnglishStrings {
 
     // Password validation (client-side — mirrored in password-validation.js)
 
+    // Save bar — the status, Discard and Save in a settings page's sticky header
+    const val SAVE_BAR_SAVE = "Save changes"
+    const val SAVE_BAR_DISCARD = "Discard"
+    const val SAVE_BAR_CLEAN = "No unsaved changes"
+    const val SAVE_BAR_SAVED = "Saved"
+    const val SAVE_BAR_ONE_CHANGE = "1 unsaved change"
+    const val SAVE_BAR_MANY_CHANGES = "{count} unsaved changes"
+    const val SAVE_BAR_INVALID = "Fix the highlighted fields"
+    const val SAVE_BAR_UNSAVED_DOT = "Unsaved changes"
+
     // Toast messages — success feedback after form saves
     const val TOAST_SETTINGS_SAVED = "Settings saved."
     const val TOAST_SECURITY_POLICY_SAVED = "Security policy saved."
@@ -1502,7 +1512,6 @@ object EnglishStrings {
 
     const val IDP_ADD_TITLE = "Add an OIDC provider"
     const val IDP_ADD_BUTTON = "Add provider"
-    const val IDP_SAVE_BUTTON = "Save Changes"
     const val IDP_DELETE_BUTTON = "Delete provider"
     const val IDP_DELETE_DESCRIPTION =
         "Anyone who signs in through this provider loses that route immediately. Accounts already " +

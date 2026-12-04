@@ -1296,9 +1296,13 @@ internal fun userAttributeFormPageImpl(
                     },
                     sticky = true,
                     actions = {
-                        button(type = ButtonType.submit, classes = "btn btn--primary") {
-                            attributes["form"] = "attribute-form"
-                            +(if (isEdit) "Save Changes" else "Create Attribute")
+                        if (isEdit) {
+                            saveBarActions("attribute-form", saved = false)
+                        } else {
+                            button(type = ButtonType.submit, classes = "btn btn--primary") {
+                                attributes["form"] = "attribute-form"
+                                +"Create Attribute"
+                            }
                         }
                     },
                 )
@@ -1321,6 +1325,7 @@ internal fun userAttributeFormPageImpl(
                         encType = FormEncType.applicationXWwwFormUrlEncoded,
                     ) {
                         id = "attribute-form"
+                        if (isEdit) attributes["data-dirty-form"] = ""
 
                         div("edit-row") {
                             label("edit-row__label") {

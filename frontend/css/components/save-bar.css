@@ -1,0 +1,34 @@
+/* frontend/css/components/save-bar.css
+ *
+ * The status text, Discard and Save in a settings page's sticky header (saveBarActions).
+ * dirty-form.js sets data-state on the status and shows Discard while the form has edits.
+ */
+
+.save-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--save-bar-gap);
+}
+
+.save-bar__status {
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.save-bar__status[data-state="dirty"]   { color: var(--color-amber); }
+.save-bar__status[data-state="invalid"] { color: var(--color-error); }
+.save-bar__status[data-state="saved"]   { color: var(--color-success); }
+
+.save-bar .btn {
+  height: var(--save-bar-height);
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.save-bar .btn[hidden] { display: none; }
+
+/* A field the admin has touched that the browser won't accept. */
+.content-inner :is(input, select, textarea):user-invalid {
+  border-color: var(--color-error);
+}

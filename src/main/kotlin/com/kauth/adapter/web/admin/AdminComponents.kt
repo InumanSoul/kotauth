@@ -1,5 +1,6 @@
 package com.kauth.adapter.web.admin
 
+import com.kauth.adapter.web.EnglishStrings
 import com.kauth.adapter.web.inlineSvgIcon
 import com.kauth.domain.model.AccessType
 import kotlinx.html.*
@@ -140,6 +141,40 @@ private fun DIV.renderPageHeader(
         }
         if (actions != null) {
             div("page-header__actions") { actions() }
+        }
+    }
+}
+
+/**
+ * The status, Discard and Save for a settings form, in its page's sticky header. The form itself
+ * carries `data-dirty-form`; dirty-form.js counts its edits and shows Discard while there are any.
+ * [saved] is true when the page was reached straight after a successful save.
+ */
+fun DIV.saveBarActions(
+    formId: String,
+    saved: Boolean,
+    saveLabel: String = EnglishStrings.SAVE_BAR_SAVE,
+) {
+    div("save-bar") {
+        span("save-bar__status") {
+            attributes["aria-live"] = "polite"
+            attributes["data-save-status"] = formId
+            attributes["data-state"] = if (saved) "saved" else "clean"
+            attributes["data-clean"] = EnglishStrings.SAVE_BAR_CLEAN
+            attributes["data-one"] = EnglishStrings.SAVE_BAR_ONE_CHANGE
+            attributes["data-many"] = EnglishStrings.SAVE_BAR_MANY_CHANGES
+            attributes["data-invalid"] = EnglishStrings.SAVE_BAR_INVALID
+            +(if (saved) EnglishStrings.SAVE_BAR_SAVED else EnglishStrings.SAVE_BAR_CLEAN)
+        }
+        button(type = ButtonType.button, classes = "btn btn--ghost") {
+            attributes["form"] = formId
+            attributes["data-discard"] = ""
+            hidden = true
+            +EnglishStrings.SAVE_BAR_DISCARD
+        }
+        button(type = ButtonType.submit, classes = "btn btn--primary") {
+            attributes["form"] = formId
+            +saveLabel
         }
     }
 }

@@ -159,10 +159,8 @@ internal fun clientAuthorizedApisPageImpl(
                             classes = "btn btn--ghost",
                         ) { +"Cancel" }
                         if (allResources.isNotEmpty()) {
-                            button(type = ButtonType.submit, classes = "btn btn--primary") {
-                                attributes["form"] = formId
-                                +"Save Changes"
-                            }
+                            // The only toast this page shows is the one for a save.
+                            saveBarActions(formId, saved = toastMessage != null)
                         }
                     },
                 )
@@ -195,6 +193,7 @@ internal fun clientAuthorizedApisPageImpl(
                         classes = "edit-form",
                     ) {
                         id = formId
+                        attributes["data-dirty-form"] = ""
                         div("ov-card") {
                             div("chip-grid__header") {
                                 span("chip-grid__header-label") { +EnglishStrings.API_AUTHORIZED_CLIENTS_HINT }
@@ -304,8 +303,6 @@ internal fun resourceServerFormPageImpl(
         ) {
             pageBody(PageKind.FORM) {
                 val formId = "api-form"
-                val submitLabel = if (isEdit) "Save Changes" else "Register API"
-
                 adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
@@ -317,9 +314,13 @@ internal fun resourceServerFormPageImpl(
                             href = "/admin/workspaces/$slug/apis",
                             classes = "btn btn--ghost",
                         ) { +"Cancel" }
-                        button(type = ButtonType.submit, classes = "btn btn--primary") {
-                            attributes["form"] = formId
-                            +submitLabel
+                        if (isEdit) {
+                            saveBarActions(formId, saved = false)
+                        } else {
+                            button(type = ButtonType.submit, classes = "btn btn--primary") {
+                                attributes["form"] = formId
+                                +"Register API"
+                            }
                         }
                     },
                 )
@@ -330,6 +331,7 @@ internal fun resourceServerFormPageImpl(
 
                 form(action = submitUrl, method = FormMethod.post, classes = "edit-form") {
                     id = formId
+                    if (isEdit) attributes["data-dirty-form"] = ""
                     div("ov-card") {
                         div("edit-row") {
                             label("edit-row__label") {

@@ -453,9 +453,13 @@ internal fun identityProviderDetailPageImpl(
                         if (existing != null) {
                             providerEnabledToggle("$indexUrl/${provider!!.value}/enabled", existing)
                         }
-                        button(type = ButtonType.submit, classes = "btn btn--primary") {
-                            attributes["form"] = formId
-                            +(if (isNew) EnglishStrings.IDP_ADD_BUTTON else EnglishStrings.IDP_SAVE_BUTTON)
+                        if (isNew) {
+                            button(type = ButtonType.submit, classes = "btn btn--primary") {
+                                attributes["form"] = formId
+                                +EnglishStrings.IDP_ADD_BUTTON
+                            }
+                        } else {
+                            saveBarActions(formId, saved = saved)
                         }
                     },
                 )
@@ -468,6 +472,7 @@ internal fun identityProviderDetailPageImpl(
                     method = FormMethod.post,
                 ) {
                     id = formId
+                    if (!isNew) attributes["data-dirty-form"] = ""
                     // An existing provider's enabled state is owned by the toggle above; without
                     // this the edit form would post an unchecked box and switch it off on save.
                     hiddenInput(name = "enabled") { value = (existing?.enabled ?: true).toString() }

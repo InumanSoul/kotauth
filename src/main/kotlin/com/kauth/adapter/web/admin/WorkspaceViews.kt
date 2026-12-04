@@ -445,11 +445,7 @@ internal fun workspaceSettingsPageImpl(
                 subtitle = "Configure identity, token lifetimes and registration policy for ${workspace.displayName}.",
                 sticky = true,
                 actions = {
-                    button(type = ButtonType.submit) {
-                        classes = setOf("btn", "btn--primary")
-                        attributes["form"] = "general-form"
-                        +"Save Changes"
-                    }
+                    saveBarActions("general-form", saved = saved)
                 },
             )
             if (error != null) {
@@ -462,6 +458,7 @@ internal fun workspaceSettingsPageImpl(
                 method = FormMethod.post,
             ) {
                 id = "general-form"
+                attributes["data-dirty-form"] = ""
 
                 // ── Identity ───────────────────────────────────────
                 div("ov-card") {
@@ -701,11 +698,7 @@ internal fun securityPolicyPageImpl(
                 subtitle = "Configure password rules and MFA requirements for ${workspace.displayName}.",
                 sticky = true,
                 actions = {
-                    button(type = ButtonType.submit) {
-                        classes = setOf("btn", "btn--primary")
-                        attributes["form"] = "security-form"
-                        +"Save Changes"
-                    }
+                    saveBarActions("security-form", saved = savedParam == "true")
                 },
             )
             if (error != null) {
@@ -719,6 +712,7 @@ internal fun securityPolicyPageImpl(
                 method = FormMethod.post,
             ) {
                 id = "security-form"
+                attributes["data-dirty-form"] = ""
 
                 // ── Password Policy (numeric limits) ─────────────────
                 div("ov-card") {
@@ -1106,11 +1100,7 @@ internal fun brandingPageImpl(
                 subtitle = "Customize the appearance of ${workspace.displayName}'s auth pages and email identity.",
                 sticky = true,
                 actions = {
-                    button(type = ButtonType.submit) {
-                        classes = setOf("btn", "btn--primary")
-                        attributes["form"] = "branding-form"
-                        +"Save Changes"
-                    }
+                    saveBarActions("branding-form", saved = saved)
                 },
             )
             if (error != null) {
@@ -1124,6 +1114,7 @@ internal fun brandingPageImpl(
                 method = FormMethod.post,
             ) {
                 id = "branding-form"
+                attributes["data-dirty-form"] = ""
             }
 
             div("branding-layout") {

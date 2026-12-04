@@ -61,18 +61,16 @@
   color: var(--color-text);
 }
 
+/* Marks the current page's item while its form has unsaved changes; dirty-form.js shows it. */
 .sidebar__dot {
   width: 6px;
   height: 6px;
-  border-radius: 50%;
-  background: var(--color-subtle);
+  border-radius: var(--radius-full);
   flex-shrink: 0;
 }
 
-.sidebar__item--active .sidebar__dot {
-  background: var(--color-accent);
-  view-transition-name: sidebar-dot;
-}
+.sidebar__dot--unsaved { background: var(--color-amber); }
+.sidebar__dot[hidden] { display: none; }
 
 /* Visual divider between sidebar item groups */
 .sidebar__divider {

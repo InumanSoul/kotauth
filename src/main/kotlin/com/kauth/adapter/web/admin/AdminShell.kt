@@ -345,7 +345,17 @@ private fun DIV.ctxLink(
 ) {
     a(href, classes = "sidebar__item${if (key == activeKey) " sidebar__item--active" else ""}") {
         span { +label }
-        if (key == activeKey) span("sidebar__dot") {}
+        if (key == activeKey) unsavedDot()
+    }
+}
+
+// The current page's item carries it hidden; dirty-form.js shows it while the page's form has edits.
+private fun A.unsavedDot() {
+    span("sidebar__dot sidebar__dot--unsaved") {
+        role = "img"
+        hidden = true
+        attributes["aria-label"] = EnglishStrings.SAVE_BAR_UNSAVED_DOT
+        attributes["data-unsaved-dot"] = ""
     }
 }
 
@@ -376,7 +386,7 @@ internal fun DIV.renderAppsCtxPanel(
                 classes = "sidebar__item${if (appSlug == activeAppSlug) " sidebar__item--active" else ""}",
             ) {
                 span { +appName }
-                if (appSlug == activeAppSlug) span("sidebar__dot") {}
+                if (appSlug == activeAppSlug) unsavedDot()
             }
         }
     }

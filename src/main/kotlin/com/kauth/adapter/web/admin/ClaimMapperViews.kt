@@ -141,9 +141,13 @@ internal fun claimMapperFormPageImpl(
                     subtitle = "Project a user attribute into JWT claims under a custom name.",
                     sticky = true,
                     actions = {
-                        button(type = ButtonType.submit, classes = "btn btn--primary") {
-                            attributes["form"] = "claim-mapper-form"
-                            +(if (isEdit) "Save Changes" else "Create Mapper")
+                        if (isEdit) {
+                            saveBarActions("claim-mapper-form", saved = false)
+                        } else {
+                            button(type = ButtonType.submit, classes = "btn btn--primary") {
+                                attributes["form"] = "claim-mapper-form"
+                                +"Create Mapper"
+                            }
                         }
                     },
                 )
@@ -163,6 +167,7 @@ internal fun claimMapperFormPageImpl(
                     encType = FormEncType.applicationXWwwFormUrlEncoded,
                 ) {
                     id = "claim-mapper-form"
+                    if (isEdit) attributes["data-dirty-form"] = ""
 
                     // ── Mapper details ──────────────────────────────────
                     div("ov-card") {

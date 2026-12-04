@@ -89,6 +89,10 @@
   --page-width-wide: 1200px;  /* lists, detail and status pages            */
   --page-width-form: 720px;   /* settings, create and edit forms           */
 
+  /* ── Save bar (sticky header of a settings form) ─────────────────────── */
+  --save-bar-height: 30px;    /* Discard and Save buttons                  */
+  --save-bar-gap:    10px;    /* status text, Discard, Save                */
+
   /* ── Radius scale ────────────────────────────────────────────────────── */
   --radius-none: 0;
   --radius-sm:   0;

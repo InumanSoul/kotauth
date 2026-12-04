@@ -188,6 +188,25 @@ class AdminRbacRoutesTest {
             assertTrue(body.contains(EnglishStrings.SCIM_IDP_MANAGED_ROLES_EDITABLE))
         }
 
+    @Test
+    fun `the group edit form tracks unsaved changes and the create form does not`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            val group = groupRepo.add(Group(tenantId = workspace.id, name = "Engineering"))
+
+            val detail = authed.get("/admin/workspaces/acme/groups/${group.id!!.value}").bodyAsText()
+            assertTrue(Regex("""<form[^>]*id="edit-group-form"[^>]*data-dirty-form""").containsMatchIn(detail))
+            assertTrue(detail.contains("""data-save-status="edit-group-form""""))
+            assertTrue(detail.contains("data-unsaved-dot"))
+
+            val create = authed.get("/admin/workspaces/acme/groups/create").bodyAsText()
+            assertFalse(create.contains("data-dirty-form"), "a create form has nothing to lose yet")
+            assertFalse(create.contains("data-save-status"))
+            assertTrue(create.contains("""form="create-group-form""""), "Create stays in the sticky header")
+        }
+
     private suspend fun login(client: HttpClient) {
         client.submitForm(url = "/test-admin-login", formParameters = Parameters.build { })
     }

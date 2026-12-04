@@ -683,10 +683,7 @@ internal fun editApplicationPageImpl(
                         "/admin/workspaces/${workspace.slug}/applications/${application.clientId}",
                         classes = "btn btn--ghost",
                     ) { +"Cancel" }
-                    button(type = ButtonType.submit, classes = "btn btn--primary") {
-                        attributes["form"] = "edit-app-form"
-                        +"Save Changes"
-                    }
+                    saveBarActions("edit-app-form", saved = false)
                 },
             )
 
@@ -703,6 +700,7 @@ internal fun editApplicationPageImpl(
                     method = FormMethod.post,
                 ) {
                     id = "edit-app-form"
+                    attributes["data-dirty-form"] = ""
 
                     div("edit-row") {
                         label("edit-row__label") {

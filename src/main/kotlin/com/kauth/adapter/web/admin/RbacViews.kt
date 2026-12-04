@@ -260,11 +260,6 @@ internal fun roleDetailPageImpl(
                 subtitle = "${role.scope.value} role \u00b7 ${role.description ?: "no description"}",
                 sticky = true,
                 actions = {
-                    button(type = ButtonType.submit) {
-                        classes = setOf("btn", "btn--primary")
-                        attributes["form"] = "edit-role-form"
-                        +"Save Changes"
-                    }
                     form(
                         action = "/admin/workspaces/$slug/roles/${role.id?.value}/delete",
                         method = FormMethod.post,
@@ -275,6 +270,7 @@ internal fun roleDetailPageImpl(
                             +"Delete"
                         }
                     }
+                    saveBarActions("edit-role-form", saved = false)
                 },
             )
 
@@ -285,6 +281,7 @@ internal fun roleDetailPageImpl(
                 method = FormMethod.post,
             ) {
                 id = "edit-role-form"
+                attributes["data-dirty-form"] = ""
 
                 div("ov-card") {
                     h2("ov-card__section-label") { +"Edit Role" }
@@ -669,11 +666,6 @@ internal fun groupDetailPageImpl(
                 },
                 sticky = true,
                 actions = {
-                    button(type = ButtonType.submit) {
-                        classes = setOf("btn", "btn--primary")
-                        attributes["form"] = "edit-group-form"
-                        +"Save Changes"
-                    }
                     form(
                         action = "/admin/workspaces/$slug/groups/${group.id?.value}/delete",
                         method = FormMethod.post,
@@ -689,6 +681,7 @@ internal fun groupDetailPageImpl(
                             +EnglishStrings.GROUP_DELETE
                         }
                     }
+                    saveBarActions("edit-group-form", saved = false)
                 },
             )
 
@@ -718,6 +711,7 @@ internal fun groupDetailPageImpl(
                 method = FormMethod.post,
             ) {
                 id = "edit-group-form"
+                attributes["data-dirty-form"] = ""
 
                 div("ov-card") {
                     h2("ov-card__section-label") { +"Edit Group" }
