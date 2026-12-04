@@ -633,6 +633,31 @@ runs on load and after every htmx swap. `timestamp(instant, dateOnly = true)` re
 `Dec 3, 2026` for date-only values (`data-local-time="date"`). Without JS the UTC text
 stays.
 
+### Menu — `dropdownMenu`
+
+A short list of actions behind one button ("More ▾", "Reset password ▾"):
+
+```kotlin
+dropdownMenu("More", align = MenuAlign.END) {
+    link("/admin/…/sessions", "View sessions")
+    divider()
+    post("/admin/…/reset", "Send reset link", hint = "Emails a one-time link")
+    post("/admin/…/delete", "Delete user", confirm = "Delete user alice?", danger = true)
+    post("/admin/…/verify", "Send verification", disabledReason = "Email delivery is off.")
+}
+```
+
+It renders `details.menu > summary.btn.btn--ghost` (the label, then an `aria-hidden` ▾)
+and `div.menu__list[role=menu]` with the items in order (`menu.css`). `post` is a one-button
+form; `confirm` goes through the in-page confirm dialog; `danger` is red text;
+`disabledReason` renders an `aria-disabled` button with the reason in place of the hint
+and no form. `MenuAlign.END` anchors the list to the button's right edge, `START` to its left.
+
+Without JS the summary opens and closes the menu. `menu.js` adds: Esc inside an open
+menu closes it and returns focus to the summary; a click outside closes it (clicks in a
+`<dialog>`, such as the confirm dialog, do not count); opening one menu closes the others,
+the workspace switcher included.
+
 ### Console layout rules
 
 | Area | Rule |

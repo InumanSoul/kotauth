@@ -29,6 +29,7 @@ const bundles = [
       src('admin/dirty-form.js'),
       src('admin/local-time.js'),
       src('admin/image-slot.js'),
+      src('admin/menu.js'),
     ],
   },
   {

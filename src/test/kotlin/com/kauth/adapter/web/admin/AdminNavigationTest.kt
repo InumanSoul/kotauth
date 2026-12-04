@@ -116,12 +116,23 @@ class AdminNavigationTest {
                     "Overview" to ws,
                     "Apps" to "$ws/applications",
                     "Directory" to "$ws/users",
-                    "Authentication" to "$ws/authentication/sign-in-methods",
+                    "Auth" to "$ws/authentication/sign-in-methods",
                     "Logs" to "$ws/logs",
                     "Settings" to "$ws/settings",
                 ),
                 rail.map { it.label to it.href },
             )
+        }
+
+    @Test
+    fun `the rail says Auth while the sidebar heading and breadcrumbs keep Authentication`() =
+        adminTest { client ->
+            val html = client.get("$ws/authentication/passwords").bodyAsText()
+
+            assertEquals(listOf("Auth"), railItems(html).filter { it.active }.map { it.label })
+            assertContains(html, """<span class="rail__label">Auth</span>""")
+            assertContains(sidebarOf(html), """<span class="sidebar__heading">Authentication</span>""")
+            assertContains(html, """class="breadcrumb__link">Authentication</a>""")
         }
 
     @Test

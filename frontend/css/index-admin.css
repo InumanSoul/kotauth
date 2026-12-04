@@ -48,6 +48,7 @@
 @import "./components/entity-picker.css";
 @import "./components/image-slot.css";
 @import "./components/save-bar.css";
+@import "./components/menu.css";
 
 /* ── Page-specific ───────────────────────────────────────────────────────── */
 @import "./pages/workspace-overview.css";

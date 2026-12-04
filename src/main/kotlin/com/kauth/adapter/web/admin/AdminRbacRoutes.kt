@@ -99,34 +99,16 @@ fun Route.adminRbacRoutes(
 
         route("/{roleId}") {
             get {
-                val session = call.sessions.get<AdminSession>()!!
                 val roleId =
                     call.parameters.typedId("roleId", ::RoleId)
                         ?: return@get call.respond(HttpStatusCode.BadRequest)
-                val workspace = call.attributes[WorkspaceAttr]
-                val wsPairs = call.attributes[WsPairsAttr]
-                val roles = roleGroupService.listRoles(workspace.id)
-                val role =
-                    roles.find { it.id == roleId } ?: return@get call.respond(HttpStatusCode.NotFound)
-                val assignedUsers = roleGroupService.getUsersForRole(roleId, workspace.id)
                 val toastMsg =
                     when (call.request.queryParameters["saved"]) {
                         "assigned" -> "User assigned to role."
                         "unassigned" -> "User removed from role."
                         else -> null
                     }
-                call.respondHtml(
-                    HttpStatusCode.OK,
-                    AdminView.roleDetailPage(
-                        workspace,
-                        role,
-                        roles,
-                        assignedUsers,
-                        wsPairs,
-                        session.username,
-                        toastMessage = toastMsg,
-                    ),
-                )
+                call.respondRoleDetail(roleGroupService, roleId, HttpStatusCode.OK, toastMessage = toastMsg)
             }
 
             get("/search-users") {
@@ -149,13 +131,19 @@ fun Route.adminRbacRoutes(
                 val workspace = call.attributes[WorkspaceAttr]
                 val slug = workspace.slug
                 val params = call.receiveParameters()
-                roleGroupService.updateRole(
+                val result =
+                    roleGroupService.updateRole(
+                        roleId,
+                        workspace.id,
+                        params["name"]?.trim() ?: "",
+                        params["description"]?.trim()?.takeIf { it.isNotBlank() },
+                    )
+                call.redirectOrRefuseRole(
+                    result,
+                    roleGroupService,
                     roleId,
-                    workspace.id,
-                    params["name"]?.trim() ?: "",
-                    params["description"]?.trim()?.takeIf { it.isNotBlank() },
+                    "/admin/workspaces/$slug/roles/${roleId.value}",
                 )
-                call.respondRedirect("/admin/workspaces/$slug/roles/${roleId.value}")
             }
 
             post("/delete") {
@@ -164,8 +152,8 @@ fun Route.adminRbacRoutes(
                         ?: return@post call.respond(HttpStatusCode.BadRequest)
                 val workspace = call.attributes[WorkspaceAttr]
                 val slug = workspace.slug
-                roleGroupService.deleteRole(roleId, workspace.id)
-                call.respondRedirect("/admin/workspaces/$slug/roles")
+                val result = roleGroupService.deleteRole(roleId, workspace.id)
+                call.redirectOrRefuseRole(result, roleGroupService, roleId, "/admin/workspaces/$slug/roles")
             }
 
             post("/children") {
@@ -177,8 +165,13 @@ fun Route.adminRbacRoutes(
                 val childId =
                     call.receiveParameters().typedId("childRoleId", ::RoleId)
                         ?: return@post call.respond(HttpStatusCode.BadRequest)
-                roleGroupService.addChildRole(roleId, childId, workspace.id)
-                call.respondRedirect("/admin/workspaces/$slug/roles/${roleId.value}")
+                val result = roleGroupService.addChildRole(roleId, childId, workspace.id)
+                call.redirectOrRefuseRole(
+                    result,
+                    roleGroupService,
+                    roleId,
+                    "/admin/workspaces/$slug/roles/${roleId.value}",
+                )
             }
 
             post("/remove-child") {
@@ -190,8 +183,13 @@ fun Route.adminRbacRoutes(
                 val childId =
                     call.receiveParameters().typedId("childRoleId", ::RoleId)
                         ?: return@post call.respond(HttpStatusCode.BadRequest)
-                roleGroupService.removeChildRole(roleId, childId, workspace.id)
-                call.respondRedirect("/admin/workspaces/$slug/roles/${roleId.value}")
+                val result = roleGroupService.removeChildRole(roleId, childId, workspace.id)
+                call.redirectOrRefuseRole(
+                    result,
+                    roleGroupService,
+                    roleId,
+                    "/admin/workspaces/$slug/roles/${roleId.value}",
+                )
             }
 
             post("/assign-user") {
@@ -203,12 +201,13 @@ fun Route.adminRbacRoutes(
                 val userId =
                     call.receiveParameters().typedId("userId", ::UserId)
                         ?: return@post call.respond(HttpStatusCode.BadRequest)
-                when (roleGroupService.assignRoleToUser(userId, roleId, workspace.id)) {
-                    is AdminResult.Success ->
-                        call.respondRedirect("/admin/workspaces/$slug/roles/${roleId.value}?saved=assigned")
-                    is AdminResult.Failure ->
-                        call.respondRedirect("/admin/workspaces/$slug/roles/${roleId.value}")
-                }
+                val result = roleGroupService.assignRoleToUser(userId, roleId, workspace.id)
+                call.redirectOrRefuseRole(
+                    result,
+                    roleGroupService,
+                    roleId,
+                    "/admin/workspaces/$slug/roles/${roleId.value}?saved=assigned",
+                )
             }
 
             post("/unassign-user") {
@@ -220,8 +219,13 @@ fun Route.adminRbacRoutes(
                 val userId =
                     call.receiveParameters().typedId("userId", ::UserId)
                         ?: return@post call.respond(HttpStatusCode.BadRequest)
-                roleGroupService.unassignRoleFromUser(userId, roleId, workspace.id)
-                call.respondRedirect("/admin/workspaces/$slug/roles/${roleId.value}?saved=unassigned")
+                val result = roleGroupService.unassignRoleFromUser(userId, roleId, workspace.id)
+                call.redirectOrRefuseRole(
+                    result,
+                    roleGroupService,
+                    roleId,
+                    "/admin/workspaces/$slug/roles/${roleId.value}?saved=unassigned",
+                )
             }
         }
     }
@@ -285,36 +289,16 @@ fun Route.adminRbacRoutes(
 
         route("/{groupId}") {
             get {
-                val session = call.sessions.get<AdminSession>()!!
                 val groupId =
                     call.parameters.typedId("groupId", ::GroupId)
                         ?: return@get call.respond(HttpStatusCode.BadRequest)
-                val workspace = call.attributes[WorkspaceAttr]
-                val wsPairs = call.attributes[WsPairsAttr]
-                val groups = roleGroupService.listGroups(workspace.id)
-                val group =
-                    groups.find { it.id == groupId } ?: return@get call.respond(HttpStatusCode.NotFound)
-                val roles = roleGroupService.listRoles(workspace.id)
-                val members = roleGroupService.getUsersInGroup(groupId, workspace.id)
                 val toastMsg =
                     when (call.request.queryParameters["saved"]) {
                         "member_added" -> "Member added to group."
                         "member_removed" -> "Member removed from group."
                         else -> null
                     }
-                call.respondHtml(
-                    HttpStatusCode.OK,
-                    AdminView.groupDetailPage(
-                        workspace,
-                        group,
-                        groups,
-                        roles,
-                        members,
-                        wsPairs,
-                        session.username,
-                        toastMessage = toastMsg,
-                    ),
-                )
+                call.respondGroupDetail(roleGroupService, groupId, HttpStatusCode.OK, toastMessage = toastMsg)
             }
 
             get("/search-users") {
@@ -337,13 +321,19 @@ fun Route.adminRbacRoutes(
                 val workspace = call.attributes[WorkspaceAttr]
                 val slug = workspace.slug
                 val params = call.receiveParameters()
-                roleGroupService.updateGroup(
+                val result =
+                    roleGroupService.updateGroup(
+                        groupId,
+                        workspace.id,
+                        name = params["name"]?.trim() ?: "",
+                        description = params["description"]?.trim()?.takeIf { it.isNotBlank() },
+                    )
+                call.redirectOrRefuseGroup(
+                    result,
+                    roleGroupService,
                     groupId,
-                    workspace.id,
-                    name = params["name"]?.trim() ?: "",
-                    description = params["description"]?.trim()?.takeIf { it.isNotBlank() },
+                    "/admin/workspaces/$slug/groups/${groupId.value}",
                 )
-                call.respondRedirect("/admin/workspaces/$slug/groups/${groupId.value}")
             }
 
             post("/delete") {
@@ -352,31 +342,10 @@ fun Route.adminRbacRoutes(
                         ?: return@post call.respond(HttpStatusCode.BadRequest)
                 val workspace = call.attributes[WorkspaceAttr]
                 val slug = workspace.slug
-                when (val result = roleGroupService.deleteGroup(groupId, workspace.id)) {
-                    is AdminResult.Success -> call.respondRedirect("/admin/workspaces/$slug/groups")
-                    // The delete button is already disabled while subgroups exist; this covers a
-                    // stale page or a direct POST, so the reason is stated instead of swallowed.
-                    is AdminResult.Failure -> {
-                        val session = call.sessions.get<AdminSession>()!!
-                        val wsPairs = call.attributes[WsPairsAttr]
-                        val groups = roleGroupService.listGroups(workspace.id)
-                        val group =
-                            groups.find { it.id == groupId } ?: return@post call.respond(HttpStatusCode.NotFound)
-                        call.respondHtml(
-                            HttpStatusCode.Conflict,
-                            AdminView.groupDetailPage(
-                                workspace,
-                                group,
-                                groups,
-                                roleGroupService.listRoles(workspace.id),
-                                roleGroupService.getUsersInGroup(groupId, workspace.id),
-                                wsPairs,
-                                session.username,
-                                error = result.error.message,
-                            ),
-                        )
-                    }
-                }
+                // The delete button is already disabled while subgroups exist; this covers a
+                // stale page or a direct POST, so the reason is stated instead of swallowed.
+                val result = roleGroupService.deleteGroup(groupId, workspace.id)
+                call.redirectOrRefuseGroup(result, roleGroupService, groupId, "/admin/workspaces/$slug/groups")
             }
 
             post("/assign-role") {
@@ -388,8 +357,13 @@ fun Route.adminRbacRoutes(
                 val roleId =
                     call.receiveParameters().typedId("roleId", ::RoleId)
                         ?: return@post call.respond(HttpStatusCode.BadRequest)
-                roleGroupService.assignRoleToGroup(groupId, roleId, workspace.id)
-                call.respondRedirect("/admin/workspaces/$slug/groups/${groupId.value}")
+                val result = roleGroupService.assignRoleToGroup(groupId, roleId, workspace.id)
+                call.redirectOrRefuseGroup(
+                    result,
+                    roleGroupService,
+                    groupId,
+                    "/admin/workspaces/$slug/groups/${groupId.value}",
+                )
             }
 
             post("/unassign-role") {
@@ -401,8 +375,13 @@ fun Route.adminRbacRoutes(
                 val roleId =
                     call.receiveParameters().typedId("roleId", ::RoleId)
                         ?: return@post call.respond(HttpStatusCode.BadRequest)
-                roleGroupService.unassignRoleFromGroup(groupId, roleId, workspace.id)
-                call.respondRedirect("/admin/workspaces/$slug/groups/${groupId.value}")
+                val result = roleGroupService.unassignRoleFromGroup(groupId, roleId, workspace.id)
+                call.redirectOrRefuseGroup(
+                    result,
+                    roleGroupService,
+                    groupId,
+                    "/admin/workspaces/$slug/groups/${groupId.value}",
+                )
             }
 
             post("/add-member") {
@@ -414,12 +393,13 @@ fun Route.adminRbacRoutes(
                 val userId =
                     call.receiveParameters().typedId("userId", ::UserId)
                         ?: return@post call.respond(HttpStatusCode.BadRequest)
-                when (roleGroupService.addUserToGroup(userId, groupId, workspace.id)) {
-                    is AdminResult.Success ->
-                        call.respondRedirect("/admin/workspaces/$slug/groups/${groupId.value}?saved=member_added")
-                    is AdminResult.Failure ->
-                        call.respondRedirect("/admin/workspaces/$slug/groups/${groupId.value}")
-                }
+                val result = roleGroupService.addUserToGroup(userId, groupId, workspace.id)
+                call.redirectOrRefuseGroup(
+                    result,
+                    roleGroupService,
+                    groupId,
+                    "/admin/workspaces/$slug/groups/${groupId.value}?saved=member_added",
+                )
             }
 
             post("/remove-member") {
@@ -431,11 +411,91 @@ fun Route.adminRbacRoutes(
                 val userId =
                     call.receiveParameters().typedId("userId", ::UserId)
                         ?: return@post call.respond(HttpStatusCode.BadRequest)
-                roleGroupService.removeUserFromGroup(userId, groupId, workspace.id)
-                call.respondRedirect("/admin/workspaces/$slug/groups/${groupId.value}?saved=member_removed")
+                val result = roleGroupService.removeUserFromGroup(userId, groupId, workspace.id)
+                call.redirectOrRefuseGroup(
+                    result,
+                    roleGroupService,
+                    groupId,
+                    "/admin/workspaces/$slug/groups/${groupId.value}?saved=member_removed",
+                )
             }
         }
     }
+}
+
+// A refused change re-renders the detail page with the service's reason; the page itself
+// answers 404 when the role or group is not in this workspace.
+private suspend fun ApplicationCall.redirectOrRefuseRole(
+    result: AdminResult<*>,
+    roleGroupService: RoleGroupService,
+    roleId: RoleId,
+    successUrl: String,
+) = when (result) {
+    is AdminResult.Success -> respondRedirect(successUrl)
+    is AdminResult.Failure ->
+        respondRoleDetail(roleGroupService, roleId, HttpStatusCode.UnprocessableEntity, error = result.error.message)
+}
+
+private suspend fun ApplicationCall.redirectOrRefuseGroup(
+    result: AdminResult<*>,
+    roleGroupService: RoleGroupService,
+    groupId: GroupId,
+    successUrl: String,
+) = when (result) {
+    is AdminResult.Success -> respondRedirect(successUrl)
+    is AdminResult.Failure ->
+        respondGroupDetail(roleGroupService, groupId, HttpStatusCode.UnprocessableEntity, error = result.error.message)
+}
+
+private suspend fun ApplicationCall.respondRoleDetail(
+    roleGroupService: RoleGroupService,
+    roleId: RoleId,
+    status: HttpStatusCode,
+    toastMessage: String? = null,
+    error: String? = null,
+) {
+    val workspace = attributes[WorkspaceAttr]
+    val roles = roleGroupService.listRoles(workspace.id)
+    val role = roles.find { it.id == roleId } ?: return respond(HttpStatusCode.NotFound)
+    respondHtml(
+        status,
+        AdminView.roleDetailPage(
+            workspace,
+            role,
+            roles,
+            roleGroupService.getUsersForRole(roleId, workspace.id),
+            attributes[WsPairsAttr],
+            sessions.get<AdminSession>()!!.username,
+            toastMessage = toastMessage,
+            error = error,
+        ),
+    )
+}
+
+private suspend fun ApplicationCall.respondGroupDetail(
+    roleGroupService: RoleGroupService,
+    groupId: GroupId,
+    status: HttpStatusCode,
+    toastMessage: String? = null,
+    error: String? = null,
+) {
+    val workspace = attributes[WorkspaceAttr]
+    val groups = roleGroupService.listGroups(workspace.id)
+    val group = groups.find { it.id == groupId } ?: return respond(HttpStatusCode.NotFound)
+    respondHtml(
+        status,
+        AdminView.groupDetailPage(
+            workspace,
+            group,
+            groups,
+            roleGroupService.listRoles(workspace.id),
+            roleGroupService.getUsersInGroup(groupId, workspace.id),
+            attributes[WsPairsAttr],
+            sessions.get<AdminSession>()!!.username,
+            toastMessage = toastMessage,
+            error = error,
+        ),
+    )
 }
 
 private const val MAX_SEARCH_QUERY_LENGTH = 100

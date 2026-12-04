@@ -57,12 +57,16 @@ internal fun HEAD.adminHead(
 
 // ─── Rail ───────────────────────────────────────────────────────────────────
 
-/** The console's top-level sections, in rail order. Overview and Logs are single pages, so they have no sidebar. */
+/**
+ * The console's top-level sections, in rail order. Overview and Logs are single pages, so they have no sidebar.
+ * [railLabel] is the narrow rail's text; [label] heads the sidebar and breadcrumbs.
+ */
 internal enum class Rail(
     val label: String,
     val iconName: String,
     private val path: String,
     val hasSidebar: Boolean,
+    val railLabel: String = label,
 ) {
     OVERVIEW(EnglishStrings.ADMIN_RAIL_OVERVIEW, iconName = "rail-overview", path = "", hasSidebar = false),
     APPS(EnglishStrings.ADMIN_RAIL_APPS, iconName = "rail-apps", path = "/applications", hasSidebar = true),
@@ -72,6 +76,7 @@ internal enum class Rail(
         iconName = "rail-authentication",
         path = "/authentication/sign-in-methods",
         hasSidebar = true,
+        railLabel = EnglishStrings.ADMIN_RAIL_AUTHENTICATION_SHORT,
     ),
     LOGS(EnglishStrings.ADMIN_RAIL_LOGS, iconName = "rail-logs", path = "/logs", hasSidebar = false),
     SETTINGS(EnglishStrings.ADMIN_RAIL_SETTINGS, iconName = "rail-settings", path = "/settings", hasSidebar = true),
@@ -270,15 +275,15 @@ private fun DIV.railItem(
 ) {
     if (href != null) {
         a(href, classes = "rail__item${if (active) " rail__item--active" else ""}") {
-            attributes["title"] = rail.label
-            inlineSvgIcon(rail.iconName, rail.label)
-            span("rail__label") { +rail.label }
+            attributes["title"] = rail.railLabel
+            inlineSvgIcon(rail.iconName, rail.railLabel)
+            span("rail__label") { +rail.railLabel }
         }
     } else {
         span("rail__item rail__item--ghost") {
-            attributes["title"] = rail.label + EnglishStrings.ADMIN_RAIL_NO_WORKSPACE_SUFFIX
-            inlineSvgIcon(rail.iconName, rail.label)
-            span("rail__label") { +rail.label }
+            attributes["title"] = rail.railLabel + EnglishStrings.ADMIN_RAIL_NO_WORKSPACE_SUFFIX
+            inlineSvgIcon(rail.iconName, rail.railLabel)
+            span("rail__label") { +rail.railLabel }
         }
     }
 }

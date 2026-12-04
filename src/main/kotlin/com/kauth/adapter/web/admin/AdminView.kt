@@ -420,8 +420,9 @@ object AdminView {
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
         toastMessage: String? = null,
+        error: String? = null,
     ): HTML.() -> Unit =
-        roleDetailPageImpl(workspace, role, allRoles, assignedUsers, allWorkspaces, loggedInAs, toastMessage)
+        roleDetailPageImpl(workspace, role, allRoles, assignedUsers, allWorkspaces, loggedInAs, toastMessage, error)
 
     fun groupsListPage(
         workspace: Tenant,

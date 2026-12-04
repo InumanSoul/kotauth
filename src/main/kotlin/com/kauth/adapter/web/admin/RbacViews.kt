@@ -225,6 +225,7 @@ internal fun roleDetailPageImpl(
     allWorkspaces: List<WorkspaceStub>,
     loggedInAs: String,
     toastMessage: String? = null,
+    error: String? = null,
 ): HTML.() -> Unit =
     {
         val slug = workspace.slug
@@ -262,6 +263,10 @@ internal fun roleDetailPageImpl(
                     saveBarActions("edit-role-form", saved = false)
                 },
             )
+
+            if (error != null) {
+                errorNotice(error)
+            }
 
             // ── Edit name/description ────────────────────────────────
             form(
@@ -331,6 +336,11 @@ internal fun roleDetailPageImpl(
                                             }
                                             button(type = ButtonType.submit) {
                                                 classes = setOf("btn", "btn--danger-text", "btn--sm")
+                                                attributes["data-confirm"] =
+                                                    EnglishStrings.RbacRemoveConfirm.childFromRole(
+                                                        child?.name ?: "#${childId.value}",
+                                                        role.name,
+                                                    )
                                                 +"Remove"
                                             }
                                         }
@@ -400,6 +410,8 @@ internal fun roleDetailPageImpl(
                                             }
                                             button(type = ButtonType.submit) {
                                                 classes = setOf("btn", "btn--danger-text", "btn--sm")
+                                                attributes["data-confirm"] =
+                                                    EnglishStrings.RbacRemoveConfirm.roleFromUser(role.name, u.username)
                                                 +"Remove"
                                             }
                                         }
@@ -754,6 +766,11 @@ internal fun groupDetailPageImpl(
                                             }
                                             button(type = ButtonType.submit) {
                                                 classes = setOf("btn", "btn--danger-text", "btn--sm")
+                                                attributes["data-confirm"] =
+                                                    EnglishStrings.RbacRemoveConfirm.roleFromGroup(
+                                                        r?.name ?: "#${rid.value}",
+                                                        group.name,
+                                                    )
                                                 +"Remove"
                                             }
                                         }
@@ -830,6 +847,8 @@ internal fun groupDetailPageImpl(
                                             }
                                             button(type = ButtonType.submit) {
                                                 classes = setOf("btn", "btn--danger-text", "btn--sm")
+                                                attributes["data-confirm"] =
+                                                    EnglishStrings.RbacRemoveConfirm.memberFromGroup(u.username, group.name)
                                                 +"Remove"
                                             }
                                         }

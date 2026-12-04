@@ -251,7 +251,7 @@ class AdminSignInMethodsPageTest : AuthenticationPageTestSupport() {
             val html = client.get("$ws/settings/identity-providers/google").bodyAsText()
 
             assertContains(html, """class="sidebar__item sidebar__item--active"><span>Sign-in methods</span>""")
-            assertContains(html, """class="rail__item rail__item--active" title="Authentication"""")
+            assertContains(html, """class="rail__item rail__item--active" title="Auth"""")
             assertContains(html, """<a href="$page" class="breadcrumb__link">Sign-in methods</a>""")
             assertEquals(1, Regex("""href="$page" class="breadcrumb__link"""").findAll(html).count())
         }

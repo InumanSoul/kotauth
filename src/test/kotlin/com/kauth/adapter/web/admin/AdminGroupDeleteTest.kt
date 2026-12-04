@@ -152,7 +152,7 @@ class AdminGroupDeleteTest {
                     formParameters = Parameters.build { },
                 )
 
-            assertEquals(HttpStatusCode.Conflict, response.status)
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
             val body = response.bodyAsText()
             assertTrue(body.contains("Backend"), "the blocking subgroup must be named")
             assertTrue(body.contains("reparent"), "the operator must be told how to clear the block")

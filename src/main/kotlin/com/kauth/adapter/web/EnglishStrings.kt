@@ -591,6 +591,7 @@ object EnglishStrings {
     const val ADMIN_RAIL_APPS = "Apps"
     const val ADMIN_RAIL_DIRECTORY = "Directory"
     const val ADMIN_RAIL_AUTHENTICATION = "Authentication"
+    const val ADMIN_RAIL_AUTHENTICATION_SHORT = "Auth"
     const val ADMIN_RAIL_LOGS = "Logs"
     const val ADMIN_RAIL_SETTINGS = "Settings"
     const val ADMIN_RAIL_NO_WORKSPACE_SUFFIX = ". Select a workspace first"
@@ -1338,6 +1339,29 @@ object EnglishStrings {
     const val GROUP_DELETE_BLOCKED_TITLE = "Subgroups must be resolved first"
 
     fun groupDeleteConfirm(groupName: String) = "Delete group $groupName?"
+
+    /** Confirmations for the Remove buttons on role and group detail. */
+    object RbacRemoveConfirm {
+        fun roleFromGroup(
+            roleName: String,
+            groupName: String,
+        ) = "Remove role $roleName from group $groupName?"
+
+        fun memberFromGroup(
+            username: String,
+            groupName: String,
+        ) = "Remove $username from group $groupName?"
+
+        fun childFromRole(
+            childName: String,
+            roleName: String,
+        ) = "Remove $childName from role $roleName?"
+
+        fun roleFromUser(
+            roleName: String,
+            username: String,
+        ) = "Remove role $roleName from $username?"
+    }
 
     /**
      * One wording for one rule. The service's copy is the one that reaches API and SCIM clients,

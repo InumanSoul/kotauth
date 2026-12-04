@@ -747,3 +747,93 @@ fun FlowContent.timestampOr(
 ) {
     if (instant != null) timestamp(instant, dateOnly) else +fallback
 }
+
+// ─── Dropdown Menu ──────────────────────────────────────────────────────────
+
+enum class MenuAlign(
+    internal val modifier: String,
+) {
+    START("menu__list--start"),
+    END("menu__list--end"),
+}
+
+/** Items of a [dropdownMenu], rendered in the order they are declared. */
+class MenuItems internal constructor(
+    private val list: DIV,
+) {
+    fun link(
+        href: String,
+        label: String,
+        hint: String? = null,
+    ) {
+        list.a(href, classes = "menu__item") {
+            attributes["role"] = "menuitem"
+            itemText(label, hint)
+        }
+    }
+
+    fun post(
+        action: String,
+        label: String,
+        hint: String? = null,
+        confirm: String? = null,
+        danger: Boolean = false,
+        disabledReason: String? = null,
+    ) {
+        val itemClass = if (danger) "menu__item menu__item--danger" else "menu__item"
+        if (disabledReason != null) {
+            list.button(type = ButtonType.button, classes = "$itemClass menu__item--disabled") {
+                attributes["role"] = "menuitem"
+                attributes["aria-disabled"] = "true"
+                itemText(label, disabledReason)
+            }
+            return
+        }
+        list.form(action = action, method = FormMethod.post, classes = "menu__form") {
+            attributes["role"] = "none"
+            button(type = ButtonType.submit, classes = itemClass) {
+                attributes["role"] = "menuitem"
+                if (confirm != null) attributes["data-confirm"] = confirm
+                itemText(label, hint)
+            }
+        }
+    }
+
+    fun divider() {
+        list.div("menu__divider") { attributes["role"] = "separator" }
+    }
+
+    private fun FlowOrPhrasingContent.itemText(
+        label: String,
+        hint: String?,
+    ) {
+        span("menu__label") { +label }
+        if (hint != null) span("menu__hint") { +hint }
+    }
+}
+
+/**
+ * A `<details>` menu: works without JS (the summary toggles it); menu.js adds Esc, outside
+ * click and one-open-at-a-time.
+ */
+fun FlowContent.dropdownMenu(
+    label: String,
+    align: MenuAlign = MenuAlign.END,
+    items: MenuItems.() -> Unit,
+) {
+    details("menu") {
+        summary("btn btn--ghost menu__trigger") {
+            attributes["aria-haspopup"] = "menu"
+            +label
+            span("menu__caret") {
+                attributes["aria-hidden"] = "true"
+                +"▾"
+            }
+        }
+        div("menu__list ${align.modifier}") {
+            attributes["role"] = "menu"
+            attributes["aria-label"] = label
+            MenuItems(this).items()
+        }
+    }
+}
