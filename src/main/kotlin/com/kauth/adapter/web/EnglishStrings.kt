@@ -1599,11 +1599,26 @@ object EnglishStrings {
     const val SCIM_PAGE_SUBTITLE =
         "Let an identity provider create, update, and deactivate this workspace's users and groups over SCIM 2.0."
 
-    const val SCIM_ENDPOINT_HEADING = "Endpoint"
-    const val SCIM_ENDPOINT_LABEL = "Base URL"
-    const val SCIM_ENDPOINT_HINT =
-        "The same for every provisioning client in this workspace. Paste it wherever your identity provider " +
-            "asks for the SCIM base or tenant URL."
+    const val SCIM_BADGE_NOT_CONNECTED = "Not connected"
+    const val SCIM_SETUP_HEADING = "Connect an identity provider"
+    const val SCIM_STEP_URL_TITLE = "Copy the base URL"
+    const val SCIM_STEP_URL_HINT = "The same for every provisioning client in this workspace."
+    const val SCIM_STEP_KEY_TITLE = "Create a provisioning key"
+    const val SCIM_STEP_KEY_HINT_BEFORE = "An API key with the "
+    const val SCIM_STEP_KEY_HINT_AFTER = " scope, sent as a bearer token."
+    const val SCIM_KEY_NAME_LABEL = "Key name"
+    const val SCIM_KEY_NAME_DEFAULT = "Provisioning"
+    const val SCIM_KEY_DIALECT_HINT = "Pick your identity provider if it is listed. You can change it later."
+    const val SCIM_KEY_CREATE_CTA = "Create key"
+    const val SCIM_KEY_CREATE_ANOTHER = "Create another key"
+    const val SCIM_KEY_SHOWN_ONCE = "Copy it now. It is shown once."
+    const val SCIM_KEY_MANAGE_ONE = "Manage or revoke it under "
+    const val SCIM_KEY_MANAGE_MANY = "Manage or revoke keys under "
+    const val SCIM_API_KEYS_LINK = "Settings › API keys"
+    const val SCIM_STEP_PASTE_TITLE = "Paste both into your identity provider"
+    const val SCIM_PASTE_COL_IDP = "Identity provider"
+    const val SCIM_PASTE_COL_URL = "Base URL goes in"
+    const val SCIM_PASTE_COL_KEY = "Key goes in"
 
     /**
      * The one sentence that follows a freshly created secret.
@@ -1616,22 +1631,11 @@ object EnglishStrings {
     /** The same policy stated as a standing fact rather than as a banner. */
     const val API_KEY_SHOWN_ONCE = "A key value is shown once, when you create it."
 
-    const val SCIM_TOKEN_HEADING = "Token"
-    const val SCIM_TOKEN_HINT =
-        "Provisioning authenticates with an API key holding the scim scope, sent as a bearer token. " +
-            API_KEY_SHOWN_ONCE
-    const val SCIM_TOKEN_MANAGE_CTA = "Manage API keys"
-    const val SCIM_TOKEN_CREATE_CTA = "Create a provisioning key"
-    const val SCIM_KEYS_EMPTY_LINE =
-        "No provisioning key yet. Create an API key with the scim scope, then paste it into your identity provider " +
-            "as the secret token."
     const val SCIM_KEYS_COL_NAME = "Key"
     const val SCIM_KEYS_COL_DIALECT = "Dialect"
     const val SCIM_KEYS_COL_LAST_USED = "Last API use"
     const val SCIM_KEYS_COL_STATE = "State"
     const val SCIM_KEYS_NEVER_USED = "Never"
-
-    const val SCIM_STATUS_HEADING = "Status"
 
     /**
      * Deliberately not a green "connected" badge. Nothing in the audit log records an individual
@@ -1647,7 +1651,7 @@ object EnglishStrings {
             "is rejected."
 
     /**
-     * Distinct from [SCIM_STATUS_NO_KEY]: the table right below this row lists the revoked keys
+     * Distinct from [SCIM_STATUS_NO_KEY]: the key table on the same page lists the revoked keys
      * with their badge, so telling the operator there is no such key contradicts the screen.
      */
     const val SCIM_STATUS_KEYS_REVOKED =
@@ -1657,22 +1661,16 @@ object EnglishStrings {
         "Last API use counts any request made with the key, not only provisioning requests."
 
     const val SCIM_BEHAVIOUR_HEADING = "What provisioning does"
-    const val SCIM_DEPROVISION_HEADING = "Deprovisioning"
-    const val SCIM_DELETE_DEACTIVATES =
-        "DELETE deactivates a user instead of deleting it. The account stays in the directory, disabled, " +
-            "so audit history and group membership survive a deprovision."
-    const val SCIM_BEHAVIOUR_GROUPS =
-        "Groups map to KotAuth groups. Member pushes carry user ids; a member the workspace does not have " +
-            "is rejected rather than created."
-
-    /**
-     * The counterpart to [SCIM_DELETE_DEACTIVATES], and the reason it is spelled out: the notice
-     * above it explains that deleting a user is reversible, which reads as a promise about DELETE
-     * in general unless the group case says otherwise.
-     */
-    const val SCIM_DELETE_GROUP_PERMANENT =
-        "DELETE on a group is permanent. Unlike a user, it is removed outright, along with its " +
-            "memberships and role grants. A group that still has subgroups is refused rather than deleted."
+    const val SCIM_DOES_USERS_TITLE = "Removed users are disabled, not deleted"
+    const val SCIM_DOES_USERS_TEXT =
+        "The account stays in the directory, so audit history and group membership survive."
+    const val SCIM_DOES_GROUPS_TITLE = "Groups map to groups here"
+    const val SCIM_DOES_GROUPS_TEXT =
+        "Members are named by user id. A push that names a user this workspace does not have is rejected " +
+            "as a whole, and no user is created."
+    const val SCIM_DOES_GROUP_DELETE_TITLE = "Removed groups are deleted for good"
+    const val SCIM_DOES_GROUP_DELETE_TEXT =
+        "Memberships and role grants go with them. A group that still has subgroups is refused instead."
 
     const val SCIM_NOTES_HEADING = "Identity provider notes"
     const val SCIM_NOTES_INTRO =
@@ -1711,6 +1709,14 @@ object EnglishStrings {
     const val SCIM_DIALECT_RFC_LABEL = "Standard SCIM 2.0 (RFC 7644)"
     const val SCIM_DIALECT_ENTRA_LABEL = "Microsoft Entra ID"
     const val SCIM_DIALECT_OKTA_LABEL = "Okta"
+
+    // Where each value goes, named as the identity provider's own form names the field.
+    const val SCIM_DIALECT_RFC_URL_FIELD = "The SCIM base, endpoint or tenant URL field"
+    const val SCIM_DIALECT_RFC_KEY_FIELD = "The bearer or secret token field"
+    const val SCIM_DIALECT_ENTRA_URL_FIELD = "Tenant URL"
+    const val SCIM_DIALECT_ENTRA_KEY_FIELD = "Secret Token"
+    const val SCIM_DIALECT_OKTA_URL_FIELD = "SCIM connector base URL"
+    const val SCIM_DIALECT_OKTA_KEY_FIELD = "API Token, with authentication mode HTTP Header"
 
     val SCIM_DIALECT_RFC_NOTES =
         listOf(

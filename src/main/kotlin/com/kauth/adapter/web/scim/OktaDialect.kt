@@ -41,6 +41,10 @@ object OktaDialect : ScimDialect {
 
     override val setupNotes = EnglishStrings.SCIM_DIALECT_OKTA_NOTES
 
+    override val baseUrlField = EnglishStrings.SCIM_DIALECT_OKTA_URL_FIELD
+
+    override val keyField = EnglishStrings.SCIM_DIALECT_OKTA_KEY_FIELD
+
     override fun normalizeOps(body: JsonElement): Result<List<ScimPatchOp>> {
         val obj = body as? JsonObject ?: return RfcDialect.normalizeOps(body)
         // A body that is not a PatchOp envelope is nothing this dialect can reshape; the canonical

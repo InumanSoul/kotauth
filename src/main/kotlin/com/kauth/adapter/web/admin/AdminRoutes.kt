@@ -632,6 +632,7 @@ fun Route.adminRoutes(
                 adminScimRoutes(
                     apiKeyService = apiKeyService,
                     baseUrl = baseUrl,
+                    flash = flash,
                 )
 
                 adminWebhookRoutes(

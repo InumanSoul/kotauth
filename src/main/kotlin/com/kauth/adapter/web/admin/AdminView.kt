@@ -455,6 +455,7 @@ object AdminView {
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
         toastMessage: String? = null,
+        keyForm: ScimKeyForm = ScimKeyForm(),
     ): HTML.() -> Unit =
         scimProvisioningPageImpl(
             workspace,
@@ -463,6 +464,7 @@ object AdminView {
             allWorkspaces,
             loggedInAs,
             toastMessage,
+            keyForm,
         )
 
     // ── Webhooks ────────────────────────────────────────────────────────

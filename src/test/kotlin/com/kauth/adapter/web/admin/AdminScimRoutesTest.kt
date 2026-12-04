@@ -1,6 +1,7 @@
 package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.AppInfo
+import com.kauth.adapter.web.EnglishStrings
 import com.kauth.domain.model.ApiKey
 import com.kauth.domain.model.ApiScope
 import com.kauth.domain.model.Tenant
@@ -10,6 +11,7 @@ import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
 import com.kauth.domain.service.AdminAccountService
 import com.kauth.domain.service.ApiKeyBootstrapService
+import com.kauth.domain.service.ApiKeyResult
 import com.kauth.domain.service.ApiKeyService
 import com.kauth.domain.service.CredentialFlowService
 import com.kauth.domain.service.RoleGroupService
@@ -148,7 +150,7 @@ class AdminScimRoutesTest {
         }
 
     @Test
-    fun `the provisioning page states that DELETE deactivates rather than deletes`() =
+    fun `the provisioning page walks through three numbered setup steps`() =
         testApplication {
             application { installTestApp() }
             val authed = createClient { install(HttpCookies) }
@@ -156,11 +158,26 @@ class AdminScimRoutesTest {
 
             val body = authed.get("/admin/workspaces/acme/provisioning").bodyAsText()
 
-            assertTrue(body.contains(com.kauth.adapter.web.EnglishStrings.SCIM_DELETE_DEACTIVATES))
+            listOf(
+                "id=\"step-1\"" to EnglishStrings.SCIM_STEP_URL_TITLE,
+                "id=\"step-2\"" to EnglishStrings.SCIM_STEP_KEY_TITLE,
+                "id=\"step-3\"" to EnglishStrings.SCIM_STEP_PASTE_TITLE,
+            ).forEach { (anchor, title) ->
+                assertTrue(body.contains(anchor), "missing $anchor")
+                assertTrue(body.contains(title), "missing step title $title")
+            }
+            assertTrue(
+                body.contains("data-copy=\"https://auth.example.com/t/acme/scim/v2\""),
+                "the base URL must be copyable",
+            )
+            com.kauth.adapter.web.scim.scimDialects.forEach { dialect ->
+                assertTrue(body.contains(dialect.baseUrlField.escapeHtml()), "${dialect.id}: where the URL goes")
+                assertTrue(body.contains(dialect.keyField.escapeHtml()), "${dialect.id}: where the key goes")
+            }
         }
 
     @Test
-    fun `the provisioning page states that a group DELETE is permanent`() =
+    fun `the provisioning page states what provisioning does`() =
         testApplication {
             application { installTestApp() }
             val authed = createClient { install(HttpCookies) }
@@ -168,9 +185,245 @@ class AdminScimRoutesTest {
 
             val body = authed.get("/admin/workspaces/acme/provisioning").bodyAsText()
 
-            // It sits directly under the notice saying a user DELETE is reversible, which reads as
-            // a promise about DELETE in general unless the group case is spelled out.
-            assertTrue(body.contains(com.kauth.adapter.web.EnglishStrings.SCIM_DELETE_GROUP_PERMANENT))
+            listOf(
+                EnglishStrings.SCIM_DOES_USERS_TITLE,
+                EnglishStrings.SCIM_DOES_USERS_TEXT,
+                EnglishStrings.SCIM_DOES_GROUPS_TITLE,
+                EnglishStrings.SCIM_DOES_GROUPS_TEXT,
+                EnglishStrings.SCIM_DOES_GROUP_DELETE_TITLE,
+                EnglishStrings.SCIM_DOES_GROUP_DELETE_TEXT,
+            ).forEach { assertTrue(body.contains(it), "missing: $it") }
+        }
+
+    @Test
+    fun `with no active key the page offers the create form and says it is not connected`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val body = authed.get("/admin/workspaces/acme/provisioning").bodyAsText()
+
+            assertTrue(body.contains("action=\"/admin/workspaces/acme/provisioning/keys\""))
+            assertTrue(body.contains("value=\"${EnglishStrings.SCIM_KEY_NAME_DEFAULT}\""))
+            assertTrue(body.contains(EnglishStrings.SCIM_BADGE_NOT_CONNECTED))
+        }
+
+    @Test
+    fun `the suggested key name skips a name already taken`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            val taken = EnglishStrings.SCIM_KEY_NAME_DEFAULT
+            val created = apiKeyService.create(TenantId(2), taken, listOf(ApiScope.SCIM))
+            apiKeyService.revoke((created as ApiKeyResult.Success).value.apiKey.id!!, TenantId(2))
+
+            val body = authed.get("/admin/workspaces/acme/provisioning").bodyAsText()
+
+            assertTrue(body.contains("value=\"$taken 2\""), "a revoked key still holds its name")
+        }
+
+    @Test
+    fun `with an active key the page lists it and links to API keys instead of the form`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            apiKeyService.create(TenantId(2), "Directory sync", listOf(ApiScope.SCIM))
+
+            val body = authed.get("/admin/workspaces/acme/provisioning").bodyAsText()
+
+            assertTrue(body.contains("Directory sync"))
+            assertTrue(body.contains("href=\"/admin/workspaces/acme/settings/api-keys\""))
+            assertFalse(body.contains("action=\"/admin/workspaces/acme/provisioning/keys\""))
+            assertFalse(body.contains(EnglishStrings.SCIM_BADGE_NOT_CONNECTED))
+        }
+
+    @Test
+    fun `creating a key from the page shows it once and never puts it in the URL`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+            // The flash cookie is Secure because the base URL is https, so the client only sends it there.
+            val dialect =
+                com.kauth.adapter.web.scim.scimDialects
+                    .last()
+                    .id
+
+            val response =
+                authed.submitForm(
+                    url = "$HTTPS/admin/workspaces/acme/provisioning/keys",
+                    formParameters =
+                        Parameters.build {
+                            append("name", "Okta sync")
+                            append("dialect", dialect)
+                        },
+                )
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            val location = response.headers["Location"]!!
+            assertEquals("/admin/workspaces/acme/provisioning#step-2", location)
+            val stored = apiKeyRepo.findByTenantId(TenantId(2)).single()
+            assertEquals("Okta sync", stored.name)
+            assertEquals(listOf(ApiScope.SCIM), stored.scopes)
+            assertEquals(dialect, stored.scimDialect)
+            assertEquals(null, stored.expiresAt)
+
+            val first = authed.get("$HTTPS/admin/workspaces/acme/provisioning")
+            val shown = Regex("kauth_acme_[A-Za-z0-9_-]{20,}").find(first.bodyAsText())?.value
+            assertTrue(shown != null, "the new key must be shown on the next page")
+            assertEquals(
+                stored.keyHash,
+                com.kauth.domain.util
+                    .sha256Hex(shown),
+                "the key shown is the key stored",
+            )
+            assertTrue(first.bodyAsText().contains(EnglishStrings.SCIM_KEY_SHOWN_ONCE))
+            assertEquals("no-store", first.headers["Cache-Control"])
+            assertFalse(location.contains(shown))
+
+            val second = authed.get("$HTTPS/admin/workspaces/acme/provisioning").bodyAsText()
+            assertFalse(second.contains(shown), "a reload must not show it again")
+            assertFalse(second.contains(EnglishStrings.SCIM_KEY_SHOWN_ONCE))
+        }
+
+    @Test
+    fun `a key created from the page holds only the scim scope whatever the form sends`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+
+            authed.submitForm(
+                url = "/admin/workspaces/acme/provisioning/keys",
+                formParameters =
+                    Parameters.build {
+                        append("name", "Provisioning")
+                        append("scopes", ApiScope.USERS_WRITE)
+                        append("scope", ApiScope.USERS_WRITE)
+                    },
+            )
+
+            val stored = apiKeyRepo.findByTenantId(TenantId(2)).single()
+            assertEquals(listOf(ApiScope.SCIM), stored.scopes)
+            assertEquals(ApiKey.DEFAULT_SCIM_DIALECT, stored.scimDialect)
+        }
+
+    @Test
+    fun `the new key is not shown on another workspace's provisioning page`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+
+            authed.submitForm(
+                url = "$HTTPS/admin/workspaces/acme/provisioning/keys",
+                formParameters = Parameters.build { append("name", "Provisioning") },
+            )
+
+            val other = authed.get("$HTTPS/admin/workspaces/master/provisioning").bodyAsText()
+            assertFalse(Regex("kauth_acme_").containsMatchIn(other))
+            val own = authed.get("$HTTPS/admin/workspaces/acme/provisioning").bodyAsText()
+            assertTrue(Regex("kauth_acme_").containsMatchIn(own), "it is still waiting on its own page")
+            assertTrue(apiKeyRepo.findByTenantId(TenantId(1)).isEmpty(), "no key lands in another workspace")
+        }
+
+    @Test
+    fun `a refused key name keeps what was typed and says why`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+            apiKeyService.create(TenantId(2), "Directory sync", listOf(ApiScope.USERS_READ))
+            val dialect =
+                com.kauth.adapter.web.scim.scimDialects
+                    .last()
+                    .id
+
+            val response =
+                authed.submitForm(
+                    url = "/admin/workspaces/acme/provisioning/keys",
+                    formParameters =
+                        Parameters.build {
+                            append("name", "Directory sync")
+                            append("dialect", dialect)
+                        },
+                )
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            val body = response.bodyAsText()
+            assertTrue(body.contains("already exists in this workspace"), "the service's reason must be shown")
+            assertTrue(body.contains("value=\"Directory sync\""), "the typed name must be kept")
+            assertTrue(
+                Regex("<option(?=[^>]*value=\"$dialect\")(?=[^>]*selected)[^>]*>").containsMatchIn(body),
+                "the chosen dialect must be kept",
+            )
+            assertEquals(1, apiKeyRepo.findByTenantId(TenantId(2)).size)
+        }
+
+    @Test
+    fun `a blank key name is refused`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+
+            val response =
+                authed.submitForm(
+                    url = "/admin/workspaces/acme/provisioning/keys",
+                    formParameters = Parameters.build { append("name", "  ") },
+                )
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertTrue(apiKeyRepo.findByTenantId(TenantId(2)).isEmpty())
+        }
+
+    @Test
+    fun `an unregistered dialect is refused on the provisioning form and no key is created`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+
+            val response =
+                authed.submitForm(
+                    url = "/admin/workspaces/acme/provisioning/keys",
+                    formParameters =
+                        Parameters.build {
+                            append("name", "Provisioning")
+                            append("dialect", "not-a-dialect")
+                        },
+                )
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertTrue(response.bodyAsText().contains(EnglishStrings.SCIM_DIALECT_UNKNOWN_REFUSAL))
+            assertTrue(apiKeyRepo.findByTenantId(TenantId(2)).isEmpty())
         }
 
     @Test
@@ -689,4 +942,10 @@ class AdminScimRoutesTest {
             )
         }
     }
+
+    private companion object {
+        const val HTTPS = "https://localhost"
+    }
+
+    private fun String.escapeHtml(): String = replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 }

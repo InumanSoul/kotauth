@@ -31,6 +31,12 @@ interface ScimDialect {
 
     val setupNotes: List<String>
 
+    /** The identity provider's own name for the field that takes the base URL. */
+    val baseUrlField: String
+
+    /** The identity provider's own name for the field that takes the API key. */
+    val keyField: String
+
     fun normalizeOps(body: JsonElement): Result<List<ScimPatchOp>>
 
     fun normalizeResource(body: JsonElement): Result<ScimResource>
@@ -43,6 +49,10 @@ object RfcDialect : ScimDialect {
     override val label = EnglishStrings.SCIM_DIALECT_RFC_LABEL
 
     override val setupNotes = EnglishStrings.SCIM_DIALECT_RFC_NOTES
+
+    override val baseUrlField = EnglishStrings.SCIM_DIALECT_RFC_URL_FIELD
+
+    override val keyField = EnglishStrings.SCIM_DIALECT_RFC_KEY_FIELD
 
     override fun normalizeOps(body: JsonElement): Result<List<ScimPatchOp>> = body.toScimPatchOps()
 
