@@ -69,6 +69,8 @@ object EnglishStrings {
     const val TOAST_USER_DISABLED = "User disabled."
     const val TOAST_USER_ENABLED = "User enabled."
     const val TOAST_USER_SESSIONS_REVOKED = "All sessions revoked."
+    const val TOAST_SESSION_REVOKED = "Session revoked."
+    const val TOAST_WORKSPACE_SESSIONS_REVOKED = "All sessions revoked."
     const val TOAST_VERIFICATION_SENT = "Verification email sent."
     const val TOAST_PASSKEY_REVOKED = "Passkey revoked."
     const val TOAST_IDENTITY_UNLINKED = "Identity unlinked."
@@ -611,6 +613,9 @@ object EnglishStrings {
     const val ADMIN_NAV_API_KEYS = "API keys"
     const val ADMIN_NAV_WEBHOOKS = "Webhooks"
     const val ADMIN_NAV_CLAIM_MAPPERS = "Claim mappers"
+
+    const val ADMIN_SESSIONS_TITLE = "Active sessions"
+    const val ADMIN_INSIGHT_IDENTITY_PROVIDERS = "Identity providers"
 
     // Settings → Email delivery
     const val EMAIL_DELIVERY_TITLE = "Email delivery"

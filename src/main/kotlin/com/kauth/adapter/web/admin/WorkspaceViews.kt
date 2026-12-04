@@ -130,7 +130,7 @@ internal fun workspaceDetailPageImpl(
                     href = "/admin/workspaces/${workspace.slug}/authentication/sign-in-methods#providers",
                     classes = "insight-item",
                 ) {
-                    span("insight-item__label") { +"Identity providers" }
+                    span("insight-item__label") { +EnglishStrings.ADMIN_INSIGHT_IDENTITY_PROVIDERS }
                     val enabledProviders = identityProviders.filter { it.enabled }
                     when {
                         identityProviders.isEmpty() -> {

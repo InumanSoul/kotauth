@@ -149,13 +149,20 @@ class AdminLegacyRedirectsTest : AuthenticationPageTestSupport() {
     @Test
     fun `no admin page or route points at an old address`() {
         val old = """(settings/(security|smtp|passkeys|sign-in-methods)|mfa)"""
-        // A workspace URL built from the slug, ending at the old page: an href, an action or a redirect.
-        val link = Regex("""(slug\}?|\${'$'}ws)/$old(?=["?#])""")
+        // Any interpolated prefix ending at the old page: an href, an action or a redirect.
+        val link = Regex("""\${'$'}\{?[\w.?]+\}?/$old(?=["?#/])""")
         val route = Regex("""\b(get|post)\("/$old"""")
+        val sources = adminSources()
+        assertTrue(sources.size > 10, "the scan must read the admin sources, found ${sources.keys}")
         val found =
-            adminSources()
+            sources
                 .mapValues { (name, source) ->
-                    val hits = link.findAll(source).map { it.value }.toList()
+                    val hits =
+                        link
+                            .findAll(source)
+                            .filterNot { isCurrentMfaAddress(source, it) }
+                            .map { it.value }
+                            .toList()
                     // AdminAuthenticationRoutes registers its MFA page under route("/authentication").
                     val routes =
                         route.findAll(source).map { it.value }.filterNot {
@@ -164,5 +171,15 @@ class AdminLegacyRedirectsTest : AuthenticationPageTestSupport() {
                     hits + routes
                 }.filterValues { it.isNotEmpty() }
         assertTrue(found.isEmpty(), "old console addresses live only in AdminLegacyRedirects.kt: $found")
+    }
+
+    // `$auth/mfa` is the new Authentication page; `/users/${id}/mfa/...` is a user's own MFA action.
+    private fun isCurrentMfaAddress(
+        source: String,
+        hit: MatchResult,
+    ): Boolean {
+        if (!hit.value.contains("/mfa")) return false
+        val variable = hit.value.substringBefore("/mfa").trim('$', '{', '}')
+        return variable == "auth" || source.substring(0, hit.range.first).endsWith("/users/")
     }
 }

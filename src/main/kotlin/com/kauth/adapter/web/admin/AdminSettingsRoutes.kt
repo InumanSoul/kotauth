@@ -635,7 +635,7 @@ fun Route.adminSettingsRoutes(
     // Sign-in methods lists the identity providers, so it is wired here, beside their service.
     route("/authentication") {
         signInMethodsRoutes(workspaceSettingsService, securityMethodsService, idpService, auditLogRepository)
-        mfaRoutes(workspaceSettingsService, userRepository, mfaRepository, webAuthnCredentialRepository, baseUrl)
+        adminMfaRoutes(workspaceSettingsService, userRepository, mfaRepository, webAuthnCredentialRepository, baseUrl)
     }
 }
 

@@ -25,7 +25,7 @@ internal fun activeSessionsPageImpl(
 ): HTML.() -> Unit =
     {
         adminShell(
-            pageTitle = "Sessions · ${workspace.displayName}",
+            pageTitle = "${EnglishStrings.ADMIN_NAV_SESSIONS} · ${workspace.displayName}",
             activeRail = Rail.AUTHENTICATION,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -47,8 +47,8 @@ internal fun activeSessionsPageImpl(
                     workspace.slug to "/admin/workspaces/${workspace.slug}",
                     EnglishStrings.ADMIN_RAIL_AUTHENTICATION to "/admin/workspaces/${workspace.slug}/authentication/sign-in-methods",
                     // Terse on purpose: the trail reads better than "Active sessions".
-                    crumb = "Sessions",
-                    title = "Active sessions",
+                    crumb = EnglishStrings.ADMIN_NAV_SESSIONS,
+                    title = EnglishStrings.ADMIN_SESSIONS_TITLE,
                     subtitle = sessionSubtitle,
                     actions = if (sessions.isNotEmpty()) {
                         {
@@ -133,8 +133,8 @@ internal fun activeSessionsPageImpl(
 
 private fun sessionsToast(savedParam: String?): String? =
     when (savedParam) {
-        "revoked" -> "Session revoked."
-        "revoked_all" -> "All sessions revoked."
+        "revoked" -> EnglishStrings.TOAST_SESSION_REVOKED
+        "revoked_all" -> EnglishStrings.TOAST_WORKSPACE_SESSIONS_REVOKED
         "true" -> EnglishStrings.TOAST_SETTINGS_SAVED
         else -> null
     }

@@ -310,7 +310,7 @@ internal class SignInMethodsForm private constructor(
 }
 
 /** Authentication → MFA and passkeys: the MFA policy, and who has which second factor. */
-internal fun Route.mfaRoutes(
+internal fun Route.adminMfaRoutes(
     workspaceSettingsService: WorkspaceSettingsService,
     userRepository: UserRepository,
     mfaRepository: MfaRepository?,
