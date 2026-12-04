@@ -344,10 +344,6 @@ private fun TBODY.providerRow(
     }
 }
 
-/**
- * Three states, not two: a provider that exists but is switched off is not the same as one that
- * was never set up, and reading them as one grey badge hid the difference.
- */
 private fun FlowContent.providerEnabledToggle(
     action: String,
     existing: IdentityProvider,
@@ -365,6 +361,10 @@ private fun FlowContent.providerEnabledToggle(
     }
 }
 
+/**
+ * Three states, not two: a provider that exists but is switched off is not the same as one that
+ * was never set up, and reading them as one grey badge hid the difference.
+ */
 private fun FlowContent.providerStatusBadge(provider: IdentityProvider?) {
     when {
         provider == null -> span("badge badge--inactive") { +EnglishStrings.IDP_STATUS_NOT_CONFIGURED }
@@ -446,9 +446,18 @@ internal fun identityProviderDetailPageImpl(
                     EnglishStrings.IDP_PAGE_TITLE to indexUrl,
                     title = heading,
                     titleSuffix = { providerStatusBadge(existing) },
-                    // Its own one-field POST, so the switch means what it looks like it means.
-                    // As a field of the edit form it did nothing until a Save far below.
-                    actions = existing?.let { idp -> { providerEnabledToggle("$indexUrl/${provider!!.value}/enabled", idp) } },
+                    sticky = true,
+                    actions = {
+                        // Its own one-field POST, so the switch means what it looks like it means.
+                        // As a field of the edit form it did nothing until a Save.
+                        if (existing != null) {
+                            providerEnabledToggle("$indexUrl/${provider!!.value}/enabled", existing)
+                        }
+                        button(type = ButtonType.submit, classes = "btn btn--primary") {
+                            attributes["form"] = formId
+                            +(if (isNew) EnglishStrings.IDP_ADD_BUTTON else EnglishStrings.IDP_SAVE_BUTTON)
+                        }
+                    },
                 )
 
                 if (error != null) errorNotice(error)
@@ -589,14 +598,10 @@ internal fun identityProviderDetailPageImpl(
                             }
                         }
 
-                        div("ov-card__actions") {
-                            button(type = ButtonType.submit) {
-                                classes = setOf("btn", "btn--primary", "btn--sm")
-                                +(if (isNew) EnglishStrings.IDP_ADD_BUTTON else EnglishStrings.IDP_SAVE_BUTTON)
-                            }
-                            // Sits in the same bar but posts elsewhere: a discovery test writes
-                            // nothing and must not carry a secret typed but not yet saved.
-                            if (existing?.issuer != null) {
+                        // Posts elsewhere: a discovery test writes nothing and must not carry a
+                        // secret typed but not yet saved.
+                        if (existing?.issuer != null) {
+                            div("ov-card__actions") {
                                 button(type = ButtonType.submit) {
                                     classes = setOf("btn", "btn--ghost", "btn--sm")
                                     attributes["form"] = "idp-discovery-form"

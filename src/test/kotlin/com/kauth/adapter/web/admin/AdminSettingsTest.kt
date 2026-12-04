@@ -1859,6 +1859,27 @@ class AdminSettingsTest {
     )
 
     @Test
+    fun `provider detail keeps its Save in the sticky header beside the enable toggle`() =
+        testApplication {
+            application { installTestAppWithIdpRepo() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            idpRepo.seed(workspace.id, "oriana")
+
+            val body = authed.get("/admin/workspaces/acme/settings/identity-providers/oriana").bodyAsText()
+            val actions = body.substringAfter("page-header__actions").substringBefore("id=\"idp-form\"")
+            val form = body.substringAfter("id=\"idp-form\"")
+
+            assertContains(body, "page-header page-header--sticky")
+            assertContains(actions, "form=\"idp-form\"")
+            assertContains(actions, "/identity-providers/oriana/enabled")
+            assertFalse(
+                Regex("""<button type="submit" class="btn btn--primary""").containsMatchIn(form),
+                "The mid-form Save moved to the header",
+            )
+        }
+
+    @Test
     fun `the identity providers page names the reason a sign-in failed`() =
         testApplication {
             application { installTestAppWithIdpRepo() }

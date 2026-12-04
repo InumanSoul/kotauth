@@ -30,6 +30,7 @@
   font-weight: var(--weight-medium);
   color: var(--color-accent);
   flex-shrink: 0;
+  align-self: center;
 }
 
 /* ── Lock icon ─────────────────────────────────────────────────────────── */

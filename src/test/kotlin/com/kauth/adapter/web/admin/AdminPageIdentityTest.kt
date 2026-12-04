@@ -43,13 +43,13 @@ class AdminPageIdentityTest {
 
     @Test
     fun `no page hand-writes a page header`() {
-        val found = offenders(Regex("""div\("page-header["\s]"""))
+        val found = offenders(Regex("""div\((classes\s*=\s*)?"page-header["\s]"""))
         assertTrue(found.isEmpty(), "use adminPage() or pageHeader(): $found")
     }
 
     @Test
     fun `no page sets its own content width`() {
-        val found = offenders(Regex("""div\("content-inner"""))
+        val found = offenders(Regex("""div\((classes\s*=\s*)?"content-inner"""))
         assertTrue(found.isEmpty(), "use pageBody(PageKind.WIDE or PageKind.FORM): $found")
     }
 }

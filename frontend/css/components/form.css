@@ -42,3 +42,9 @@ label {
 /* Field wrapper — groups label + input + optional hint */
 .field      { margin-bottom: 1rem; }
 .field-hint { font-size: 0.72rem; color: var(--color-muted); margin-top: 0.3rem; }
+
+/* Inline form — lets a <form> sit inside a flex row (a Revoke button in a table cell, a
+ * header action) as if only its children were there. */
+.inline-form {
+  display: contents;
+}
