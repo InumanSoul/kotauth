@@ -47,8 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **API changes are recorded in the audit log:** `ADMIN_API_CREATED`, `ADMIN_API_UPDATED`,
   `ADMIN_API_ENABLED`, `ADMIN_API_DISABLED`, `ADMIN_API_DELETED` and `ADMIN_CLIENT_APIS_UPDATED`
   (an application's authorized APIs or allowed scopes changed). A save that changes nothing, or is
-  refused, records nothing. The events carry the API's identifier and the number of scopes
-  changed, never a secret.
+  refused, records nothing. API events carry the API's identifier and its scope count; an
+  application's events carry its client ID and the APIs added or removed. Never a secret.
 
 ### Changed
 
@@ -60,25 +60,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Create and Edit application use the form layout:** sections down one column with the Save
   or Create button pinned to the header. When a save is refused, what you typed stays in the
   form, including a typed icon URL.
-- **Redirect URIs are checked when they are added.** In the console and the API, a new redirect
-  URI must be https, http for a loopback host (localhost, 127.0.0.1, [::1]) only, or an app's own
+- **Breaking change (REST API and console): redirect URIs are checked when they are added.** A new
+  redirect URI must be https, http for a loopback host (localhost, 127.0.0.1, [::1]) only, or an app's own
   reverse-domain scheme such as `com.example.app:/callback`, and may not carry a user name or
-  password, a fragment or a wildcard. A refused URI answers `422` with the reason. URIs already
-  registered are left as they are, so existing applications keep saving.
+  password, a fragment or a wildcard. Now refused: `myapp://callback` (use a reverse-domain scheme
+  such as `com.example.myapp:/callback`) and plain http to any host other than `localhost`,
+  `127.0.0.1` and `[::1]`. A refused URI answers `422` with the reason. URIs already registered
+  are left as they are, and updates are unaffected unless they add a URI.
 - **APIs list and API settings redesigned.** The list shows each API's scopes (the first three),
   the applications that use it and its status, and marks an API with no scopes as **Any scope**.
   An API's page edits scopes as rows, scope and consent text, with **Edit as text** for the
   one-per-line format; lists the applications authorized for it under **Used by**; and keeps
   delete in a danger zone that asks for the audience identifier.
-- **Scopes are checked when an API is saved.** In the console and the API, a new scope must be an
-  RFC 6749 scope token (printable ASCII with no spaces, double quotes or backslashes) of at most
+- **Breaking change (REST API and console): scopes are checked when an API is saved.** A new scope
+  must be an RFC 6749 scope token (printable ASCII with no spaces, double quotes or backslashes) of at most
   255 characters, no scope may be listed twice, and an API may list at most 100 scopes. A refused
-  save answers `422` naming the scopes. Scopes an API already declares are left as they are, and an
+  save answers `422` naming the scopes; a scope listed twice in one request is now refused. Scopes an API already declares are left as they are, and an
   API that already lists more than 100 keeps saving as long as it adds none, so existing APIs keep
   saving. An API that already lists the same scope twice must drop the repeat before its next
-  update, in the console or the API.
-- **Redirect URIs are added and removed on the application's page**, and an application can be
-  deleted from the console after typing its client ID.
+  update, in the console or the API. Updates are unaffected unless they add a scope.
+- **Redirect URIs are added and removed on the application's page.**
 - **Breaking change: an access token carries only the roles of the application it is issued
   to.** A token issued to an application now carries that application's roles in
   `resource_access.<its client id>.roles`, plus workspace roles in `realm_access.roles`
@@ -148,8 +149,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A refused application edit no longer loses what you typed: the form re-renders with your values
   and the reason, instead of the stored ones.
-- Enabling or disabling an API that does not exist no longer reports success; it answers not
-  found.
+- The REST API docs page (`/api/docs`) loads again; a description in the spec broke parsing.
 - The built-in `kotauth-portal` and `kotauth-admin` applications can no longer be deleted, from
   the console or the API (`409`), and their client IDs can't be taken by a new application.
 - A refused role or group change in the console now says why. A rename to a name already in use,
