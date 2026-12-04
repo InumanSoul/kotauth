@@ -7,6 +7,7 @@ import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.Group
+import com.kauth.domain.model.PortalLayout
 import com.kauth.domain.model.IdentityProvider
 import com.kauth.domain.model.Role
 import com.kauth.domain.model.Session
@@ -16,6 +17,7 @@ import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
 import com.kauth.domain.model.WebhookDelivery
 import com.kauth.domain.model.WebhookEndpoint
+import com.kauth.domain.model.WorkspaceSettingsUpdate
 import kotlinx.html.*
 
 /**
@@ -81,38 +83,78 @@ object AdminView {
         workspace: Tenant,
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
+        values: WorkspaceSettingsUpdate = WorkspaceSettingsUpdate.from(workspace),
         error: String? = null,
         saved: Boolean = false,
-        botCheckSaved: Boolean = false,
-    ): HTML.() -> Unit = workspaceSettingsPageImpl(workspace, allWorkspaces, loggedInAs, error, saved, botCheckSaved)
+    ): HTML.() -> Unit = workspaceSettingsPageImpl(workspace, allWorkspaces, loggedInAs, values, error, saved)
 
-    fun securityPolicyPage(
+    fun signUpPage(
         workspace: Tenant,
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
+        values: WorkspaceSettingsUpdate = WorkspaceSettingsUpdate.from(workspace),
         error: String? = null,
-        savedParam: String? = null,
+        saved: Boolean = false,
+        botCheckSaved: Boolean = false,
     ): HTML.() -> Unit =
-        securityPolicyPageImpl(workspace, allWorkspaces, loggedInAs, error, savedParam)
+        signUpPageImpl(workspace, allWorkspaces, loggedInAs, values, error, saved, botCheckSaved)
+
+    fun passwordsPage(
+        workspace: Tenant,
+        allWorkspaces: List<WorkspaceStub>,
+        loggedInAs: String,
+        values: WorkspaceSettingsUpdate = WorkspaceSettingsUpdate.from(workspace),
+        error: String? = null,
+        saved: Boolean = false,
+    ): HTML.() -> Unit = passwordsPageImpl(workspace, allWorkspaces, loggedInAs, values, error, saved)
+
+    fun accountPortalPage(
+        workspace: Tenant,
+        allWorkspaces: List<WorkspaceStub>,
+        loggedInAs: String,
+        portalUrl: String,
+        layout: PortalLayout = workspace.portalConfig.layout,
+        usernameChange: Boolean = workspace.securityConfig.usernameChangeEnabled,
+        error: String? = null,
+        saved: Boolean = false,
+    ): HTML.() -> Unit =
+        accountPortalPageImpl(workspace, allWorkspaces, loggedInAs, portalUrl, layout, usernameChange, error, saved)
 
     fun signInMethodsPage(
         workspace: Tenant,
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
         rows: List<com.kauth.domain.model.AuthMethodRow>,
-        toastMessage: String? = null,
+        providers: List<IdentityProvider>,
+        failures: Map<com.kauth.domain.model.ProviderKey, List<SignInFailureRow>>,
+        values: WorkspaceSettingsUpdate = WorkspaceSettingsUpdate.from(workspace),
         error: String? = null,
-    ): HTML.() -> Unit = {
-        signInMethodsAdminPage(workspace, allWorkspaces, loggedInAs, rows, toastMessage, error)
-    }
+        saved: Boolean = false,
+        toastMessage: String? = null,
+    ): HTML.() -> Unit =
+        signInMethodsPageImpl(
+            workspace,
+            allWorkspaces,
+            loggedInAs,
+            rows,
+            providers,
+            failures,
+            values,
+            error,
+            saved,
+            toastMessage,
+        )
 
-    fun passkeysPage(
+    internal fun mfaPage(
         workspace: Tenant,
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
-        userWithPasskey: List<Pair<com.kauth.domain.model.User, Boolean>> = emptyList(),
-        baseUrl: String = "",
-    ): HTML.() -> Unit = { passkeysAdminPage(workspace, allWorkspaces, loggedInAs, userWithPasskey, baseUrl) }
+        factors: SecondFactors,
+        baseUrl: String,
+        policy: String = workspace.mfaPolicy,
+        error: String? = null,
+        saved: Boolean = false,
+    ): HTML.() -> Unit = mfaPageImpl(workspace, allWorkspaces, loggedInAs, factors, baseUrl, policy, error, saved)
 
     fun brandingPage(
         workspace: Tenant,
@@ -126,6 +168,13 @@ object AdminView {
 
     // ── Application ─────────────────────────────────────────────────────
 
+    fun applicationsListPage(
+        workspace: Tenant,
+        allWorkspaces: List<WorkspaceStub>,
+        apps: List<Application>,
+        loggedInAs: String,
+    ): HTML.() -> Unit = applicationsListPageImpl(workspace, allWorkspaces, apps, loggedInAs)
+
     fun createApplicationPage(
         workspace: Tenant,
         allWorkspaces: List<WorkspaceStub>,
@@ -138,7 +187,6 @@ object AdminView {
         workspace: Tenant,
         application: Application,
         allWorkspaces: List<WorkspaceStub>,
-        allApps: List<Application>,
         loggedInAs: String,
         newSecret: String? = null,
         defaultRoles: List<com.kauth.domain.model.Role> = emptyList(),
@@ -149,7 +197,6 @@ object AdminView {
             workspace,
             application,
             allWorkspaces,
-            allApps,
             loggedInAs,
             newSecret,
             defaultRoles,
@@ -161,10 +208,9 @@ object AdminView {
         workspace: Tenant,
         application: Application,
         allWorkspaces: List<WorkspaceStub>,
-        allApps: List<Application>,
         loggedInAs: String,
         error: String? = null,
-    ): HTML.() -> Unit = editApplicationPageImpl(workspace, application, allWorkspaces, allApps, loggedInAs, error)
+    ): HTML.() -> Unit = editApplicationPageImpl(workspace, application, allWorkspaces, loggedInAs, error)
 
     // ── User ────────────────────────────────────────────────────────────
 
@@ -292,8 +338,21 @@ object AdminView {
         clientMap: Map<ApplicationId, String> = emptyMap(),
         savedParam: String? = null,
         totalCount: Int = 0,
+        limitValue: String = workspace.maxConcurrentSessions?.toString().orEmpty(),
+        limitError: String? = null,
     ): HTML.() -> Unit =
-        activeSessionsPageImpl(workspace, sessions, allWorkspaces, loggedInAs, userMap, clientMap, savedParam, totalCount)
+        activeSessionsPageImpl(
+            workspace,
+            sessions,
+            allWorkspaces,
+            loggedInAs,
+            userMap,
+            clientMap,
+            savedParam,
+            totalCount,
+            limitValue,
+            limitError,
+        )
 
     fun auditLogPage(
         workspace: Tenant,
@@ -404,49 +463,6 @@ object AdminView {
         )
 
     // ── Security ────────────────────────────────────────────────────────
-
-    fun mfaSettingsPage(
-        workspace: Tenant,
-        allWorkspaces: List<WorkspaceStub>,
-        loggedInAs: String,
-        totalUsers: Int = 0,
-        enrolledUsers: Int = 0,
-        enrolledUserList: List<User> = emptyList(),
-        notEnrolledUserList: List<User> = emptyList(),
-        baseUrl: String = "",
-    ): HTML.() -> Unit =
-        mfaSettingsPageImpl(
-            workspace,
-            allWorkspaces,
-            loggedInAs,
-            totalUsers,
-            enrolledUsers,
-            enrolledUserList,
-            notEnrolledUserList,
-            baseUrl,
-        )
-
-    @Suppress("LongParameterList")
-    fun identityProvidersIndexPage(
-        workspace: Tenant,
-        providers: List<IdentityProvider>,
-        allWorkspaces: List<WorkspaceStub>,
-        loggedInAs: String,
-        error: String? = null,
-        saved: Boolean = false,
-        deleted: Boolean = false,
-        failures: Map<com.kauth.domain.model.ProviderKey, List<SignInFailureRow>> = emptyMap(),
-    ): HTML.() -> Unit =
-        identityProvidersIndexPageImpl(
-            workspace = workspace,
-            providers = providers,
-            allWorkspaces = allWorkspaces,
-            loggedInAs = loggedInAs,
-            error = error,
-            saved = saved,
-            deleted = deleted,
-            failures = failures,
-        )
 
     fun identityProviderDetailPage(
         workspace: Tenant,
@@ -596,7 +612,6 @@ object AdminView {
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
         application: com.kauth.domain.model.Application,
-        allApps: List<com.kauth.domain.model.Application>,
         allResources: List<com.kauth.domain.model.ResourceServer>,
         authorizedIds: Set<Int>,
         allowedScopes: Map<Int, Set<String>> = emptyMap(),
@@ -608,7 +623,6 @@ object AdminView {
             allWorkspaces,
             loggedInAs,
             application,
-            allApps,
             allResources,
             authorizedIds,
             allowedScopes,

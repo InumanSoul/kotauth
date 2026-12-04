@@ -14,13 +14,15 @@ Kotauth's implementation uses the [Yubico WebAuthn server-side library](https://
 
 ## Enabling passkeys per tenant
 
-The Sign-in Methods grid on the workspace Security Policy page (`/admin/workspaces/<slug>/settings/security`) controls all authentication methods in one place. Each row represents a method (Password, Passkey, Email magic link, Email OTP, Google, GitHub) with an enable/disable toggle. Methods that require SMTP or OAuth credentials show a locked row with a "Set up first" prompt when the prerequisite is missing.
+**Authentication → Sign-in methods** (`/admin/workspaces/<slug>/authentication/sign-in-methods`) controls the authentication methods in one place. Each row of its Methods card is a method (Password, Passkey, Email code, Email link) with an enable/disable switch; Google, GitHub and other identity providers are listed below it, each with its own switch. A method that needs SMTP shows a locked row with a link to set it up while SMTP is missing.
 
-To make a tenant passwordless-only, disable the **Password** row. The backend enforces the SMTP hard-gate: the toggle is rejected with `SmtpRequired` if SMTP is not configured (see [ADR-17](../adr/ADR-17-smtp-hard-gate-passwordless-tenants.md)).
+**Authentication → MFA and passkeys** (`/admin/workspaces/<slug>/authentication/mfa`) shows which users have a passkey and the enrollment link to share with them.
+
+To make a tenant passwordless-only, disable the **Password** row. The backend enforces the SMTP hard-gate: the save is refused, and the page says why, if SMTP is not configured (see [ADR-17](../adr/ADR-17-smtp-hard-gate-passwordless-tenants.md)).
 
 ### SMTP is required to disable password sign-in
 
-Without SMTP, users who lose all their passkeys cannot recover. The admin UI disables the toggle when SMTP is not configured; the backend rejects the change with `400 SmtpRequired`. See [ADR-17](../adr/ADR-17-smtp-hard-gate-passwordless-tenants.md).
+Without SMTP, users who lose all their passkeys cannot recover. The admin console refuses to save the change while SMTP is not configured and says why on the page. See [ADR-17](../adr/ADR-17-smtp-hard-gate-passwordless-tenants.md).
 
 ## User enrollment
 
@@ -51,7 +53,7 @@ Passkey authentication inherently satisfies MFA per FIDO2 (device possession + u
 
 ## Admin management
 
-Operators can view and revoke individual credentials from the per-user detail page (reachable via **Security → Passkeys** in the admin sidebar, then the user row):
+Operators can view and revoke individual credentials from the per-user detail page (reachable via **Authentication → MFA and passkeys**, then the user row):
 
 - List enrolled passkeys with device (via AAGUID lookup) and last-used date.
 - Revoke a single credential.

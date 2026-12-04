@@ -52,10 +52,11 @@ object EnglishStrings {
 
     // Toast messages — success feedback after form saves
     const val TOAST_SETTINGS_SAVED = "Settings saved."
-    const val TOAST_SECURITY_POLICY_SAVED = "Security policy saved."
+    const val SETTINGS_PARTLY_SAVED = "Your other changes were saved, but this one was not: {reason}"
     const val TOAST_SIGN_IN_METHODS_SAVED = "Sign-in methods updated."
     const val TOAST_BRANDING_SAVED = "Branding saved."
-    const val TOAST_SMTP_SAVED = "SMTP settings saved."
+    const val TOAST_EMAIL_DELIVERY_SAVED = "Email delivery settings saved."
+    const val TOAST_EMAIL_TEST_SENT = "Test email sent."
     const val TOAST_IDP_SAVED = "Identity provider settings saved."
     const val TOAST_IDP_DELETED = "Identity provider deleted."
     const val TOAST_PROFILE_UPDATED = "Profile updated successfully."
@@ -68,6 +69,8 @@ object EnglishStrings {
     const val TOAST_USER_DISABLED = "User disabled."
     const val TOAST_USER_ENABLED = "User enabled."
     const val TOAST_USER_SESSIONS_REVOKED = "All sessions revoked."
+    const val TOAST_SESSION_REVOKED = "Session revoked."
+    const val TOAST_WORKSPACE_SESSIONS_REVOKED = "All sessions revoked."
     const val TOAST_VERIFICATION_SENT = "Verification email sent."
     const val TOAST_PASSKEY_REVOKED = "Passkey revoked."
     const val TOAST_IDENTITY_UNLINKED = "Identity unlinked."
@@ -254,7 +257,7 @@ object EnglishStrings {
     const val IMPERSONATION_DISABLED_TOOLTIP = "Unavailable during impersonation"
 
     // Admin user-detail page — Impersonate action
-    const val ADMIN_RESET_EMAIL_NEEDS_SMTP = "Configure SMTP to enable password reset emails"
+    const val ADMIN_RESET_EMAIL_NEEDS_SMTP = "Set up email delivery to enable password reset emails"
     const val APP_DEFAULT_ROLE_SELECT_LABEL = "Default role"
     const val APP_DEFAULT_ROLE_PLACEHOLDER = "Select a role…"
     const val APP_SIGN_IN_LABEL = "Sign-in"
@@ -264,7 +267,6 @@ object EnglishStrings {
     const val APP_TOKEN_LIFETIME_OVERRIDE_SUFFIX = "seconds, set on this application"
     const val APP_INHERITED_ALL = "Token TTL, security and branding"
     const val APP_INHERITED_WITHOUT_TTL = "Security and branding"
-    const val ADMIN_SECURITY_SESSIONS_SECTION = "Sessions"
     const val ADMIN_SECURITY_SESSIONS_PER_APP_LABEL = "Sessions per application"
     const val ADMIN_SECURITY_SESSIONS_NO_LIMIT = "No limit"
     const val ADMIN_SECURITY_SESSIONS_PER_APP_HINT =
@@ -344,7 +346,7 @@ object EnglishStrings {
     const val INVITE_RADIO_SEND_HINT = "An email will be sent with a link to set their password."
     const val INVITE_RADIO_PASSWORD = "Set password now"
     const val INVITE_RADIO_SMTP_HINT =
-        "SMTP is not configured for this workspace. Configure it in Settings \u203a SMTP to enable invite emails."
+        "SMTP is not configured for this workspace. Set it up in Settings \u203a Email delivery to enable invite emails."
     const val TOAST_INVITE_SENT = "Invite email sent."
     const val TOAST_INVITE_RESENT = "Invite resent."
     const val TOAST_INVITE_SEND_FAILED =
@@ -477,9 +479,9 @@ object EnglishStrings {
     const val IMPORT_RECOVERY_OAUTH_SECRETS =
         "OAuth client secrets: regenerate per application after import."
     const val IMPORT_RECOVERY_SOCIAL_SECRETS =
-        "Social provider client secrets: re-enter in Settings › Identity providers."
+        "Social provider client secrets: re-enter in Authentication › Sign-in methods."
     const val IMPORT_RECOVERY_SMTP_PASSWORD =
-        "SMTP password: reconfigure in Settings › SMTP."
+        "SMTP password: re-enter in Settings › Email delivery."
     const val IMPORT_RECOVERY_MFA_SEEDS =
         "MFA TOTP seeds and recovery codes: users must re-enroll after import."
     const val IMPORT_RECOVERY_SESSIONS =
@@ -510,6 +512,8 @@ object EnglishStrings {
     const val COL_NAME = "Name"
     const val COL_DESCRIPTION = "Description"
     const val COL_STATUS = "Status"
+    const val COL_CLIENT_ID = "Client ID"
+    const val COL_TYPE = "Type"
     const val COL_USERNAME = "Username"
     const val COL_EMAIL = "Email"
     const val COL_CREATED = "Created"
@@ -533,36 +537,42 @@ object EnglishStrings {
     const val AUTH_METHODS_TABLE_COL_METHOD = "Method"
     const val AUTH_METHODS_TABLE_COL_ENABLED = "Enabled"
 
-    const val AUTH_METHODS_EMAIL_OTP_SMTP_WARN =
-        "SMTP is not configured for this workspace. OTP emails will fail silently until " +
-            "you configure SMTP under workspace settings."
-
-    // Sign-in methods grid rows (v1.20.1 — SecurityMethodsService)
-    const val SIGN_IN_METHODS_PAGE_SUB =
-        "Which methods this workspace supports. Anyone enrolled in MFA is still challenged, " +
-            "whichever method they use."
+    // Sign-in methods page
+    const val SIGN_IN_METHODS_PAGE_SUB = "How people sign in to this workspace's applications."
+    const val SIGN_IN_FLOW_HINT = "Whether the sign-in page asks for the identifier on its own first."
+    const val SIGN_IN_METHODS_SECTION = "Methods"
+    const val SIGN_IN_METHODS_HINT = "Anyone enrolled in MFA is still challenged, whichever method they use."
+    const val SIGN_IN_METHODS_LINK_TTL_LABEL = "Link expiry"
+    const val SIGN_IN_METHODS_LINK_TTL_HINT =
+        "Minutes a sign-in link stays valid after it is sent, from {min} to {max}. " +
+            "The email and the confirmation page quote this time."
+    const val SIGN_IN_METHODS_LINK_TTL_INVALID = "Link expiry must be between {min} and {max} minutes."
+    const val SIGN_IN_METHODS_CODE_LOCKOUT_LABEL = "Lock after failed codes"
+    const val SIGN_IN_METHODS_CODE_LOCKOUT_HINT =
+        "Codes used up on wrong guesses before the IP address that sent them is refused for the " +
+            "lockout duration set in Passwords. The account itself is never locked. 0 turns this off. Maximum {max}."
+    const val SIGN_IN_METHODS_CODE_LOCKOUT_INVALID = "Lock after failed codes must be between {min} and {max}."
+    const val SIGN_IN_METHODS_PROVIDERS_SECTION = "Sign in with another account"
+    const val SIGN_IN_METHODS_PROVIDERS_HINT = "Identity providers. Each one shows as a button on the sign-in page."
+    const val SIGN_IN_METHODS_PROVIDERS_NONE = "No identity providers yet."
+    const val SIGN_IN_METHODS_ADD_PROVIDER = "Add provider"
+    const val SIGN_IN_METHODS_CONFIGURE = "Configure"
     const val AUTH_METHOD_PASSWORD_LABEL = "Password"
+    const val AUTH_METHOD_PASSWORD_DESC = "Length and character rules are under Passwords."
     const val AUTH_METHOD_PASSKEY_LABEL = "Passkey"
-    const val AUTH_METHOD_MAGIC_LINK_LABEL = "Magic link"
+    const val AUTH_METHOD_PASSKEY_DESC = "Fingerprint, face or device PIN. Users add one from the account portal."
+    const val AUTH_METHOD_MAGIC_LINK_LABEL = "Email link"
     const val AUTH_METHOD_MAGIC_LINK_DESC = "A sign-in link sent by email. It works once."
     const val AUTH_METHOD_EMAIL_OTP_LABEL = "Email code"
     const val AUTH_METHOD_EMAIL_OTP_DESC = "A 6-digit code sent by email, entered after the address."
     const val AUTH_METHOD_SOCIAL_GOOGLE_LABEL = "Google"
     const val AUTH_METHOD_SOCIAL_GITHUB_LABEL = "GitHub"
 
-    /**
-     * The one aggregate row that stands for every brokered identity provider.
-     *
-     * A provider key is an open string, so there is no MethodKey to give each one a row of its
-     * own — and a grid that grew a row per provider would stop being the sign-in method grid.
-     */
+    // Keys the sign-in methods service names for its aggregate provider row; the page lists providers itself.
     const val AUTH_METHOD_EXTERNAL_IDP_LABEL = "External identity providers"
     const val AUTH_METHOD_EXTERNAL_IDP_DESC =
         "Each provider is switched on and off where it is configured."
-    const val AUTH_METHODS_EXTERNAL_IDP_MANAGE = "Manage identity providers"
-    const val AUTH_METHODS_EXTERNAL_IDP_NONE_ENABLED = "None enabled"
 
-    // Auth Methods grid (v1.20.1)
     const val REQUIREMENT_SMTP_REQUIRED = "SMTP required"
     const val REQUIREMENT_SMTP_LINK = "Set up SMTP"
     const val REQUIREMENT_OAUTH_CREDENTIALS_REQUIRED = "OAuth credentials required"
@@ -570,43 +580,83 @@ object EnglishStrings {
     const val AUTH_METHODS_PASSWORD_OFF_WARNING =
         "Disabling passwords requires ≥1 other method and configured SMTP for magic-link recovery."
 
-    // Passkeys card (workspace security settings — v1.20)
+    // Passkeys card (Authentication → MFA and passkeys — v1.20)
     const val ADMIN_PASSKEYS_HEADING = "Passkeys"
     const val ADMIN_PASSKEYS_ENABLED_LABEL = "Passkey sign-in enabled"
     const val ADMIN_PASSKEYS_RESET_ALL_BUTTON = "Reset all passkeys"
     const val ADMIN_MFA_RESET_BUTTON = "Reset MFA"
 
-    // Security rail nav labels (v1.20.1)
-    const val ADMIN_NAV_SIGN_IN_METHODS = "Sign-in methods"
+    // Admin rail
+    const val ADMIN_RAIL_OVERVIEW = "Overview"
+    const val ADMIN_RAIL_APPS = "Apps"
+    const val ADMIN_RAIL_DIRECTORY = "Directory"
+    const val ADMIN_RAIL_AUTHENTICATION = "Authentication"
+    const val ADMIN_RAIL_LOGS = "Logs"
+    const val ADMIN_RAIL_SETTINGS = "Settings"
+    const val ADMIN_RAIL_NO_WORKSPACE_SUFFIX = ". Select a workspace first"
 
-    // Passkeys workspace page (v1.20.1 rewrite)
-    // Admin — Security Policy page section labels
-    const val ADMIN_SECURITY_PASSWORD_POLICY_SECTION = "Password policy"
-    const val ADMIN_SECURITY_PASSWORD_REQUIREMENTS_SECTION = "Password requirements"
-    const val ADMIN_SECURITY_MAGIC_LINK_SECTION = "Magic links"
-    const val ADMIN_SECURITY_MAGIC_LINK_TTL_LABEL = "Link expiry"
-    const val ADMIN_SECURITY_MAGIC_LINK_TTL_HINT =
-        "Minutes a sign-in link stays valid after it is sent, from 1 to 1440. " +
-            "The email and the confirmation page quote this time. " +
-            "Applies while magic links are on in Sign-in methods."
-    const val ADMIN_SECURITY_EMAIL_OTP_SECTION = "Email codes"
-    const val ADMIN_SECURITY_EMAIL_OTP_SIGNUP_LABEL = "Create an account for a new address"
+    // Admin sidebar items
+    const val ADMIN_NAV_APPLICATIONS = "Applications"
+    const val ADMIN_NAV_USERS = "Users"
+    const val ADMIN_NAV_GROUPS = "Groups"
+    const val ADMIN_NAV_ROLES = "Roles"
+    const val ADMIN_NAV_SIGN_IN_METHODS = "Sign-in methods"
+    const val ADMIN_NAV_SIGN_UP = "Sign-up"
+    const val ADMIN_NAV_PASSWORDS = "Passwords"
+    const val ADMIN_NAV_MFA = "MFA and passkeys"
+    const val ADMIN_NAV_SESSIONS = "Sessions"
+    const val ADMIN_NAV_GENERAL = "General"
+    const val ADMIN_NAV_BRANDING = "Branding"
+    const val ADMIN_NAV_ACCOUNT_PORTAL = "Account portal"
+    const val ADMIN_NAV_EMAIL = "Email delivery"
+    const val ADMIN_NAV_SIGNING_KEYS = "Signing keys"
+    const val ADMIN_NAV_API_KEYS = "API keys"
+    const val ADMIN_NAV_WEBHOOKS = "Webhooks"
+    const val ADMIN_NAV_CLAIM_MAPPERS = "Claim mappers"
+
+    const val ADMIN_SESSIONS_TITLE = "Active sessions"
+    const val ADMIN_INSIGHT_IDENTITY_PROVIDERS = "Identity providers"
+
+    // Settings → Email delivery
+    const val EMAIL_DELIVERY_TITLE = "Email delivery"
+    const val EMAIL_DELIVERY_SUBTITLE = "The mail server that sends verification, password reset and sign-in emails."
+    const val EMAIL_DELIVERY_SEND_TEST = "Send test email"
+    const val EMAIL_DELIVERY_ENABLE = "Enable email delivery"
+    const val EMAIL_DELIVERY_ENABLE_HINT = "When off, verification and reset emails will not be sent."
+    const val EMAIL_DELIVERY_SERVER = "Server"
+    const val EMAIL_DELIVERY_HOST = "Host"
+    const val EMAIL_DELIVERY_PORT = "Port"
+    const val EMAIL_DELIVERY_PORT_HINT = "Common: 25 (SMTP), 465 (SMTPS), 587 (STARTTLS)."
+    const val EMAIL_DELIVERY_TLS = "Enable TLS / STARTTLS"
+    const val EMAIL_DELIVERY_AUTH = "Authentication"
+    const val EMAIL_DELIVERY_USERNAME = "Username"
+    const val EMAIL_DELIVERY_PASSWORD = "Password"
+    const val EMAIL_DELIVERY_PASSWORD_STORED = "Stored encrypted. Leave blank to keep existing password."
+    const val EMAIL_DELIVERY_PASSWORD_NEW = "Enter the SMTP password. It is stored encrypted."
+    const val EMAIL_DELIVERY_SENDER = "Sender"
+    const val EMAIL_DELIVERY_FROM_ADDRESS = "From address"
+    const val EMAIL_DELIVERY_FROM_NAME = "From name"
+    const val EMAIL_DELIVERY_NOT_SET_UP = "Email delivery is not set up"
+    const val EMAIL_DELIVERY_NOT_SET_UP_HINT =
+        "Users cannot receive verification or password reset emails."
+    const val EMAIL_DELIVERY_SET_UP = "Set up email delivery"
+
+    // Applications list page
+    const val APPLICATIONS_CREATE = "Create application"
+
+    // Sign-up: what an email code does for an address with no account
     const val ADMIN_SECURITY_EMAIL_OTP_SIGNUP_DESC =
         "When on, a code sent to an address with no account creates one at sign-in. " +
             "When off, only existing users can sign in by code. " +
             "Either way the response looks the same, so it never reveals which addresses have accounts."
-    const val ADMIN_SECURITY_EMAIL_OTP_LOCKOUT_LABEL = "Lock after failed codes"
-    const val ADMIN_SECURITY_EMAIL_OTP_LOCKOUT_HINT =
-        "Codes used up on wrong guesses before the IP address that sent them is refused for the " +
-            "Lockout duration above. The account itself is never locked. 0 turns this off. Maximum 50."
 
-    // Admin — sign-in identifier (workspace security policy)
-    const val ADMIN_USERNAME_CHANGE_LABEL = "Users can change their own username"
+    // Admin — Account portal: self-service username change
+    const val ADMIN_USERNAME_CHANGE_LABEL = "Username"
     const val ADMIN_USERNAME_CHANGE_DESC =
-        "Adds a username field to the account portal. A user can rename themselves once every 30 days. " +
+        "Adds an edit field to the profile page. A user can rename themselves once every 30 days. " +
             "Their sessions stay signed in, and tokens issued afterwards carry the new preferred_username."
 
-    // Admin — register-page bot check (General settings)
+    // Admin — register-page bot check (Sign-up page)
     const val ADMIN_BOT_CHECK_SECTION = "Bot check on sign-up"
     const val ADMIN_BOT_CHECK_DESC =
         "Asks the hosted register page to tell people from bots before an account is created. " +
@@ -623,6 +673,89 @@ object EnglishStrings {
     const val ADMIN_BOT_CHECK_FAIL_OPEN_DESC =
         "Off (recommended): sign-up waits until the provider answers. On: an outage lets sign-ups in unchecked."
     const val ADMIN_BOT_CHECK_SAVE = "Save bot check"
+
+    // Admin — Sign-up page
+    const val SIGN_UP_TITLE = "Sign-up"
+    const val SIGN_UP_SUBTITLE = "Who can create an account, and what is checked before it can be used."
+    const val SIGN_UP_REGISTRATION_SECTION = "Registration"
+    const val SIGN_UP_OPEN_LABEL = "Let people create their own account"
+    const val SIGN_UP_OPEN_DESC =
+        "On: the sign-in page shows a link to the register page. " +
+            "Off: accounts are created by an admin, by invitation or through provisioning."
+    const val SIGN_UP_EMAIL_OTP_LABEL = "Create an account from an email code"
+    const val SIGN_UP_CHECKS_SECTION = "Checks before the account is usable"
+    const val SIGN_UP_VERIFY_EMAIL_LABEL = "Verify the email address"
+    const val SIGN_UP_VERIFY_EMAIL_DESC =
+        "New users confirm their address before they can sign in. Needs email delivery to be working."
+
+    // Admin — Passwords page
+    const val PASSWORDS_TITLE = "Passwords"
+    const val PASSWORDS_SUBTITLE = "Rules for new passwords, and what happens after repeated wrong ones."
+    const val PASSWORDS_SUMMARY_SECTION = "What users are told"
+    const val PASSWORDS_SUMMARY_DESC = "Shown under the password field on sign-up and password change."
+    const val PASSWORDS_SUMMARY_COMMON = "Common passwords are not accepted."
+    const val PASSWORDS_LENGTH_SECTION = "Length and reuse"
+    const val PASSWORDS_MIN_LENGTH_LABEL = "Minimum length"
+    const val PASSWORDS_HISTORY_LABEL = "Block reuse of the last"
+    const val PASSWORDS_HISTORY_HINT = "Passwords a user cannot pick again. 0 allows reuse. Maximum 24."
+    const val PASSWORDS_EXPIRY_LABEL = "Expire after"
+    const val PASSWORDS_EXPIRY_HINT =
+        "Days before a password must be changed. 0 means it never expires. Forced changes tend to " +
+            "produce weaker passwords. Leave at 0 unless a policy you follow requires rotation."
+    const val PASSWORDS_RULES_SECTION = "A password must"
+    const val PASSWORDS_RULE_UPPERCASE = "Contain an uppercase letter"
+    const val PASSWORDS_RULE_NUMBER = "Contain a number"
+    const val PASSWORDS_RULE_SPECIAL = "Contain a special character"
+    const val PASSWORDS_RULE_SPECIAL_HINT = "Any of ! @ # \$ % ^ & * and similar."
+    const val PASSWORDS_RULE_COMMON = "Not be a common or breached password"
+    const val PASSWORDS_RULE_COMMON_HINT = "Checked against a list of known leaked passwords. Recommended."
+    const val PASSWORDS_HIBP_LABEL = "Also check Have I Been Pwned"
+    const val PASSWORDS_HIBP_DESC =
+        "Checks new passwords against the Have I Been Pwned breach list. Only the first 5 characters " +
+            "of the password's SHA-1 hash leave the server. If the service can't be reached the " +
+            "password is accepted, so an outage never blocks sign-up."
+    const val PASSWORDS_LOCKOUT_SECTION = "Failed attempts"
+    const val PASSWORDS_LOCKOUT_ATTEMPTS_LABEL = "Lock the account after"
+    const val PASSWORDS_LOCKOUT_ATTEMPTS_HINT =
+        "Wrong passwords in a row before the account is locked. 0 turns lockout off. Maximum 100."
+    const val PASSWORDS_LOCKOUT_DURATION_LABEL = "Unlock after"
+    const val PASSWORDS_LOCKOUT_DURATION_HINT =
+        "Minutes before a locked account unlocks on its own, from 1 to 1440. Applies only while lockout is on."
+
+    const val PASSWORDS_MIN_LENGTH_HINT =
+        "Between {min} and {max} characters. Length protects more than character rules do. " +
+            "12 or more is a good default."
+
+    // Admin — Account portal page
+    const val ACCOUNT_PORTAL_TITLE = "Account portal"
+    const val ACCOUNT_PORTAL_SUBTITLE = "The pages where users manage their own account."
+    const val ACCOUNT_PORTAL_LAYOUT_SECTION = "Navigation layout"
+    const val ACCOUNT_PORTAL_LAYOUT_DESC = "How the account portal is laid out for every user of this workspace."
+    const val ACCOUNT_PORTAL_LAYOUT_SIDEBAR = "Sidebar"
+    const val ACCOUNT_PORTAL_LAYOUT_SIDEBAR_DESC = "Sections down the left. Best when most users are on desktop."
+    const val ACCOUNT_PORTAL_LAYOUT_TABS = "Centered tabs"
+    const val ACCOUNT_PORTAL_LAYOUT_TABS_DESC = "Sections across the top of one centered column. Best on phones."
+    const val ACCOUNT_PORTAL_BRANDING_NOTE = "Colors, logo and font come from "
+    const val ACCOUNT_PORTAL_SELF_SERVICE_SECTION = "What users can change themselves"
+    const val ACCOUNT_PORTAL_SELF_SERVICE_DESC =
+        "Name, password, authenticator app, passkeys and sessions are always available."
+    const val ACCOUNT_PORTAL_ADDRESS_SECTION = "Portal address"
+    const val ACCOUNT_PORTAL_OPEN = "Open portal"
+    const val ACCOUNT_PORTAL_LAYOUT_INVALID = "Not a recognised portal layout."
+
+    // Admin — Sessions page: the per-application limit card
+    const val SESSION_LIMIT_SECTION = "Session limit"
+    const val SESSION_LIMIT_SAVE = "Save limit"
+    const val SESSIONS_TOKENS_NOTE =
+        "Access tokens already issued stay valid until they expire. Lifetimes are set in "
+
+    // Admin — General settings
+    const val GENERAL_ADVANCED_SECTION = "Advanced"
+    const val GENERAL_CORS_CREDENTIALS_LABEL = "Send credentials cross-origin"
+    const val GENERAL_CORS_CREDENTIALS_DESC =
+        "Off by default. Turn on only if a single-page app sends cookies cross-origin to Kotauth " +
+            "(the backend-for-frontend pattern). Public clients using PKCE and bearer tokens don't need it."
+    const val GENERAL_SUBTITLE = "The workspace's name, addresses and token lifetimes."
 
     const val ADMIN_NAME_FORMAT_SECTION = "Name fields"
     const val ADMIN_NAME_FORMAT_FULL_LABEL = "Full name"
@@ -642,72 +775,50 @@ object EnglishStrings {
         "The sign-in page asks only for the identifier, then shows the password on a second step " +
             "(or the email link and code, on a workspace without passwords). Every identifier reaches " +
             "the second step, so the page never says whether an account exists."
-    const val ADMIN_SIGNIN_IDENTIFIER_SECTION = "Sign-in identifier"
-    const val ADMIN_SIGNIN_IDENTIFIER_USERNAME_LABEL = "Username only"
-    const val ADMIN_SIGNIN_IDENTIFIER_USERNAME_DESC =
-        "Users sign in with their username. This is the default."
-    const val ADMIN_SIGNIN_IDENTIFIER_EMAIL_LABEL = "Email only"
-    const val ADMIN_SIGNIN_IDENTIFIER_EMAIL_DESC =
-        "Users sign in with their email address."
+    const val ADMIN_SIGNIN_IDENTIFIER_SECTION = "What users type to identify themselves"
+    const val ADMIN_SIGNIN_IDENTIFIER_HINT = "Applies to every method below that asks for an identifier."
+    const val ADMIN_SIGNIN_IDENTIFIER_USERNAME_LABEL = "Username"
+    const val ADMIN_SIGNIN_IDENTIFIER_USERNAME_DESC = "Users sign in with their username. This is the default."
+    const val ADMIN_SIGNIN_IDENTIFIER_EMAIL_LABEL = "Email address"
+    const val ADMIN_SIGNIN_IDENTIFIER_EMAIL_DESC = "Users sign in with their email address."
     const val ADMIN_SIGNIN_IDENTIFIER_EITHER_LABEL = "Username or email"
     const val ADMIN_SIGNIN_IDENTIFIER_EITHER_DESC =
-        "Users may enter either. If a value matches one account's username and another's " +
-            "email, sign-in is refused rather than guessing."
+        "Either works. If a value matches one account's username and another's email, " +
+            "sign-in is refused rather than guessed."
 
-    const val ADMIN_PASSKEYS_PAGE_TITLE = "Passkeys"
-    const val ADMIN_PASSKEYS_ENROLLMENT_LABEL = "Passkey enrollment"
-    const val ADMIN_PASSKEYS_ENROLLMENT_HINT = "users have enrolled at least one passkey"
-    const val ADMIN_PASSKEYS_CONFIG_LABEL = "Passkey configuration"
-    const val ADMIN_PASSKEYS_CONFIG_BODY =
-        "Passkey sign-in is enabled or disabled from the Sign-in methods page."
-    const val ADMIN_PASSKEYS_OPEN_POLICY = "Open Sign-in methods"
-
-    // Passkeys admin page — alerts
-    const val ADMIN_PASSKEYS_ALERT_DISABLED_NO_USERS_TITLE = "Passkey sign-in is disabled"
-    const val ADMIN_PASSKEYS_ALERT_DISABLED_NO_USERS_DESC =
-        "Enable it on Sign-in methods to let users enroll."
-    const val ADMIN_PASSKEYS_ALERT_ENABLED_NO_USERS_TITLE = "No users have enrolled a passkey yet"
-    const val ADMIN_PASSKEYS_ALERT_ENABLED_NO_USERS_DESC =
-        "Sharing the enrollment URL below is the fastest way to get started."
-    const val ADMIN_PASSKEYS_ALERT_DISABLED_HAS_USERS_TITLE = "Passkey sign-in is currently disabled"
-    const val ADMIN_PASSKEYS_ALERT_SIGN_IN_METHODS_LINK = "Open Sign-in methods"
-
-    // Passkeys admin page — enrollment URL card
-    const val ADMIN_PASSKEYS_ENROLLMENT_URL_LABEL = "Self-service enrollment URL"
-    const val ADMIN_PASSKEYS_ENROLLMENT_URL_DESC =
-        "Share this URL with users to let them register a passkey on their device. " +
-            "The link requires them to be signed in."
-
-    // Passkeys admin page — users table
-    const val ADMIN_PASSKEYS_TABLE_COL_STATUS = "Passkey status"
-    const val ADMIN_PASSKEYS_TABLE_BADGE_ENROLLED = "Enrolled"
-    const val ADMIN_PASSKEYS_TABLE_BADGE_NOT_ENROLLED = "Not enrolled"
-    const val ADMIN_PASSKEYS_EMPTY_USERS_LINE = "No users in this workspace."
-
-    // Sign-in methods — footer note
-    const val ADMIN_METHODS_MORE_SIGN_IN_OPTIONS = "Add more sign-in options via Identity providers"
-
-    // MFA overview page (v1.20.1)
-    const val ADMIN_MFA_ALERT_NO_ENROLLED_TITLE = "No users have enrolled in MFA"
-    const val ADMIN_MFA_ALERT_REQUIRED_DESC_PREFIX = "MFA policy is set to"
-    const val ADMIN_MFA_ALERT_REQUIRED_DESC_SUFFIX =
-        ". Users who have not enrolled are asked to set up an authenticator app the next time they sign in."
-    const val ADMIN_MFA_ALERT_OPTIONAL_DESC =
-        "MFA policy is Optional, so there is no sign-in impact. Share the enrollment URL below to " +
-            "users to set up two-factor authentication."
-    const val ADMIN_MFA_ALERT_REQUIRED_LINK = "Review policy"
-    const val ADMIN_SECURITY_MFA_REQUIRED_DESC =
-        "Every user needs a second factor. Anyone without one sets it up the next time they sign in."
-    const val ADMIN_SECURITY_MFA_REQUIRED_ADMINS_DESC =
+    // MFA and passkeys page
+    const val MFA_PAGE_SUBTITLE = "Who needs a second factor, and who has one."
+    const val MFA_POLICY_SECTION = "Who needs a second factor"
+    const val MFA_POLICY_OPTIONAL_LABEL = "Optional"
+    const val MFA_POLICY_OPTIONAL_DESC = "Users may set up an authenticator app, but are not asked to."
+    const val MFA_POLICY_ADMINS_LABEL = "Required for admins"
+    const val MFA_POLICY_ADMINS_DESC =
         "Admins need a second factor and set it up the next time they sign in. Other users may opt in."
-    const val ADMIN_MFA_ALERT_OPTIONAL_LINK = "Change policy"
-    const val ADMIN_MFA_TABLE_COL_USERNAME = "Username"
-    const val ADMIN_MFA_TABLE_COL_FULL_NAME = "Full name"
-    const val ADMIN_MFA_TABLE_COL_EMAIL = "Email"
-    const val ADMIN_MFA_TABLE_COL_STATUS = "MFA status"
-    const val ADMIN_MFA_TABLE_BADGE_ENROLLED = "Enrolled"
-    const val ADMIN_MFA_TABLE_BADGE_NOT_ENROLLED = "Not enrolled"
-    const val ADMIN_MFA_EMPTY_USERS_LINE = "No users in this workspace."
+    const val MFA_POLICY_EVERYONE_LABEL = "Required for everyone"
+    const val MFA_POLICY_EVERYONE_DESC =
+        "Every user needs a second factor. Anyone without one sets it up the next time they sign in."
+    const val MFA_ENROLLMENT_SECTION = "Enrollment"
+    const val MFA_STAT_AUTHENTICATOR = "Authenticator app"
+    const val MFA_STAT_PASSKEY = "Passkey"
+    const val MFA_STAT_NONE = "No second factor"
+    const val MFA_STAT_OF_TOTAL = "of {total}"
+    const val MFA_ENROLL_LINKS_HINT = "Send signed-in users straight to setup with these links."
+    const val MFA_ENROLL_LINK_AUTHENTICATOR = "Authenticator"
+    const val MFA_ENROLL_LINK_PASSKEY = "Passkey"
+    const val MFA_PASSKEYS_OFF_TITLE = "Passkey sign-in is off"
+    const val MFA_PASSKEYS_OFF_DESC = "Turn it on in Sign-in methods to let users add a passkey."
+    const val MFA_PASSKEYS_OFF_LINK = "Open sign-in methods"
+    const val MFA_NOBODY_ENROLLED_TITLE = "Nobody has a second factor yet"
+    const val MFA_NOBODY_ENROLLED_DESC =
+        "Anyone the policy covers is asked to set up an authenticator app the next time they sign in."
+    const val MFA_USERS_SECTION = "Users"
+    const val MFA_COL_USER = "User"
+    const val MFA_COL_EMAIL = "Email"
+    const val MFA_COL_AUTHENTICATOR = "Authenticator app"
+    const val MFA_COL_PASSKEY = "Passkey"
+    const val MFA_ENROLLED = "Set up"
+    const val MFA_NOT_ENROLLED = "Not set up"
+    const val MFA_EMPTY_USERS_LINE = "No users in this workspace."
 
     const val TOAST_BACKUP_EXPORTED = "Backup exported. Download started."
     const val TOAST_BACKUP_IMPORTED = "Workspace imported successfully."
@@ -1476,15 +1587,7 @@ object EnglishStrings {
         "This is the user's only way to sign in. After unlinking, they can't sign in until you set a " +
             "temporary password or send a reset email. Unlink anyway?"
 
-    const val IDP_PAGE_TITLE = "Identity providers"
-    const val IDP_PAGE_SUB = "Configure SSO. Users can sign in with their existing accounts."
-    const val IDP_CONFIGURED_HEADING = "Configured providers"
-    const val IDP_ADD_HEADING = "Add a provider"
-    const val IDP_NONE_LINE = "No identity providers. Users sign in with a password until you connect one."
     const val IDP_COL_PROVIDER = "Provider"
-    const val IDP_COL_ISSUER = "Issuer"
-    const val IDP_COL_JIT = "Just-in-time"
-    const val IDP_COL_FAILURES = "Recent failures"
     const val IDP_COL_STATUS = "Status"
     const val IDP_BUILT_IN = "Built-in adapter"
     const val IDP_JIT_OFF = "JIT off"
@@ -1635,9 +1738,6 @@ object EnglishStrings {
                     .filter { it.isNotBlank() }
                     .joinToString(" ") { part -> part.replaceFirstChar { c -> c.uppercaseChar() } }
         }
-
-    /** The aggregate row's count. Reads as a status, not a total, so the singular is worth having. */
-    fun externalIdpConfiguredCount(count: Int): String = if (count == 1) "1 configured" else "$count configured"
 
     /**
      * All `const val String` declarations in this object, keyed by their field name.

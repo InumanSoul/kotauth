@@ -9,288 +9,83 @@ import com.kauth.domain.model.IdentityProvider
 import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.model.ProviderKind
 import com.kauth.domain.model.Tenant
-import com.kauth.domain.model.User
 import com.kauth.domain.model.socialCallbackUrl
 import com.kauth.domain.model.socialCallbackUrlTemplate
 import com.kauth.domain.service.AdminResult
 import com.kauth.domain.service.DiscoveryProbe
 import kotlinx.html.*
 
-internal fun mfaSettingsPageImpl(
-    workspace: Tenant,
-    allWorkspaces: List<WorkspaceStub>,
-    loggedInAs: String,
-    totalUsers: Int = 0,
-    enrolledUsers: Int = 0,
-    enrolledUserList: List<User> = emptyList(),
-    notEnrolledUserList: List<User> = emptyList(),
-    baseUrl: String = "",
-): HTML.() -> Unit =
-    {
-        val notEnrolled = totalUsers - enrolledUsers
-        val policyLabel =
-            when (workspace.mfaPolicy) {
-                "required" -> "Required"
-                "required_admins" -> "Required (admins)"
-                else -> "Optional"
-            }
-        val isRequired = workspace.mfaPolicy == "required" || workspace.mfaPolicy == "required_admins"
-        val enrollmentRate = if (totalUsers > 0) "${enrolledUsers * 100 / totalUsers}%" else "—"
-        val enrollUrl = "${baseUrl.trimEnd('/')}/t/${workspace.slug}/account/mfa/enroll"
-        val securityPolicyUrl = "/admin/workspaces/${workspace.slug}/settings/security"
-
-        adminShell(
-            pageTitle = "MFA · ${workspace.displayName}",
-            activeRail = "security",
-            allWorkspaces = allWorkspaces,
-            workspaceName = workspace.displayName,
-            workspaceSlug = workspace.slug,
-            workspaceLogoUrl = workspace.theme.logoUrl,
-            activeAppSection = "mfa",
-            loggedInAs = loggedInAs,
-        ) {
-            pageBody(PageKind.WIDE) {
-                // Breadcrumb
-                adminPage(
-                    "Workspaces" to "/admin",
-                    workspace.slug to "/admin/workspaces/${workspace.slug}",
-                    "Security" to "/admin/workspaces/${workspace.slug}/settings/security",
-                    crumb = "MFA",
-                    title = "Multi-factor authentication",
-                    subtitleContent = {
-                        +"TOTP-based MFA enrollment status for ${workspace.displayName}. Policy: "
-                        val badgeMod =
-                            when (workspace.mfaPolicy) {
-                                "required" -> "badge--active"
-                                "required_admins" -> "badge--info"
-                                else -> "badge--inactive"
-                            }
-                        span("badge $badgeMod") { +policyLabel }
-                    },
-                )
-
-                // 4-state conditional alert — suppressed when at least one user is enrolled
-                when {
-                    isRequired && enrolledUsers == 0 -> notice(
-                        title = EnglishStrings.ADMIN_MFA_ALERT_NO_ENROLLED_TITLE,
-                        description = "${EnglishStrings.ADMIN_MFA_ALERT_REQUIRED_DESC_PREFIX} \"$policyLabel\"" +
-                            EnglishStrings.ADMIN_MFA_ALERT_REQUIRED_DESC_SUFFIX,
-                        linkHref = securityPolicyUrl,
-                        linkText = EnglishStrings.ADMIN_MFA_ALERT_REQUIRED_LINK,
-                    )
-                    !isRequired && enrolledUsers == 0 -> notice(
-                        title = EnglishStrings.ADMIN_MFA_ALERT_NO_ENROLLED_TITLE,
-                        description = EnglishStrings.ADMIN_MFA_ALERT_OPTIONAL_DESC,
-                        modifier = "notice--info",
-                        iconName = "info",
-                        linkHref = securityPolicyUrl,
-                        linkText = EnglishStrings.ADMIN_MFA_ALERT_OPTIONAL_LINK,
-                    )
-                }
-
-                // 2-column insight bar — policy cell moved to page subtitle
-                div("insight-bar insight-bar--cols-2") {
-                    div("insight-item insight-item--static") {
-                        span("insight-item__label") { +"Enrolled users" }
-                        span("insight-item__value insight-item__value--mono") {
-                            +"$enrolledUsers"
-                            span("insight-item__denominator") { +" / $totalUsers" }
-                        }
-                        span("insight-item__hint") { +"$enrollmentRate enrollment rate" }
-                    }
-
-                    div("insight-item insight-item--static") {
-                        span("insight-item__label") { +"Not enrolled" }
-                        val notEnrolledValueClass = when {
-                            notEnrolled == 0 -> "insight-item__value insight-item__value--ok"
-                            isRequired -> "insight-item__value insight-item__value--warn"
-                            else -> "insight-item__value"
-                        }
-                        span(notEnrolledValueClass) { +"$notEnrolled" }
-                        span("insight-item__hint") {
-                            +if (notEnrolled == 1) "user without MFA" else "users without MFA"
-                        }
-                    }
-                }
-
-                // Enrollment URL card
-                ovCard {
-                    ovSectionLabel("Self-service enrollment URL")
-                    div("info-card-body") {
-                        p("info-card-body__desc") {
-                            +"Share this URL with users to let them enroll their TOTP authenticator app. "
-                            +"The link requires them to be signed in."
-                        }
-                        div("copy-field") {
-                            span("copy-field__value") { +enrollUrl }
-                            button(classes = "copy-field__btn") {
-                                type = ButtonType.button
-                                attributes["data-copy"] = enrollUrl
-                                attributes["title"] = "Copy"
-                                inlineSvgIcon("copy", "Copy")
-                            }
-                        }
-                    }
-                }
-
-                // Merged user table — enrolled first (secondary: username alphabetical)
-                ovCard {
-                    ovSectionLabel("Users")
-                    val allUsers = (enrolledUserList + notEnrolledUserList)
-                        .sortedWith(compareBy({ !it.mfaEnabled }, { it.username }))
-                    if (allUsers.isEmpty()) {
-                        emptyLine(EnglishStrings.ADMIN_MFA_EMPTY_USERS_LINE)
-                    } else {
-                        table("data-table") {
-                            thead {
-                                tr {
-                                    th { +EnglishStrings.ADMIN_MFA_TABLE_COL_USERNAME }
-                                    th { +EnglishStrings.ADMIN_MFA_TABLE_COL_FULL_NAME }
-                                    th { +EnglishStrings.ADMIN_MFA_TABLE_COL_EMAIL }
-                                    th { +EnglishStrings.ADMIN_MFA_TABLE_COL_STATUS }
-                                }
-                            }
-                            tbody {
-                                allUsers.forEach { u ->
-                                    tr {
-                                        td {
-                                            a(
-                                                "/admin/workspaces/${workspace.slug}/users/${u.id?.value}",
-                                                classes = "data-table__name",
-                                            ) { +u.username }
-                                        }
-                                        td { span("data-table__name") { +u.fullName } }
-                                        td { span("data-table__email") { +u.email } }
-                                        td {
-                                            if (u.mfaEnabled) {
-                                                span("badge badge--active") {
-                                                    +EnglishStrings.ADMIN_MFA_TABLE_BADGE_ENROLLED
-                                                }
-                                            } else {
-                                                span("badge badge--inactive") {
-                                                    +EnglishStrings.ADMIN_MFA_TABLE_BADGE_NOT_ENROLLED
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
 /**
- * Identity Providers index — a table of what is configured, and a grid of what can be added.
+ * The identity providers on the sign-in methods page: what is configured, each with a way to its own
+ * page, and the catalog of what can be added.
  *
- * Configuration lives on a per-provider route rather than expanded inline. The save idiom here
- * is POST-redirect-GET, which resets any `<details>` to collapsed and scrolls to the top, so an
- * inline disclosure would collapse itself on every save. The columns carry the signals that make
- * the catalog safe to scan — a recent-failure count above all, since a catalog that hides a
- * broken provider is worse than the long form it replaces.
+ * Configuration lives on a per-provider route rather than expanded inline: the save idiom is
+ * POST-redirect-GET, which would collapse an inline disclosure on every save. Each row carries a
+ * recent-failure count, since a list that hides a broken provider is worse than none.
  */
-internal fun identityProvidersIndexPageImpl(
-    workspace: Tenant,
+internal fun FlowContent.identityProvidersSection(
+    slug: String,
     providers: List<IdentityProvider>,
-    allWorkspaces: List<WorkspaceStub>,
-    loggedInAs: String,
-    error: String? = null,
-    saved: Boolean = false,
-    deleted: Boolean = false,
-    failures: Map<ProviderKey, List<SignInFailureRow>> = emptyMap(),
-): HTML.() -> Unit =
-    {
-        val slug = workspace.slug
-        val base = "/admin/workspaces/$slug/settings/identity-providers"
-
-        adminShell(
-            pageTitle = "Identity providers · ${workspace.displayName}",
-            activeRail = "settings",
-            allWorkspaces = allWorkspaces,
-            workspaceName = workspace.displayName,
-            workspaceSlug = slug,
-            workspaceLogoUrl = workspace.theme.logoUrl,
-            loggedInAs = loggedInAs,
-            activeAppSection = "identity-providers",
-            toastMessage =
-                when {
-                    saved -> EnglishStrings.TOAST_IDP_SAVED
-                    deleted -> EnglishStrings.TOAST_IDP_DELETED
-                    else -> null
-                },
-        ) {
-            pageBody(PageKind.WIDE) {
-                adminPage(
-                    "Workspaces" to "/admin",
-                    slug to "/admin/workspaces/$slug",
-                    "Settings" to "/admin/workspaces/$slug/settings",
-                    title = EnglishStrings.IDP_PAGE_TITLE,
-                    subtitle = EnglishStrings.IDP_PAGE_SUB,
-                )
-
-                if (error != null) errorNotice(error)
-
-                val configured = providers.sortedBy { it.provider.value }
-
-                div("ov-card") {
-                    h2("ov-card__section-label") { +EnglishStrings.IDP_CONFIGURED_HEADING }
-                    if (configured.isEmpty()) {
-                        // Deliberately no call to action: the catalog below is the one.
-                        emptyLine(EnglishStrings.IDP_NONE_LINE)
-                    } else {
-                        table("data-table") {
-                            thead {
-                                tr {
-                                    th { +EnglishStrings.IDP_COL_PROVIDER }
-                                    th { +EnglishStrings.IDP_COL_ISSUER }
-                                    th { +EnglishStrings.IDP_COL_JIT }
-                                    th { +EnglishStrings.IDP_COL_FAILURES }
-                                    th { +EnglishStrings.IDP_COL_STATUS }
-                                    th { +"" }
-                                }
-                            }
-                            tbody {
-                                configured.forEach { provider ->
-                                    providerRow(base, provider, failures[provider.provider].orEmpty())
-                                }
-                            }
-                        }
+    failures: Map<ProviderKey, List<SignInFailureRow>>,
+) {
+    val base = "/admin/workspaces/$slug/settings/identity-providers"
+    val configured = providers.sortedBy { it.provider.value }
+    div("ov-card") {
+        id = "providers"
+        h2("ov-card__section-label") { +EnglishStrings.SIGN_IN_METHODS_PROVIDERS_SECTION }
+        p("ov-card__intro") { +EnglishStrings.SIGN_IN_METHODS_PROVIDERS_HINT }
+        if (configured.isEmpty()) {
+            emptyLine(EnglishStrings.SIGN_IN_METHODS_PROVIDERS_NONE)
+        } else {
+            table("data-table") {
+                thead {
+                    tr {
+                        th { +EnglishStrings.IDP_COL_PROVIDER }
+                        th { +EnglishStrings.IDP_COL_STATUS }
+                        th { +"" }
                     }
                 }
-
-                div("ov-card") {
-                    h2("ov-card__section-label") { +EnglishStrings.IDP_ADD_HEADING }
-                    div("provider-grid") {
-                        // The reserved keys are a fixed set, so their tiles go straight to the
-                        // provider's own page. Everything else needs a key named first.
-                        providerTile(
-                            href = "$base/${ProviderKey.GOOGLE.value}",
-                            iconName = "google-logo",
-                            name = EnglishStrings.providerDisplayName(ProviderKey.GOOGLE),
-                            hint = EnglishStrings.IDP_TILE_OAUTH2_HINT,
-                        )
-                        providerTile(
-                            href = "$base/${ProviderKey.GITHUB.value}",
-                            iconName = "github-logo",
-                            name = EnglishStrings.providerDisplayName(ProviderKey.GITHUB),
-                            hint = EnglishStrings.IDP_TILE_OAUTH2_HINT,
-                        )
-                        providerTile(
-                            href = "$base/new",
-                            // The same mark the sign-in page shows for every brokered provider.
-                            iconName = "globe",
-                            name = EnglishStrings.IDP_KIND_OIDC,
-                            hint = EnglishStrings.IDP_TILE_OIDC_HINT,
-                        )
+                tbody {
+                    configured.forEach { provider ->
+                        providerRow(base, provider, failures[provider.provider].orEmpty())
                     }
                 }
             }
         }
-    }
 
-/** One row of the configured-providers table. */
+        h3("ov-card__section-label") { +EnglishStrings.SIGN_IN_METHODS_ADD_PROVIDER }
+        div("provider-grid") {
+            // The reserved keys are a fixed set, so their tiles go straight to the provider's own
+            // page; once configured they are in the list above instead. Anything else needs a key.
+            val configuredKeys = configured.map { it.provider }.toSet()
+            if (ProviderKey.GOOGLE !in configuredKeys) {
+                providerTile(
+                    href = "$base/${ProviderKey.GOOGLE.value}",
+                    iconName = "google-logo",
+                    name = EnglishStrings.providerDisplayName(ProviderKey.GOOGLE),
+                    hint = EnglishStrings.IDP_TILE_OAUTH2_HINT,
+                )
+            }
+            if (ProviderKey.GITHUB !in configuredKeys) {
+                providerTile(
+                    href = "$base/${ProviderKey.GITHUB.value}",
+                    iconName = "github-logo",
+                    name = EnglishStrings.providerDisplayName(ProviderKey.GITHUB),
+                    hint = EnglishStrings.IDP_TILE_OAUTH2_HINT,
+                )
+            }
+            providerTile(
+                href = "$base/new",
+                // The same mark the sign-in page shows for every brokered provider.
+                iconName = "globe",
+                name = EnglishStrings.IDP_KIND_OIDC,
+                hint = EnglishStrings.IDP_TILE_OIDC_HINT,
+            )
+        }
+    }
+}
+
+/** One configured provider: its name and what it is, its health and state, and its two actions. */
 private fun TBODY.providerRow(
     base: String,
     provider: IdentityProvider,
@@ -298,45 +93,46 @@ private fun TBODY.providerRow(
 ) {
     val href = "$base/${provider.provider.value}"
     tr {
+        attributes["data-provider"] = provider.provider.value
         td {
             a(href, classes = "data-table__name") {
                 +(provider.displayName?.takeIf { it.isNotBlank() } ?: EnglishStrings.providerDisplayName(provider.provider))
             }
+            div("data-table__meta") { +providerSummary(provider) }
         }
         td {
-            // The one field that says which IdP this actually is; a display name is
-            // operator-chosen and can read as anything.
-            val issuerHost = provider.issuer?.let { runCatching { java.net.URI(it).host }.getOrNull() ?: it }
-            if (issuerHost != null) {
-                span("data-table__meta") { +issuerHost }
-            } else {
-                span("data-table__meta") { +EnglishStrings.IDP_BUILT_IN }
-            }
-        }
-        td {
-            span("data-table__meta") {
-                if (provider.jitEnabled) {
-                    +EnglishStrings.jitOnWithDomains(provider.jitAllowedDomains.size)
-                } else {
-                    +EnglishStrings.IDP_JIT_OFF
-                }
-            }
-        }
-        td {
-            if (failures.isEmpty()) {
-                span("data-table__meta") { +"—" }
-            } else {
+            providerStatusBadge(provider)
+            if (failures.isNotEmpty()) {
+                +" "
                 span("badge badge--danger") { +EnglishStrings.recentFailures(failures.size) }
             }
         }
-        td { providerStatusBadge(provider) }
-        rowChevronCell()
+        td {
+            div("data-table__actions") {
+                a(href, classes = "btn btn--ghost btn--sm") { +EnglishStrings.SIGN_IN_METHODS_CONFIGURE }
+                providerEnabledToggle("$href/enabled", provider, returnToSignInMethods = true)
+            }
+        }
     }
 }
 
+/** Which issuer this is (a display name is operator-chosen and can read as anything), and what JIT does. */
+private fun providerSummary(provider: IdentityProvider): String {
+    val issuerHost = provider.issuer?.let { runCatching { java.net.URI(it).host }.getOrNull() ?: it }
+    val jit =
+        if (provider.jitEnabled) {
+            EnglishStrings.jitOnWithDomains(provider.jitAllowedDomains.size)
+        } else {
+            EnglishStrings.IDP_JIT_OFF
+        }
+    return "${issuerHost ?: EnglishStrings.IDP_BUILT_IN} · $jit"
+}
+
+/** [returnToSignInMethods] brings the browser back to the list it was pressed in, not the provider's page. */
 private fun FlowContent.providerEnabledToggle(
     action: String,
     existing: IdentityProvider,
+    returnToSignInMethods: Boolean = false,
 ) {
     form(
         action = action,
@@ -344,6 +140,7 @@ private fun FlowContent.providerEnabledToggle(
         method = FormMethod.post,
     ) {
         hiddenInput(name = "enabled") { value = (!existing.enabled).toString() }
+        if (returnToSignInMethods) hiddenInput(name = "from") { value = "sign-in-methods" }
         button(type = ButtonType.submit) {
             classes = setOf("btn", "btn--ghost", "btn--sm")
             +(if (existing.enabled) EnglishStrings.IDP_DISABLE_ACTION else EnglishStrings.IDP_ENABLE_ACTION)
@@ -419,21 +216,21 @@ internal fun identityProviderDetailPageImpl(
 
         adminShell(
             pageTitle = "$heading · ${workspace.displayName}",
-            activeRail = "settings",
+            activeRail = Rail.AUTHENTICATION,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = slug,
             workspaceLogoUrl = workspace.theme.logoUrl,
             loggedInAs = loggedInAs,
-            activeAppSection = "identity-providers",
+            activeAppSection = "sign-in-methods",
             toastMessage = if (saved) EnglishStrings.TOAST_IDP_SAVED else null,
         ) {
             pageBody(PageKind.FORM) {
                 adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
-                    "Settings" to "/admin/workspaces/$slug/settings",
-                    EnglishStrings.IDP_PAGE_TITLE to indexUrl,
+                    // One crumb per page: "Authentication" would lead to the same page as this one.
+                    EnglishStrings.ADMIN_NAV_SIGN_IN_METHODS to "/admin/workspaces/$slug/authentication/sign-in-methods",
                     title = heading,
                     titleSuffix = { providerStatusBadge(existing) },
                     sticky = true,
@@ -867,7 +664,7 @@ internal fun apiKeysListPageImpl(
 
     adminShell(
         pageTitle = "API keys · ${workspace.displayName}",
-        activeRail = "settings",
+        activeRail = Rail.SETTINGS,
         allWorkspaces = allWorkspaces,
         workspaceName = workspace.displayName,
         workspaceSlug = slug,
@@ -1022,7 +819,7 @@ internal fun createApiKeyPageImpl(
 
     adminShell(
         pageTitle = "Create API key · ${workspace.displayName}",
-        activeRail = "settings",
+        activeRail = Rail.SETTINGS,
         allWorkspaces = allWorkspaces,
         workspaceName = workspace.displayName,
         workspaceSlug = slug,

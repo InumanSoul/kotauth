@@ -66,7 +66,7 @@ project-root/
 │       │   ├── shell.css              ← .shell, .shell-body, body overflow
 │       │   ├── topbar.css             ← .shell-topbar, .ws-dropdown, .topbar-*
 │       │   ├── rail.css               ← .rail, .rail-item, .rail-brand
-│       │   ├── sidebar.css            ← .ctx-panel, .ctx-item, .ctx-empty
+│       │   ├── sidebar.css            ← .ctx-panel, .ctx-item
 │       │   └── content.css            ← .main, .content, .page-header, .breadcrumb
 │       │
 │       ├── components/                ← Admin bundle only
@@ -405,6 +405,7 @@ The ov-card is the standard container for detail pages, settings forms, and any 
 .ov-card                          /* card container */
 .ov-card__section-label           /* flex header row: title left, actions right */
 .ov-card__section-label--danger   /* red-tinted variant for danger zones */
+.ov-card__intro                   /* one muted sentence under the section label: what the card is for */
 .ov-card__row                     /* grid row: 152px label + 1fr value */
 .ov-card__row--stacked            /* vertical: label above value */
 .ov-card__row--inherited          /* subtle bg for inherited/readonly values */
@@ -570,11 +571,12 @@ under it (WCAG 2.4.11). Raise the token if a header grows taller.
 Settings pages put `saveBarActions(formId, saved)` in their sticky header's `actions`.
 The form carries `id` and `data-dirty-form`; the header's buttons join it with `form=`.
 
-A second form on the page that saves on its own (General settings' bot check,
-`bot-check-form`) is tracked the same way: it carries its own `id` and `data-dirty-form`
+A second form on the page that saves on its own (the bot check on Sign-up,
+`bot-check-form`, or the session limit card on Sessions, `session-limit-form`) is tracked
+the same way: it carries its own `id` and `data-dirty-form`
 and calls `saveBarActions` in its card's `.ov-card__actions`, so its status, Discard and
-Save sit in the card and the header keeps speaking for the main form only. Its save
-redirects with its own flag (`?botCheckSaved=true#bot-check`), so only the card reads
+Save sit in the card and the header keeps speaking for the main form only. The bot check
+redirects with its own flag (`?botCheckSaved=true#bot-check`), so only its card reads
 "Saved".
 
 - **Status** (`.save-bar__status`, `aria-live="polite"`): "No unsaved changes" (muted),
@@ -906,7 +908,7 @@ KotAuth uses htmx for targeted, in-page interactions — not for navigation. The
 
 | Anti-pattern | Why it doesn't fit |
 |---|---|
-| **Page-to-page navigation** (e.g. General → SMTP → Security) | You're building a SPA router. Every route needs two render paths (full page + fragment). URL management, active nav state, breadcrumb, and `<title>` all need updating. Complexity cost far exceeds the marginal speed gain on low-frequency settings pages. |
+| **Page-to-page navigation** (e.g. General → Email delivery → Account portal) | You're building a SPA router. Every route needs two render paths (full page + fragment). URL management, active nav state, breadcrumb, and `<title>` all need updating. Complexity cost far exceeds the marginal speed gain on low-frequency settings pages. |
 | **Full form submissions that redirect** | Standard POST → redirect → GET is simple, reliable, and works with browser back/forward. Only htmx-ify if the redirect is unnecessary (user stays on the same page). |
 
 ### Implementation pattern

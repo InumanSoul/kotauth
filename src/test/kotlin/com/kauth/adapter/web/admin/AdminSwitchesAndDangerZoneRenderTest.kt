@@ -47,19 +47,28 @@ class AdminSwitchesAndDangerZoneRenderTest {
     }
 
     @Test
-    fun `general settings render their on and off fields as switches`() {
-        val html = render(workspaceSettingsPageImpl(workspace, emptyList(), "admin"))
-
-        listOf("registrationEnabled", "emailVerificationRequired").forEach { name ->
-            val tag = inputTag(html, name)
-            assertContains(tag, "role=\"switch\"", message = name)
-            assertContains(tag, "value=\"true\"", message = name)
+    fun `settings pages render their on and off fields as switches`() {
+        val pages =
+            mapOf(
+                render(workspaceSettingsPageImpl(workspace, emptyList(), "admin")) to listOf("corsAllowCredentials"),
+                render(signUpPageImpl(workspace, emptyList(), "admin")) to
+                    listOf("registrationEnabled", "emailVerificationRequired", "emailOtpSignupEnabled"),
+                render(passwordsPageImpl(workspace, emptyList(), "admin")) to listOf("hibpCheckEnabled"),
+                render(accountPortalPageImpl(workspace, emptyList(), "admin", "https://id.acme.test/t/acme/account")) to
+                    listOf("usernameChangeEnabled"),
+            )
+        pages.forEach { (html, names) ->
+            names.forEach { name ->
+                val tag = inputTag(html, name)
+                assertContains(tag, "role=\"switch\"", message = name)
+                assertContains(tag, "value=\"true\"", message = name)
+            }
         }
     }
 
     @Test
-    fun `password requirements stay checkboxes while feature settings become switches`() {
-        val html = render(securityPolicyPageImpl(workspace, emptyList(), "admin"))
+    fun `password requirements stay checkboxes`() {
+        val html = render(passwordsPageImpl(workspace, emptyList(), "admin"))
 
         listOf(
             "passwordPolicyRequireSpecial",
@@ -67,13 +76,8 @@ class AdminSwitchesAndDangerZoneRenderTest {
             "passwordPolicyRequireNumber",
             "passwordPolicyBlacklistEnabled",
         ).forEach { name ->
-            assertFalse(inputTag(html, name).contains("role=\"switch\""), "$name is a requirement, not a switch")
-        }
-        val features =
-            listOf("hibpCheckEnabled", "corsAllowCredentials", "usernameChangeEnabled", "emailOtpSignupEnabled")
-        features.forEach { name ->
             val tag = inputTag(html, name)
-            assertContains(tag, "role=\"switch\"", message = name)
+            assertFalse(tag.contains("role=\"switch\""), "$name is a requirement, not a switch")
             assertContains(tag, "value=\"true\"", message = name)
         }
     }

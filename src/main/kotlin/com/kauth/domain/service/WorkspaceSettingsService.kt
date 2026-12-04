@@ -21,6 +21,7 @@ import com.kauth.domain.model.isAssetPath
 import com.kauth.domain.port.AssetStore
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.CorsPort
+import com.kauth.domain.port.IdentityProviderRepository
 import com.kauth.domain.port.PortalConfigRepository
 import com.kauth.domain.port.TenantEmailBrandingRepository
 import com.kauth.domain.port.TenantRepository
@@ -37,6 +38,7 @@ class WorkspaceSettingsService(
     // Re-registers redirect URIs (the portal client's) that live on the workspace's public origin.
     private val onPublicOriginChanged: (Tenant) -> Unit = {},
     private val assetStore: AssetStore? = null,
+    private val identityProviderRepository: IdentityProviderRepository? = null,
 ) {
     fun createWorkspace(
         slug: String,
@@ -286,15 +288,15 @@ class WorkspaceSettingsService(
         return validateSignInMethods(update, tenant)
     }
 
-    // Same rules as the sign-in methods page (SecurityMethodsService), so a settings save can
-    // never reach a configuration that page would refuse.
+    // An enabled identity provider is a way to sign in, so it keeps a workspace with every
+    // built-in method off valid.
     private fun validateSignInMethods(
         update: WorkspaceSettingsUpdate,
         tenant: Tenant,
     ): AdminError? {
         val current = tenant.securityConfig
         if (!update.passwordLoginEnabled) {
-            if (!update.magicLinkEnabled && !update.emailOtpLoginEnabled && !update.passkeysEnabled) {
+            if (!update.hasBuiltInSignInMethod && !hasEnabledIdentityProvider(tenant)) {
                 return AdminError.NoMethodsEnabled
             }
             if (current.passwordLoginEnabled && !tenant.isSmtpReady) return AdminError.SmtpRequired
@@ -309,6 +311,9 @@ class WorkspaceSettingsService(
         }
         return null
     }
+
+    private fun hasEnabledIdentityProvider(tenant: Tenant): Boolean =
+        identityProviderRepository?.findEnabledByTenant(tenant.id)?.isNotEmpty() == true
 
     private fun applyWorkspaceSettings(
         tenant: Tenant,

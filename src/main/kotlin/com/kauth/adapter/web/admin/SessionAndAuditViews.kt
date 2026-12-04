@@ -4,6 +4,7 @@ import com.kauth.adapter.web.EnglishStrings
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
+import com.kauth.domain.model.MAX_SESSIONS_PER_APP
 import com.kauth.domain.model.Session
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.UserId
@@ -19,22 +20,20 @@ internal fun activeSessionsPageImpl(
     clientMap: Map<ApplicationId, String> = emptyMap(),
     savedParam: String? = null,
     totalCount: Int = 0,
+    limitValue: String = workspace.maxConcurrentSessions?.toString().orEmpty(),
+    limitError: String? = null,
 ): HTML.() -> Unit =
     {
         adminShell(
-            pageTitle = "Sessions · ${workspace.displayName}",
-            activeRail = "security",
+            pageTitle = "${EnglishStrings.ADMIN_NAV_SESSIONS} · ${workspace.displayName}",
+            activeRail = Rail.AUTHENTICATION,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = workspace.slug,
             workspaceLogoUrl = workspace.theme.logoUrl,
             activeAppSection = "sessions",
             loggedInAs = loggedInAs,
-            toastMessage = when (savedParam) {
-                "revoked" -> "Session revoked."
-                "revoked_all" -> "All sessions revoked."
-                else -> null
-            },
+            toastMessage = sessionsToast(savedParam),
         ) {
             pageBody(PageKind.WIDE) {
                 val sessionSubtitle =
@@ -46,10 +45,10 @@ internal fun activeSessionsPageImpl(
                 adminPage(
                     "Workspaces" to "/admin",
                     workspace.slug to "/admin/workspaces/${workspace.slug}",
-                    "Security" to "/admin/workspaces/${workspace.slug}/settings/security",
+                    EnglishStrings.ADMIN_RAIL_AUTHENTICATION to "/admin/workspaces/${workspace.slug}/authentication/sign-in-methods",
                     // Terse on purpose: the trail reads better than "Active sessions".
-                    crumb = "Sessions",
-                    title = "Active sessions",
+                    crumb = EnglishStrings.ADMIN_NAV_SESSIONS,
+                    title = EnglishStrings.ADMIN_SESSIONS_TITLE,
                     subtitle = sessionSubtitle,
                     actions = if (sessions.isNotEmpty()) {
                         {
@@ -64,6 +63,9 @@ internal fun activeSessionsPageImpl(
                         null
                     },
                 )
+
+                if (limitError != null) errorNotice(limitError)
+                sessionLimitCard(workspace.slug, limitValue, saved = savedParam == "true")
 
                 if (sessions.isEmpty()) {
                     emptyLine(EnglishStrings.EMPTY_WORKSPACE_SESSIONS)
@@ -120,9 +122,68 @@ internal fun activeSessionsPageImpl(
                         }
                     }
                 }
+                p("edit-row__hint") {
+                    +EnglishStrings.SESSIONS_TOKENS_NOTE
+                    a(href = "/admin/workspaces/${workspace.slug}/settings") { +EnglishStrings.ADMIN_NAV_GENERAL }
+                    +"."
+                }
             }
         }
     }
+
+private fun sessionsToast(savedParam: String?): String? =
+    when (savedParam) {
+        "revoked" -> EnglishStrings.TOAST_SESSION_REVOKED
+        "revoked_all" -> EnglishStrings.TOAST_WORKSPACE_SESSIONS_REVOKED
+        "true" -> EnglishStrings.TOAST_SETTINGS_SAVED
+        else -> null
+    }
+
+internal const val SESSION_LIMIT_FORM_ID = "session-limit-form"
+
+/** The per-application session limit: its own small form above the list, saved from its card. */
+private fun FlowContent.sessionLimitCard(
+    slug: String,
+    value: String,
+    saved: Boolean,
+) {
+    div("ov-card") {
+        id = "session-limit"
+        h2("ov-card__section-label") { +EnglishStrings.SESSION_LIMIT_SECTION }
+        form(
+            action = "/admin/workspaces/$slug/sessions/limit",
+            encType = FormEncType.applicationXWwwFormUrlEncoded,
+            method = FormMethod.post,
+        ) {
+            id = SESSION_LIMIT_FORM_ID
+            attributes["data-dirty-form"] = ""
+            div("edit-row") {
+                label("edit-row__label") {
+                    htmlFor = "field-maxConcurrentSessions"
+                    +EnglishStrings.ADMIN_SECURITY_SESSIONS_PER_APP_LABEL
+                }
+                div {
+                    input(type = InputType.number, name = "maxConcurrentSessions") {
+                        id = "field-maxConcurrentSessions"
+                        classes = setOf("edit-row__field", "edit-row__field--mono")
+                        attributes["min"] = MAX_SESSIONS_PER_APP.first.toString()
+                        attributes["max"] = MAX_SESSIONS_PER_APP.last.toString()
+                        attributes["aria-describedby"] = "field-maxConcurrentSessions-hint"
+                        placeholder = EnglishStrings.ADMIN_SECURITY_SESSIONS_NO_LIMIT
+                        this.value = value
+                    }
+                    div("edit-row__hint") {
+                        id = "field-maxConcurrentSessions-hint"
+                        +EnglishStrings.ADMIN_SECURITY_SESSIONS_PER_APP_HINT
+                    }
+                }
+            }
+            div("ov-card__actions") {
+                saveBarActions(SESSION_LIMIT_FORM_ID, saved = saved, saveLabel = EnglishStrings.SESSION_LIMIT_SAVE)
+            }
+        }
+    }
+}
 
 // Audit log.
 internal fun auditLogPageImpl(
@@ -140,14 +201,12 @@ internal fun auditLogPageImpl(
     {
         adminShell(
             pageTitle = "Audit log · ${workspace.displayName}",
-            activeRail = "logs",
+            activeRail = Rail.LOGS,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = workspace.slug,
             workspaceLogoUrl = workspace.theme.logoUrl,
-            activeAppSection = "audit",
             loggedInAs = loggedInAs,
-            showSidebar = false,
         ) {
             pageBody(PageKind.WIDE) {
                 adminPage(

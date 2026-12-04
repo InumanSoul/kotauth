@@ -8,8 +8,8 @@ The user opens it, chooses a password, and is signed in.
 - **Console:** Users → **New user**, choose **Send an invite**.
 - **Admin API:** `POST /t/{slug}/api/v1/users/invite` with a key that has `users:write`.
 
-The workspace needs SMTP configured. Without it the console disables the invite option and the
-API answers `422`.
+The workspace needs SMTP configured (**Settings → Email delivery**). Without it the console
+disables the invite option and the API answers `422`.
 
 ## Sending the user back to your application
 

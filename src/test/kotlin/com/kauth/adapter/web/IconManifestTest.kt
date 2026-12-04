@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
  * at 20% white on a dark card it reads as blank. Neither shows up in a diff.
  *
  * The reference scan reads only the two unambiguous call forms. Names reached through a
- * `when` branch — the rail keys, the provider logos — are covered from the other side by
+ * `when` branch — the provider logos — are covered from the other side by
  * [every shipped icon is referenced by a view], which fails if such a branch is misspelt
  * or its icon deleted.
  */
@@ -104,7 +104,7 @@ class IconManifestTest {
             }.toSet()
 
     private companion object {
-        /** `ProviderKey.GOOGLE -> "google-logo"`, and the rail's `"apps" -> "rail-apps" to "Apps"`. */
+        /** `ProviderKey.GOOGLE -> "google-logo"`. The rail names its icons as `iconName = "rail-apps"`. */
         val WHEN_BRANCH_TO_NAME = Regex("""->\s*"([a-z0-9-]+)"""")
 
         val ACCEPTABLE_PAINTS = setOf("currentColor", "none")

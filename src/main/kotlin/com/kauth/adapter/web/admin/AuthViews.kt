@@ -34,7 +34,7 @@ internal fun adminErrorPageImpl(
     {
         adminShell(
             pageTitle = "Error · KotAuth",
-            activeRail = "apps",
+            activeRail = Rail.OVERVIEW,
             allWorkspaces = allWorkspaces,
             loggedInAs = loggedInAs,
         ) {

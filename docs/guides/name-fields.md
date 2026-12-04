@@ -1,6 +1,6 @@
 # Name fields
 
-A workspace chooses how its own forms ask for a person's name: **Settings → Name Fields** in the
+A workspace chooses how its own forms ask for a person's name: **Authentication → Sign-up → Name fields** in the
 console, or `nameFormat` with `PATCH /workspace`.
 
 | Setting | The forms ask for | Stored | In tokens |

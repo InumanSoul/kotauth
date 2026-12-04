@@ -508,6 +508,7 @@ data class ServiceGraph(
                         workspaceHostCache.invalidate()
                     },
                     assetStore = assetStore,
+                    identityProviderRepository = identityProviderRepository,
                 )
             val brandingAssetService =
                 BrandingAssetService(
@@ -861,7 +862,7 @@ data class ServiceGraph(
                 roleRepository = roleRepository,
                 groupRepository = groupRepository,
                 identityProviderRepository = identityProviderRepository,
-                identityProviderService = IdentityProviderService(identityProviderRepository),
+                identityProviderService = IdentityProviderService(identityProviderRepository, tenantRepository),
                 identityProviderProbeService = identityProviderProbeService,
                 portalConfigRepository = portalConfigRepository,
                 themeRepository = themeRepository,
@@ -907,7 +908,6 @@ data class ServiceGraph(
                 webAuthnCredentialRepository = webAuthnCredentialRepository,
                 securityMethodsService =
                     SecurityMethodsService(
-                        tenantRepository = tenantRepository,
                         identityProviderRepository = identityProviderRepository,
                     ),
                 passkeyRateLimiter = passkeyAuthLimiter,

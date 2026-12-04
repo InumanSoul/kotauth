@@ -7,7 +7,7 @@ the product's brand.
 
 ## What moves to the domain
 
-With **Public domain** set (console: Workspace settings → General; API: `PATCH /workspace` with
+With **Public domain** set (console: Settings → General; API: `PATCH /workspace` with
 `publicBaseUrl`), everything a workspace's users and relying parties see is built on it. Paths keep
 their `/t/{slug}` prefix:
 

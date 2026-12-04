@@ -174,7 +174,7 @@ class OpenApiContractTest {
                 webAuthnCredentialRepository = FakeWebAuthnCredentialRepository(),
                 userRepository = userRepo,
                 transactionRunner = FakeTransactionRunner.passThrough(),
-                identityProviderService = IdentityProviderService(idpRepo),
+                identityProviderService = IdentityProviderService(idpRepo, tenantRepo),
                 workspacePatchService =
                     WorkspacePatchService(
                         tenantRepository = tenantRepo,

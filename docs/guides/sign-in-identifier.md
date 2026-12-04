@@ -6,12 +6,13 @@ either.
 
 ## The three modes
 
-The **Sign-In Identifier** section of the workspace Security Policy page
-(`/admin/workspaces/<slug>/settings/security`) offers three options:
+The **What users type to identify themselves** section of **Authentication →
+Sign-in methods** (`/admin/workspaces/<slug>/authentication/sign-in-methods`)
+offers three options:
 
-- **Username only** — users sign in with their username. This is the
+- **Username** — users sign in with their username. This is the
   default, and preserves the behaviour every workspace had before v1.24.0.
-- **Email only** — users sign in with their email address.
+- **Email address** — users sign in with their email address.
 - **Username or email** — users may enter either. If a submitted value
   matches one account's username and a *different* account's email, sign-in
   is refused rather than guessing which account was meant. The refusal is
@@ -23,15 +24,15 @@ Migration `V65` defaults every existing tenant to `USERNAME`, so upgrading
 to v1.24.0 does not change what anyone can sign in with.
 
 The hosted login form adapts its identifier label, input type, and
-`autocomplete` hint to the workspace's mode — for example, `Email only`
+`autocomplete` hint to the workspace's mode — for example, `Email address`
 renders an `email`-type field with `autocomplete="email"`, while
-`Username only` keeps a plain text field so a value that happens to look
+`Username` keeps a plain text field so a value that happens to look
 like an email is not blocked by native browser validation.
 
 ## Identifier first, password second
 
 A workspace can split the hosted sign-in page in two steps, the way large
-consumer sign-ins work: **Security → Sign-In Flow → Identifier first**, or
+consumer sign-ins work: **Authentication → Sign-in methods → Sign-in flow → Identifier first**, or
 `"signInFlow": "IDENTIFIER_FIRST"` with `PATCH /workspace`. The default is
 `SINGLE_PAGE`, so every existing workspace keeps the single page.
 
@@ -119,7 +120,7 @@ edits to the same user, such as updating their email or name.
 ### Users renaming themselves
 
 A workspace can let users change their own username in the account portal:
-**Security → Sign-In Identifier → Users can change their own username**, or
+**Settings → Account portal → What users can change themselves → Username**, or
 `usernameChangeEnabled` with `PATCH /workspace`. It is off by default, so
 usernames stay with administrators until an operator turns it on.
 

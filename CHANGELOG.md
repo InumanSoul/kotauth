@@ -40,9 +40,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   time on hover. Without JavaScript they show the same format in UTC.
 - **Console text uses sentence case** ("Save changes", "Create user", "Active sessions"), and the
   top search box reads "Search users, apps, settings…". It still searches users.
+- **The console rail is Overview, Apps, Directory, Authentication, Logs and Settings.** Overview is
+  the workspace dashboard. Apps holds **Applications**, now a list page of its own, and **APIs**.
+  Directory is unchanged.
+- **Workspace settings moved to the page they belong to:**
+  - **Authentication → Sign-in methods:** what users type to identify themselves, the sign-in
+    flow, the methods (with the email link expiry and the email code lockout under their rows),
+    and the identity providers, each with a link to its configuration and **Add provider**.
+  - **Authentication → Sign-up:** self-registration, email verification, name fields, sign-up by
+    email code, and the bot check.
+  - **Authentication → Passwords:** the password policy, **Block common passwords** with the
+    breached-password check next to it, and failed-attempt lockout.
+  - **Authentication → MFA and passkeys:** who needs a second factor, on one page with the
+    enrolment links and each user's authenticator app and passkey (formerly the separate MFA and
+    Passkeys pages).
+  - **Authentication → Sessions:** the concurrent session limit, in a card above the list.
+  - **Settings → Account portal:** the portal layout and whether users can change their own
+    username.
+  - **Settings → General** keeps the name, public domain, issuer, token lifetimes and the danger
+    zone, with CORS credentials under **Advanced**. The Security policy page is gone.
+- **SMTP is now Settings → Email delivery**, at `/settings/email`.
+- **Old console addresses redirect to the new pages**, keeping their query string:
+  `/settings/security` to Authentication → Passwords, `/settings/smtp` to Email delivery, `/mfa`
+  and `/settings/passkeys` to MFA and passkeys, `/settings/sign-in-methods` to Sign-in methods, and
+  `/settings/identity-providers` to the providers on Sign-in methods. Each provider's own page
+  keeps its address.
 
 ### Fixed
 
+- An enabled identity provider now counts as a way to sign in when any settings page is saved,
+  and on `PATCH /workspace`, which now accepts every built-in sign-in method off while a provider
+  is enabled. A workspace whose users sign in only through a provider could not save its other
+  settings.
+- Turning off or deleting the last enabled identity provider while no built-in sign-in method is
+  on is refused, in the console and the REST API (422), so a workspace can no longer be left with
+  no way to sign in.
+- Turning an identity provider on or off from Sign-in methods no longer reports a save that
+  failed; the provider's page opens with the reason, such as a missing client secret.
 - Signing in to an application with an existing sign-in now checks the account again. A user disabled since gets the sign-in page (or `login_required` for `prompt=none`) instead of a code the application could not exchange, and a deleted one no longer causes a server error. Their sign-in cookie is cleared. No authorization code is issued to a missing or disabled user on any path.
 
 ### Migrations

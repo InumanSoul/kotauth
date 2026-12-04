@@ -19,6 +19,8 @@
 
   const DEFAULT_DURATION_MS = 5000;
   const FADE_OUT_DURATION_MS = 300;
+  // Flags a redirect adds to announce a save; dropped so a reload does not replay the toast.
+  const TOAST_PARAMS = ['saved', 'success', 'providerSaved', 'botCheckSaved', 'deleted'];
 
   document.addEventListener('DOMContentLoaded', () => {
     const message = document.body.getAttribute('data-toast-msg');
@@ -68,10 +70,10 @@
 
   function cleanUrl() {
     const url = new URL(window.location.href);
-    if (url.searchParams.has('saved') || url.searchParams.has('success')) {
-      url.searchParams.delete('saved');
-      url.searchParams.delete('success');
-      history.replaceState(null, '', url.pathname + url.search);
+    const present = TOAST_PARAMS.filter((name) => url.searchParams.has(name));
+    if (present.length > 0) {
+      present.forEach((name) => url.searchParams.delete(name));
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
     }
   }
 })();

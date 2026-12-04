@@ -69,7 +69,7 @@ class ApiIdentityProviderRoutesTest {
 
     private val apiKeyService =
         ApiKeyService(apiKeyRepository = apiKeyRepo, tenantRepository = tenantRepo)
-    private val identityProviderService = IdentityProviderService(idpRepo)
+    private val identityProviderService = IdentityProviderService(idpRepo, tenantRepo)
 
     private val tenant =
         Tenant(id = TenantId(1), slug = "acme", displayName = "Acme", issuerUrl = null, theme = TenantTheme.DEFAULT)
@@ -627,6 +627,27 @@ class ApiIdentityProviderRoutesTest {
             val response = client.delete("/t/acme/api/v1/identity-providers/oriana") { bearerAuth(writeKey) }
 
             assertEquals(HttpStatusCode.NotFound, response.status)
+        }
+
+    @Test
+    fun `DELETE refuses to remove the only way left to sign in`() =
+        testApplication {
+            application { installTestApp() }
+            tenantRepo.update(
+                tenant.copy(
+                    securityConfig = tenant.securityConfig.copy(passwordLoginEnabled = false),
+                    passkeysEnabled = false,
+                ),
+            )
+            seedOriana()
+
+            val response = client.delete("/t/acme/api/v1/identity-providers/oriana") { bearerAuth(writeKey) }
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            val body = response.bodyAsText()
+            assertTrue("Validation Error" in body)
+            assertTrue("Turn on another sign-in method first" in body)
+            assertEquals(1, idpRepo.findAllByTenant(TenantId(1)).size)
         }
 
     // -------------------------------------------------------------------------

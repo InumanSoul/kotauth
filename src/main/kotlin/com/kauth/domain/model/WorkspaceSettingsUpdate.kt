@@ -35,6 +35,10 @@ data class WorkspaceSettingsUpdate(
     /** See [Tenant.publicBaseUrl]; null or blank clears it, so every caller must pass the current value. */
     val publicBaseUrl: String?,
 ) {
+    /** With none of these on, only an enabled identity provider lets people sign in. */
+    val hasBuiltInSignInMethod: Boolean
+        get() = passwordLoginEnabled || magicLinkEnabled || emailOtpLoginEnabled || passkeysEnabled
+
     companion object {
         fun from(tenant: Tenant): WorkspaceSettingsUpdate {
             val s = tenant.securityConfig

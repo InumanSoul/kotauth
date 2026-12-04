@@ -113,7 +113,6 @@ internal fun Route.adminImageUploadRoutes(
                         workspace,
                         app,
                         attributes[WsPairsAttr],
-                        applicationRepository.findByTenantId(workspace.id),
                         sessions.get<AdminSession>()!!.username,
                         error = error,
                     ),

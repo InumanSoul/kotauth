@@ -12,7 +12,6 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class SecurityMethodsServiceTest {
@@ -26,7 +25,7 @@ class SecurityMethodsServiceTest {
     fun setup() {
         tenantRepo = FakeTenantRepository()
         idpRepo = FakeIdentityProviderRepository()
-        service = SecurityMethodsService(tenantRepo, idpRepo)
+        service = SecurityMethodsService(idpRepo)
     }
 
     private fun tenantOf(
@@ -173,56 +172,5 @@ class SecurityMethodsServiceTest {
         assertContains(keys, MethodKey.SOCIAL_GOOGLE)
         assertContains(keys, MethodKey.SOCIAL_GITHUB)
         assertFalse(keys.contains(MethodKey.EXTERNAL_IDP))
-    }
-
-    @Test
-    fun `updateSecurityMethods persists all method flags atomically on happy path`() {
-        val tenant = tenantOf(smtpEnabled = true)
-        tenantRepo.save(tenant)
-
-        val requested =
-            mapOf(
-                MethodKey.PASSWORD to true,
-                MethodKey.PASSKEY to true,
-                MethodKey.MAGIC_LINK to true,
-                MethodKey.EMAIL_OTP to false,
-            )
-
-        val result = service.updateSecurityMethods(tenantId, requested)
-
-        assertIs<AdminResult.Success<Tenant>>(result)
-        val updated = tenantRepo.findById(tenantId)!!
-        assertTrue(updated.securityConfig.passwordLoginEnabled)
-        assertTrue(updated.passkeysEnabled)
-        assertTrue(updated.securityConfig.magicLinkEnabled)
-        assertFalse(updated.securityConfig.emailOtpLoginEnabled)
-    }
-
-    @Test
-    fun `updateSecurityMethods rejects when zero methods enabled`() {
-        val tenant = tenantOf()
-        tenantRepo.save(tenant)
-
-        val requested = MethodKey.entries.associateWith { false }
-        val result = service.updateSecurityMethods(tenantId, requested)
-
-        assertIs<AdminResult.Failure>(result)
-        assertEquals(AdminError.NoMethodsEnabled, result.error)
-    }
-
-    @Test
-    fun `updateSecurityMethods rejects when password disabled and SMTP not ready`() {
-        val tenant = tenantOf(smtpEnabled = false)
-        tenantRepo.save(tenant)
-
-        val requested =
-            mapOf(
-                MethodKey.PASSWORD to false,
-                MethodKey.PASSKEY to true,
-            )
-        val result = service.updateSecurityMethods(tenantId, requested)
-
-        assertIs<AdminResult.Failure>(result)
-        assertEquals(AdminError.SmtpRequired, result.error)
     }
 }

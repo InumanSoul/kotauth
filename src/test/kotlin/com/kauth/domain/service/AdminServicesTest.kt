@@ -21,6 +21,7 @@ import com.kauth.fakes.FakeAuditLogPort
 import com.kauth.fakes.FakeCorsPort
 import com.kauth.fakes.FakeEmailPort
 import com.kauth.fakes.FakeEmailVerificationTokenRepository
+import com.kauth.fakes.FakeIdentityProviderRepository
 import com.kauth.fakes.FakePasswordHasher
 import com.kauth.fakes.FakePasswordPolicyPort
 import com.kauth.fakes.FakePasswordResetTokenRepository
@@ -82,11 +83,13 @@ class AdminServicesTest {
             auditLog = auditLog,
         )
 
+    private val identityProviders = FakeIdentityProviderRepository()
     private val wsSvc =
         WorkspaceSettingsService(
             tenantRepository = tenants,
             auditLog = auditLog,
             emailBrandingRepository = emailBranding,
+            identityProviderRepository = identityProviders,
         )
 
     private val collisionCheck = IdentifierCollisionCheck(users)
@@ -1956,6 +1959,26 @@ class AdminServicesTest {
     @Test
     fun `updateWorkspaceSettings rejects turning off every sign-in method`() {
         val result = wsSvc.updateWorkspaceSettings("acme", signInUpdate(password = false))
+        assertIs<AdminResult.Failure>(result)
+        assertEquals(AdminError.NoMethodsEnabled, result.error)
+    }
+
+    @Test
+    fun `an enabled identity provider counts as a sign-in method`() {
+        identityProviders.seed(TenantId(1), provider = "google")
+
+        val result = wsSvc.updateWorkspaceSettings("acme", signInUpdate(password = false))
+
+        assertIs<AdminResult.Success<Tenant>>(result)
+        assertFalse(result.value.securityConfig.passwordLoginEnabled)
+    }
+
+    @Test
+    fun `a switched-off identity provider does not count as a sign-in method`() {
+        identityProviders.seed(TenantId(1), provider = "google", enabled = false)
+
+        val result = wsSvc.updateWorkspaceSettings("acme", signInUpdate(password = false))
+
         assertIs<AdminResult.Failure>(result)
         assertEquals(AdminError.NoMethodsEnabled, result.error)
     }
