@@ -269,4 +269,107 @@ class ApplicationViewsRenderTest {
         assertNull(loginPreviewUrl("acme", spa.copy(enabled = false)))
         assertNull(loginPreviewUrl("acme", spa.copy(grantTypes = setOf(GrantType.CLIENT_CREDENTIALS))))
     }
+
+    private val editFieldNames =
+        listOf(
+            "name",
+            "description",
+            "accessType",
+            "redirectUris",
+            "grantTypes",
+            "consentRequired",
+            "audience",
+            "tokenExpiryOverride",
+            "launcherUrl",
+            "iconUrl",
+            "launcherVisible",
+            "launcherDisplayOrder",
+            "loginTagline",
+            "brandColor",
+        )
+
+    private fun editPage(error: String? = null): String =
+        render(
+            editApplicationPageImpl(workspace, app(setOf(GrantType.AUTHORIZATION_CODE)), emptyList(), "admin", error),
+        )
+
+    @Test
+    fun `the edit form is a settings form with the save bar in its sticky header`() {
+        val html = editPage()
+        assertTrue(html.contains("content-inner--form"))
+        assertTrue(html.contains("page-header--sticky"))
+        assertTrue(
+            Regex("""<form[^>]*id="edit-app-form"[^>]*data-dirty-form""").containsMatchIn(html) ||
+                Regex("""<form[^>]*data-dirty-form[^>]*id="edit-app-form"""").containsMatchIn(html),
+        )
+        assertTrue(html.contains("data-discard"))
+        assertTrue(html.contains(EnglishStrings.SAVE_BAR_SAVE))
+        assertTrue(html.contains("""href="/admin/workspaces/acme/applications/billing-worker""""))
+    }
+
+    @Test
+    fun `the edit form posts every field it posted before, from named sections`() {
+        val html = editPage()
+        editFieldNames.forEach { field ->
+            assertTrue(html.contains("""name="$field""""), "missing field $field")
+        }
+        listOf(
+            EnglishStrings.APPLICATION_FORM_BASICS_HEADING,
+            EnglishStrings.APPLICATION_FORM_SIGN_IN_TOKENS_HEADING,
+            EnglishStrings.APPLICATION_FORM_REDIRECTS_HEADING,
+            EnglishStrings.APPLICATION_FORM_LAUNCHER_HEADING,
+            EnglishStrings.APPLICATION_FORM_SIGN_IN_PAGE_HEADING,
+        ).forEach { assertTrue(html.contains(">$it<"), "missing section $it") }
+        assertTrue(html.contains("""id="launcher""""))
+        assertTrue(html.contains("""id="sign-in-page""""))
+    }
+
+    @Test
+    fun `the edit form shows a refusal above the fields`() {
+        assertTrue(editPage("Nope, not allowed").contains("Nope, not allowed"))
+    }
+
+    @Test
+    fun `the create form has Cancel and Create application in its sticky header`() {
+        val html = render(createApplicationPageImpl(workspace, emptyList(), "admin"))
+        assertTrue(html.contains("content-inner--form"))
+        assertTrue(html.contains("page-header--sticky"))
+        assertTrue(html.contains("""href="/admin/workspaces/acme/applications""""))
+        assertTrue(
+            Regex("""<button[^>]*form="create-app-form"[^>]*>Create application</button>""").containsMatchIn(html),
+        )
+        assertFalse(html.contains("data-dirty-form"))
+        listOf(
+            "clientId",
+            "name",
+            "description",
+            "accessType",
+            "redirectUris",
+            "grantTypes",
+            "consentRequired",
+            "audience",
+        ).forEach { assertTrue(html.contains("""name="$it""""), "missing field $it") }
+    }
+
+    @Test
+    fun `the create form keeps what was typed`() {
+        val html =
+            render(
+                createApplicationPageImpl(
+                    workspace,
+                    emptyList(),
+                    "admin",
+                    error = "Client ID taken",
+                    prefill =
+                        ApplicationPrefill(
+                            clientId = "typed-id",
+                            name = "Typed name",
+                            redirectUris = "https://typed.example/cb",
+                            audience = "https://typed-api",
+                        ),
+                ),
+            )
+        listOf("Client ID taken", "typed-id", "Typed name", "https://typed.example/cb", "https://typed-api")
+            .forEach { assertTrue(html.contains(it), "missing $it") }
+    }
 }

@@ -851,6 +851,50 @@ class AdminApplicationRoutesTest {
             assertEquals(null, appRepo.findByClientId(tenantId, "kotauth-portal"))
         }
 
+    @Test
+    fun `a refused edit re-renders 422 with the message and what was typed`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            appRepo.create(
+                tenantId = tenantId,
+                clientId = "web-app",
+                name = "Web App",
+                description = null,
+                accessType = "public",
+                redirectUris = listOf("https://app.example.com/cb"),
+                grantTypes = setOf(com.kauth.domain.model.GrantType.AUTHORIZATION_CODE),
+                clientSecretHash = null,
+                audience = null,
+            )
+
+            val response =
+                authed.submitForm(
+                    "/admin/workspaces/$tenantSlug/applications/web-app/edit",
+                    Parameters.build {
+                        append("name", "Typed name")
+                        append("description", "Typed description")
+                        append("accessType", "public")
+                        append("grantTypes", "authorization_code")
+                        append("redirectUris", "http://insecure.example/cb")
+                        append("audience", "https://typed-audience")
+                        append("loginTagline", "Typed tagline")
+                    },
+                )
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            val body = response.bodyAsText()
+            listOf(
+                "Typed name",
+                "Typed description",
+                "http://insecure.example/cb",
+                "https://typed-audience",
+                "Typed tagline",
+            ).forEach { assertTrue(body.contains(it), "missing $it") }
+            assertEquals("Web App", appRepo.findByClientId(tenantId, "web-app")?.name)
+        }
+
     // =========================================================================
     // Delete application
     // =========================================================================

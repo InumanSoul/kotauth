@@ -706,6 +706,56 @@ object EnglishStrings {
     const val APPLICATION_TOKEN_EXPIRY_HINT_PREFIX = "Seconds, from 60 to 86400. Leave blank to use the workspace's "
     const val APPLICATION_TOKEN_EXPIRY_HINT_SUFFIX = " seconds."
 
+    // Application create and edit forms
+    const val APPLICATION_FORM_CREATE_TITLE = "Create application"
+    const val APPLICATION_FORM_CREATE_SUBTITLE_PREFIX = "Register a new OAuth2 / OIDC application in the "
+    const val APPLICATION_FORM_CREATE_SUBTITLE_SUFFIX = " workspace."
+    const val APPLICATION_FORM_EDIT_TITLE = "Edit application"
+    const val APPLICATION_FORM_EDIT_SUBTITLE = "Update settings for {name}."
+    const val APPLICATION_FORM_CANCEL = "Cancel"
+    const val APPLICATION_FORM_BASICS_HEADING = "Basics"
+    const val APPLICATION_FORM_SIGN_IN_TOKENS_HEADING = "Sign-in and tokens"
+    const val APPLICATION_FORM_REDIRECTS_HEADING = "Redirect URIs"
+    const val APPLICATION_FORM_LAUNCHER_HEADING = "Launcher"
+    const val APPLICATION_FORM_SIGN_IN_PAGE_HEADING = "Sign-in page"
+    const val APPLICATION_FORM_CLIENT_ID = "Client ID"
+    const val APPLICATION_FORM_CLIENT_ID_HINT_NEW = "Unique identifier, e.g. my-frontend. Immutable after creation."
+    const val APPLICATION_FORM_CLIENT_ID_HINT_LOCKED = "Client ID is immutable, because it may appear in issued tokens."
+    const val APPLICATION_FORM_NAME = "Name"
+    const val APPLICATION_FORM_DESCRIPTION = "Description"
+    const val APPLICATION_FORM_DESCRIPTION_HINT = "Optional."
+    const val APPLICATION_FORM_DESCRIPTION_PLACEHOLDER = "Short description of this application"
+    const val APPLICATION_FORM_ACCESS_TYPE = "Access type"
+    const val APPLICATION_FORM_ACCESS_HINT =
+        "Public apps run in a browser or on a device and have no secret. Confidential apps run on a server " +
+            "and keep a secret. Bearer-only apps only validate tokens."
+    const val APPLICATION_FORM_ACCESS_PUBLIC = "Public (browser, SPA or mobile app, no secret)"
+    const val APPLICATION_FORM_ACCESS_CONFIDENTIAL = "Confidential (server-side app with a secret)"
+    const val APPLICATION_FORM_ACCESS_BEARER = "Bearer only (resource server, validates tokens only)"
+    const val APPLICATION_FORM_REDIRECTS_LABEL = "Redirect URIs"
+    const val APPLICATION_FORM_REDIRECTS_HINT =
+        "One URI per line. Their origins are automatically CORS-allowed for SPAs in this workspace."
+    const val APPLICATION_FORM_LAUNCHER_URL = "Launcher URL"
+    const val APPLICATION_FORM_LAUNCHER_URL_HINT =
+        "Public URL the launcher tile navigates to. Leave blank to omit this app from the workspace " +
+            "launcher. Origin must match one of the redirect URIs above."
+    const val APPLICATION_FORM_LAUNCHER_SHOW = "Show in launcher"
+    const val APPLICATION_FORM_LAUNCHER_SHOW_DESC = "Hide this app from the launcher without unsetting the URL above."
+    const val APPLICATION_FORM_LAUNCHER_ORDER = "Display order"
+    const val APPLICATION_FORM_LAUNCHER_ORDER_HINT =
+        "Lower numbers appear first. Ties are broken alphabetically by name."
+    const val APPLICATION_FORM_TAGLINE = "Tagline"
+    const val APPLICATION_FORM_TAGLINE_PLACEHOLDER = "Invoicing for small businesses"
+    const val APPLICATION_FORM_TAGLINE_HINT =
+        "Shown on the left panel of the split sign-in layout while someone signs in to this application. " +
+            "Blank uses the workspace's tagline."
+    const val APPLICATION_FORM_BRAND_COLOR = "Brand colour"
+    const val APPLICATION_FORM_BRAND_COLOR_HINT =
+        "Hex colour for the split layout's panel and this application's icon. Buttons keep the workspace " +
+            "accent. Blank uses the workspace colours."
+    const val APPLICATION_FORM_SIGN_IN_PAGE_NOTE =
+        "The sign-in pages also show this application's name and the icon set under Launcher."
+
     // Tenant backup / restore (v1.9.0)
     const val BACKUP_NAV_LABEL = "Backup"
     const val BACKUP_PAGE_TITLE = "Backup workspace"

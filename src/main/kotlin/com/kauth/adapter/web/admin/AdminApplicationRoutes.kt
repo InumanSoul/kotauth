@@ -1,6 +1,7 @@
 package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.EnglishStrings
+import com.kauth.domain.model.AccessType
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.GrantType
@@ -10,6 +11,7 @@ import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.CorsPort
 import com.kauth.domain.service.AdminResult
 import com.kauth.domain.service.ApplicationManagementService
+import com.kauth.domain.service.ConsentService
 import com.kauth.domain.service.RoleGroupService
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -291,7 +293,7 @@ fun Route.adminApplicationRoutes(
                             brandColor = brandColor,
                             consentRequired =
                                 (params["consentRequired"] == "true").takeUnless {
-                                    com.kauth.domain.service.ConsentService
+                                    ConsentService
                                         .isBuiltIn(app.clientId)
                                 },
                         )
@@ -304,7 +306,28 @@ fun Route.adminApplicationRoutes(
                             HttpStatusCode.UnprocessableEntity,
                             AdminView.editApplicationPage(
                                 workspace,
-                                app,
+                                app.copy(
+                                    name = name,
+                                    description = desc,
+                                    accessType =
+                                        AccessType.entries.firstOrNull { it.value == accessType } ?: app.accessType,
+                                    redirectUris = redirectUris,
+                                    grantTypes = grantTypes,
+                                    launcherUrl = launcherUrl,
+                                    iconUrl = iconUrl,
+                                    launcherVisible = launcherVisible,
+                                    launcherDisplayOrder = launcherDisplayOrder,
+                                    audience = audience,
+                                    tokenExpiryOverride = tokenExpiryOverride?.takeIf { it > 0 },
+                                    loginTagline = loginTagline,
+                                    brandColor = brandColor,
+                                    consentRequired =
+                                        if (ConsentService.isBuiltIn(app.clientId)) {
+                                            app.consentRequired
+                                        } else {
+                                            params["consentRequired"] == "true"
+                                        },
+                                ),
                                 wsPairs,
                                 session.username,
                                 error = result.error.message,
