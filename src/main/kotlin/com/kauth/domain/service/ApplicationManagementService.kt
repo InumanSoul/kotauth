@@ -11,8 +11,8 @@ import com.kauth.domain.model.GrantType
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.absoluteAssetUrl
 import com.kauth.domain.model.assetPath
+import com.kauth.domain.model.assetPathRefusal
 import com.kauth.domain.model.isAssetPath
-import com.kauth.domain.model.isForeignAssetPath
 import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.AssetStore
 import com.kauth.domain.port.AuditLogPort
@@ -105,7 +105,8 @@ class ApplicationManagementService(
         }
         brandingFailure(loginTagline.trimmedOrNull(), brandColor.trimmedOrNull())?.let { return it }
         launcherFailure(launcherUrl.trimmedOrNull(), redirectUris)?.let { return it }
-        iconFailure(iconUrl.trimmedOrNull(), tenantId)?.let { return it }
+        // No icon row exists before the application does, so no asset path is its own yet.
+        iconFailure(iconUrl.trimmedOrNull(), tenantId, appId = null)?.let { return it }
         if (applicationRepository.existsByClientId(tenantId, clientId)) {
             return AdminResult.Failure(AdminError.Conflict("Client ID '$clientId' already exists."))
         }
@@ -217,7 +218,7 @@ class ApplicationManagementService(
         }
 
         launcherFailure(resolvedLauncherUrl, resolvedRedirectUris)?.let { return it }
-        iconFailure(resolvedIconUrl, tenantId)?.let { return it }
+        iconFailure(resolvedIconUrl, tenantId, appId)?.let { return it }
         brandingFailure(resolvedTagline, resolvedBrandColor)?.let { return it }
 
         val updated =
@@ -338,6 +339,7 @@ class ApplicationManagementService(
             return AdminResult.Success(Unit)
         }
 
+        assetStore?.deleteCurrent(tenantId, AssetSlot.APP_ICON, appId)
         invalidateCors(tenantId)
 
         auditLog.record(
@@ -409,23 +411,21 @@ class ApplicationManagementService(
     private fun iconFailure(
         iconUrl: String?,
         tenantId: TenantId,
-    ): AdminResult.Failure? =
-        when {
-            iconUrl == null -> null
-            isAssetPath(iconUrl) -> {
+        appId: ApplicationId?,
+    ): AdminResult.Failure? {
+        if (iconUrl == null) return null
+        val problem =
+            if (isAssetPath(iconUrl)) {
                 val slug = tenantRepository.findById(tenantId)?.slug
-                if (slug == null || isForeignAssetPath(iconUrl, slug)) {
-                    AdminResult.Failure(AdminError.Validation(FOREIGN_ASSET_MESSAGE))
-                } else {
-                    null
-                }
+                val current = appId?.let { assetStore?.findCurrent(tenantId, AssetSlot.APP_ICON, it) }
+                if (slug == null) FOREIGN_ASSET_MESSAGE else assetPathRefusal(iconUrl, slug, current)
+            } else if (extractHttpOrigin(iconUrl) == null) {
+                "Icon URL must be an http or https URL or an uploaded image."
+            } else {
+                null
             }
-            extractHttpOrigin(iconUrl) == null ->
-                AdminResult.Failure(
-                    AdminError.Validation("Icon URL must be an http or https URL or an uploaded image."),
-                )
-            else -> null
-        }
+        return problem?.let { AdminResult.Failure(AdminError.Validation(it)) }
+    }
 
     // The application's stored icon is deleted once its icon URL no longer points at it.
     private fun releaseReplacedIcon(

@@ -258,4 +258,51 @@ class BrandingAssetServiceTest {
         assertTrue(assets.listForTenant(acme).isEmpty())
         assertTrue(auditLog.events.none { it.eventType == AuditEventType.BRANDING_IMAGE_UPLOADED })
     }
+
+    @Test
+    fun `the logo field set to the favicon's current path is refused and both rows survive`() {
+        val settings = workspaceSettings()
+        val svc = service(settings)
+        val logo =
+            assertIs<AdminResult.Success<String>>(svc.uploadWorkspaceImage("acme", AssetSlot.LOGO, byteArrayOf(1)))
+        val favicon =
+            assertIs<AdminResult.Success<String>>(svc.uploadWorkspaceImage("acme", AssetSlot.FAVICON, byteArrayOf(2)))
+        val theme = themes.findByTenantId(acme)!!
+
+        val result = settings.updateTheme("acme", theme.copy(logoUrl = favicon.value))
+
+        val error = assertIs<AdminError.Validation>(assertIs<AdminResult.Failure>(result).error)
+        assertEquals("Upload the image to this slot.", error.message)
+        assertEquals(logo.value, themes.findByTenantId(acme)?.logoUrl)
+        assertNotNull(assets.findCurrent(acme, AssetSlot.LOGO, null))
+        assertNotNull(assets.findCurrent(acme, AssetSlot.FAVICON, null))
+    }
+
+    @Test
+    fun `when the URL update is refused the previous row survives and the URL is unchanged`() {
+        val settings = workspaceSettings()
+        val svc = service(settings)
+        val first =
+            assertIs<AdminResult.Success<String>>(svc.uploadWorkspaceImage("acme", AssetSlot.LOGO, byteArrayOf(1)))
+        val before = assets.findCurrent(acme, AssetSlot.LOGO, null)
+        // A stored value the theme validation now refuses makes the next setUrl fail.
+        themes.upsert(acme, themes.findByTenantId(acme)!!.copy(accentColor = "not-a-colour"))
+
+        val result = svc.uploadWorkspaceImage("acme", AssetSlot.LOGO, byteArrayOf(9))
+
+        assertIs<AdminError.Validation>(assertIs<AdminResult.Failure>(result).error)
+        assertEquals(before, assets.findCurrent(acme, AssetSlot.LOGO, null))
+        assertEquals(1, assets.listForTenant(acme).size)
+        assertEquals(first.value, themes.findByTenantId(acme)?.logoUrl)
+    }
+
+    @Test
+    fun `deleting an application releases its icon row`() {
+        val appId = createApp(acme)
+        service().uploadApplicationIcon(acme, appId, byteArrayOf(4))
+
+        assertIs<AdminResult.Success<Unit>>(applications.deleteApplication(appId, acme))
+
+        assertNull(assets.findCurrent(acme, AssetSlot.APP_ICON, appId))
+    }
 }

@@ -743,6 +743,42 @@ class ApiApplicationRoutesTest {
         }
 
     @Test
+    fun `PUT with another application's icon path is refused and both rows survive`() =
+        testApplication {
+            application { installTestApp() }
+            val owner = seedAppWithUploadedIcon()
+            val other = seedApp(clientId = "other-app")
+            val otherHash = "d".repeat(64)
+            assetStore.replace(
+                Asset(
+                    tenantId = TenantId(1),
+                    applicationId = other.id,
+                    slot = AssetSlot.APP_ICON,
+                    format = AssetFormat.PNG,
+                    sha256 = otherHash,
+                    bytes = byteArrayOf(2),
+                    width = 1,
+                    height = 1,
+                    createdAt = java.time.Instant.now(),
+                ),
+            )
+            val otherPath = "/t/acme/assets/$otherHash.png"
+            applicationManagementService.updateApplication(other.id, TenantId(1), iconUrl = otherPath)
+
+            val response =
+                client.put("/t/acme/api/v1/applications/${other.id.value}") {
+                    bearerAuth(rawApiKey)
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"iconUrl":"$iconPath"}""")
+                }
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertEquals(otherPath, appRepo.findById(other.id)!!.iconUrl)
+            assertTrue(assetStore.findCurrent(TenantId(1), AssetSlot.APP_ICON, owner.id) != null)
+            assertTrue(assetStore.findCurrent(TenantId(1), AssetSlot.APP_ICON, other.id) != null)
+        }
+
+    @Test
     fun `PUT with another https icon URL replaces the uploaded icon and deletes its row`() =
         testApplication {
             application { installTestApp() }

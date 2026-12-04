@@ -484,13 +484,37 @@ class ApplicationManagementServiceTest {
     }
 
     @Test
-    fun `updateApplication accepts a workspace asset path as the icon`() {
+    fun `updateApplication refuses a workspace asset path the application does not hold`() {
         tenantRepo.add(acmeTenant())
         val id = m2mApp()
         val path = "/t/acme/assets/${"c".repeat(64)}.png"
 
-        assertIs<AdminResult.Success<*>>(service.updateApplication(id, tenantId, iconUrl = path))
-        assertEquals(path, applicationRepo.findById(id)?.iconUrl)
+        val result = service.updateApplication(id, tenantId, iconUrl = path)
+
+        val error = assertIs<AdminError.Validation>(assertIs<AdminResult.Failure>(result).error)
+        assertEquals("Upload the image to this slot.", error.message)
+        assertNull(applicationRepo.findById(id)?.iconUrl)
+    }
+
+    @Test
+    fun `createApplication refuses an asset path as the icon`() {
+        tenantRepo.add(acmeTenant())
+
+        val result =
+            service.createApplication(
+                tenantId = tenantId,
+                clientId = "copycat",
+                name = "Copycat",
+                description = null,
+                accessType = "public",
+                redirectUris = listOf("https://copycat.example.com/callback"),
+                grantTypes = GrantType.defaultsFor(AccessType.PUBLIC),
+                iconUrl = "/t/acme/assets/${"c".repeat(64)}.png",
+            )
+
+        val error = assertIs<AdminError.Validation>(assertIs<AdminResult.Failure>(result).error)
+        assertEquals("Upload the image to this slot.", error.message)
+        assertNull(applicationRepo.findByClientId(tenantId, "copycat"))
     }
 
     @Test
@@ -601,7 +625,7 @@ class ApplicationManagementServiceTest {
                 createdAt = java.time.Instant.now(),
             ),
         )
-        svc.updateApplication(app.id, tenantId, iconUrl = path)
+        assertIs<AdminResult.Success<*>>(svc.updateApplication(app.id, tenantId, iconUrl = path))
 
         val result = svc.updateApplication(app.id, tenantId, iconUrl = "https://id.example.com$path")
 

@@ -2,15 +2,18 @@ package com.kauth.domain.service
 
 import com.kauth.domain.model.SecurityConfig
 import com.kauth.domain.model.Tenant
+import com.kauth.domain.model.TenantEmailBranding
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
 import com.kauth.fakes.FakeAuditLogPort
+import com.kauth.fakes.FakeTenantEmailBrandingRepository
 import com.kauth.fakes.FakeTenantRepository
 import com.kauth.fakes.FakeThemeRepository
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 
 class WorkspaceSettingsServiceThemeTest {
     private val tenants = FakeTenantRepository()
@@ -96,8 +99,33 @@ class WorkspaceSettingsServiceThemeTest {
     }
 
     @Test
-    fun `updateTheme accepts an asset path from this workspace`() {
+    fun `updateTheme refuses a typed asset path of this workspace that no slot holds`() {
         val own = "/t/acme/assets/${"a".repeat(64)}.png"
-        assertIs<AdminResult.Success<TenantTheme>>(svc.updateTheme("acme", TenantTheme.DEFAULT.copy(logoUrl = own)))
+
+        val result = svc.updateTheme("acme", TenantTheme.DEFAULT.copy(logoUrl = own))
+
+        val error = assertIs<AdminError.Validation>(assertIs<AdminResult.Failure>(result).error)
+        assertEquals("Upload the image to this slot.", error.message)
+        assertNull(themes.findByTenantId(TenantId(1)))
+    }
+
+    @Test
+    fun `updateEmailBranding refuses an asset path as the email logo`() {
+        val emailBranding = FakeTenantEmailBrandingRepository()
+        val service =
+            WorkspaceSettingsService(tenants, auditLog, themes, emailBrandingRepository = emailBranding)
+        val logo = "/t/acme/assets/${"a".repeat(64)}.png"
+
+        val result =
+            service.updateEmailBranding(
+                "acme",
+                TenantEmailBranding(tenantId = TenantId(1), brandLogoUrl = logo),
+            )
+
+        val error = assertIs<AdminError.Validation>(assertIs<AdminResult.Failure>(result).error)
+        assertEquals("Leave this empty to use the uploaded workspace logo.", error.message)
+        assertNull(emailBranding.findByTenantId(TenantId(1)))
+        val https = TenantEmailBranding(tenantId = TenantId(1), brandLogoUrl = "https://cdn.example.com/mail-logo.png")
+        assertIs<AdminResult.Success<TenantEmailBranding>>(service.updateEmailBranding("acme", https))
     }
 }

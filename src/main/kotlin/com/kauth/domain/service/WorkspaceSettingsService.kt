@@ -3,8 +3,8 @@ package com.kauth.domain.service
 import com.kauth.domain.model.AssetSlot
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
+import com.kauth.domain.model.EMAIL_LOGO_ASSET_MESSAGE
 import com.kauth.domain.model.EMAIL_OTP_LOCKOUT_THRESHOLD
-import com.kauth.domain.model.FOREIGN_ASSET_MESSAGE
 import com.kauth.domain.model.MAGIC_LINK_TTL_MINUTES
 import com.kauth.domain.model.MAX_SESSIONS_PER_APP
 import com.kauth.domain.model.PASSWORD_MIN_LENGTH_RANGE
@@ -16,7 +16,8 @@ import com.kauth.domain.model.TenantEmailBranding
 import com.kauth.domain.model.TenantTheme
 import com.kauth.domain.model.WorkspaceSettingsUpdate
 import com.kauth.domain.model.assetPath
-import com.kauth.domain.model.isForeignAssetPath
+import com.kauth.domain.model.assetPathRefusal
+import com.kauth.domain.model.isAssetPath
 import com.kauth.domain.port.AssetStore
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.CorsPort
@@ -118,9 +119,10 @@ class WorkspaceSettingsService(
 
         val sanitized = sanitizeTheme(theme)
         validateTenantTheme(sanitized)?.let { return AdminResult.Failure(AdminError.Validation(it)) }
-        if (WORKSPACE_IMAGE_SLOTS.any { isForeignAssetPath(sanitized.imageUrl(it), slug) }) {
-            return AdminResult.Failure(AdminError.Validation(FOREIGN_ASSET_MESSAGE))
-        }
+        WORKSPACE_IMAGE_SLOTS
+            .firstNotNullOfOrNull { slot ->
+                assetPathRefusal(sanitized.imageUrl(slot), slug, assetStore?.findCurrent(tenant.id, slot, null))
+            }?.let { return AdminResult.Failure(AdminError.Validation(it)) }
         val saved = repo.upsert(tenant.id, sanitized)
         releaseReplacedImages(tenant, saved)
 
@@ -178,13 +180,17 @@ class WorkspaceSettingsService(
         if (color != null && !color.matches(Regex("^#[0-9a-fA-F]{3,6}$"))) {
             return AdminResult.Failure(AdminError.Validation("Brand color must be a hex value like #1FBCFF."))
         }
+        val logoUrl = branding.brandLogoUrl?.trim()?.takeIf { it.isNotBlank() }
+        if (logoUrl != null && isAssetPath(logoUrl)) {
+            return AdminResult.Failure(AdminError.Validation(EMAIL_LOGO_ASSET_MESSAGE))
+        }
 
         val sanitized =
             TenantEmailBranding(
                 tenantId = tenant.id,
                 brandName = branding.brandName?.trim()?.takeIf { it.isNotBlank() },
                 brandColorHex = color,
-                brandLogoUrl = branding.brandLogoUrl?.trim()?.takeIf { it.isNotBlank() },
+                brandLogoUrl = logoUrl,
                 supportEmail = supportEmail,
                 fromDisplayName = branding.fromDisplayName?.trim()?.takeIf { it.isNotBlank() },
             )
