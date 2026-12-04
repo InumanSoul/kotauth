@@ -58,6 +58,8 @@ data class User(
     val subject: String? = null,
     /** When the user last renamed their own account; administrator renames leave it alone. */
     val usernameSelfChangedAt: Instant? = null,
+    /** When the user last finished signing in; null when they never have. */
+    val lastLoginAt: Instant? = null,
 ) {
     /** True when the account is currently locked out (lockout window has not yet expired). */
     val isLocked: Boolean get() = lockedUntil != null && lockedUntil.isAfter(Instant.now())

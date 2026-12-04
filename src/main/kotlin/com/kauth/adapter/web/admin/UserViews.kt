@@ -6,12 +6,15 @@ import com.kauth.adapter.webauthn.AaguidLookup
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.model.Group
+import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.RequiredAction
 import com.kauth.domain.model.Role
 import com.kauth.domain.model.Session
 import com.kauth.domain.model.SocialAccount
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.User
+import com.kauth.domain.model.UserId
+import com.kauth.domain.model.UserStatusFilter
 import com.kauth.domain.model.WebAuthnCredential
 import com.kauth.domain.service.ConsentedApplication
 import io.ktor.http.encodeURLParameter
@@ -96,7 +99,7 @@ internal fun userDetailPageImpl(
             workspaceLogoUrl = workspace.theme.logoUrl,
             activeAppSection = "users",
             loggedInAs = loggedInAs,
-            toastMessage = successMessage,
+            toastMessage = successMessage.takeUnless { it in USER_CREATED_NOTICES },
         ) {
             pageBody(PageKind.WIDE) {
             adminPage(
@@ -227,6 +230,9 @@ internal fun userDetailPageImpl(
                 },
             )
 
+            if (successMessage in USER_CREATED_NOTICES) {
+                userCreatedNotice(workspace.slug, successMessage!!)
+            }
             if (editError != null) {
                 errorNotice(editError)
             }
@@ -748,6 +754,21 @@ private fun FlowContent.readOnlyBadgesRow(
 
 // ─── Private helpers ────────────────────────────────────────────────────────
 
+/** The detail page's success messages that follow Create user; they stay on the page with "Create another". */
+private val USER_CREATED_NOTICES = setOf(EnglishStrings.USER_CREATED, EnglishStrings.USER_CREATED_INVITED)
+
+private fun FlowContent.userCreatedNotice(
+    slug: String,
+    message: String,
+) {
+    div("notice notice--success") {
+        attributes["role"] = "status"
+        span("notice__icon") { inlineSvgIcon("check-circle", "check-circle") }
+        div("notice__body") { span("notice__title") { +message } }
+        a("/admin/workspaces/$slug/users/new", classes = "notice__link") { +EnglishStrings.USER_CREATED_CREATE_ANOTHER }
+    }
+}
+
 private fun userInitials(
     fullName: String,
     username: String,
@@ -770,7 +791,36 @@ data class UserPrefill(
     val fullName: String = "",
     val givenName: String = "",
     val familyName: String = "",
+    /** `invite` or `password`; null picks the default for the workspace. */
+    val setupMode: String? = null,
+    val mustChangePassword: Boolean = false,
 )
+
+/** The user list's filter and the page of it being shown. */
+data class UserListPaging(
+    val search: String? = null,
+    val status: UserStatusFilter? = null,
+    val page: Int = 1,
+    val totalPages: Int = 1,
+    val totalCount: Long = 0,
+    val pageSize: Int = DEFAULT_USER_PAGE_SIZE,
+) {
+    val filtered: Boolean get() = search != null || status != null
+
+    /** The list URL for [status], keeping the search term. */
+    fun href(
+        slug: String,
+        status: UserStatusFilter? = this.status,
+    ): String {
+        val params =
+            listOfNotNull(
+                search?.let { "q=${it.encodeURLParameter()}" },
+                status?.let { "status=${it.name.lowercase()}" },
+            )
+        val base = "/admin/workspaces/$slug/users"
+        return if (params.isEmpty()) base else "$base?${params.joinToString("&")}"
+    }
+}
 
 // User list page.
 internal fun userListPageImpl(
@@ -778,11 +828,8 @@ internal fun userListPageImpl(
     users: List<User>,
     allWorkspaces: List<WorkspaceStub>,
     loggedInAs: String,
-    search: String? = null,
-    page: Int = 1,
-    totalPages: Int = 1,
-    totalCount: Long = 0,
-    pageSize: Int = DEFAULT_USER_PAGE_SIZE,
+    paging: UserListPaging = UserListPaging(),
+    passkeyUserIds: Set<UserId> = emptySet(),
 ): HTML.() -> Unit =
     {
         adminShell(
@@ -796,135 +843,187 @@ internal fun userListPageImpl(
             loggedInAs = loggedInAs,
         ) {
             pageBody(PageKind.WIDE) {
-            adminPage(
-                "Workspaces" to "/admin",
-                workspace.slug to "/admin/workspaces/${workspace.slug}",
-                title = "Users",
-                actions = {
-                    primaryLink(
-                        "/admin/workspaces/${workspace.slug}/users/new",
-                        "Create user",
-                        "plus",
-                    )
-                },
-            )
-
-            // ── Search bar (server-side GET, htmx-enhanced) ──────────
-            form(
-                action = "/admin/workspaces/${workspace.slug}/users",
-                method = FormMethod.get,
-            ) {
-                div("filter-bar") {
-                    inlineSvgIcon("search", "search", cssClass = "filter-bar__icon")
-                    input(type = InputType.search, name = "q", classes = "filter-bar__input") {
-                        placeholder = EnglishStrings.ADMIN_USERS_FILTER_PLACEHOLDER
-                        attributes["aria-label"] = EnglishStrings.ADMIN_USERS_FILTER_LABEL
-                        value = search ?: ""
-                        attributes["hx-get"] = "/admin/workspaces/${workspace.slug}/users"
-                        attributes["hx-target"] = "#user-list-content"
-                        attributes["hx-trigger"] = "input changed delay:300ms, search"
-                        attributes["hx-replace-url"] = "true"
-                        attributes["hx-select"] = "#user-list-content"
-                        attributes["hx-indicator"] = ".htmx-loader"
-                    }
-                    span("htmx-loader") { +"Loading…" }
-                }
-            }
-
-            // ── Users table (htmx swap target) ───────────────────────
-            div {
-                id = "user-list-content"
-
-                span("page-header__sub") {
-                    val suffix = if (totalCount != 1L) "s" else ""
-                    if (search != null) {
-                        if (totalPages > 1) {
-                            val start = (page - 1) * pageSize + 1
-                            val end = start + users.size - 1
-                            +"Showing $start\u2013$end of $totalCount result$suffix for \u201c$search\u201d"
-                        } else {
-                            +"$totalCount result$suffix for \u201c$search\u201d"
-                        }
-                    } else if (totalPages > 1) {
-                        val start = (page - 1) * pageSize + 1
-                        val end = start + users.size - 1
-                        +"Showing $start\u2013$end of $totalCount user$suffix"
-                    } else {
-                        +"$totalCount user$suffix in this workspace"
-                    }
-                }
-
-                if (users.isEmpty()) {
-                    if (search != null) {
-                        emptyLine(EnglishStrings.emptyUsersSearch(search)) {
-                            a("/admin/workspaces/${workspace.slug}/users", classes = "empty-line__action") { +EnglishStrings.EMPTY_USERS_CLEAR_FILTER }
-                        }
-                    } else {
-                        emptyLine(EnglishStrings.EMPTY_USERS)
-                    }
-                } else {
-                    scrollingDataTable {
-                        thead {
-                            tr {
-                                th { style = "width:200px;"; +"Username" }
-                                th { +"Full name" }
-                                th { +EnglishStrings.COL_EMAIL }
-                                th { style = "width:110px;"; +"Status" }
-                                th { style = "width:32px;" }
-                            }
-                        }
-                        tbody {
-                            id = "user-table-body"
-                            users.forEach { user ->
-                                tr {
-                                    td {
-                                        a(
-                                            href = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}",
-                                            classes = "data-table__name",
-                                        ) { +user.username }
-                                    }
-                                    td {
-                                        span("data-table__name") { +user.fullName }
-                                    }
-                                    td {
-                                        span("data-table__email") { +user.email }
-                                    }
-                                    td {
-                                        if (!user.enabled) {
-                                            span("badge badge--inactive") {
-                                                span("badge__dot") {}
-                                                +"Disabled"
-                                            }
-                                        } else if (user.isLocked) {
-                                            span("badge badge--warn") {
-                                                span("badge__dot") {}
-                                                +"Locked"
-                                            }
-                                        } else {
-                                            span("badge badge--active") {
-                                                span("badge__dot") {}
-                                                +"Active"
-                                            }
-                                        }
-                                    }
-                                    rowChevronCell()
-                                }
-                            }
-                        }
-                    }
-                }
-
-                paginationControls(
-                    currentPage = page,
-                    totalPages = totalPages,
-                    baseUrl = "/admin/workspaces/${workspace.slug}/users" +
-                        if (search != null) "?q=${search.encodeURLParameter()}&" else "?",
-                    htmxTarget = "#user-list-content",
+                adminPage(
+                    "Workspaces" to "/admin",
+                    workspace.slug to "/admin/workspaces/${workspace.slug}",
+                    title = "Users",
+                    actions = {
+                        primaryLink(
+                            "/admin/workspaces/${workspace.slug}/users/new",
+                            EnglishStrings.CREATE_USER_TITLE,
+                            "plus",
+                        )
+                    },
                 )
-            }
+                userListToolbar(workspace.slug, paging)
+                // htmx swap target for the search box
+                div {
+                    id = "user-list-content"
+                    if (users.isEmpty()) {
+                        userListEmpty(workspace.slug, paging)
+                    } else {
+                        userTable(workspace.slug, users, passkeyUserIds)
                     }
-}
+                    userListFooter(workspace.slug, paging, users.size)
+                }
+            }
+        }
     }
+
+private fun DIV.userListToolbar(
+    slug: String,
+    paging: UserListPaging,
+) {
+    val listUrl = "/admin/workspaces/$slug/users"
+    div("list-toolbar") {
+        form(action = listUrl, method = FormMethod.get, classes = "list-toolbar__search") {
+            div("filter-bar") {
+                inlineSvgIcon("search", "search", cssClass = "filter-bar__icon")
+                input(type = InputType.search, name = "q", classes = "filter-bar__input") {
+                    placeholder = EnglishStrings.ADMIN_USERS_FILTER_PLACEHOLDER
+                    attributes["aria-label"] = EnglishStrings.ADMIN_USERS_FILTER_LABEL
+                    value = paging.search ?: ""
+                    attributes["hx-get"] = listUrl
+                    attributes["hx-include"] = "closest form"
+                    attributes["hx-target"] = "#user-list-content"
+                    attributes["hx-trigger"] = "input changed delay:300ms, search"
+                    attributes["hx-replace-url"] = "true"
+                    attributes["hx-select"] = "#user-list-content"
+                    attributes["hx-select-oob"] = "#user-status-filter"
+                    attributes["hx-indicator"] = ".htmx-loader"
+                }
+                span("htmx-loader") { +"Loading…" }
+            }
+            paging.status?.let { status ->
+                input(type = InputType.hidden, name = "status") { value = status.name.lowercase() }
+            }
+        }
+        nav("segmented") {
+            id = "user-status-filter"
+            attributes["aria-label"] = EnglishStrings.USERS_STATUS_FILTER_LABEL
+            listOf(
+                null to EnglishStrings.USERS_STATUS_ALL,
+                UserStatusFilter.ACTIVE to EnglishStrings.USERS_STATUS_ACTIVE,
+                UserStatusFilter.DISABLED to EnglishStrings.USERS_STATUS_DISABLED,
+            ).forEach { (status, label) ->
+                a(paging.href(slug, status), classes = "segmented__item") {
+                    if (status == paging.status) attributes["aria-current"] = "true"
+                    +label
+                }
+            }
+        }
+    }
+}
+
+private fun DIV.userListEmpty(
+    slug: String,
+    paging: UserListPaging,
+) {
+    if (!paging.filtered) {
+        emptyLine(EnglishStrings.EMPTY_USERS)
+        return
+    }
+    val text = paging.search?.let { EnglishStrings.emptyUsersSearch(it) } ?: EnglishStrings.EMPTY_USERS_FILTERED
+    emptyLine(text) {
+        a("/admin/workspaces/$slug/users", classes = "empty-line__action") { +EnglishStrings.EMPTY_USERS_CLEAR_FILTER }
+    }
+}
+
+private fun DIV.userTable(
+    slug: String,
+    users: List<User>,
+    passkeyUserIds: Set<UserId>,
+) {
+    scrollingDataTable {
+        thead {
+            tr {
+                th { +EnglishStrings.USERS_COL_USER }
+                th { +EnglishStrings.COL_EMAIL }
+                th { +EnglishStrings.USERS_COL_SECOND_FACTOR }
+                th { +EnglishStrings.USERS_COL_LAST_SIGN_IN }
+                th { style = "width:110px;"; +EnglishStrings.USERS_COL_STATUS }
+                th { style = "width:32px;" }
+            }
+        }
+        tbody {
+            id = "user-table-body"
+            users.forEach { user ->
+                tr {
+                    td {
+                        a(href = "/admin/workspaces/$slug/users/${user.id?.value}", classes = "data-table__name") {
+                            +user.fullName.ifBlank { user.username }
+                        }
+                        if (user.fullName.isNotBlank()) {
+                            span("data-table__meta data-table__sub") { +user.username }
+                        }
+                    }
+                    td { span("data-table__email") { +user.email } }
+                    td { secondFactorCell(user, user.id in passkeyUserIds) }
+                    td {
+                        span("data-table__meta") {
+                            timestampOr(user.lastLoginAt, EnglishStrings.USERS_LAST_SIGN_IN_NEVER)
+                        }
+                    }
+                    td { userStatusBadge(user) }
+                    rowChevronCell()
+                }
+            }
+        }
+    }
+}
+
+private fun FlowContent.secondFactorCell(
+    user: User,
+    hasPasskey: Boolean,
+) {
+    when {
+        user.mfaEnabled && hasPasskey -> +EnglishStrings.USERS_SECOND_FACTOR_BOTH
+        user.mfaEnabled -> +EnglishStrings.USERS_SECOND_FACTOR_AUTHENTICATOR
+        hasPasskey -> +EnglishStrings.USERS_SECOND_FACTOR_PASSKEY
+        else -> span("td-muted") { +EnglishStrings.USERS_SECOND_FACTOR_NONE }
+    }
+}
+
+/** A locked account is still active, so it is badged Locked but counted under Active. */
+private fun FlowContent.userStatusBadge(user: User) {
+    val (modifier, label) =
+        when {
+            !user.enabled -> "badge--inactive" to EnglishStrings.USERS_STATUS_DISABLED
+            user.isLocked -> "badge--warn" to EnglishStrings.USERS_STATUS_LOCKED
+            else -> "badge--active" to EnglishStrings.USERS_STATUS_ACTIVE
+        }
+    span("badge $modifier") {
+        span("badge__dot") {}
+        +label
+    }
+}
+
+private fun DIV.userListFooter(
+    slug: String,
+    paging: UserListPaging,
+    rows: Int,
+) {
+    if (rows > 0) {
+        div("list-footer") {
+            val start = (paging.page - 1) * paging.pageSize + 1
+            span("list-footer__summary") {
+                +EnglishStrings.usersShowing(start.toLong(), (start + rows - 1).toLong(), paging.totalCount)
+            }
+            if (paging.filtered) {
+                a("/admin/workspaces/$slug/users", classes = "list-footer__action") {
+                    +EnglishStrings.EMPTY_USERS_CLEAR_FILTER
+                }
+            }
+        }
+    }
+    val href = paging.href(slug)
+    paginationControls(
+        currentPage = paging.page,
+        totalPages = paging.totalPages,
+        baseUrl = href + if (href.contains('?')) "&" else "?",
+        htmxTarget = "#user-list-content",
+    )
+}
 
 // Create user form.
 internal fun createUserPageImpl(
@@ -937,7 +1036,7 @@ internal fun createUserPageImpl(
 ): HTML.() -> Unit =
     {
         adminShell(
-            pageTitle = "Create user · ${workspace.displayName}",
+            pageTitle = "${EnglishStrings.CREATE_USER_TITLE} · ${workspace.displayName}",
             activeRail = Rail.DIRECTORY,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -947,184 +1046,197 @@ internal fun createUserPageImpl(
             loggedInAs = loggedInAs,
         ) {
             pageBody(PageKind.FORM) {
-            adminPage(
-                "Workspaces" to "/admin",
-                workspace.slug to "/admin/workspaces/${workspace.slug}",
-                "Users" to "/admin/workspaces/${workspace.slug}/users",
-                title = "Create user",
-                subtitleContent = {
-                    +"Add a user to the "
-                    strong { +workspace.displayName }
-                    +" workspace."
-                },
-                sticky = true,
-                actions = {
-                    a(
-                        href = "/admin/workspaces/${workspace.slug}/users",
-                        classes = "btn btn--ghost",
-                    ) { +"Cancel" }
-                    button(type = ButtonType.submit, classes = "btn btn--primary") {
-                        attributes["form"] = "create-user-form"
-                        +"Create user"
-                    }
-                },
-            )
-
-            if (error != null) {
-                errorNotice(error)
-            }
-
-            // ── Form ─────────────────────────────────────────────────
-            div("ov-card") {
+                adminPage(
+                    "Workspaces" to "/admin",
+                    workspace.slug to "/admin/workspaces/${workspace.slug}",
+                    "Users" to "/admin/workspaces/${workspace.slug}/users",
+                    title = EnglishStrings.CREATE_USER_TITLE,
+                    crumb = EnglishStrings.CREATE_USER_CRUMB,
+                    sticky = true,
+                    actions = {
+                        a(href = "/admin/workspaces/${workspace.slug}/users", classes = "btn btn--ghost") {
+                            +EnglishStrings.CREATE_USER_CANCEL
+                        }
+                        button(type = ButtonType.submit, classes = "btn btn--primary") {
+                            attributes["form"] = "create-user-form"
+                            +EnglishStrings.CREATE_USER_TITLE
+                        }
+                    },
+                )
+                if (error != null) errorNotice(error)
                 form(
                     action = "/admin/workspaces/${workspace.slug}/users",
                     encType = FormEncType.applicationXWwwFormUrlEncoded,
                     method = FormMethod.post,
                 ) {
                     id = "create-user-form"
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-username"
-                            +EnglishStrings.USERNAME_LABEL
-                        }
-                        div {
-                            input(classes = "edit-row__field edit-row__field--mono") {
-                                this.id = "field-username"
-                                type = InputType.text
-                                name = "username"
-                                value = prefill.username
-                                placeholder = "johndoe"
-                                autoComplete = "off"
-                                attributes["spellcheck"] = "false"
-                                attributes["pattern"] = "[a-zA-Z0-9._@+-]+"
-                            }
-                            div("edit-row__hint") { +EnglishStrings.USERNAME_FORMAT_HINT }
-                            div("edit-row__hint") { +EnglishStrings.USERNAME_LOWERCASE_HINT }
-                            div("edit-row__hint") { +EnglishStrings.USERNAME_GENERATE_HINT }
-                        }
+                    attributes["data-username-suggest"] = ""
+                    div("ov-card") {
+                        ovSectionLabel(EnglishStrings.CREATE_USER_WHO_HEADING)
+                        createUserNameRows(workspace.nameFormat, prefill)
+                        createUserEmailRow(prefill.email)
+                        createUserUsernameRow(prefill.username)
                     }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-email"
-                            +"Email"
-                        }
-                        input(classes = "edit-row__field") {
-                            this.id = "field-email"
-                            type = InputType.email
-                            name = "email"
-                            required = true
-                            value = prefill.email
-                            placeholder = "john@example.com"
-                            autoComplete = "off"
-                        }
-                    }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-fullName"
-                            +"Full name"
-                        }
-                        input(classes = "edit-row__field") {
-                            this.id = "field-fullName"
-                            type = InputType.text
-                            name = "fullName"
-                            value = prefill.fullName
-                            placeholder = "John Doe"
-                        }
-                    }
-                    namePartRows(givenName = prefill.givenName, familyName = prefill.familyName)
-                    // ── Credential setup radio ──────────────────
-                    div("edit-row") {
-                        span("edit-row__label") { +"Credential setup" }
-                        div("radio-group") {
-                            label("radio-row") {
-                                input(type = InputType.radio, name = "setupMode") {
-                                    value = "invite"
-                                    id = "setupMode_invite"
-                                    if (workspace.isSmtpReady) {
-                                        checked = true
-                                    } else {
-                                        disabled = true
-                                    }
-                                    attributes["data-setup-toggle"] = "invite"
-                                }
-                                div("radio-row__body") {
-                                    span("radio-row__label") { +EnglishStrings.INVITE_RADIO_SEND }
-                                    span("radio-row__desc") {
-                                        if (workspace.isSmtpReady) {
-                                            +EnglishStrings.INVITE_RADIO_SEND_HINT
-                                        } else {
-                                            +EnglishStrings.INVITE_RADIO_SMTP_HINT
-                                        }
-                                    }
-                                }
-                            }
-                            label("radio-row") {
-                                input(type = InputType.radio, name = "setupMode") {
-                                    value = "password"
-                                    id = "setupMode_password"
-                                    if (!workspace.isSmtpReady) checked = true
-                                    attributes["data-setup-toggle"] = "password"
-                                }
-                                div("radio-row__body") {
-                                    span("radio-row__label") { +EnglishStrings.INVITE_RADIO_PASSWORD }
-                                    span("radio-row__desc") {
-                                        +EnglishStrings.PASSWORD_HINT_USER_CAN_CHANGE
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (inviteApps.isNotEmpty()) {
-                        div("edit-row") {
-                            id = "inviteAppField"
-                            if (!workspace.isSmtpReady) style = "display:none;"
-                            label("edit-row__label") {
-                                htmlFor = "field-invite-app"
-                                +EnglishStrings.INVITE_APP_LABEL
-                            }
-                            div {
-                                inviteAppSelect(inviteApps, id = "field-invite-app", emptyLabel = EnglishStrings.INVITE_APP_NONE)
-                                div("edit-row__hint") { +EnglishStrings.INVITE_APP_HINT }
-                            }
-                        }
-                    }
-                    // ── Password field (hidden when invite selected) ────
-                    div("edit-row") {
-                        id = "passwordField"
-                        if (workspace.isSmtpReady) {
-                            style = "display:none;"
-                        }
-                        label("edit-row__label") {
-                            htmlFor = "field-password"
-                            +EnglishStrings.PASSWORD
-                        }
-                        div {
-                            input(classes = "edit-row__field") {
-                                this.id = "field-password"
-                                type = InputType.password
-                                name = "password"
-                                placeholder =
-                                    EnglishStrings.passwordMinPlaceholder(workspace.securityConfig.passwordMinLength)
-                                attributes["data-pw-min-length"] =
-                                    workspace.securityConfig.passwordMinLength.toString()
-                                if (workspace.securityConfig.passwordRequireUppercase) {
-                                    attributes["data-pw-require-upper"] = "true"
-                                }
-                                if (workspace.securityConfig.passwordRequireNumber) {
-                                    attributes["data-pw-require-number"] = "true"
-                                }
-                                if (workspace.securityConfig.passwordRequireSpecial) {
-                                    attributes["data-pw-require-special"] = "true"
-                                }
-                            }
-                            div("edit-row__hint") { +EnglishStrings.PASSWORD_HINT_USER_CAN_CHANGE }
-                        }
+                    div("ov-card") {
+                        ovSectionLabel(EnglishStrings.CREATE_USER_ACCESS_HEADING)
+                        createUserAccessOptions(workspace, prefill, inviteApps)
                     }
                 }
             }
-                    }
-}
+        }
     }
+
+private fun FlowContent.createUserTextRow(
+    fieldId: String,
+    fieldName: String,
+    label: String,
+    fieldValue: String,
+    type: InputType = InputType.text,
+    hints: List<String> = emptyList(),
+    configure: INPUT.() -> Unit = {},
+) {
+    div("edit-row") {
+        label("edit-row__label") {
+            htmlFor = fieldId
+            +label
+        }
+        div {
+            input(classes = "edit-row__field") {
+                this.id = fieldId
+                this.type = type
+                name = fieldName
+                value = fieldValue
+                configure()
+            }
+            hints.forEach { div("edit-row__hint") { +it } }
+        }
+    }
+}
+
+/** One full name, or first and last name, as the workspace's sign-up asks for it. */
+private fun FlowContent.createUserNameRows(
+    format: NameFormat,
+    prefill: UserPrefill,
+) {
+    when (format) {
+        NameFormat.FULL_NAME ->
+            createUserTextRow("field-fullName", "fullName", EnglishStrings.ADMIN_NAME_FORMAT_FULL_LABEL, prefill.fullName) {
+                autoComplete = "off"
+            }
+        NameFormat.GIVEN_FAMILY -> {
+            createUserTextRow("field-givenName", "givenName", EnglishStrings.NAME_GIVEN, prefill.givenName) {
+                required = true
+                autoComplete = "off"
+            }
+            createUserTextRow("field-familyName", "familyName", EnglishStrings.NAME_FAMILY, prefill.familyName) {
+                required = true
+                autoComplete = "off"
+            }
+        }
+    }
+}
+
+private fun FlowContent.createUserEmailRow(email: String) {
+    createUserTextRow("field-email", "email", EnglishStrings.COL_EMAIL, email, type = InputType.email) {
+        required = true
+        autoComplete = "off"
+        attributes["data-username-source"] = ""
+    }
+}
+
+private fun FlowContent.createUserUsernameRow(username: String) {
+    createUserTextRow(
+        "field-username",
+        "username",
+        EnglishStrings.USERNAME_LABEL,
+        username,
+        hints = listOf(EnglishStrings.USERNAME_SUGGEST_HINT, EnglishStrings.USERNAME_FORMAT_HINT),
+    ) {
+        classes = classes + "edit-row__field--mono"
+        autoComplete = "off"
+        attributes["spellcheck"] = "false"
+        attributes["pattern"] = "[a-zA-Z0-9._@+-]+"
+        attributes["data-username-target"] = ""
+        // A username already on the form is the admin's; the email no longer rewrites it.
+        if (username.isNotBlank()) attributes["data-edited"] = "true"
+    }
+}
+
+/** Invite or password, the application an invitee returns to, and the password itself. */
+private fun FlowContent.createUserAccessOptions(
+    workspace: Tenant,
+    prefill: UserPrefill,
+    inviteApps: List<Application>,
+) {
+    val invite = workspace.isSmtpReady && prefill.setupMode != "password"
+    div("radio-group") {
+        label("radio-row") {
+            input(type = InputType.radio, name = "setupMode") {
+                value = "invite"
+                id = "setupMode_invite"
+                if (!workspace.isSmtpReady) disabled = true
+                checked = invite
+                attributes["data-setup-toggle"] = "invite"
+            }
+            div("radio-row__body") {
+                span("radio-row__label") { +EnglishStrings.INVITE_RADIO_SEND }
+                span("radio-row__desc") {
+                    +(if (workspace.isSmtpReady) EnglishStrings.INVITE_RADIO_SEND_HINT else EnglishStrings.INVITE_RADIO_SMTP_HINT)
+                }
+            }
+        }
+        label("radio-row") {
+            input(type = InputType.radio, name = "setupMode") {
+                value = "password"
+                id = "setupMode_password"
+                checked = !invite
+                attributes["data-setup-toggle"] = "password"
+            }
+            div("radio-row__body") {
+                span("radio-row__label") { +EnglishStrings.INVITE_RADIO_PASSWORD }
+                span("radio-row__desc") { +EnglishStrings.INVITE_RADIO_PASSWORD_HINT }
+            }
+        }
+    }
+    if (inviteApps.isNotEmpty()) {
+        div("edit-row") {
+            id = "inviteAppField"
+            if (!invite) style = "display:none;"
+            label("edit-row__label") {
+                htmlFor = "field-invite-app"
+                +EnglishStrings.INVITE_APP_LABEL
+            }
+            div {
+                inviteAppSelect(inviteApps, id = "field-invite-app", emptyLabel = EnglishStrings.INVITE_APP_NONE)
+                div("edit-row__hint") { +EnglishStrings.INVITE_APP_HINT }
+            }
+        }
+    }
+    div {
+        id = "passwordField"
+        if (invite) style = "display:none;"
+        createUserPasswordRow(workspace)
+        label("check-row") {
+            input(type = InputType.checkBox, name = "mustChangePassword") {
+                value = "true"
+                checked = prefill.mustChangePassword
+            }
+            span("check-row__label") { +EnglishStrings.CREATE_USER_MUST_CHANGE_PASSWORD }
+        }
+    }
+}
+
+private fun FlowContent.createUserPasswordRow(workspace: Tenant) {
+    val policy = workspace.securityConfig
+    createUserTextRow("field-password", "password", EnglishStrings.PASSWORD, "", type = InputType.password) {
+        placeholder = EnglishStrings.passwordMinPlaceholder(policy.passwordMinLength)
+        autoComplete = "new-password"
+        attributes["data-pw-min-length"] = policy.passwordMinLength.toString()
+        if (policy.passwordRequireUppercase) attributes["data-pw-require-upper"] = "true"
+        if (policy.passwordRequireNumber) attributes["data-pw-require-number"] = "true"
+        if (policy.passwordRequireSpecial) attributes["data-pw-require-special"] = "true"
+    }
+}
 
 // ─── User Attributes section (rendered on user detail page) ─────────────────
 

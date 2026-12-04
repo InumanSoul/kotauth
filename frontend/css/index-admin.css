@@ -49,6 +49,7 @@
 @import "./components/image-slot.css";
 @import "./components/save-bar.css";
 @import "./components/menu.css";
+@import "./components/segmented.css";
 
 /* ── Page-specific ───────────────────────────────────────────────────────── */
 @import "./pages/workspace-overview.css";

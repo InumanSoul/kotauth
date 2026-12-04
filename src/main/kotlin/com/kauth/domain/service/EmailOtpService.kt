@@ -479,6 +479,7 @@ class EmailOtpService(
                         },
                 ),
             )
+        userRepository.recordSignIn(userId, now)
         return OtpCodeResult.Success(authCode.code, authCode.expiresAt, authCode.redirectUri)
     }
 

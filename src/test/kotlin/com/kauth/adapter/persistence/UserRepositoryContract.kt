@@ -3,7 +3,9 @@ package com.kauth.adapter.persistence
 import com.kauth.domain.model.RequiredAction
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.User
+import com.kauth.domain.model.UserStatusFilter
 import com.kauth.domain.port.UserRepository
+import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -211,5 +213,44 @@ abstract class UserRepositoryContract {
             repo.findById(id, otherTenant) == null,
             "a user must not be readable through another tenant's id",
         )
+    }
+
+    @Test
+    fun `recordLogin is read back and never moves the last sign-in backwards`() {
+        val tid = tenantId()
+        val id = assertNotNull(repo.save(newUser(tid)).id)
+        val later = Instant.parse("2026-12-03T21:48:00Z")
+
+        repo.recordLogin(id, later)
+        repo.recordLogin(id, later.minusSeconds(3600))
+
+        assertEquals(later, repo.findById(id, tid)?.lastLoginAt)
+    }
+
+    @Test
+    fun `update leaves the last sign-in alone`() {
+        val tid = tenantId()
+        val saved = repo.save(newUser(tid))
+        val id = assertNotNull(saved.id)
+        val at = Instant.parse("2026-12-03T21:48:00Z")
+        repo.recordLogin(id, at)
+
+        repo.update(saved.copy(fullName = "Renamed"))
+
+        assertEquals(at, repo.findById(id, tid)?.lastLoginAt)
+    }
+
+    @Test
+    fun `a status filter narrows both the list and the count`() {
+        val tid = tenantId()
+        val marker = "statusfilter$seq"
+        val on = repo.save(newUser(tid).copy(fullName = "$marker on"))
+        val off = repo.save(newUser(tid).copy(fullName = "$marker off"))
+        repo.update(off.copy(enabled = false))
+
+        assertEquals(listOf(on.id), repo.findByTenantId(tid, marker, status = UserStatusFilter.ACTIVE).map { it.id })
+        assertEquals(listOf(off.id), repo.findByTenantId(tid, marker, status = UserStatusFilter.DISABLED).map { it.id })
+        assertEquals(1L, repo.countByTenantId(tid, marker, UserStatusFilter.DISABLED))
+        assertEquals(2L, repo.countByTenantId(tid, marker))
     }
 }

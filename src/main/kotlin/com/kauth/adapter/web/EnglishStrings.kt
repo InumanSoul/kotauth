@@ -11,7 +11,6 @@ object EnglishStrings {
     const val PASSWORD = "Password"
     const val NEW_PASSWORD = "New password"
     const val CONFIRM_PASSWORD = "Confirm Password"
-    const val PASSWORD_HINT_USER_CAN_CHANGE = "The user can change it after login."
 
     fun passwordMinPlaceholder(minLength: Int) = "Minimum $minLength characters"
 
@@ -30,7 +29,8 @@ object EnglishStrings {
     const val EMPTY_USER_SESSIONS = "No active sessions."
     const val EMPTY_USER_PASSKEYS = "No passkeys enrolled."
     const val EMPTY_USERS = "No users yet."
-    const val EMPTY_USERS_CLEAR_FILTER = "Clear filter"
+    const val EMPTY_USERS_CLEAR_FILTER = "Clear filters"
+    const val EMPTY_USERS_FILTERED = "No users match this filter."
     const val EMPTY_USER_ATTRIBUTES = "No custom attributes. They reach tokens only once mapped to a claim in"
     const val EMPTY_USER_ATTRIBUTES_ACTION = "Settings → Claim mappers"
     const val EMPTY_WEBHOOKS = "No webhook endpoints yet."
@@ -39,6 +39,43 @@ object EnglishStrings {
         "No claim mappers yet. Attributes don't appear in tokens until they are mapped to a claim."
 
     fun emptyUsersSearch(search: String) = "No users match \u201c$search\u201d."
+
+    // Users list
+    const val USERS_COL_USER = "User"
+    const val USERS_COL_SECOND_FACTOR = "Second factor"
+    const val USERS_COL_LAST_SIGN_IN = "Last sign-in"
+    const val USERS_COL_STATUS = "Status"
+    const val USERS_LAST_SIGN_IN_NEVER = "Never"
+    const val USERS_SECOND_FACTOR_AUTHENTICATOR = "Authenticator"
+    const val USERS_SECOND_FACTOR_PASSKEY = "Passkey"
+    const val USERS_SECOND_FACTOR_BOTH = "Authenticator and passkey"
+    const val USERS_SECOND_FACTOR_NONE = "None"
+    const val USERS_STATUS_FILTER_LABEL = "Filter by status"
+    const val USERS_STATUS_ALL = "All"
+    const val USERS_STATUS_ACTIVE = "Active"
+    const val USERS_STATUS_DISABLED = "Disabled"
+    const val USERS_STATUS_LOCKED = "Locked"
+
+    /** The list's range, as "Showing 26–50 of 92 users". */
+    fun usersShowing(
+        start: Long,
+        end: Long,
+        total: Long,
+    ): String {
+        val noun = if (total == 1L) "user" else "users"
+        return if (start == end) "Showing $start of $total $noun" else "Showing $start\u2013$end of $total $noun"
+    }
+
+    // Create user
+    const val CREATE_USER_TITLE = "Create user"
+    const val CREATE_USER_CRUMB = "New"
+    const val CREATE_USER_CANCEL = "Cancel"
+    const val CREATE_USER_WHO_HEADING = "Who they are"
+    const val CREATE_USER_ACCESS_HEADING = "How they get in the first time"
+    const val CREATE_USER_MUST_CHANGE_PASSWORD = "Ask for a new password at first sign-in"
+    const val USER_CREATED = "User created."
+    const val USER_CREATED_INVITED = "User created and invite email sent."
+    const val USER_CREATED_CREATE_ANOTHER = "Create another"
 
     // Save bar — the status, Discard and Save in a settings page's sticky header
     const val SAVE_BAR_SAVE = "Save changes"
@@ -342,9 +379,10 @@ object EnglishStrings {
     const val INVITE_LOGIN_BLOCKED =
         "This account has a pending invitation. Check your email for the invite link, " +
             "or ask your administrator to resend it."
-    const val INVITE_RADIO_SEND = "Send invite email"
-    const val INVITE_RADIO_SEND_HINT = "An email will be sent with a link to set their password."
-    const val INVITE_RADIO_PASSWORD = "Set password now"
+    const val INVITE_RADIO_SEND = "Email them an invitation"
+    const val INVITE_RADIO_SEND_HINT = "They choose their own password from a link that works once."
+    const val INVITE_RADIO_PASSWORD = "Set a password now"
+    const val INVITE_RADIO_PASSWORD_HINT = "You pass it to them yourself. No email is sent."
     const val INVITE_RADIO_SMTP_HINT =
         "SMTP is not configured for this workspace. Set it up in Settings \u203a Email delivery to enable invite emails."
     const val TOAST_INVITE_SENT = "Invite email sent."
@@ -1571,8 +1609,10 @@ object EnglishStrings {
     /** Usernames are stored lowercased; uppercase input is accepted and normalized, not rejected. */
     const val USERNAME_LOWERCASE_HINT = "Saved in lowercase, regardless of how it's typed here."
 
-    /** Create-user form only: the username field is optional there, unlike on the edit form. */
-    const val USERNAME_GENERATE_HINT = "Leave blank to generate one from the name and email."
+    /** Create-user form only: username-suggest.js fills the field from the email until it is edited. */
+    const val USERNAME_SUGGEST_HINT =
+        "Suggested from the email. Edit it if you prefer another; it is saved in lowercase. " +
+            "Left blank, one is generated."
 
     /** Group detail only: provisioning carries no roles, so the one thing the UI owns is safe to edit. */
     const val SCIM_IDP_MANAGED_ROLES_EDITABLE =

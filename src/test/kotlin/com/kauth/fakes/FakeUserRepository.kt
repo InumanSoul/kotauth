@@ -3,6 +3,7 @@ package com.kauth.fakes
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
+import com.kauth.domain.model.UserStatusFilter
 import com.kauth.domain.port.UserRepository
 import com.kauth.domain.service.UsernamePolicy
 import java.time.Instant
@@ -145,8 +146,12 @@ class FakeUserRepository :
         search: String?,
         limit: Int,
         offset: Int,
+        status: UserStatusFilter?,
     ): List<User> {
-        val all = store.values.filter { it.tenantId == tenantId }
+        val all =
+            store.values.filter {
+                it.tenantId == tenantId && (status == null || it.enabled == (status == UserStatusFilter.ACTIVE))
+            }
         val filtered =
             if (search.isNullOrBlank()) {
                 all
@@ -165,7 +170,8 @@ class FakeUserRepository :
     override fun countByTenantId(
         tenantId: TenantId,
         search: String?,
-    ): Long = findByTenantId(tenantId, search).size.toLong()
+        status: UserStatusFilter?,
+    ): Long = findByTenantId(tenantId, search, status = status).size.toLong()
 
     override fun save(user: User): User {
         // Like production: a saved user gets a random subject unless it brings one (import).
@@ -187,10 +193,14 @@ class FakeUserRepository :
     override fun update(user: User): User {
         requireNormalizedUsername(user.username)
         requireUniquePerTenant(user)
-        // Production's update never writes the subject column, nor the self-rename time.
+        // Production's update never writes the subject column, the self-rename time or the last sign-in.
         val stored = store[user.id!!.value]
         store[user.id.value] =
-            user.copy(subject = stored?.subject, usernameSelfChangedAt = stored?.usernameSelfChangedAt)
+            user.copy(
+                subject = stored?.subject,
+                usernameSelfChangedAt = stored?.usernameSelfChangedAt,
+                lastLoginAt = stored?.lastLoginAt,
+            )
         return user
     }
 
@@ -237,5 +247,19 @@ class FakeUserRepository :
     override fun resetFailedLogins(userId: UserId) {
         val user = store[userId.value] ?: return
         store[userId.value] = user.copy(failedLoginAttempts = 0, lockedUntil = null)
+    }
+
+    /** Set by a test to make [recordLogin] fail the way a lost database connection would. */
+    var failRecordLogin = false
+
+    override fun recordLogin(
+        userId: UserId,
+        at: Instant,
+    ) {
+        check(!failRecordLogin) { "recordLogin failed" }
+        val user = store[userId.value] ?: return
+        if (user.lastLoginAt == null || user.lastLoginAt.isBefore(at)) {
+            store[userId.value] = user.copy(lastLoginAt = at)
+        }
     }
 }

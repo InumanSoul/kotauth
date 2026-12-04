@@ -4,6 +4,7 @@ import com.kauth.domain.model.RequiredAction
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
+import com.kauth.domain.model.UserStatusFilter
 import com.kauth.domain.port.UserRepository
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
@@ -120,6 +121,7 @@ class PostgresUserRepository : UserRepository {
         search: String?,
         limit: Int,
         offset: Int,
+        status: UserStatusFilter?,
     ): List<User> =
         transaction {
             val query =
@@ -127,6 +129,7 @@ class PostgresUserRepository : UserRepository {
                     .selectAll()
                     .where { UsersTable.tenantId eq tenantId.value }
             if (!search.isNullOrBlank()) query.andWhere { matchesSearch(search) }
+            if (status != null) query.andWhere { UsersTable.enabled eq (status == UserStatusFilter.ACTIVE) }
             query
                 .orderBy(UsersTable.id)
                 .limit(limit)
@@ -137,6 +140,7 @@ class PostgresUserRepository : UserRepository {
     override fun countByTenantId(
         tenantId: TenantId,
         search: String?,
+        status: UserStatusFilter?,
     ): Long =
         transaction {
             val query =
@@ -144,6 +148,7 @@ class PostgresUserRepository : UserRepository {
                     .selectAll()
                     .where { UsersTable.tenantId eq tenantId.value }
             if (!search.isNullOrBlank()) query.andWhere { matchesSearch(search) }
+            if (status != null) query.andWhere { UsersTable.enabled eq (status == UserStatusFilter.ACTIVE) }
             query.count()
         }
 
@@ -276,6 +281,20 @@ class PostgresUserRepository : UserRepository {
             Unit
         }
 
+    override fun recordLogin(
+        userId: UserId,
+        at: Instant,
+    ) = transaction {
+        val ts = at.toOffsetDateTime()
+        UsersTable.update({
+            (UsersTable.id eq userId.value) and
+                (UsersTable.lastLoginAt.isNull() or (UsersTable.lastLoginAt less ts))
+        }) {
+            it[lastLoginAt] = ts
+        }
+        Unit
+    }
+
     private fun ResultRow.toUser(): User =
         User(
             id = UserId(this[UsersTable.id]),
@@ -301,6 +320,7 @@ class PostgresUserRepository : UserRepository {
             createdAt = this[UsersTable.createdAt].toInstant(),
             subject = this[UsersTable.subject],
             usernameSelfChangedAt = this[UsersTable.usernameSelfChangedAt]?.toInstant(),
+            lastLoginAt = this[UsersTable.lastLoginAt]?.toInstant(),
         )
 
     private fun Instant.toOffsetDateTime(): OffsetDateTime = OffsetDateTime.ofInstant(this, ZoneOffset.UTC)

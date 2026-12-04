@@ -177,7 +177,7 @@ class OAuthService(
 
     /**
      * Validates an authorization request and issues a short-lived code.
-     * Called after the user has authenticated successfully.
+     * Called after the user has authenticated successfully; records [authTime] as their last sign-in.
      *
      * @param tenantSlug         Tenant for which the auth is happening.
      * @param userId             ID of the authenticated user.
@@ -252,6 +252,8 @@ class OAuthService(
 
         // Last, so a request that would fail anyway never reaches the consent screen.
         if (consentService?.isRequired(tenant.id, userId, client, scopes, forceConsent) == true) {
+            // The session starts even when consent is owed. A reused session repeats its own earlier time.
+            userRepository.recordSignIn(userId, authTime)
             return OAuthResult.Failure(OAuthError.ConsentRequired(client))
         }
 
@@ -274,6 +276,7 @@ class OAuthService(
             )
 
         val saved = authCodeRepository.save(code)
+        userRepository.recordSignIn(userId, authTime)
 
         auditLog.record(
             AuditEvent(

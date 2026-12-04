@@ -3,6 +3,7 @@ package com.kauth.domain.port
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
+import com.kauth.domain.model.UserStatusFilter
 import java.time.Instant
 
 /**
@@ -63,18 +64,20 @@ interface UserRepository {
         tenantId: TenantId,
     ): List<User>
 
-    /** Returns users in a tenant, optionally filtered by a search term and paginated. */
+    /** Returns users in a tenant, optionally filtered by a search term and a status, and paginated. */
     fun findByTenantId(
         tenantId: TenantId,
         search: String? = null,
         limit: Int = Int.MAX_VALUE,
         offset: Int = 0,
+        status: UserStatusFilter? = null,
     ): List<User>
 
-    /** Returns total count of users matching [search] in [tenantId]. Used for pagination. */
+    /** Returns total count of users matching [search] and [status] in [tenantId]. Used for pagination. */
     fun countByTenantId(
         tenantId: TenantId,
         search: String? = null,
+        status: UserStatusFilter? = null,
     ): Long
 
     /** Persists [user] verbatim — callers must pass an already-normalized (trimmed, lowercased) username. */
@@ -127,4 +130,10 @@ interface UserRepository {
 
     /** Clears the failed login counter and removes any active lockout on [userId]. */
     fun resetFailedLogins(userId: UserId)
+
+    /** Sets [userId]'s last sign-in to [at], unless a later one is already recorded. */
+    fun recordLogin(
+        userId: UserId,
+        at: Instant,
+    )
 }

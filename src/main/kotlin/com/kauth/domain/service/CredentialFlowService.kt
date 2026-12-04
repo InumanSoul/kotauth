@@ -579,6 +579,7 @@ class CredentialFlowService(
                 details = mapOf("method" to "invite"),
             ),
         )
+        userRepository.recordSignIn(token.userId, Instant.now())
     }
 
     private fun inviteRefusal(

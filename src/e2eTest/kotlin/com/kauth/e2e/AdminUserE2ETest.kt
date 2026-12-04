@@ -8,6 +8,7 @@ import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.WaitUntilState
 import org.junit.jupiter.api.Test
 import java.util.regex.Pattern
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -176,5 +177,31 @@ class AdminUserE2ETest : E2ETestBase() {
             content.contains("Invite pending"),
             "Invite pending badge should be visible for invited users",
         )
+    }
+
+    @Test
+    fun `create user suggests the username from the email and says the user was created`() {
+        loginAsAdmin()
+
+        navigateSafe("$baseUrl/admin/workspaces/master/users/new")
+        page.fill("input[name=fullName]", "Suggested User")
+        page.fill("input[name=email]", "Suggested.User+x@test.dev")
+        assertEquals("suggested.userx", page.inputValue("input[name=username]"))
+        page.fill("input[name=username]", "picked")
+        page.fill("input[name=email]", "other@test.dev")
+        assertEquals("picked", page.inputValue("input[name=username]"), "an edited username is left alone")
+        page.fill("input[name=password]", "SecurePass123!")
+        page.locator("button:has-text('Create user')").click()
+
+        page.waitForURL(
+            Pattern.compile(".*/users/\\d+\\?created=true"),
+            Page
+                .WaitForURLOptions()
+                .setWaitUntil(WaitUntilState.DOMCONTENTLOADED)
+                .setTimeout(5000.0),
+        )
+        assertTrue(page.content().contains("User created."))
+        page.locator("a:has-text('Create another')").click()
+        waitForUrlPattern("**/users/new")
     }
 }

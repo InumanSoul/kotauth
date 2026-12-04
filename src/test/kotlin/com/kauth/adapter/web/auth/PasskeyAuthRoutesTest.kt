@@ -46,6 +46,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PasskeyAuthRoutesTest {
@@ -453,6 +454,8 @@ class PasskeyAuthRoutesTest {
                 redirectUrl.startsWith("https://app.example.com/callback?code="),
                 "Expected redirect_url to callback with code, got: $redirectUrl",
             )
+
+            assertNotNull(userRepo.findById(UserId(10), TenantId(1))!!.lastLoginAt, "A passkey sign-in is recorded")
         }
 
     @Test
@@ -477,6 +480,8 @@ class PasskeyAuthRoutesTest {
             application(appBlock(mfa = mfaService()))
             assertEquals("/t/acme/mfa-challenge", finishWithOAuthContext())
             assertTrue(authCodes.all().isEmpty(), "No code may be issued before the second factor")
+
+            assertNull(userRepo.findById(UserId(10), TenantId(1))!!.lastLoginAt, "Not until the second factor")
         }
 
     private fun mfaService() =

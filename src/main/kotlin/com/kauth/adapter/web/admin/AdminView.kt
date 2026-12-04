@@ -15,6 +15,7 @@ import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantKey
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
+import com.kauth.domain.model.UserStatusFilter
 import com.kauth.domain.model.WebhookDelivery
 import com.kauth.domain.model.WebhookEndpoint
 import com.kauth.domain.model.WorkspaceSettingsUpdate
@@ -224,8 +225,17 @@ object AdminView {
         totalPages: Int = 1,
         totalCount: Long = 0,
         pageSize: Int = DEFAULT_USER_PAGE_SIZE,
+        status: UserStatusFilter? = null,
+        passkeyUserIds: Set<UserId> = emptySet(),
     ): HTML.() -> Unit =
-        userListPageImpl(workspace, users, allWorkspaces, loggedInAs, search, page, totalPages, totalCount, pageSize)
+        userListPageImpl(
+            workspace,
+            users,
+            allWorkspaces,
+            loggedInAs,
+            UserListPaging(search, status, page, totalPages, totalCount, pageSize),
+            passkeyUserIds,
+        )
 
     fun createUserPage(
         workspace: Tenant,

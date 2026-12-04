@@ -800,4 +800,33 @@ class AuthServiceTest {
         assertIs<AuthResult.Success<User>>(exact)
         assertEquals(exact.value.id, trimmed.value.id)
     }
+
+    // -------------------------------------------------------------------------
+    // Last sign-in: the password step alone issues no session
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `a correct password alone does not record a last sign-in, since a second factor may still be owed`() {
+        val result = svc.authenticate("acme", "alice", "correct-pass")
+
+        assertIs<AuthResult.Success<User>>(result)
+        assertNull(users.findById(UserId(10), TenantId(1))!!.lastLoginAt)
+    }
+
+    @Test
+    fun `a wrong password does not record a last sign-in`() {
+        svc.authenticate("acme", "alice", "wrong-pass")
+
+        assertNull(users.findById(UserId(10), TenantId(1))!!.lastLoginAt)
+    }
+
+    @Test
+    fun `a password that must be changed first does not record a last sign-in`() {
+        users.clear()
+        users.add(activeUser.copy(requiredActions = setOf(RequiredAction.CHANGE_PASSWORD)))
+
+        svc.authenticate("acme", "alice", "correct-pass")
+
+        assertNull(users.findById(UserId(10), TenantId(1))!!.lastLoginAt)
+    }
 }

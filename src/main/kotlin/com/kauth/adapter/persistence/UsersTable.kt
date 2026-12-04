@@ -36,6 +36,7 @@ object UsersTable : Table("users") {
     val createdAt = timestampWithTimeZone("created_at")
     val subject = text("subject")
     val usernameSelfChangedAt = timestampWithTimeZone("username_self_changed_at").nullable()
+    val lastLoginAt = timestampWithTimeZone("last_login_at").nullable()
 
     override val primaryKey = PrimaryKey(id)
 }

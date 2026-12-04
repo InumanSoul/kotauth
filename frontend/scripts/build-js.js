@@ -30,6 +30,7 @@ const bundles = [
       src('admin/local-time.js'),
       src('admin/image-slot.js'),
       src('admin/menu.js'),
+      src('admin/username-suggest.js'),
     ],
   },
   {

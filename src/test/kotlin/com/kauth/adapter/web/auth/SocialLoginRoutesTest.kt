@@ -789,6 +789,9 @@ class SocialLoginRoutesTest {
             assertTrue(location.startsWith("https://app.example.com/callback?code="), "Got: $location")
             val code = authCodeRepo.findByCode(location.substringAfter("?code=").substringBefore("&"))
             assertEquals(listOf("https://orders.example.com"), code?.resources)
+
+            val signedIn = userRepo.findById(code!!.userId, code.tenantId)!!
+            assertNotNull(signedIn.lastLoginAt, "A social sign-in is recorded")
         }
 
     @Test

@@ -659,6 +659,15 @@ menu closes it and returns focus to the summary; a click outside closes it (clic
 `<dialog>`, such as the confirm dialog, do not count); opening one menu closes the others,
 the workspace switcher included.
 
+### List toolbar — search and a segmented filter
+
+A list page puts its search box and its filter on one row, `div.list-toolbar`, with the
+summary and a Clear filters link under the table in `div.list-footer` (`table.css`). The
+filter is a `nav.segmented` of plain links, one per view of the list, the current one marked
+`aria-current="true"` (`segmented.css`); it works without JS. On the user list the search
+box swaps `#user-list-content` through htmx and refreshes the filter links out of band, so a
+link keeps the search term typed since the page loaded.
+
 ### Console layout rules
 
 | Area | Rule |
@@ -682,6 +691,7 @@ the workspace switcher included.
 | `.check-row` | `check-row.css` | Labeled checkbox with description |
 | `.radio-row` | `radio-row.css` | Labeled radio button with description |
 | `.notice` | `notice.css` | Alert banner (`--success`, `--error`) |
+| `.segmented` | `segmented.css` | Row of links showing one list several ways (All / Active / Disabled) |
 | `.badge` | `badge.css` | Status pills (`--active`, `--inactive`, `--confidential`, `--danger`) |
 | `.page-header` | `content.css` | Page title with breadcrumb and action buttons |
 | `.breadcrumb` | `content.css` | Navigation breadcrumb trail |

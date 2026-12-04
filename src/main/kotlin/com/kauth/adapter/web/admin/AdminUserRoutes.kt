@@ -4,10 +4,13 @@ import com.kauth.adapter.web.EnglishStrings
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
+import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.ProviderKey
+import com.kauth.domain.model.RequiredAction
 import com.kauth.domain.model.SessionId
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.UserId
+import com.kauth.domain.model.UserStatusFilter
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.AuditLogRepository
 import com.kauth.domain.port.SessionRepository
@@ -55,6 +58,22 @@ private fun AuditLogRepository?.recordedJitProvisioning(
         ?.findByTenant(tenantId, AuditEventType.JIT_USER_PROVISIONED, userId = userId, limit = 1)
         ?.isNotEmpty() ?: false
 
+/**
+ * The display name a console-created user gets. A first-and-last workspace asks only for the two
+ * parts, so the name is built from them the way sign-up builds it.
+ */
+private fun createdUserName(
+    format: NameFormat,
+    fullName: String,
+    givenName: String?,
+    familyName: String?,
+): String =
+    if (format == NameFormat.GIVEN_FAMILY && fullName.isBlank()) {
+        listOfNotNull(givenName, familyName).joinToString(" ")
+    } else {
+        fullName
+    }
+
 fun Route.adminUserRoutes(
     accountService: AdminAccountService,
     adminUserService: com.kauth.domain.service.AdminUserService,
@@ -80,8 +99,9 @@ fun Route.adminUserRoutes(
                 call.request.queryParameters["q"]
                     ?.trim()
                     ?.takeIf { it.isNotBlank() }
+            val status = UserStatusFilter.parseOrNull(call.request.queryParameters["status"])
             val pageSize = DEFAULT_USER_PAGE_SIZE
-            val totalCount = adminUserService.countUsers(ctx.workspace.id, search)
+            val totalCount = adminUserService.countUsers(ctx.workspace.id, search, status)
             val totalPages = ((totalCount + pageSize - 1) / pageSize).toInt().coerceAtLeast(1)
             val page =
                 (
@@ -90,7 +110,8 @@ fun Route.adminUserRoutes(
                         ?.coerceAtLeast(1) ?: 1
                 ).coerceAtMost(totalPages)
             val offset = (page - 1) * pageSize
-            val users = adminUserService.listUsers(ctx.workspace.id, search, limit = pageSize, offset = offset)
+            val users =
+                adminUserService.listUsers(ctx.workspace.id, search, limit = pageSize, offset = offset, status = status)
             call.respondHtml(
                 HttpStatusCode.OK,
                 AdminView.userListPage(
@@ -103,6 +124,8 @@ fun Route.adminUserRoutes(
                     totalPages = totalPages,
                     totalCount = totalCount,
                     pageSize = pageSize,
+                    status = status,
+                    passkeyUserIds = webAuthnService?.usersWithPasskey(ctx.workspace.id).orEmpty(),
                 ),
             )
         }
@@ -133,6 +156,7 @@ fun Route.adminUserRoutes(
             val setupMode = params["setupMode"] ?: "password"
             val sendInvite = setupMode == "invite"
             val password = if (sendInvite) null else (params["password"] ?: "")
+            val name = createdUserName(ctx.workspace.nameFormat, fullName, givenName, familyName)
             val baseUrl = call.resolvedBaseUrl()
             val inviteClientId = params["invite_client_id"].takeIf { sendInvite }
             val result =
@@ -143,18 +167,21 @@ fun Route.adminUserRoutes(
                             ctx.workspace.id,
                             username,
                             email,
-                            fullName,
+                            name,
                             password,
                             sendInvite,
                             baseUrl,
                             givenName = givenName,
                             familyName = familyName,
                             inviteApplicationId = app.value,
+                            mustChangePassword = params["mustChangePassword"] == "true",
                         )
                 }
             when (result) {
                 is AdminResult.Success ->
-                    call.respondRedirect("/admin/workspaces/${ctx.slug}/users/${result.value.id?.value}")
+                    call.respondRedirect(
+                        "/admin/workspaces/${ctx.slug}/users/${result.value.id?.value}?created=true",
+                    )
                 is AdminResult.Failure -> {
                     val prefill =
                         UserPrefill(
@@ -163,6 +190,8 @@ fun Route.adminUserRoutes(
                             fullName = fullName,
                             givenName = givenName ?: "",
                             familyName = familyName ?: "",
+                            setupMode = if (sendInvite) "invite" else "password",
+                            mustChangePassword = params["mustChangePassword"] == "true",
                         )
                     call.respondHtml(
                         HttpStatusCode.UnprocessableEntity,
@@ -269,6 +298,12 @@ fun Route.adminUserRoutes(
                                 .filter { service.isOnlyWayToSignIn(ctx.workspace.id, userId, it) }
                                 .toSet()
                         }.orEmpty()
+                val createdMsg =
+                    when {
+                        call.request.queryParameters["created"] != "true" -> null
+                        RequiredAction.SET_PASSWORD in user.requiredActions -> EnglishStrings.USER_CREATED_INVITED
+                        else -> EnglishStrings.USER_CREATED
+                    }
                 call.respondHtml(
                     HttpStatusCode.OK,
                     AdminView.userDetailPage(
@@ -277,7 +312,7 @@ fun Route.adminUserRoutes(
                         sessions,
                         ctx.wsPairs,
                         ctx.session.username,
-                        successMessage = successMsg,
+                        successMessage = createdMsg ?: successMsg,
                         editError = errorParam,
                         roles = userRoles,
                         groups = userGroups,

@@ -14,6 +14,7 @@ class FakeWebAuthnCredentialRepository : WebAuthnCredentialRepository {
     fun clear() {
         store.clear()
         nextId.set(1)
+        userIdsWithCredentialCalls = 0
     }
 
     override fun save(credential: WebAuthnCredential): WebAuthnCredential {
@@ -83,9 +84,15 @@ class FakeWebAuthnCredentialRepository : WebAuthnCredentialRepository {
             .distinct()
             .size
 
-    override fun findUserIdsWithCredential(tenantId: TenantId): Set<UserId> =
-        store.values
+    /** How many times [findUserIdsWithCredential] ran, for a page that must ask once, not per row. */
+    var userIdsWithCredentialCalls = 0
+        private set
+
+    override fun findUserIdsWithCredential(tenantId: TenantId): Set<UserId> {
+        userIdsWithCredentialCalls++
+        return store.values
             .filter { it.tenantId == tenantId }
             .map { it.userId }
             .toSet()
+    }
 }
