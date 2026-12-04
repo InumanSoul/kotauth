@@ -1,35 +1,30 @@
 /**
  * image-slot.js — progressive enhancement for image upload slots (ImageSlotView.kt).
  *
- * Without it the slot still works: choose a file, press "Upload image". With it, the chosen
- * file is previewed before upload, and a file over the server's limit is refused here instead
- * of after a long upload. Previews use data: URLs, which the admin CSP allows for images.
+ * Without it the slot still works: choose a file, press "Upload image". With it, a chosen file
+ * is uploaded right away, so it can't be left behind when the page's own Save is pressed; a file
+ * of the wrong type or over the server's limit is refused here instead, with the server's text.
  *
  * Expected markup:
- *   [data-image-slot]                            — slot root
- *   input[type=file][data-max-bytes][data-too-large] — file input
- *   .image-slot__preview                         — preview box
- *   .image-slot__error                           — inline error, hidden by default
+ *   [data-image-slot]                                       — slot root
+ *   input[type=file][accept][data-max-bytes][data-too-large][data-unsupported] — file input
+ *   .image-slot__error                                      — inline error, hidden by default
  */
 ;(function () {
   'use strict';
 
-  const showPreview = (box, dataUrl) => {
-    let img = box.querySelector('img');
-    if (!img) {
-      box.textContent = '';
-      img = document.createElement('img');
-      img.alt = '';
-      box.appendChild(img);
-    }
-    img.src = dataUrl;
-  };
-
   document.querySelectorAll('[data-image-slot]').forEach((slot) => {
     const input = slot.querySelector('input[type="file"]');
-    const box = slot.querySelector('.image-slot__preview');
     const error = slot.querySelector('.image-slot__error');
-    if (!input || !box || !error) return;
+    if (!input || !input.form || !error) return;
+
+    const accepted = (input.getAttribute('accept') || '').split(',').map((t) => t.trim()).filter(Boolean);
+
+    const refuse = (message) => {
+      error.textContent = message || '';
+      error.hidden = false;
+      input.value = '';
+    };
 
     input.addEventListener('change', () => {
       error.hidden = true;
@@ -37,17 +32,19 @@
       const file = input.files && input.files[0];
       if (!file) return;
 
+      if (accepted.length && !accepted.includes(file.type)) {
+        refuse(input.dataset.unsupported);
+        return;
+      }
       const max = Number(input.dataset.maxBytes);
       if (max && file.size > max) {
-        error.textContent = input.dataset.tooLarge || '';
-        error.hidden = false;
-        input.value = '';
+        refuse(input.dataset.tooLarge);
         return;
       }
 
-      const reader = new FileReader();
-      reader.addEventListener('load', () => showPreview(box, reader.result));
-      reader.readAsDataURL(file);
+      slot.setAttribute('aria-busy', 'true');
+      input.form.querySelectorAll('button[type="submit"]').forEach((b) => { b.disabled = true; });
+      input.form.submit();
     });
   });
 })();

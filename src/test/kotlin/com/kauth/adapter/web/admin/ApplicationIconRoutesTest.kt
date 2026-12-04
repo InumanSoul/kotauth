@@ -134,6 +134,19 @@ class ApplicationIconRoutesTest {
         }
 
     @Test
+    fun `the edit page nests no form`() =
+        testApplication {
+            val client = adminClient()
+            client.loginAsAdmin()
+
+            val page = client.get("$base/edit").bodyAsText()
+
+            val forms = Regex("""<form\b.*?</form>""", RegexOption.DOT_MATCHES_ALL).findAll(page).toList()
+            assertTrue(forms.any { "$base/icon" in it.value }, "the icon upload form is on the page")
+            forms.forEach { assertEquals(1, Regex("<form\\b").findAll(it.value).count(), "nested form") }
+        }
+
+    @Test
     fun `saving the edit form from a stale tab keeps a newer icon`() =
         testApplication {
             val client = adminClient()

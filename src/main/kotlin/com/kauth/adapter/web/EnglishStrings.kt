@@ -1170,7 +1170,7 @@ object EnglishStrings {
     const val IMAGE_LOGO_HINT = "Shown up to 512×128."
     const val IMAGE_FAVICON_HINT = "Shown at 64×64."
     const val IMAGE_BACKGROUND_HINT = "Up to 2560 px wide; transparency is kept."
-    const val IMAGE_ICON_HINT = "Shown up to 256×256."
+    const val IMAGE_ICON_HINT = "Shown up to 256×256. Falls back to the first letter of the app name."
     const val IMAGE_FORMATS_HINT = "PNG, JPEG or WebP, up to 5 MB."
     const val IMAGE_UPLOAD = "Upload image"
     const val IMAGE_REMOVE = "Remove"

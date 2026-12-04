@@ -16,6 +16,7 @@ import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
+import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.content.OutgoingContent
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
@@ -193,6 +194,28 @@ class BrandingImageRoutesTest {
         }
 
     @Test
+    fun `malformed part headers get 422, never a 500`() =
+        testApplication {
+            val client = adminClient()
+            client.loginAsAdmin()
+            val boundary = "kotauth-test-boundary"
+            val body =
+                "--$boundary\r\nthis is not a header line\r\n\r\nxyz\r\n--$boundary--\r\n".toByteArray()
+
+            val response =
+                client.post("$branding/image/logo") {
+                    setBody(
+                        ByteArrayContent(body, ContentType.parse("multipart/form-data; boundary=$boundary")),
+                    )
+                }
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertContains(response.bodyAsText(), EnglishStrings.IMAGE_MISSING)
+            assertNull(logoUrl())
+            assertTrue(h.assetStore.listForTenant(h.acme.id).isEmpty())
+        }
+
+    @Test
     fun `a form without an image file gets 422`() =
         testApplication {
             val client = adminClient()
@@ -257,7 +280,8 @@ class BrandingImageRoutesTest {
             client.loginAsAdmin()
 
             assertEquals(HttpStatusCode.Found, client.uploadImage("$branding/image/logo", testImage("png")).status)
-            val second = client.uploadImage("$branding/image/logo", testImage("png", width = 10))
+            // Big enough that leaving it unread would stall the client mid-upload.
+            val second = client.uploadImage("$branding/image/logo", ByteArray(4 * 1024 * 1024))
 
             assertEquals(HttpStatusCode.TooManyRequests, second.status)
             assertContains(second.bodyAsText(), EnglishStrings.IMAGE_RATE_LIMITED)

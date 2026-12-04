@@ -14,6 +14,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.http.cio.CIOMultipartDataBase
+import io.ktor.http.cio.ParserException
 import io.ktor.http.content.PartData
 import io.ktor.http.content.forEachPart
 import io.ktor.server.application.ApplicationCall
@@ -176,6 +177,7 @@ private suspend fun ApplicationCall.receiveImageOrRespond(
 ): AdminResult<*>? {
     val admin = sessions.get<AdminSession>()?.username.orEmpty()
     if (uploadRateLimiter != null && !uploadRateLimiter.isAllowed("branding-upload:$admin")) {
+        discardUnreadBody()
         renderPage(HttpStatusCode.TooManyRequests, EnglishStrings.IMAGE_RATE_LIMITED)
         return null
     }
@@ -192,8 +194,8 @@ private suspend fun ApplicationCall.receiveImageOrRespond(
     return null
 }
 
-// A body refused on its declared length was never read: drain it (up to a bound) so the browser
-// finishes sending and shows the page, instead of seeing the connection reset mid-upload.
+// A body refused before it was read (rate limit, declared length) is drained up to a bound, so the
+// browser finishes sending and shows the page instead of seeing the connection reset mid-upload.
 private suspend fun ApplicationCall.discardUnreadBody() {
     response.headers.append(HttpHeaders.Connection, "close")
     val body = request.receiveChannel()
@@ -256,6 +258,10 @@ private suspend fun ApplicationCall.receiveImageUpload(): ImageUpload {
             }
         }
     } catch (e: IOException) {
+        application.log.info("Image upload is not readable multipart: ${e.javaClass.simpleName}")
+        return ImageUpload.Missing
+    } catch (e: ParserException) {
+        // Malformed part headers.
         application.log.info("Image upload is not readable multipart: ${e.javaClass.simpleName}")
         return ImageUpload.Missing
     }
