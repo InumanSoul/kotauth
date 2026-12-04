@@ -561,7 +561,10 @@ class AdminSettingsTest {
             val testSent = authed.get("/admin/workspaces/acme/settings/smtp?saved=test_sent").bodyAsText()
             val testSentStatus = tagWith(testSent, """data-save-status="smtp-form"""")
             assertContains(testSentStatus, """data-state="clean"""")
-            assertFalse(testSent.contains("$testSentStatus${EnglishStrings.SAVE_BAR_SAVED}"), "a test email is not a save")
+            assertFalse(
+                testSent.contains("$testSentStatus${EnglishStrings.SAVE_BAR_SAVED}"),
+                "a test email is not a save",
+            )
         }
 
     @Test
@@ -942,7 +945,10 @@ class AdminSettingsTest {
             assertTrue(body.contains("$general</span>"), "the General header does not claim a save it didn't make")
             val botCheck = tagWith(body, """data-save-status="bot-check-form"""")
             assertContains(botCheck, """data-state="saved"""")
-            assertTrue(body.contains("$botCheck${EnglishStrings.SAVE_BAR_SAVED}</span>"), "the bot check card reads Saved")
+            assertTrue(
+                body.contains("$botCheck${EnglishStrings.SAVE_BAR_SAVED}</span>"),
+                "the bot check card reads Saved",
+            )
         }
 
     @Test

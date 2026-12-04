@@ -226,7 +226,7 @@ internal fun applicationDetailPageImpl(
                         ) { +"+ Add redirect URI" }
                     }
                     if (application.redirectUris.isEmpty()) {
-                        emptyLine("No redirect URIs. Sign-in callbacks are blocked until one is added.")
+                        emptyLine(EnglishStrings.EMPTY_REDIRECT_URIS)
                     } else {
                         application.redirectUris.forEach { uri ->
                             div("ov-card__row") {
@@ -276,7 +276,7 @@ internal fun applicationDetailPageImpl(
                         ) { +"Configure" }
                     }
                     if (application.launcherUrl.isNullOrBlank()) {
-                        emptyLine("Not in the launcher. Set a launcher URL to show this app there.")
+                        emptyLine(EnglishStrings.EMPTY_LAUNCHER)
                     } else {
                         ovRowMono("Launcher URL", application.launcherUrl, copyable = true)
                         if (!application.iconUrl.isNullOrBlank()) {

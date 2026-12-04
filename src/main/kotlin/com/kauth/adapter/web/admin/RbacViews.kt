@@ -39,7 +39,7 @@ internal fun rolesListPageImpl(
             )
 
             if (roles.isEmpty()) {
-                emptyLine("No roles in this workspace yet.")
+                emptyLine(EnglishStrings.EMPTY_ROLES)
             } else {
                 scrollingDataTable {
                     thead {
@@ -454,7 +454,7 @@ internal fun groupsListPageImpl(
             )
 
             if (groups.isEmpty()) {
-                emptyLine("No groups in this workspace yet.")
+                emptyLine(EnglishStrings.EMPTY_GROUPS)
             } else {
                 scrollingDataTable {
                     thead {

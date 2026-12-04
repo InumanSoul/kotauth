@@ -78,7 +78,7 @@ internal fun webhooksListPageImpl(
 
             // ── Endpoints table / empty state ────────────────────────
             if (endpoints.isEmpty() && newSecret == null) {
-                emptyLine("No webhook endpoints yet.")
+                emptyLine(EnglishStrings.EMPTY_WEBHOOKS)
             } else {
                 scrollingDataTable {
                     thead {

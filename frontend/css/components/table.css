@@ -101,14 +101,14 @@
 }
 
 .data-table__chevron {
-  width: 32px;
+  width: var(--space-8);
   text-align: right;
   color: var(--color-subtle);
 }
 
 .data-table__chevron svg {
-  width: 12px;
-  height: 12px;
+  width: var(--space-3);
+  height: var(--space-3);
   vertical-align: middle;
 }
 

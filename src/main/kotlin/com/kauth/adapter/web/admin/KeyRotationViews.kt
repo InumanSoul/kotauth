@@ -52,7 +52,7 @@ internal fun keyManagementPageImpl(
                 div("ov-card") {
                     h2("ov-card__section-label") { +"Signing key history" }
                     if (keys.isEmpty()) {
-                        emptyLine("No signing keys yet.")
+                        emptyLine(EnglishStrings.EMPTY_SIGNING_KEYS)
                     } else {
                         table("data-table") {
                             thead {

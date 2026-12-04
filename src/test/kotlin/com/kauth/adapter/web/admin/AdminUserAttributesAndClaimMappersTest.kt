@@ -54,6 +54,7 @@ import java.time.Instant
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -157,6 +158,31 @@ class AdminUserAttributesAndClaimMappersTest {
             assertTrue(body.contains("Custom attributes"))
             assertTrue(body.contains("plan"))
             assertTrue(body.contains("trial"))
+        }
+
+    @Test
+    fun `an attribute row is one link to its edit page, with Delete as its only button`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            userAttributeRepo.upsert(UserAttribute(UserId(10), TenantId(2), "plan", "trial", Instant.now()))
+
+            val body = authed.get("/admin/workspaces/acme/users/10").bodyAsText()
+            val row =
+                Regex("""<tr>(?:(?!</tr>).)*attributes/plan/edit(?:(?!</tr>).)*</tr>""", RegexOption.DOT_MATCHES_ALL)
+                    .find(body)!!
+                    .value
+            assertTrue(
+                Regex("""<td><a href="[^"]*/attributes/plan/edit" class="data-table__name">plan</a>""")
+                    .containsMatchIn(row),
+                "the key leads the row as its link",
+            )
+            assertEquals(1, Regex("attributes/plan/edit").findAll(row).count(), "one link per row")
+            assertFalse(row.contains(">Edit<"), "no separate Edit button")
+            assertTrue(row.contains("data-table__chevron"))
+            assertTrue(row.contains("btn--danger-text"), "Delete stays as red text")
         }
 
     @Test

@@ -190,7 +190,7 @@ internal fun workspaceDetailPageImpl(
                 h2("ov-card__section-label") { +"Applications" }
 
                 if (apps.isEmpty()) {
-                    emptyLine("No applications yet.")
+                    emptyLine(EnglishStrings.EMPTY_APPLICATIONS)
                 } else {
                     table("data-table") {
                         thead {

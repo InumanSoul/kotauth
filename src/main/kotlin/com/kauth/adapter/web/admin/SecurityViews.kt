@@ -919,7 +919,7 @@ internal fun apiKeysListPageImpl(
 
         // ── Keys table / empty state ─────────────────────────────
         if (apiKeys.isEmpty() && newKeyRaw == null) {
-            emptyLine("No API keys yet.")
+            emptyLine(EnglishStrings.EMPTY_API_KEYS)
         } else {
             scrollingDataTable {
                 thead {

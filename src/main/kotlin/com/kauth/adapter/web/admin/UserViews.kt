@@ -313,7 +313,7 @@ internal fun userDetailPageImpl(
                     }
                 }
                 if (sessions.isEmpty()) {
-                    emptyLine("No active sessions.")
+                    emptyLine(EnglishStrings.EMPTY_USER_SESSIONS)
                 } else {
                     table("data-table") {
                         thead {
@@ -411,7 +411,7 @@ internal fun userDetailPageImpl(
                     h2("ov-card__heading") { +EnglishStrings.ADMIN_PASSKEYS_HEADING }
                 }
                 if (passkeys.isEmpty()) {
-                    emptyLine("No passkeys enrolled.")
+                    emptyLine(EnglishStrings.EMPTY_USER_PASSKEYS)
                 } else {
                     table("data-table") {
                         thead {
@@ -856,11 +856,11 @@ internal fun userListPageImpl(
 
                 if (users.isEmpty()) {
                     if (search != null) {
-                        emptyLine("No users match \u201c$search\u201d.") {
-                            a("/admin/workspaces/${workspace.slug}/users", classes = "empty-line__action") { +"Clear filter" }
+                        emptyLine(EnglishStrings.emptyUsersSearch(search)) {
+                            a("/admin/workspaces/${workspace.slug}/users", classes = "empty-line__action") { +EnglishStrings.EMPTY_USERS_CLEAR_FILTER }
                         }
                     } else {
-                        emptyLine("No users yet.")
+                        emptyLine(EnglishStrings.EMPTY_USERS)
                     }
                 } else {
                     scrollingDataTable {
@@ -1152,9 +1152,9 @@ private fun FlowContent.userAttributesSection(
         }
 
         if (attributes.isEmpty()) {
-            emptyLine("No custom attributes. They reach tokens only once mapped to a claim in") {
+            emptyLine(EnglishStrings.EMPTY_USER_ATTRIBUTES) {
                 a("/admin/workspaces/$slug/settings/claim-mappers", classes = "empty-line__action") {
-                    +"Settings → Claim mappers"
+                    +EnglishStrings.EMPTY_USER_ATTRIBUTES_ACTION
                 }
                 +"."
             }
@@ -1164,7 +1164,8 @@ private fun FlowContent.userAttributesSection(
                     tr {
                         th { +"Key" }
                         th { +"Value" }
-                        th { style = "width:120px;" }
+                        th { style = "width:80px;" }
+                        th { style = "width:32px;" }
                     }
                 }
                 tbody {
@@ -1173,7 +1174,10 @@ private fun FlowContent.userAttributesSection(
                         .forEach { (key, value) ->
                             tr {
                                 td {
-                                    span("data-table__meta") { +key }
+                                    a(
+                                        href = "$base/${encodeUriComponent(key)}/edit",
+                                        classes = "data-table__name",
+                                    ) { +key }
                                     val claimName = mappedKeys[key]
                                     if (claimName != null) {
                                         div {
@@ -1194,10 +1198,6 @@ private fun FlowContent.userAttributesSection(
                                 td { +value }
                                 td {
                                     div("data-table__actions") {
-                                        a(
-                                            href = "$base/${encodeUriComponent(key)}/edit",
-                                            classes = "btn btn--ghost btn--sm",
-                                        ) { +"Edit" }
                                         postButton(
                                             action = "$base/${encodeUriComponent(key)}/delete",
                                             label = "Delete",
@@ -1212,6 +1212,7 @@ private fun FlowContent.userAttributesSection(
                                         )
                                     }
                                 }
+                                rowChevronCell()
                             }
                         }
                 }

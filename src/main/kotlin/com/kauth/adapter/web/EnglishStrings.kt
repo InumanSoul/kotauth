@@ -17,6 +17,29 @@ object EnglishStrings {
 
     // Password validation (client-side — mirrored in password-validation.js)
 
+    // Empty lists — the one muted line (emptyLine) shown in place of an empty table
+    const val EMPTY_REDIRECT_URIS = "No redirect URIs. Sign-in callbacks are blocked until one is added."
+    const val EMPTY_LAUNCHER = "Not in the launcher. Set a launcher URL to show this app there."
+    const val EMPTY_SIGNING_KEYS = "No signing keys yet."
+    const val EMPTY_ROLES = "No roles in this workspace yet."
+    const val EMPTY_GROUPS = "No groups in this workspace yet."
+    const val EMPTY_API_KEYS = "No API keys yet."
+    const val EMPTY_WORKSPACE_SESSIONS = "No active sessions in this workspace."
+    const val EMPTY_AUDIT_FILTERED = "No events match this filter."
+    const val EMPTY_AUDIT = "No audit events recorded yet."
+    const val EMPTY_USER_SESSIONS = "No active sessions."
+    const val EMPTY_USER_PASSKEYS = "No passkeys enrolled."
+    const val EMPTY_USERS = "No users yet."
+    const val EMPTY_USERS_CLEAR_FILTER = "Clear filter"
+    const val EMPTY_USER_ATTRIBUTES = "No custom attributes. They reach tokens only once mapped to a claim in"
+    const val EMPTY_USER_ATTRIBUTES_ACTION = "Settings → Claim mappers"
+    const val EMPTY_WEBHOOKS = "No webhook endpoints yet."
+    const val EMPTY_APPLICATIONS = "No applications yet."
+    const val EMPTY_CLAIM_MAPPERS =
+        "No claim mappers yet. Attributes don't appear in tokens until they are mapped to a claim."
+
+    fun emptyUsersSearch(search: String) = "No users match \u201c$search\u201d."
+
     // Save bar — the status, Discard and Save in a settings page's sticky header
     const val SAVE_BAR_SAVE = "Save changes"
     const val SAVE_BAR_DISCARD = "Discard"

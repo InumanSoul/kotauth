@@ -66,7 +66,7 @@ internal fun activeSessionsPageImpl(
                 )
 
                 if (sessions.isEmpty()) {
-                    emptyLine("No active sessions in this workspace.")
+                    emptyLine(EnglishStrings.EMPTY_WORKSPACE_SESSIONS)
                 } else {
                     scrollingDataTable {
                         thead {
@@ -234,9 +234,9 @@ internal fun auditLogPageImpl(
                         // Data table
                         if (events.isEmpty()) {
                             if (eventTypeFilter != null) {
-                                emptyLine("No events match this filter.")
+                                emptyLine(EnglishStrings.EMPTY_AUDIT_FILTERED)
                             } else {
-                                emptyLine("No audit events recorded yet.")
+                                emptyLine(EnglishStrings.EMPTY_AUDIT)
                             }
                         } else {
                             scrollingDataTable {

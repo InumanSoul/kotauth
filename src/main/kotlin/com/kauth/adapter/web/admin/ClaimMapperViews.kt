@@ -1,5 +1,6 @@
 package com.kauth.adapter.web.admin
 
+import com.kauth.adapter.web.EnglishStrings
 import com.kauth.adapter.web.inlineSvgIcon
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantClaimMapper
@@ -53,9 +54,7 @@ internal fun claimMappersListPageImpl(
 
                 if (mappers.isEmpty()) {
                     div("ov-card") {
-                        emptyLine(
-                            "No claim mappers yet. Attributes don't appear in tokens until they are mapped to a claim.",
-                        )
+                        emptyLine(EnglishStrings.EMPTY_CLAIM_MAPPERS)
                     }
                 } else {
                     div("ov-card") {
