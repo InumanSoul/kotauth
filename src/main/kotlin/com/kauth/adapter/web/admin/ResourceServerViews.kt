@@ -48,11 +48,7 @@ internal fun resourceServersListPageImpl(
 
                 if (resources.isEmpty()) {
                     div("ov-card") {
-                        emptyState(
-                            iconName = "key",
-                            title = EnglishStrings.API_EMPTY_TITLE,
-                            description = EnglishStrings.API_EMPTY_BODY,
-                        )
+                        emptyLine("${EnglishStrings.API_EMPTY_TITLE}.")
                     }
                 } else {
                     div("ov-card") {
@@ -62,7 +58,7 @@ internal fun resourceServersListPageImpl(
                                     th { +EnglishStrings.API_LIST_COLUMN_NAME }
                                     th { +EnglishStrings.API_LIST_COLUMN_IDENTIFIER }
                                     th { style = "width:120px;"; +EnglishStrings.API_LIST_COLUMN_STATUS }
-                                    th { style = "width:140px;" }
+                                    th { style = "width:32px;" }
                                 }
                             }
                             tbody {
@@ -98,14 +94,7 @@ internal fun resourceServersListPageImpl(
                                                 span("badge badge--inactive") { +"Disabled" }
                                             }
                                         }
-                                        td {
-                                            a(
-                                                href =
-                                                    "/admin/workspaces/$slug/apis/" +
-                                                        "${rs.id!!.value}/edit",
-                                                classes = "btn btn--ghost btn--sm",
-                                            ) { +"Edit" }
-                                        }
+                                        rowChevronCell()
                                     }
                                 }
                             }
@@ -171,15 +160,10 @@ internal fun clientAuthorizedApisPageImpl(
 
                 if (allResources.isEmpty()) {
                     div("ov-card") {
-                        emptyState(
-                            iconName = "key",
-                            title = EnglishStrings.API_AUTHORIZED_CLIENTS_EMPTY_TITLE,
-                            description = EnglishStrings.API_AUTHORIZED_CLIENTS_EMPTY_BODY,
-                        ) {
-                            a(
-                                href = "/admin/workspaces/$slug/apis/new",
-                                classes = "btn btn--primary",
-                            ) { +EnglishStrings.API_AUTHORIZED_CLIENTS_EMPTY_CTA }
+                        emptyLine("${EnglishStrings.API_AUTHORIZED_CLIENTS_EMPTY_TITLE}.") {
+                            a("/admin/workspaces/$slug/apis/new", classes = "empty-line__action") {
+                                +EnglishStrings.API_AUTHORIZED_CLIENTS_EMPTY_CTA
+                            }
                         }
                     }
                 } else {

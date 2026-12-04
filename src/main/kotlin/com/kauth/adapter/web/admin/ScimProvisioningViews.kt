@@ -76,17 +76,7 @@ internal fun scimProvisioningPageImpl(
                 ovSectionLabel(EnglishStrings.SCIM_TOKEN_HEADING)
                 ovProse(EnglishStrings.SCIM_TOKEN_HINT)
                 if (scimKeys.isEmpty()) {
-                    emptyState(
-                        iconName = "key",
-                        title = EnglishStrings.SCIM_KEYS_EMPTY_TITLE,
-                        description = EnglishStrings.SCIM_KEYS_EMPTY_BODY,
-                        cta = {
-                            a(href = createKeyHref, classes = "empty-state__cta") {
-                                inlineSvgIcon("plus", "New")
-                                +EnglishStrings.SCIM_TOKEN_CREATE_CTA
-                            }
-                        },
-                    )
+                    emptyLine("${EnglishStrings.SCIM_KEYS_EMPTY_TITLE}. ${EnglishStrings.SCIM_KEYS_EMPTY_BODY}")
                 } else {
                     scimKeyTable(scimKeys, slug)
                     div("ov-card__row") {

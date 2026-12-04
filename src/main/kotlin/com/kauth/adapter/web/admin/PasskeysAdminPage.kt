@@ -120,11 +120,7 @@ internal fun HTML.passkeysAdminPage(
                     userWithPasskey
                         .sortedWith(compareBy({ !it.second }, { it.first.username }))
                 if (sortedUsers.isEmpty()) {
-                    emptyState(
-                        iconName = "user",
-                        title = EnglishStrings.ADMIN_PASSKEYS_EMPTY_USERS_TITLE,
-                        description = EnglishStrings.ADMIN_PASSKEYS_EMPTY_USERS_DESC,
-                    )
+                    emptyLine("${EnglishStrings.ADMIN_PASSKEYS_EMPTY_USERS_TITLE}.")
                 } else {
                     table("data-table") {
                         thead {

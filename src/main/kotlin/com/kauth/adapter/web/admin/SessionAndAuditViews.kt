@@ -66,13 +66,9 @@ internal fun activeSessionsPageImpl(
                 )
 
                 if (sessions.isEmpty()) {
-                    emptyState(
-                        iconName = "user",
-                        title = "No active sessions",
-                        description = "There are no active sessions in this workspace.",
-                    )
+                    emptyLine("No active sessions in this workspace.")
                 } else {
-                    table("data-table") {
+                    scrollingDataTable {
                         thead {
                             tr {
                                 th { +"Session ID" }
@@ -114,7 +110,7 @@ internal fun activeSessionsPageImpl(
                                             postButton(
                                                 action = "/admin/workspaces/${workspace.slug}/sessions/${s.id?.value}/revoke",
                                                 label = "Revoke",
-                                                btnClass = "btn btn--ghost btn--sm",
+                                                btnClass = "btn btn--danger-text btn--sm",
                                                 confirmMessage = "Revoke session for $userName?",
                                             )
                                         }
@@ -237,18 +233,13 @@ internal fun auditLogPageImpl(
 
                         // Data table
                         if (events.isEmpty()) {
-                            emptyState(
-                                iconName = "search",
-                                title = "No events found",
-                                description =
-                                    if (eventTypeFilter != null) {
-                                        "No events match the selected filter. Try clearing the filter."
-                                    } else {
-                                        "No audit events have been recorded for this workspace yet."
-                                    },
-                            )
+                            if (eventTypeFilter != null) {
+                                emptyLine("No events match this filter.")
+                            } else {
+                                emptyLine("No audit events recorded yet.")
+                            }
                         } else {
-                            table("data-table") {
+                            scrollingDataTable {
                                 thead {
                                     tr {
                                         th { +"Time" }

@@ -315,11 +315,7 @@ internal fun userDetailPageImpl(
                     }
                 }
                 if (sessions.isEmpty()) {
-                    emptyState(
-                        iconName = "lock",
-                        title = "No active sessions",
-                        description = "This user hasn't logged into any application yet.",
-                    )
+                    emptyLine("No active sessions.")
                 } else {
                     table("data-table") {
                         thead {
@@ -343,7 +339,7 @@ internal fun userDetailPageImpl(
                                             postButton(
                                                 action = "/admin/workspaces/${workspace.slug}/sessions/${s.id?.value}/revoke",
                                                 label = "Revoke",
-                                                btnClass = "btn btn--ghost btn--sm",
+                                                btnClass = "btn btn--danger-text btn--sm",
                                                 confirmMessage = "Revoke this session? The user will be signed out.",
                                             )
                                         }
@@ -417,11 +413,7 @@ internal fun userDetailPageImpl(
                     h2("ov-card__heading") { +EnglishStrings.ADMIN_PASSKEYS_HEADING }
                 }
                 if (passkeys.isEmpty()) {
-                    emptyState(
-                        iconName = "key",
-                        title = "No passkeys enrolled",
-                        description = "This user has not registered any passkeys.",
-                    )
+                    emptyLine("No passkeys enrolled.")
                 } else {
                     table("data-table") {
                         thead {
@@ -443,7 +435,7 @@ internal fun userDetailPageImpl(
                                             postButton(
                                                 action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/passkeys/${cred.id}/revoke",
                                                 label = EnglishStrings.PORTAL_PASSKEYS_REVOKE,
-                                                btnClass = "btn btn--ghost btn--sm",
+                                                btnClass = "btn btn--danger-text btn--sm",
                                                 confirmMessage = "Revoke this passkey? The user will need to re-register it.",
                                             )
                                         }
@@ -871,34 +863,22 @@ internal fun userListPageImpl(
                 }
 
                 if (users.isEmpty()) {
-                    emptyState(
-                        iconName = "user",
-                        title = if (search != null) "No users found" else "No users yet",
-                        description = if (search != null) {
-                            "No users match \"$search\". Try a different username, email, or name."
-                        } else {
-                            "Create a user to get started."
-                        },
-                        cta = if (search != null) {
-                            {
-                                a(
-                                    href = "/admin/workspaces/${workspace.slug}/users",
-                                    classes = "empty-state__cta",
-                                ) { +"Clear filter" }
-                            }
-                        } else {
-                            null
-                        },
-                    )
+                    if (search != null) {
+                        emptyLine("No users match \u201c$search\u201d.") {
+                            a("/admin/workspaces/${workspace.slug}/users", classes = "empty-line__action") { +"Clear filter" }
+                        }
+                    } else {
+                        emptyLine("No users yet.")
+                    }
                 } else {
-                    table("data-table") {
+                    scrollingDataTable {
                         thead {
                             tr {
                                 th { style = "width:200px;"; +"Username" }
                                 th { +"Full Name" }
                                 th { +EnglishStrings.COL_EMAIL }
                                 th { style = "width:110px;"; +"Status" }
-                                th { style = "width:70px;" }
+                                th { style = "width:32px;" }
                             }
                         }
                         tbody {
@@ -935,16 +915,7 @@ internal fun userListPageImpl(
                                             }
                                         }
                                     }
-                                    td {
-                                        div("data-table__actions") {
-                                            a(
-                                                href = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}",
-                                                classes = "btn btn--ghost btn--sm",
-                                            ) {
-                                                +EnglishStrings.ACTION_VIEW_DETAIL
-                                            }
-                                        }
-                                    }
+                                    rowChevronCell()
                                 }
                             }
                         }
@@ -1189,13 +1160,7 @@ private fun FlowContent.userAttributesSection(
         }
 
         if (attributes.isEmpty()) {
-            emptyState(
-                iconName = "code",
-                title = "No custom attributes",
-                description =
-                    "Add key-value pairs to this user. Configure how they appear in JWTs under " +
-                        "Settings → Claim Mappers.",
-            )
+            emptyLine("No custom attributes.")
         } else {
             table("data-table") {
                 thead {
@@ -1239,7 +1204,7 @@ private fun FlowContent.userAttributesSection(
                                         postButton(
                                             action = "$base/${encodeUriComponent(key)}/delete",
                                             label = "Delete",
-                                            btnClass = "btn btn--danger btn--sm",
+                                            btnClass = "btn btn--danger-text btn--sm",
                                             confirmMessage =
                                                 if (mappedKeys.containsKey(key)) {
                                                     "Delete attribute '$key'? The '${mappedKeys[key]}' claim " +
@@ -1422,7 +1387,7 @@ private fun FlowContent.appAccessCard(
                                         "/admin/workspaces/$slug/users/${user.id?.value}/app-access/" +
                                             "${grant.application.id.value}/revoke",
                                     label = EnglishStrings.APP_ACCESS_REVOKE,
-                                    btnClass = "btn btn--ghost btn--sm",
+                                    btnClass = "btn btn--danger-text btn--sm",
                                     confirmMessage = EnglishStrings.APP_ACCESS_REVOKE_CONFIRM,
                                 )
                             }

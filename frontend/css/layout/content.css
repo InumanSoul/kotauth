@@ -80,6 +80,11 @@
   clip-path: inset(0 -100vmax -1px);
 }
 
+/* A narrow viewport wraps the header onto several lines; pinned, it would hold a third of the screen. */
+@media (max-width: 899px) {
+  .page-header--sticky { position: static; }
+}
+
 .page-header__left {
   display: flex;
   align-items: flex-start;

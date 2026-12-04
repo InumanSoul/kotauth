@@ -190,16 +190,7 @@ internal fun workspaceDetailPageImpl(
                 h2("ov-card__section-label") { +"Applications" }
 
                 if (apps.isEmpty()) {
-                    emptyState(
-                        iconName = "redirect",
-                        title = "No applications yet",
-                        description = "Register your first OAuth2 / OIDC client to get started.",
-                    ) {
-                        a(
-                            href = "/admin/workspaces/${workspace.slug}/applications/new",
-                            classes = "empty-state__cta",
-                        ) { +"+ Create Application" }
-                    }
+                    emptyLine("No applications yet.")
                 } else {
                     table("data-table") {
                         thead {
@@ -217,7 +208,7 @@ internal fun workspaceDetailPageImpl(
                                     style = "width:110px;"
                                     +"Status"
                                 }
-                                th { style = "width:70px;" }
+                                th { style = "width:32px;" }
                             }
                         }
                         tbody {
@@ -235,18 +226,7 @@ internal fun workspaceDetailPageImpl(
                                     td { span("data-table__meta") { +app.clientId } }
                                     td { accessTypeLabel(app.accessType) }
                                     td { applicationStatus(app.enabled) }
-                                    td {
-                                        div("data-table__actions") {
-                                            a(
-                                                href =
-                                                    "/admin/workspaces/${workspace.slug}" +
-                                                        "/applications/${app.clientId}",
-                                                classes = "btn btn--ghost btn--sm",
-                                            ) {
-                                                +EnglishStrings.ACTION_VIEW_DETAIL
-                                            }
-                                        }
-                                    }
+                                    rowChevronCell()
                                 }
                             }
                         }

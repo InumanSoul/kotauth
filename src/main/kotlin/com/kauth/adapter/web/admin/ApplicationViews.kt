@@ -230,16 +230,7 @@ internal fun applicationDetailPageImpl(
                         ) { +"+ Add Redirect URI" }
                     }
                     if (application.redirectUris.isEmpty()) {
-                        emptyState(
-                            iconName = "redirect",
-                            title = "No redirect URIs configured",
-                            description = "Login callbacks will be blocked until at least one allowed URI is registered.",
-                        ) {
-                            a(
-                                href = "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/edit",
-                                classes = "empty-state__cta",
-                            ) { +"+ Add Redirect URI" }
-                        }
+                        emptyLine("No redirect URIs. Sign-in callbacks are blocked until one is added.")
                     } else {
                         application.redirectUris.forEach { uri ->
                             div("ov-card__row") {
@@ -264,16 +255,9 @@ internal fun applicationDetailPageImpl(
                         ) { +EnglishStrings.AUTHORIZED_APIS_CARD_ACTION }
                     }
                     if (authorizedApis.isEmpty()) {
-                        emptyState(
-                            iconName = "code",
-                            title = EnglishStrings.AUTHORIZED_APIS_CARD_EMPTY_TITLE,
-                            description = EnglishStrings.AUTHORIZED_APIS_CARD_EMPTY,
-                        ) {
-                            a(
-                                href = authorizedApisHref,
-                                classes = "empty-state__cta",
-                            ) { +EnglishStrings.AUTHORIZED_APIS_CARD_ACTION }
-                        }
+                        emptyLine(
+                            "${EnglishStrings.AUTHORIZED_APIS_CARD_EMPTY_TITLE}. ${EnglishStrings.AUTHORIZED_APIS_CARD_EMPTY}",
+                        )
                     } else {
                         authorizedApis.forEach { rs ->
                             div("ov-card__row") {
@@ -296,16 +280,7 @@ internal fun applicationDetailPageImpl(
                         ) { +"Configure" }
                     }
                     if (application.launcherUrl.isNullOrBlank()) {
-                        emptyState(
-                            iconName = "redirect",
-                            title = "Not in the launcher",
-                            description = "Set a launcher URL to surface this app in the workspace launcher.",
-                        ) {
-                            a(
-                                href = "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/edit",
-                                classes = "empty-state__cta",
-                            ) { +"+ Set launcher URL" }
-                        }
+                        emptyLine("Not in the launcher. Set a launcher URL to show this app there.")
                     } else {
                         ovRowMono("Launcher URL", application.launcherUrl, copyable = true)
                         if (!application.iconUrl.isNullOrBlank()) {
@@ -367,7 +342,7 @@ internal fun applicationDetailPageImpl(
                                                     value = role.id?.value.toString()
                                                 }
                                                 button(type = ButtonType.submit) {
-                                                    classes = setOf("btn", "btn--ghost", "btn--sm")
+                                                    classes = setOf("btn", "btn--danger-text", "btn--sm")
                                                     +"Remove"
                                                 }
                                             }

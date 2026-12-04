@@ -52,11 +52,7 @@ internal fun keyManagementPageImpl(
                 div("ov-card") {
                     h2("ov-card__section-label") { +"Signing Key History" }
                     if (keys.isEmpty()) {
-                        emptyState(
-                            iconName = "security",
-                            title = "No keys",
-                            description = "No signing keys have been provisioned for this workspace.",
-                        )
+                        emptyLine("No signing keys yet.")
                     } else {
                         table("data-table") {
                             thead {
@@ -98,7 +94,7 @@ internal fun keyManagementPageImpl(
                                                         action =
                                                             "/admin/workspaces/$slug/settings/signing-keys/${key.keyId}/retire",
                                                         label = "Retire",
-                                                        btnClass = "btn btn--danger btn--sm",
+                                                        btnClass = "btn btn--danger-text btn--sm",
                                                         confirmMessage =
                                                             "Retire this key? Active sessions and tokens signed by it " +
                                                             "will immediately stop working. This cannot be undone.",

@@ -34,25 +34,21 @@ internal fun rolesListPageImpl(
                 title = "Roles",
                 subtitle = "${roles.size} role${if (roles.size != 1) "s" else ""} in this workspace",
                 actions = {
-                    primaryLink("/admin/workspaces/$slug/roles/create", "Create Role", "plus")
+                    primaryLink("/admin/workspaces/$slug/roles/create", "Create Role", iconName = "plus")
                 },
             )
 
             if (roles.isEmpty()) {
-                emptyState(
-                    iconName = "lock",
-                    title = "No roles yet",
-                    description = "Create a role to define permissions for this workspace.",
-                )
+                emptyLine("No roles in this workspace yet.")
             } else {
-                table("data-table") {
+                scrollingDataTable {
                     thead {
                         tr {
                             th { +EnglishStrings.COL_NAME }
                             th { +"Scope" }
                             th { +EnglishStrings.COL_DESCRIPTION }
                             th { +"Composite" }
-                            th { style = "width:70px;" }
+                            th { style = "width:32px;" }
                         }
                     }
                     tbody {
@@ -76,14 +72,7 @@ internal fun rolesListPageImpl(
                                         +(if (role.childRoleIds.isNotEmpty()) "${role.childRoleIds.size} children" else "\u2014")
                                     }
                                 }
-                                td {
-                                    div("data-table__actions") {
-                                        a(
-                                            href = "/admin/workspaces/$slug/roles/${role.id?.value}",
-                                            classes = "btn btn--ghost btn--sm",
-                                        ) { +EnglishStrings.ACTION_VIEW_DETAIL }
-                                    }
-                                }
+                                rowChevronCell()
                             }
                         }
                     }
@@ -341,7 +330,7 @@ internal fun roleDetailPageImpl(
                                                 value = childId.value.toString()
                                             }
                                             button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--ghost", "btn--sm")
+                                                classes = setOf("btn", "btn--danger-text", "btn--sm")
                                                 +"Remove"
                                             }
                                         }
@@ -410,7 +399,7 @@ internal fun roleDetailPageImpl(
                                                 value = u.id?.value.toString()
                                             }
                                             button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--ghost")
+                                                classes = setOf("btn", "btn--danger-text", "btn--sm")
                                                 +"Remove"
                                             }
                                         }
@@ -460,25 +449,21 @@ internal fun groupsListPageImpl(
                 title = "Groups",
                 subtitle = "${groups.size} group${if (groups.size != 1) "s" else ""} in this workspace",
                 actions = {
-                    primaryLink("/admin/workspaces/$slug/groups/create", "Create Group", "plus")
+                    primaryLink("/admin/workspaces/$slug/groups/create", "Create Group", iconName = "plus")
                 },
             )
 
             if (groups.isEmpty()) {
-                emptyState(
-                    iconName = "user",
-                    title = "No groups yet",
-                    description = "Create a group to organize users and assign roles in bulk.",
-                )
+                emptyLine("No groups in this workspace yet.")
             } else {
-                table("data-table") {
+                scrollingDataTable {
                     thead {
                         tr {
                             th { +EnglishStrings.COL_NAME }
                             th { +"Parent" }
                             th { +EnglishStrings.COL_ROLES }
                             th { +EnglishStrings.COL_DESCRIPTION }
-                            th { style = "width:70px;" }
+                            th { style = "width:32px;" }
                         }
                     }
                     tbody {
@@ -502,14 +487,7 @@ internal fun groupsListPageImpl(
                                     }
                                 }
                                 td { span("data-table__name") { +(group.description ?: "\u2014") } }
-                                td {
-                                    div("data-table__actions") {
-                                        a(
-                                            href = "/admin/workspaces/$slug/groups/${group.id?.value}",
-                                            classes = "btn btn--ghost btn--sm",
-                                        ) { +EnglishStrings.ACTION_VIEW_DETAIL }
-                                    }
-                                }
+                                rowChevronCell()
                             }
                         }
                     }
@@ -775,7 +753,7 @@ internal fun groupDetailPageImpl(
                                                 value = rid.value.toString()
                                             }
                                             button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--ghost", "btn--sm")
+                                                classes = setOf("btn", "btn--danger-text", "btn--sm")
                                                 +"Remove"
                                             }
                                         }
@@ -851,7 +829,7 @@ internal fun groupDetailPageImpl(
                                                 value = u.id?.value.toString()
                                             }
                                             button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--ghost", "btn--sm")
+                                                classes = setOf("btn", "btn--danger-text", "btn--sm")
                                                 +"Remove"
                                             }
                                         }

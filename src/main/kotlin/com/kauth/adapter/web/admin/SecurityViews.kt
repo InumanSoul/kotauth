@@ -139,11 +139,7 @@ internal fun mfaSettingsPageImpl(
                     val allUsers = (enrolledUserList + notEnrolledUserList)
                         .sortedWith(compareBy({ !it.mfaEnabled }, { it.username }))
                     if (allUsers.isEmpty()) {
-                        emptyState(
-                            iconName = "user",
-                            title = EnglishStrings.ADMIN_MFA_EMPTY_USERS_TITLE,
-                            description = EnglishStrings.ADMIN_MFA_EMPTY_USERS_DESC,
-                        )
+                        emptyLine("${EnglishStrings.ADMIN_MFA_EMPTY_USERS_TITLE}.")
                     } else {
                         table("data-table") {
                             thead {
@@ -242,11 +238,7 @@ internal fun identityProvidersIndexPageImpl(
                     h2("ov-card__section-label") { +EnglishStrings.IDP_CONFIGURED_HEADING }
                     if (configured.isEmpty()) {
                         // Deliberately no call to action: the catalog below is the one.
-                        emptyState(
-                            iconName = "globe",
-                            title = EnglishStrings.IDP_NONE_TITLE,
-                            description = EnglishStrings.IDP_NONE_DESC,
-                        )
+                        emptyLine("${EnglishStrings.IDP_NONE_TITLE}. ${EnglishStrings.IDP_NONE_DESC}")
                     } else {
                         table("data-table") {
                             thead {
@@ -338,9 +330,7 @@ private fun TBODY.providerRow(
             }
         }
         td { providerStatusBadge(provider) }
-        td("data-table__actions") {
-            a(href, classes = "btn btn--ghost btn--sm") { +EnglishStrings.IDP_CONFIGURE }
-        }
+        rowChevronCell()
     }
 }
 
@@ -944,22 +934,9 @@ internal fun apiKeysListPageImpl(
 
         // ── Keys table / empty state ─────────────────────────────
         if (apiKeys.isEmpty() && newKeyRaw == null) {
-            emptyState(
-                iconName = "key",
-                title = "No API keys yet",
-                description = "Create a key to enable machine-to-machine access to this workspace.",
-                cta = {
-                    a(
-                        href = "/admin/workspaces/$slug/settings/api-keys/new",
-                        classes = "empty-state__cta",
-                    ) {
-                        inlineSvgIcon("plus", "New")
-                        +"Create API Key"
-                    }
-                },
-            )
+            emptyLine("No API keys yet.")
         } else {
-            table("data-table") {
+            scrollingDataTable {
                 thead {
                     tr {
                         th { +EnglishStrings.COL_NAME }
@@ -1032,7 +1009,7 @@ internal fun apiKeysListPageImpl(
                                             method = FormMethod.post,
                                         ) {
                                             button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--ghost", "btn--sm", "btn--danger")
+                                                classes = setOf("btn", "btn--danger-text", "btn--sm")
                                                 attributes["data-confirm"] =
                                                     "Revoke this API key? This cannot be undone."
                                                 +"Revoke"
@@ -1044,7 +1021,7 @@ internal fun apiKeysListPageImpl(
                                             method = FormMethod.post,
                                         ) {
                                             button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--ghost", "btn--sm")
+                                                classes = setOf("btn", "btn--danger-text", "btn--sm")
                                                 attributes["data-confirm"] = "Delete this key?"
                                                 +"Delete"
                                             }

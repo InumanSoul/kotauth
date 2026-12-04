@@ -339,9 +339,6 @@ object EnglishStrings {
         "Register the APIs (resource servers) that your clients request audience-targeted tokens for. " +
             "Each API has an identifier (the `aud` claim) that resource servers use to validate incoming tokens."
     const val API_EMPTY_TITLE = "No APIs yet"
-    const val API_EMPTY_BODY =
-        "Register an API to start issuing audience-targeted M2M tokens. Authorize clients per API to " +
-            "control which audiences each caller can request."
     const val API_LIST_COLUMN_NAME = "Name"
     const val API_LIST_COLUMN_IDENTIFIER = "Audience"
     const val API_LIST_COLUMN_STATUS = "Status"
@@ -361,8 +358,6 @@ object EnglishStrings {
     const val API_AUTHORIZED_CLIENTS_HINT =
         "Tick each API this client is allowed to request as the audience of a client-credentials token."
     const val API_AUTHORIZED_CLIENTS_EMPTY_TITLE = "No APIs in this workspace yet"
-    const val API_AUTHORIZED_CLIENTS_EMPTY_BODY =
-        "Register an API under Settings → APIs, then return here to authorize it for this client."
     const val API_AUTHORIZED_CLIENTS_EMPTY_CTA = "Register API"
     const val API_AUTHORIZED_CLIENTS_ALL = "All"
     const val API_AUTHORIZED_CLIENTS_NONE = "None"
@@ -497,9 +492,6 @@ object EnglishStrings {
     const val COL_EXPIRES = "Expires"
     const val COL_EVENT = "Event"
     const val COL_ROLES = "Roles"
-
-    /** The row action that opens a record. Named for what the reader gets, not for the gesture. */
-    const val ACTION_VIEW_DETAIL = "View detail"
 
     const val DANGER_ZONE_HEADING = "Danger zone"
 
@@ -667,7 +659,6 @@ object EnglishStrings {
     const val ADMIN_PASSKEYS_TABLE_BADGE_ENROLLED = "Enrolled"
     const val ADMIN_PASSKEYS_TABLE_BADGE_NOT_ENROLLED = "Not enrolled"
     const val ADMIN_PASSKEYS_EMPTY_USERS_TITLE = "No users in this workspace"
-    const val ADMIN_PASSKEYS_EMPTY_USERS_DESC = "Users will appear here once they are added."
 
     // Sign-in Methods — footer note
     const val ADMIN_METHODS_MORE_SIGN_IN_OPTIONS = "Add more sign-in options via Identity Providers"
@@ -693,7 +684,6 @@ object EnglishStrings {
     const val ADMIN_MFA_TABLE_BADGE_ENROLLED = "Enrolled"
     const val ADMIN_MFA_TABLE_BADGE_NOT_ENROLLED = "Not enrolled"
     const val ADMIN_MFA_EMPTY_USERS_TITLE = "No users in this workspace"
-    const val ADMIN_MFA_EMPTY_USERS_DESC = "Users will appear here once they are added."
 
     const val TOAST_BACKUP_EXPORTED = "Backup exported. Download started."
     const val TOAST_BACKUP_IMPORTED = "Workspace imported successfully."
@@ -1473,7 +1463,6 @@ object EnglishStrings {
     const val IDP_COL_JIT = "Just-in-time"
     const val IDP_COL_FAILURES = "Recent failures"
     const val IDP_COL_STATUS = "Status"
-    const val IDP_CONFIGURE = "Configure"
     const val IDP_BUILT_IN = "Built-in adapter"
     const val IDP_JIT_OFF = "JIT off"
     const val IDP_STATUS_ENABLED = "Enabled"

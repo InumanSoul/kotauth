@@ -42,12 +42,7 @@ internal fun workspaceListPageImpl(
                     iconName = "admin",
                     title = "No workspaces yet",
                     description = "Create your first workspace to get started.",
-                ) {
-                    a(
-                        href = "/admin/workspaces/new",
-                        classes = "empty-state__cta",
-                    ) { +"+ Create Workspace" }
-                }
+                )
             } else {
                 div("ov-card") {
                     table("data-table") {
@@ -56,7 +51,7 @@ internal fun workspaceListPageImpl(
                                 th { +EnglishStrings.COL_NAME }
                                 th { style = "width:200px;"; +"Slug" }
                                 th { style = "width:130px;"; +"Registration" }
-                                th { style = "width:70px;" }
+                                th { style = "width:32px;" }
                             }
                         }
                         tbody {
@@ -80,16 +75,7 @@ internal fun workspaceListPageImpl(
                                             span("badge badge--warn") { +"Closed" }
                                         }
                                     }
-                                    td {
-                                        div("data-table__actions") {
-                                            a(
-                                                href = "/admin/workspaces/${ws.slug}",
-                                                classes = "btn btn--ghost btn--sm",
-                                            ) {
-                                                +EnglishStrings.ACTION_VIEW_DETAIL
-                                            }
-                                        }
-                                    }
+                                    rowChevronCell()
                                 }
                             }
                         }

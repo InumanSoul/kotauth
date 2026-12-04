@@ -79,22 +79,9 @@ internal fun webhooksListPageImpl(
 
             // ── Endpoints table / empty state ────────────────────────
             if (endpoints.isEmpty() && newSecret == null) {
-                emptyState(
-                    iconName = "pulse",
-                    title = "No webhook endpoints yet",
-                    description = "Add an endpoint to start receiving event deliveries.",
-                    cta = {
-                        a(
-                            href = "/admin/workspaces/$slug/settings/webhooks/new",
-                            classes = "empty-state__cta",
-                        ) {
-                            inlineSvgIcon("plus", "New")
-                            +"Create Endpoint"
-                        }
-                    },
-                )
+                emptyLine("No webhook endpoints yet.")
             } else {
-                table("data-table") {
+                scrollingDataTable {
                     thead {
                         tr {
                             th { +"URL" }
@@ -148,7 +135,7 @@ internal fun webhooksListPageImpl(
                                             method = FormMethod.post,
                                         ) {
                                             button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--ghost", "btn--sm", "btn--danger")
+                                                classes = setOf("btn", "btn--danger-text", "btn--sm")
                                                 attributes["data-confirm"] =
                                                     "Delete this webhook endpoint? All delivery history will be lost."
                                                 +"Delete"

@@ -53,13 +53,8 @@ internal fun claimMappersListPageImpl(
 
                 if (mappers.isEmpty()) {
                     div("ov-card") {
-                        emptyState(
-                            iconName = "key",
-                            title = "No claim mappers configured",
-                            description =
-                                "Attributes won't appear in JWTs until you map them here. " +
-                                    "Example: map attribute key 'department' to claim name " +
-                                    "'custom:department' to surface org structure in your access and ID tokens.",
+                        emptyLine(
+                            "No claim mappers yet. Attributes don't appear in tokens until they are mapped to a claim.",
                         )
                     }
                 } else {
@@ -91,7 +86,7 @@ internal fun claimMappersListPageImpl(
                                                         "/admin/workspaces/$slug/settings/claim-mappers/" +
                                                             "${mapper.attributeKey}/delete",
                                                     label = "Delete",
-                                                    btnClass = "btn btn--danger btn--sm",
+                                                    btnClass = "btn btn--danger-text btn--sm",
                                                     confirmMessage =
                                                         "Delete mapper for '${mapper.attributeKey}'? The " +
                                                             "'${mapper.claimName}' claim will stop appearing in tokens.",

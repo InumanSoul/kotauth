@@ -421,6 +421,27 @@ fun DIV.emptyState(
     }
 }
 
+/** An empty list: one muted line, with an optional inline action (a link styled `empty-line__action`). */
+fun FlowContent.emptyLine(
+    text: String,
+    action: (SPAN.() -> Unit)? = null,
+) {
+    p("empty-line") {
+        +text
+        if (action != null) span { action() }
+    }
+}
+
+/** A data table placed directly in the page, scrolling in place when it is wider than the viewport. */
+fun FlowContent.scrollingDataTable(block: TABLE.() -> Unit) {
+    div("table-scroll") { table("data-table") { block() } }
+}
+
+/** Trailing cell that marks a linked row; the row link itself is the first column's `data-table__name`. */
+fun TR.rowChevronCell() {
+    td("data-table__chevron") { inlineSvgIcon("chevron-right", "", decorative = true) }
+}
+
 /** Danger zone card with description and an action slot (typically a button). */
 fun DIV.dangerZoneCard(
     title: String,

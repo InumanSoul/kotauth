@@ -247,7 +247,7 @@ class AdminUserAttributesAndClaimMappersTest {
 
             val response = authed.get("/admin/workspaces/acme/settings/claim-mappers")
             assertEquals(HttpStatusCode.OK, response.status)
-            assertTrue(response.bodyAsText().contains("No claim mappers configured"))
+            assertTrue(response.bodyAsText().contains("No claim mappers yet."))
         }
 
     @Test
