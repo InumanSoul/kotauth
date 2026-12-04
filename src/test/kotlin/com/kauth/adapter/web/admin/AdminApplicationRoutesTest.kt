@@ -852,7 +852,7 @@ class AdminApplicationRoutesTest {
         }
 
     @Test
-    fun `a refused edit re-renders 422 with the message and what was typed`() =
+    fun `a refused edit re-renders 422 with what was typed and a retry saves the typed icon URL`() =
         testApplication {
             application { installTestApp() }
             val authed = createClient { install(HttpCookies) }
@@ -867,21 +867,27 @@ class AdminApplicationRoutesTest {
                 grantTypes = setOf(com.kauth.domain.model.GrantType.AUTHORIZATION_CODE),
                 clientSecretHash = null,
                 audience = null,
+                iconUrl = "https://cdn.example.com/stored.png",
             )
+            val editUrl = "/admin/workspaces/$tenantSlug/applications/web-app/edit"
 
-            val response =
-                authed.submitForm(
-                    "/admin/workspaces/$tenantSlug/applications/web-app/edit",
-                    Parameters.build {
-                        append("name", "Typed name")
-                        append("description", "Typed description")
-                        append("accessType", "public")
-                        append("grantTypes", "authorization_code")
-                        append("redirectUris", "http://insecure.example/cb")
-                        append("audience", "https://typed-audience")
-                        append("loginTagline", "Typed tagline")
-                    },
-                )
+            fun typed(redirect: String) =
+                Parameters.build {
+                    append("name", "Typed name")
+                    append("description", "Typed description")
+                    append("accessType", "confidential")
+                    append("grantTypes", "authorization_code")
+                    append("grantTypes", "refresh_token")
+                    append("redirectUris", redirect)
+                    append("audience", "https://typed-audience")
+                    append("tokenExpiryOverride", "7200")
+                    append("launcherDisplayOrder", "5")
+                    append("loginTagline", "Typed tagline")
+                    append("iconUrl", "https://cdn.example.com/typed.png")
+                    append("iconUrlRendered", "https://cdn.example.com/stored.png")
+                }
+
+            val response = authed.submitForm(editUrl, typed("http://insecure.example/cb"))
 
             assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
             val body = response.bodyAsText()
@@ -891,8 +897,25 @@ class AdminApplicationRoutesTest {
                 "http://insecure.example/cb",
                 "https://typed-audience",
                 "Typed tagline",
+                "7200",
             ).forEach { assertTrue(body.contains(it), "missing $it") }
+
+            fun tag(name: String) = Regex("""<input[^>]*name="$name"[^>]*>""").find(body)?.value.orEmpty()
+            assertTrue(Regex("""<option[^>]*value="confidential"[^>]*selected""").containsMatchIn(body))
+            assertEquals(
+                2,
+                Regex("""name="grantTypes"[^>]*checked|checked[^>]*name="grantTypes"""").findAll(body).count(),
+            )
+            assertFalse(tag("launcherVisible").contains("checked"))
+            assertTrue(tag("launcherDisplayOrder").contains("""value="5""""))
+            assertTrue(tag("tokenExpiryOverride").contains("""value="7200""""))
+            assertTrue(tag("iconUrl").contains("typed.png"))
+            assertTrue(tag("iconUrlRendered").contains("stored.png"))
             assertEquals("Web App", appRepo.findByClientId(tenantId, "web-app")?.name)
+
+            val retry = authed.submitForm(editUrl, typed("https://app.example.com/cb"))
+            assertEquals(HttpStatusCode.Found, retry.status)
+            assertEquals("https://cdn.example.com/typed.png", appRepo.findByClientId(tenantId, "web-app")?.iconUrl)
         }
 
     // =========================================================================

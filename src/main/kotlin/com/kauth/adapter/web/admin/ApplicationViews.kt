@@ -391,6 +391,7 @@ internal fun editApplicationPageImpl(
     allWorkspaces: List<WorkspaceStub>,
     loggedInAs: String,
     error: String? = null,
+    storedIconUrl: String? = application.iconUrl,
 ): HTML.() -> Unit =
     {
         val slug = workspace.slug
@@ -433,7 +434,7 @@ internal fun editApplicationPageImpl(
                 editBasicsSection(application)
                 editSignInTokensSection(workspace, application)
                 redirectUrisSection(EDIT_FORM_ID, application.redirectUris.joinToString("\n"))
-                editLauncherSection(application, appBase)
+                editLauncherSection(application, appBase, storedIconUrl)
                 editSignInPageSection(application)
             }
         }
@@ -500,6 +501,7 @@ private fun FlowContent.editSignInTokensSection(
 private fun FlowContent.editLauncherSection(
     application: Application,
     appBase: String,
+    storedIconUrl: String?,
 ) {
     formCard(EnglishStrings.APPLICATION_FORM_LAUNCHER_HEADING, anchor = "launcher") {
         textField(
@@ -521,6 +523,7 @@ private fun FlowContent.editLauncherSection(
                 urlFieldName = "iconUrl",
                 urlFormId = EDIT_FORM_ID,
                 hint = EnglishStrings.IMAGE_ICON_HINT,
+                renderedUrl = storedIconUrl,
             )
         }
         switchRow(
@@ -571,7 +574,6 @@ private fun FlowContent.editSignInPageSection(application: Application) {
         div("edit-row__hint") { +EnglishStrings.APPLICATION_FORM_SIGN_IN_PAGE_NOTE }
     }
 }
-
 
 /**
  * The hosted login as this application's users reach it: a complete authorization request to its

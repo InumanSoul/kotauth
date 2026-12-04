@@ -34,6 +34,8 @@ internal fun FlowContent.imageSlot(
     urlFieldName: String,
     urlFormId: String,
     hint: String,
+    // What the page was rendered from; differs from [currentUrl] only when a refused save shows typed input.
+    renderedUrl: String? = currentUrl,
 ) {
     val current = currentUrl?.takeIf { it.isNotBlank() }
     val fieldId = "field-$urlFieldName"
@@ -104,7 +106,7 @@ internal fun FlowContent.imageSlot(
         }
         input(type = InputType.hidden, name = "${urlFieldName}Rendered") {
             attributes["form"] = urlFormId
-            value = current.orEmpty()
+            value = renderedUrl?.takeIf { it.isNotBlank() }.orEmpty()
         }
     }
 }

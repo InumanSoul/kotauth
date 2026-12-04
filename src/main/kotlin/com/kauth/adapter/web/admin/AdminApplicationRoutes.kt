@@ -331,6 +331,7 @@ fun Route.adminApplicationRoutes(
                                 wsPairs,
                                 session.username,
                                 error = result.error.message,
+                                storedIconUrl = app.iconUrl,
                             ),
                         )
                     }

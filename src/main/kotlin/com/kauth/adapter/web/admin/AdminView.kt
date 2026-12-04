@@ -216,7 +216,9 @@ object AdminView {
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
         error: String? = null,
-    ): HTML.() -> Unit = editApplicationPageImpl(workspace, application, allWorkspaces, loggedInAs, error)
+        storedIconUrl: String? = application.iconUrl,
+    ): HTML.() -> Unit =
+        editApplicationPageImpl(workspace, application, allWorkspaces, loggedInAs, error, storedIconUrl)
 
     // ── User ────────────────────────────────────────────────────────────
 
