@@ -1,17 +1,17 @@
 /* frontend/css/components/toggle.css
  *
- * Toggle switch — replaces native checkbox with a sliding track + thumb.
- * Wrap a hidden <input type="checkbox"> + .toggle__track inside <label class="toggle">.
+ * Switch — turns one feature on or off. A real checkbox (role="switch") stays inside the label,
+ * visually hidden but focusable, so the form posts without JavaScript.
  *
  * .toggle              — outer label (inline-flex)
- * .toggle__track       — pill-shaped track
- * .toggle__thumb       — sliding circle
+ * .toggle__track       — 34×20 pill track
+ * .toggle__thumb       — 14px thumb; slides to 16px when on
  * .toggle__label       — optional text next to the switch
  * .toggle__label--muted — dimmed variant
  *
- * Usage:
+ * Usage (or the switchRow / switchControl helpers in AdminComponents.kt):
  *   <label class="toggle">
- *     <input type="checkbox" name="enabled">
+ *     <input type="checkbox" role="switch" name="enabled" value="true">
  *     <span class="toggle__track"><span class="toggle__thumb"></span></span>
  *     <span class="toggle__label">Enable</span>
  *   </label>
@@ -23,6 +23,7 @@
   gap: var(--space-3);
   cursor: pointer;
   user-select: none;
+  position: relative;
   /* Reset global label rule (components/form.css) */
   text-transform: none;
   letter-spacing: normal;
@@ -32,17 +33,37 @@
   margin-bottom: 0;
 }
 
-.toggle input { display: none; }
+.toggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 
 .toggle__track {
-  width: 30px;
-  height: 17px;
-  border-radius: 99px;
-  background: var(--color-subtle);
-  border: 0.5px solid var(--color-border-md);
+  width: 34px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  background: var(--color-input);
+  border: 0.5px solid var(--color-border-em);
   position: relative;
   transition: background 0.15s, border-color 0.15s;
   flex-shrink: 0;
+}
+
+.toggle__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-full);
+  background: var(--color-muted);
+  transition: left 0.15s, background 0.15s;
 }
 
 .toggle input:checked ~ .toggle__track {
@@ -50,19 +71,22 @@
   border-color: var(--color-accent);
 }
 
-.toggle__thumb {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: white;
-  transition: transform 0.15s;
+.toggle input:checked ~ .toggle__track .toggle__thumb {
+  left: 16px;
+  background: var(--color-bg);
 }
 
-.toggle input:checked ~ .toggle__track .toggle__thumb {
-  transform: translateX(13px);
+.toggle input:focus-visible ~ .toggle__track {
+  outline: 1px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.toggle input:disabled ~ .toggle__track { opacity: 0.4; }
+.toggle:has(input:disabled) { cursor: not-allowed; }
+
+@media (prefers-reduced-motion: reduce) {
+  .toggle__track,
+  .toggle__thumb { transition: none; }
 }
 
 .toggle__label {

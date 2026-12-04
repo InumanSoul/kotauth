@@ -7,7 +7,7 @@
  *   3. Copy to clipboard           (data-copy)
  *   4. Scope toggle (show/hide)    (data-scope-toggle)
  *   5. Auto-submit on change       (data-autosubmit)
- *   6. Save button feedback         (btn--primary in forms → "Saving…" on submit)
+ *   6. Save button feedback         (the form's btn--primary, inside it or joined by form=, → "Saving…" on submit)
  *
  * Confirm dialogs are handled by confirm-dialog.js (shared with portal).
  *
@@ -95,14 +95,31 @@
   });
 
   // ── save button feedback ──────────────────────────────────
+  // A sticky header's Save sits outside its form and joins it through form=<id>.
+  const primarySubmit = (form, submitter) => {
+    if (submitter && submitter.matches('.btn--primary')) return submitter;
+    return form.querySelector('button[type="submit"].btn--primary')
+      || (form.id && document.querySelector(`button[type="submit"].btn--primary[form="${CSS.escape(form.id)}"]`));
+  };
+
   document.addEventListener('submit', (e) => {
     const form = e.target;
     if (!form || form.tagName !== 'FORM') return;
-    const btn = form.querySelector('button[type="submit"].btn--primary');
+    const btn = primarySubmit(form, e.submitter);
     if (!btn) return;
     btn.disabled = true;
     btn.setAttribute('data-original-text', btn.textContent);
     btn.textContent = 'Saving\u2026';
+  });
+
+  // Back restores the page from the cache with its Save still showing "Saving…" and disabled.
+  window.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    document.querySelectorAll('button[data-original-text]').forEach((btn) => {
+      btn.textContent = btn.getAttribute('data-original-text');
+      btn.removeAttribute('data-original-text');
+      btn.disabled = false;
+    });
   });
 
   // ── invite/password radio toggle on create-user form ────

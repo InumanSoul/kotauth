@@ -64,10 +64,13 @@ object AuthMethodsGridView {
             }
             td("method-table__enabled") {
                 if (row.toggleable) {
-                    input(type = InputType.checkBox) {
-                        name = "enabled_${row.key.name.lowercase()}"
-                        checked = row.enabled
-                    }
+                    // No value attribute: the route reads the browser default "on".
+                    switchControl(
+                        name = "enabled_${row.key.name.lowercase()}",
+                        checked = row.enabled,
+                        value = null,
+                        ariaLabel = EnglishStrings.byKey[row.labelKey] ?: row.labelKey,
+                    )
                 } else {
                     // One requirement, stated once, in the cell where the control would be.
                     // It used to appear here and again as a badge in the next column.

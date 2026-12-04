@@ -48,6 +48,7 @@ import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.install
 import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
+import io.ktor.server.http.content.staticResources
 import io.ktor.server.netty.Netty
 import io.ktor.server.netty.NettyApplicationEngine
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
@@ -224,6 +225,9 @@ abstract class E2ETestBase {
                         }
                     }
                     routing {
+                        // The shipped scripts, so a page's behaviour can be checked. Stylesheets stay
+                        // unserved: the selectors here click inputs a styled chip would hide.
+                        staticResources("/static/js", "static/js")
                         // Test-only route to inject an admin session for E2E tests
                         post("/test-admin-login") {
                             call.sessions.set(

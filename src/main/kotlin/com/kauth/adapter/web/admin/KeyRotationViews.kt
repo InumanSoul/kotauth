@@ -17,7 +17,7 @@ internal fun keyManagementPageImpl(
         val slug = workspace.slug
 
         adminShell(
-            pageTitle = "Signing Keys · ${workspace.displayName}",
+            pageTitle = "Signing keys · ${workspace.displayName}",
             activeRail = "settings",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -27,17 +27,17 @@ internal fun keyManagementPageImpl(
             loggedInAs = loggedInAs,
             toastMessage = toastMessage,
         ) {
-            div("content-inner") {
+            pageBody(PageKind.WIDE) {
                 adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
                     "Settings" to "/admin/workspaces/$slug/settings",
-                    title = "Signing Keys",
+                    title = "Signing keys",
                     subtitle = "RS256 key pairs used to sign JWTs for this workspace.",
                     actions = {
                         postButton(
                             action = "/admin/workspaces/$slug/settings/signing-keys/rotate",
-                            label = "Rotate Signing Key",
+                            label = "Rotate signing key",
                             btnClass = "btn btn--primary",
                             confirmMessage = "Generate a new signing key? The current key will remain " +
                                 "active for verification until manually retired.",
@@ -50,13 +50,9 @@ internal fun keyManagementPageImpl(
                 }
 
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Signing Key History" }
+                    h2("ov-card__section-label") { +"Signing key history" }
                     if (keys.isEmpty()) {
-                        emptyState(
-                            iconName = "security",
-                            title = "No keys",
-                            description = "No signing keys have been provisioned for this workspace.",
-                        )
+                        emptyLine(EnglishStrings.EMPTY_SIGNING_KEYS)
                     } else {
                         table("data-table") {
                             thead {
@@ -74,7 +70,7 @@ internal fun keyManagementPageImpl(
                                             span("data-table__meta") { +key.keyId }
                                         }
                                         td {
-                                            +(key.createdAt?.toDisplayString() ?: "—")
+                                            timestampOr(key.createdAt, "—")
                                         }
                                         td {
                                             if (key.active) {
@@ -98,7 +94,7 @@ internal fun keyManagementPageImpl(
                                                         action =
                                                             "/admin/workspaces/$slug/settings/signing-keys/${key.keyId}/retire",
                                                         label = "Retire",
-                                                        btnClass = "btn btn--danger btn--sm",
+                                                        btnClass = "btn btn--danger-text btn--sm",
                                                         confirmMessage =
                                                             "Retire this key? Active sessions and tokens signed by it " +
                                                             "will immediately stop working. This cannot be undone.",

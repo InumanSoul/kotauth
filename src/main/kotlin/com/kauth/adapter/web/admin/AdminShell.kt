@@ -156,14 +156,14 @@ internal fun HTML.adminShell(
                             classes = "topbar-search-form",
                         ) {
                             input(type = InputType.search, name = "q", classes = "topbar-search") {
-                                placeholder = "Search users…"
+                                placeholder = EnglishStrings.ADMIN_TOPBAR_SEARCH_PLACEHOLDER
                                 attributes["aria-label"] = EnglishStrings.ADMIN_TOPBAR_SEARCH_LABEL
                                 attributes["autocomplete"] = "off"
                             }
                         }
                     } else {
                         input(type = InputType.search, classes = "topbar-search") {
-                            placeholder = "Search users…"
+                            placeholder = EnglishStrings.ADMIN_TOPBAR_SEARCH_PLACEHOLDER
                             disabled = true
                             attributes["title"] = "Select a workspace first"
                         }
@@ -345,7 +345,17 @@ private fun DIV.ctxLink(
 ) {
     a(href, classes = "sidebar__item${if (key == activeKey) " sidebar__item--active" else ""}") {
         span { +label }
-        if (key == activeKey) span("sidebar__dot") {}
+        if (key == activeKey) unsavedDot()
+    }
+}
+
+// The current page's item carries it hidden; dirty-form.js shows it while any tracked form has edits.
+private fun A.unsavedDot() {
+    span("sidebar__dot sidebar__dot--unsaved") {
+        role = "img"
+        hidden = true
+        attributes["aria-label"] = EnglishStrings.SAVE_BAR_UNSAVED_DOT
+        attributes["data-unsaved-dot"] = ""
     }
 }
 
@@ -376,7 +386,7 @@ internal fun DIV.renderAppsCtxPanel(
                 classes = "sidebar__item${if (appSlug == activeAppSlug) " sidebar__item--active" else ""}",
             ) {
                 span { +appName }
-                if (appSlug == activeAppSlug) span("sidebar__dot") {}
+                if (appSlug == activeAppSlug) unsavedDot()
             }
         }
     }
@@ -415,7 +425,7 @@ internal fun DIV.renderSecurityCtxPanel(
         activeSection,
         com.kauth.adapter.web.EnglishStrings.ADMIN_NAV_SIGN_IN_METHODS,
     )
-    ctxLink("$base/settings/security", "security", activeSection, "Security Policy")
+    ctxLink("$base/settings/security", "security", activeSection, "Security policy")
     ctxLink("$base/mfa", "mfa", activeSection, "MFA")
     ctxLink("$base/settings/passkeys", "passkeys", activeSection, "Passkeys")
     ctxLink("$base/sessions", "sessions", activeSection, "Sessions")
@@ -427,7 +437,7 @@ internal fun DIV.renderLogsCtxPanel(
 ) {
     span("sidebar__heading") { +"Logs" }
     val base = if (workspaceSlug != null) "/admin/workspaces/$workspaceSlug" else "/admin"
-    ctxLink("$base/logs", "audit", activeSection, "Audit Log")
+    ctxLink("$base/logs", "audit", activeSection, "Audit log")
 }
 
 internal fun DIV.renderSettingsCtxPanel(
@@ -440,12 +450,12 @@ internal fun DIV.renderSettingsCtxPanel(
     ctxLink("$base/branding", "branding", activeSection, "Branding")
     ctxLink("$base/smtp", "smtp", activeSection, "SMTP")
     div("sidebar__divider") {}
-    ctxLink("$base/signing-keys", "signing-keys", activeSection, "Signing Keys")
-    ctxLink("$base/identity-providers", "identity-providers", activeSection, "Identity Providers")
+    ctxLink("$base/signing-keys", "signing-keys", activeSection, "Signing keys")
+    ctxLink("$base/identity-providers", "identity-providers", activeSection, "Identity providers")
     div("sidebar__divider") {}
-    ctxLink("$base/api-keys", "api-keys", activeSection, "API Keys")
+    ctxLink("$base/api-keys", "api-keys", activeSection, "API keys")
     ctxLink("$base/webhooks", "webhooks", activeSection, "Webhooks")
-    ctxLink("$base/claim-mappers", "claim-mappers", activeSection, "Claim Mappers")
+    ctxLink("$base/claim-mappers", "claim-mappers", activeSection, "Claim mappers")
     div("sidebar__divider") {}
     ctxLink("$base/backup", "backup", activeSection, com.kauth.adapter.web.EnglishStrings.BACKUP_NAV_LABEL)
 }

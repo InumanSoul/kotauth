@@ -26,7 +26,7 @@ internal fun resourceServersListPageImpl(
             activeAppSection = "apis",
             toastMessage = toastMessage,
         ) {
-            div("content-inner") {
+            pageBody(PageKind.WIDE) {
                 adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
@@ -48,11 +48,7 @@ internal fun resourceServersListPageImpl(
 
                 if (resources.isEmpty()) {
                     div("ov-card") {
-                        emptyState(
-                            iconName = "key",
-                            title = EnglishStrings.API_EMPTY_TITLE,
-                            description = EnglishStrings.API_EMPTY_BODY,
-                        )
+                        emptyLine(EnglishStrings.API_EMPTY_LINE)
                     }
                 } else {
                     div("ov-card") {
@@ -62,7 +58,7 @@ internal fun resourceServersListPageImpl(
                                     th { +EnglishStrings.API_LIST_COLUMN_NAME }
                                     th { +EnglishStrings.API_LIST_COLUMN_IDENTIFIER }
                                     th { style = "width:120px;"; +EnglishStrings.API_LIST_COLUMN_STATUS }
-                                    th { style = "width:140px;" }
+                                    th { style = "width:32px;" }
                                 }
                             }
                             tbody {
@@ -98,14 +94,7 @@ internal fun resourceServersListPageImpl(
                                                 span("badge badge--inactive") { +"Disabled" }
                                             }
                                         }
-                                        td {
-                                            a(
-                                                href =
-                                                    "/admin/workspaces/$slug/apis/" +
-                                                        "${rs.id!!.value}/edit",
-                                                classes = "btn btn--ghost btn--sm",
-                                            ) { +"Edit" }
-                                        }
+                                        rowChevronCell()
                                     }
                                 }
                             }
@@ -145,27 +134,22 @@ internal fun clientAuthorizedApisPageImpl(
             activeAppSection = "applications",
             toastMessage = toastMessage,
         ) {
-            div("content-inner") {
-                breadcrumb(
+            pageBody(PageKind.FORM) {
+                val formId = "authorized-apis-form"
+                adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
                     application.clientId to "/admin/workspaces/$slug/applications/${application.clientId}",
-                    EnglishStrings.API_AUTHORIZED_CLIENTS_HEADING to null,
-                )
-
-                val formId = "authorized-apis-form"
-                pageHeader(
                     title = EnglishStrings.API_AUTHORIZED_CLIENTS_HEADING,
+                    sticky = true,
                     actions = {
                         a(
                             href = "/admin/workspaces/$slug/applications/${application.clientId}",
                             classes = "btn btn--ghost",
                         ) { +"Cancel" }
                         if (allResources.isNotEmpty()) {
-                            button(type = ButtonType.submit, classes = "btn btn--primary") {
-                                attributes["form"] = formId
-                                +"Save Changes"
-                            }
+                            // The only toast this page shows is the one for a save.
+                            saveBarActions(formId, saved = toastMessage != null)
                         }
                     },
                 )
@@ -176,15 +160,10 @@ internal fun clientAuthorizedApisPageImpl(
 
                 if (allResources.isEmpty()) {
                     div("ov-card") {
-                        emptyState(
-                            iconName = "key",
-                            title = EnglishStrings.API_AUTHORIZED_CLIENTS_EMPTY_TITLE,
-                            description = EnglishStrings.API_AUTHORIZED_CLIENTS_EMPTY_BODY,
-                        ) {
-                            a(
-                                href = "/admin/workspaces/$slug/apis/new",
-                                classes = "btn btn--primary",
-                            ) { +EnglishStrings.API_AUTHORIZED_CLIENTS_EMPTY_CTA }
+                        emptyLine(EnglishStrings.API_AUTHORIZED_CLIENTS_EMPTY_LINE) {
+                            a("/admin/workspaces/$slug/apis/new", classes = "empty-line__action") {
+                                +EnglishStrings.API_AUTHORIZED_CLIENTS_EMPTY_CTA
+                            }
                         }
                     }
                 } else {
@@ -198,6 +177,7 @@ internal fun clientAuthorizedApisPageImpl(
                         classes = "edit-form",
                     ) {
                         id = formId
+                        attributes["data-dirty-form"] = ""
                         div("ov-card") {
                             div("chip-grid__header") {
                                 span("chip-grid__header-label") { +EnglishStrings.API_AUTHORIZED_CLIENTS_HINT }
@@ -305,27 +285,26 @@ internal fun resourceServerFormPageImpl(
             loggedInAs = loggedInAs,
             activeAppSection = "apis",
         ) {
-            div("content-inner") {
-                breadcrumb(
+            pageBody(PageKind.FORM) {
+                val formId = "api-form"
+                adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
                     EnglishStrings.API_NAV_LABEL to "/admin/workspaces/$slug/apis",
-                    title to null,
-                )
-
-                val formId = "api-form"
-                val submitLabel = if (isEdit) "Save Changes" else "Register API"
-
-                pageHeader(
                     title = title,
+                    sticky = true,
                     actions = {
                         a(
                             href = "/admin/workspaces/$slug/apis",
                             classes = "btn btn--ghost",
                         ) { +"Cancel" }
-                        button(type = ButtonType.submit, classes = "btn btn--primary") {
-                            attributes["form"] = formId
-                            +submitLabel
+                        if (isEdit) {
+                            saveBarActions(formId, saved = false)
+                        } else {
+                            button(type = ButtonType.submit, classes = "btn btn--primary") {
+                                attributes["form"] = formId
+                                +"Register API"
+                            }
                         }
                     },
                 )
@@ -336,6 +315,7 @@ internal fun resourceServerFormPageImpl(
 
                 form(action = submitUrl, method = FormMethod.post, classes = "edit-form") {
                     id = formId
+                    if (isEdit) attributes["data-dirty-form"] = ""
                     div("ov-card") {
                         div("edit-row") {
                             label("edit-row__label") {
@@ -422,56 +402,51 @@ internal fun resourceServerFormPageImpl(
                 }
 
                 if (prefill != null && existingId != null) {
-                    div("ov-card") {
-                        h2("ov-card__section-label ov-card__section-label--danger") { +EnglishStrings.DANGER_ZONE_HEADING }
-                        div("danger-zone") {
-                            dangerZoneCard(
-                                title = if (prefill.enabled) "Disable API" else "Enable API",
-                                description =
-                                    if (prefill.enabled) {
-                                        "Clients targeting this API will receive an invalid_target error on " +
-                                            "the next token request. Existing tokens remain valid until they expire."
-                                    } else {
-                                        "Re-enable token issuance for this API."
-                                    },
-                                warning = false,
-                            ) {
-                                postButton(
-                                    action =
-                                        "/admin/workspaces/$slug/apis/" +
-                                            "${existingId.value}/${if (prefill.enabled) "disable" else "enable"}",
-                                    label = if (prefill.enabled) "Disable" else "Enable",
-                                    btnClass = "btn btn--danger btn--sm",
-                                )
-                            }
+                    dangerZone {
+                        dangerZoneCard(
+                            title = if (prefill.enabled) "Disable API" else "Enable API",
+                            description =
+                                if (prefill.enabled) {
+                                    "Clients targeting this API will receive an invalid_target error on " +
+                                        "the next token request. Existing tokens remain valid until they expire."
+                                } else {
+                                    "Re-enable token issuance for this API."
+                                },
+                        ) {
+                            postButton(
+                                action =
+                                    "/admin/workspaces/$slug/apis/" +
+                                        "${existingId.value}/${if (prefill.enabled) "disable" else "enable"}",
+                                label = if (prefill.enabled) "Disable" else "Enable",
+                                btnClass = enableToggleButtonClass(currentlyEnabled = prefill.enabled),
+                            )
+                        }
 
-                            dangerZoneCard(
-                                title = "Delete API",
-                                description =
-                                    "Removes this API and every client authorization that referenced it. " +
-                                        "Tokens already issued remain valid until they expire. " +
-                                        "Type the audience identifier to confirm.",
-                                warning = true,
+                        dangerZoneCard(
+                            title = "Delete API",
+                            description =
+                                "Removes this API and every client authorization that referenced it. " +
+                                    "Tokens already issued remain valid until they expire. " +
+                                    "Type the audience identifier to confirm.",
+                        ) {
+                            form(
+                                action = "/admin/workspaces/$slug/apis/${existingId.value}/delete",
+                                method = FormMethod.post,
+                                classes = "inline-form",
                             ) {
-                                form(
-                                    action = "/admin/workspaces/$slug/apis/${existingId.value}/delete",
-                                    method = FormMethod.post,
-                                    classes = "inline-form",
-                                ) {
-                                    input(type = InputType.text, name = "confirmIdentifier") {
-                                        classes = setOf("edit-row__field", "edit-row__field--mono")
-                                        attributes["pattern"] = escapeForHtmlPattern(prefill.identifier)
-                                        attributes["required"] = "required"
-                                        attributes["autocomplete"] = "off"
-                                        attributes["data-confirm-slug"] = prefill.identifier
-                                        attributes["data-confirm-target"] = "#api-delete-button"
-                                        placeholder = prefill.identifier
-                                    }
-                                    button(type = ButtonType.submit, classes = "btn btn--danger btn--sm") {
-                                        id = "api-delete-button"
-                                        attributes["disabled"] = "disabled"
-                                        +"Delete API"
-                                    }
+                                input(type = InputType.text, name = "confirmIdentifier") {
+                                    classes = setOf("edit-row__field", "edit-row__field--mono")
+                                    attributes["pattern"] = escapeForHtmlPattern(prefill.identifier)
+                                    attributes["required"] = "required"
+                                    attributes["autocomplete"] = "off"
+                                    attributes["data-confirm-slug"] = prefill.identifier
+                                    attributes["data-confirm-target"] = "#api-delete-button"
+                                    placeholder = prefill.identifier
+                                }
+                                button(type = ButtonType.submit, classes = "btn btn--danger btn--sm") {
+                                    id = "api-delete-button"
+                                    attributes["disabled"] = "disabled"
+                                    +"Delete API"
                                 }
                             }
                         }

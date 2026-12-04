@@ -26,19 +26,17 @@ internal fun HTML.signInMethodsAdminPage(
         loggedInAs = loggedInAs,
         toastMessage = toastMessage,
     ) {
-        div("content-inner") {
+        pageBody(PageKind.FORM) {
             adminPage(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
                 "Security" to "/admin/workspaces/$slug/settings/security",
                 title = EnglishStrings.ADMIN_NAV_SIGN_IN_METHODS,
                 subtitle = EnglishStrings.SIGN_IN_METHODS_PAGE_SUB,
+                sticky = true,
                 actions = {
-                    button(type = ButtonType.submit) {
-                        classes = setOf("btn", "btn--primary")
-                        attributes["form"] = "sign-in-methods-form"
-                        +"Save Changes"
-                    }
+                    // The only toast this page shows is the one for a save.
+                    saveBarActions("sign-in-methods-form", saved = toastMessage != null)
                 },
             )
 
@@ -52,6 +50,7 @@ internal fun HTML.signInMethodsAdminPage(
                 method = FormMethod.post,
             ) {
                 id = "sign-in-methods-form"
+                attributes["data-dirty-form"] = ""
                 div {
                     with(AuthMethodsGridView) { render(rows, workspace) }
                 }

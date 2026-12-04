@@ -30,7 +30,7 @@ internal fun HTML.passkeysAdminPage(
         workspaceLogoUrl = workspace.theme.logoUrl,
         loggedInAs = loggedInAs,
     ) {
-        div("content-inner") {
+        pageBody(PageKind.WIDE) {
             adminPage(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
@@ -72,7 +72,7 @@ internal fun HTML.passkeysAdminPage(
 
             div("insight-bar insight-bar--cols-2") {
                 div("insight-item insight-item--static") {
-                    span("insight-item__label") { +"Enrolled Users" }
+                    span("insight-item__label") { +"Enrolled users" }
                     span("insight-item__value insight-item__value--mono") {
                         +"$enrolledUsers"
                         span("insight-item__denominator") { +" / $totalUsers" }
@@ -81,7 +81,7 @@ internal fun HTML.passkeysAdminPage(
                 }
 
                 div("insight-item insight-item--static") {
-                    span("insight-item__label") { +"Not Enrolled" }
+                    span("insight-item__label") { +"Not enrolled" }
                     val notEnrolled = totalUsers - enrolledUsers
                     val valueClass =
                         if (notEnrolled == 0) {
@@ -120,11 +120,7 @@ internal fun HTML.passkeysAdminPage(
                     userWithPasskey
                         .sortedWith(compareBy({ !it.second }, { it.first.username }))
                 if (sortedUsers.isEmpty()) {
-                    emptyState(
-                        iconName = "user",
-                        title = EnglishStrings.ADMIN_PASSKEYS_EMPTY_USERS_TITLE,
-                        description = EnglishStrings.ADMIN_PASSKEYS_EMPTY_USERS_DESC,
-                    )
+                    emptyLine(EnglishStrings.ADMIN_PASSKEYS_EMPTY_USERS_LINE)
                 } else {
                     table("data-table") {
                         thead {

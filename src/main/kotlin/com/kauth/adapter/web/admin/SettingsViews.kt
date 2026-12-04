@@ -35,38 +35,25 @@ internal fun smtpSettingsPageImpl(
                 else -> null
             },
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.FORM) {
+            adminPage(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
                 "Settings" to "/admin/workspaces/$slug/settings",
-                "SMTP" to null,
-            )
-
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"SMTP" }
-                        p("page-header__sub") {
-                            +"Configure outbound email for verification and password reset flows."
-                        }
-                    }
-                }
-                div("page-header__actions") {
+                title = "SMTP",
+                subtitle = "Configure outbound email for verification and password reset flows.",
+                sticky = true,
+                actions = {
                     if (workspace.isSmtpReady) {
                         postButton(
                             action = "/admin/workspaces/$slug/settings/smtp/test",
-                            label = "Send Test Email",
+                            label = "Send test email",
                             btnClass = "btn btn--ghost",
                         )
                     }
-                    button(type = ButtonType.submit) {
-                        classes = setOf("btn", "btn--primary")
-                        attributes["form"] = "smtp-form"
-                        +"Save Changes"
-                    }
-                }
-            }
+                    saveBarActions("smtp-form", saved = savedParam == "true")
+                },
+            )
             if (error != null) {
                 errorNotice(error)
             }
@@ -78,24 +65,16 @@ internal fun smtpSettingsPageImpl(
                 method = FormMethod.post,
             ) {
                 id = "smtp-form"
+                attributes["data-dirty-form"] = ""
 
                 // ── Enable toggle ────────────────────────────────────
                 div("ov-card") {
-                    div("toggle-row") {
-                        div("toggle-row__body") {
-                            div("toggle-row__title") { +"Enable email delivery" }
-                            div("toggle-row__desc") {
-                                +"When off, verification and reset emails will not be sent."
-                            }
-                        }
-                        label("toggle") {
-                            input(type = InputType.checkBox, name = "smtpEnabled") {
-                                attributes["value"] = "true"
-                                if (workspace.smtpEnabled) checked = true
-                            }
-                            span("toggle__track") { span("toggle__thumb") {} }
-                        }
-                    }
+                    switchRow(
+                        name = "smtpEnabled",
+                        checked = workspace.smtpEnabled,
+                        label = "Enable email delivery",
+                        description = "When off, verification and reset emails will not be sent.",
+                    )
                 }
 
                 // ── Server ───────────────────────────────────────────
@@ -130,18 +109,11 @@ internal fun smtpSettingsPageImpl(
                             div("edit-row__hint") { +"Common: 25 (SMTP), 465 (SMTPS), 587 (STARTTLS)." }
                         }
                     }
-                    div("toggle-row") {
-                        div("toggle-row__body") {
-                            div("toggle-row__title") { +"Enable TLS / STARTTLS" }
-                        }
-                        label("toggle") {
-                            input(type = InputType.checkBox, name = "smtpTlsEnabled") {
-                                attributes["value"] = "true"
-                                if (workspace.smtpTlsEnabled) checked = true
-                            }
-                            span("toggle__track") { span("toggle__thumb") {} }
-                        }
-                    }
+                    switchRow(
+                        name = "smtpTlsEnabled",
+                        checked = workspace.smtpTlsEnabled,
+                        label = "Enable TLS / STARTTLS",
+                    )
                 }
 
                 // ── Authentication ───────────────────────────────────
@@ -189,7 +161,7 @@ internal fun smtpSettingsPageImpl(
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-smtpFromAddress"
-                            +"From Address"
+                            +"From address"
                         }
                         input(type = InputType.email, name = "smtpFromAddress") {
                             this.id = "field-smtpFromAddress"
@@ -201,7 +173,7 @@ internal fun smtpSettingsPageImpl(
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-smtpFromName"
-                            +"From Name"
+                            +"From name"
                         }
                         input(type = InputType.text, name = "smtpFromName") {
                             this.id = "field-smtpFromName"

@@ -16,24 +16,10 @@
 ;(function () {
   'use strict';
 
-  // A control's current state, or null for one that is skipped. Compared against a snapshot taken
-  // when this script runs, since a colour input's value is sanitized and no longer matches its default.
-  const controlState = (el) => {
-    if (el.disabled || !el.name) return null;
-    if (el.tagName === 'SELECT') return Array.from(el.options).map((o) => o.selected).join(',');
-    if (el.type === 'checkbox' || el.type === 'radio') return String(el.checked);
-    if (el.tagName === 'TEXTAREA') return el.value;
-    if (el.tagName !== 'INPUT' || ['file', 'hidden', 'submit', 'button', 'reset'].includes(el.type)) return null;
-    return el.value;
-  };
-
-  const snapshot = (form) => new Map(Array.from(form.elements).map((el) => [el, controlState(el)]));
-
-  const hasUnsavedChanges = (form, initial) =>
-    Array.from(form.elements).some((el) => {
-      const state = controlState(el);
-      return state !== null && (!initial.has(el) || initial.get(el) !== state);
-    });
+  // Shared with dirty-form.js, which runs first in the bundle. Without it, uploads don't wait.
+  const formState = window.KotauthFormState;
+  const snapshot = formState ? formState.snapshot : () => null;
+  const hasUnsavedChanges = formState ? formState.hasUnsavedChanges : () => false;
 
   document.querySelectorAll('[data-image-slot]').forEach((slot) => {
     const input = slot.querySelector('input[type="file"]');

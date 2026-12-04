@@ -3,11 +3,13 @@ package com.kauth.e2e
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
+import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.options.WaitUntilState
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.util.regex.Pattern
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -57,7 +59,6 @@ class AdminSettingsE2ETest : E2ETestBase() {
                 .setWaitUntil(WaitUntilState.DOMCONTENTLOADED)
                 .setTimeout(5000.0),
         )
-        assertTrue(page.url().contains("saved=true"), "Redirect must include saved=true param")
     }
 
     @Test
@@ -90,5 +91,180 @@ class AdminSettingsE2ETest : E2ETestBase() {
             content.contains("Security") || content.contains("Password") || content.contains("password"),
             "Security page must contain security-related content",
         )
+    }
+
+    // Stylesheets are not served here, so read the attribute rather than the layout.
+    private fun isHidden(locator: Locator) = locator.getAttribute("hidden") != null
+
+    @Test
+    fun `an edit shows in the header and the sidebar, and Discard puts it back`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings")
+        val status = page.locator("[data-save-status=general-form]")
+        val discard = page.locator("[data-discard][form=general-form]")
+        val dot = page.locator("[data-unsaved-dot]")
+        val name = page.locator("input[name=displayName]")
+        val original = name.inputValue()
+
+        assertEquals("No unsaved changes", status.textContent())
+        assertTrue(isHidden(discard))
+        assertTrue(isHidden(dot))
+
+        name.fill("Renamed Workspace")
+        assertEquals("1 unsaved change", status.textContent())
+        assertFalse(isHidden(discard))
+        assertFalse(isHidden(dot))
+
+        page.locator("input[name=tokenExpirySeconds]").fill("7200")
+        assertEquals("2 unsaved changes", status.textContent())
+
+        name.fill("")
+        assertEquals("Fix the highlighted fields", status.textContent())
+        val save = page.locator("button[type=submit][form=general-form]")
+        assertEquals("true", save.getAttribute("aria-disabled"))
+        // A press shows the browser's validation on the field instead of sending the form.
+        // Forced: Playwright won't press an aria-disabled button on its own.
+        save.click(Locator.ClickOptions().setForce(true))
+        assertEquals("displayName", page.evaluate("document.activeElement.name"))
+        assertTrue(page.url().endsWith("/settings"), "an invalid form is not sent")
+
+        discard.click()
+        assertEquals(original, name.inputValue())
+        assertEquals("No unsaved changes", status.textContent())
+        assertTrue(isHidden(discard))
+        assertTrue(isHidden(dot))
+        assertEquals(null, save.getAttribute("aria-disabled"))
+    }
+
+    @Test
+    fun `a switch toggled by its label counts as a change and Discard turns it back`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings")
+        val status = page.locator("[data-save-status=general-form]")
+        val registration = page.locator("input[role=switch][name=registrationEnabled]")
+        val wasOn = registration.isChecked
+
+        page.locator("label[for=switch-registrationEnabled]").click()
+        assertEquals(!wasOn, registration.isChecked)
+        assertEquals("1 unsaved change", status.textContent())
+
+        page.locator("[data-discard][form=general-form]").click()
+        assertEquals(wasOn, registration.isChecked)
+        assertEquals("No unsaved changes", status.textContent())
+    }
+
+    @Test
+    fun `a bot check edit marks its own card and leaves the General header clean`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings")
+        val general = page.locator("[data-save-status=general-form]")
+        val botCheck = page.locator("[data-save-status=bot-check-form]")
+        val discard = page.locator("[data-discard][form=bot-check-form]")
+        val dot = page.locator("[data-unsaved-dot]")
+
+        assertEquals("No unsaved changes", botCheck.textContent())
+        page.locator("input[name=siteKey]").fill("site-key-123")
+        assertEquals("1 unsaved change", botCheck.textContent())
+        assertEquals("No unsaved changes", general.textContent())
+        assertTrue(isHidden(page.locator("[data-discard][form=general-form]")))
+        assertFalse(isHidden(discard))
+        assertFalse(isHidden(dot), "the sidebar dot covers every tracked form on the page")
+
+        discard.click()
+        assertEquals("", page.locator("input[name=siteKey]").inputValue())
+        assertEquals("No unsaved changes", botCheck.textContent())
+        assertTrue(isHidden(dot))
+    }
+
+    @Test
+    fun `branding with colour inputs reads clean on load`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings/branding")
+        // The stored colours are upper case and the browser reports them lower case, so a
+        // comparison against defaultValue would count every colour input as changed.
+        assertEquals(
+            true,
+            page.evaluate(
+                "[...document.querySelectorAll('input[type=color]')].some((i) => i.value !== i.defaultValue)",
+            ),
+        )
+
+        // Make the script count: a click on something inert, then a tick for the deferred recount.
+        page.locator("h1.page-header__title").click()
+        page.evaluate("() => new Promise((r) => setTimeout(r, 0))")
+
+        assertEquals("No unsaved changes", page.locator("[data-save-status=branding-form]").textContent())
+        assertTrue(isHidden(page.locator("[data-unsaved-dot]")))
+    }
+
+    @Test
+    fun `a typed hex colour counts at once, and Discard puts the preview and presets back`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings/branding")
+        val status = page.locator("[data-save-status=branding-form]")
+        val mock = page.locator("#preview-mock")
+        val layout = page.locator("#themeLoginLayout")
+        val rounded = page.locator("[data-radius='8px']")
+
+        page.locator("#hex-accent").fill("#123456")
+        assertEquals("1 unsaved change", status.textContent())
+
+        layout.selectOption("SPLIT")
+        assertTrue(mock.getAttribute("class").orEmpty().contains("auth-mock--split"))
+        page.locator("#field-radius").fill("12px")
+        assertFalse(rounded.getAttribute("class").orEmpty().contains("preset-btn--active"))
+        assertEquals("3 unsaved changes", status.textContent())
+
+        page.locator("[data-discard][form=branding-form]").click()
+
+        assertEquals("No unsaved changes", status.textContent())
+        assertEquals("CENTERED", layout.inputValue())
+        assertFalse(
+            mock.getAttribute("class").orEmpty().contains("auth-mock--split"),
+            "the preview follows the restored layout",
+        )
+        assertEquals("#1fbcff", page.locator("#native-accent").inputValue())
+        assertEquals("#1FBCFF", page.locator("#hex-accent").inputValue(), "the hex field follows the restored colour")
+        assertTrue(rounded.getAttribute("class").orEmpty().contains("preset-btn--active"), "the radius preset follows")
+    }
+
+    @Test
+    fun `the header Save of a form shows Saving and guards against a double submit`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings/smtp")
+        // Keep the page here so the button's state can be read after the submit event.
+        page.evaluate("document.addEventListener('submit', (e) => e.preventDefault(), true)")
+
+        val save = page.locator("button[type=submit][form=smtp-form]")
+        save.click()
+        // Let the deferred recount after a click run: it must not undo the guard.
+        page.evaluate("() => new Promise((r) => setTimeout(r, 0))")
+
+        assertEquals("Saving\u2026", save.textContent())
+        assertTrue(save.isDisabled())
+
+        // Back restores the page from the cache; Save must be usable again.
+        page.evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))")
+        assertEquals("Save changes", save.textContent())
+        assertTrue(save.isEnabled())
+    }
+
+    @Test
+    fun `the page reached after a save reads Saved until the first edit`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings")
+        page.fill("input[name=displayName]", "Saved Workspace")
+        page.locator("button[type=submit][form=general-form]").click()
+        page.waitForURL(
+            Pattern.compile(".*/settings\\?saved=true"),
+            Page.WaitForURLOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED).setTimeout(5000.0),
+        )
+        val status = page.locator("[data-save-status=general-form]")
+
+        assertEquals("Saved", status.textContent())
+        page.fill("input[name=displayName]", "Saved Workspace 2")
+        assertEquals("1 unsaved change", status.textContent())
+        page.fill("input[name=displayName]", "Saved Workspace")
+        assertEquals("No unsaved changes", status.textContent())
     }
 }

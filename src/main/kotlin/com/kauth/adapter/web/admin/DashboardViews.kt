@@ -25,33 +25,24 @@ internal fun workspaceListPageImpl(
             loggedInAs = loggedInAs,
             toastMessage = toastMessage,
         ) {
-            div("content-inner content-inner--wide") {
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"Workspaces" }
-                        p("page-header__sub") { +"All authorization boundary workspaces" }
-                    }
-                }
-                div("page-header__actions") {
+            pageBody(PageKind.WIDE) {
+            pageHeader(
+                title = "Workspaces",
+                subtitle = "All authorization boundary workspaces",
+                actions = {
                     a("/admin/workspaces/import", classes = "btn btn--ghost") {
                         +EnglishStrings.IMPORT_LINK_FROM_LIST
                     }
-                    primaryLink("/admin/workspaces/new", "Create Workspace")
-                }
-            }
+                    primaryLink("/admin/workspaces/new", "Create workspace")
+                },
+            )
 
             if (workspaces.isEmpty()) {
                 emptyState(
                     iconName = "admin",
                     title = "No workspaces yet",
                     description = "Create your first workspace to get started.",
-                ) {
-                    a(
-                        href = "/admin/workspaces/new",
-                        classes = "empty-state__cta",
-                    ) { +"+ Create Workspace" }
-                }
+                )
             } else {
                 div("ov-card") {
                     table("data-table") {
@@ -60,7 +51,7 @@ internal fun workspaceListPageImpl(
                                 th { +EnglishStrings.COL_NAME }
                                 th { style = "width:200px;"; +"Slug" }
                                 th { style = "width:130px;"; +"Registration" }
-                                th { style = "width:70px;" }
+                                th { style = "width:32px;" }
                             }
                         }
                         tbody {
@@ -84,16 +75,7 @@ internal fun workspaceListPageImpl(
                                             span("badge badge--warn") { +"Closed" }
                                         }
                                     }
-                                    td {
-                                        div("data-table__actions") {
-                                            a(
-                                                href = "/admin/workspaces/${ws.slug}",
-                                                classes = "btn btn--ghost btn--sm",
-                                            ) {
-                                                +EnglishStrings.ACTION_VIEW_DETAIL
-                                            }
-                                        }
-                                    }
+                                    rowChevronCell()
                                 }
                             }
                         }

@@ -41,7 +41,7 @@ internal fun scimProvisioningPageImpl(
         activeAppSection = "provisioning",
         toastMessage = toastMessage,
     ) {
-        div("content-inner") {
+        pageBody(PageKind.WIDE) {
             adminPage(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
@@ -76,17 +76,7 @@ internal fun scimProvisioningPageImpl(
                 ovSectionLabel(EnglishStrings.SCIM_TOKEN_HEADING)
                 ovProse(EnglishStrings.SCIM_TOKEN_HINT)
                 if (scimKeys.isEmpty()) {
-                    emptyState(
-                        iconName = "key",
-                        title = EnglishStrings.SCIM_KEYS_EMPTY_TITLE,
-                        description = EnglishStrings.SCIM_KEYS_EMPTY_BODY,
-                        cta = {
-                            a(href = createKeyHref, classes = "empty-state__cta") {
-                                inlineSvgIcon("plus", "New")
-                                +EnglishStrings.SCIM_TOKEN_CREATE_CTA
-                            }
-                        },
-                    )
+                    emptyLine(EnglishStrings.SCIM_KEYS_EMPTY_LINE)
                 } else {
                     scimKeyTable(scimKeys, slug)
                     div("ov-card__row") {
@@ -153,7 +143,7 @@ private fun DIV.scimKeyTable(
                     td { scimDialectCell(key, slug) }
                     td {
                         span("data-table__meta") {
-                            +(key.lastUsedAt?.toDisplayString() ?: EnglishStrings.SCIM_KEYS_NEVER_USED)
+                            timestampOr(key.lastUsedAt, EnglishStrings.SCIM_KEYS_NEVER_USED)
                         }
                     }
                     td {

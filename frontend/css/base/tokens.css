@@ -85,6 +85,16 @@
   --space-10: 40px;
   --space-20: 80px;
 
+  /* ── Page width ──────────────────────────────────────────────────────── */
+  --page-width-wide: 1200px;  /* lists, detail and status pages            */
+  --page-width-form: 720px;   /* settings, create and edit forms           */
+
+  /* ── Save bar (sticky header of a settings form) ─────────────────────── */
+  --save-bar-height: 30px;    /* Discard and Save buttons                  */
+  --save-bar-gap:    10px;    /* status text, Discard, Save                */
+  --save-bar-text:   12px;    /* status text                               */
+  --sticky-header-clearance: 160px; /* scroll padding under the pinned header */
+
   /* ── Radius scale ────────────────────────────────────────────────────── */
   --radius-none: 0;
   --radius-sm:   0;

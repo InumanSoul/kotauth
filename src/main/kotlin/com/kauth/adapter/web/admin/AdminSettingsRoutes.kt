@@ -70,9 +70,16 @@ fun Route.adminSettingsRoutes(
         val workspace = call.attributes[WorkspaceAttr]
         val wsPairs = call.attributes[WsPairsAttr]
         val saved = call.request.queryParameters["saved"] == "true"
+        val botCheckSaved = call.request.queryParameters["botCheckSaved"] == "true"
         call.respondHtml(
             HttpStatusCode.OK,
-            AdminView.workspaceSettingsPage(workspace, wsPairs, session.username, saved = saved),
+            AdminView.workspaceSettingsPage(
+                workspace,
+                wsPairs,
+                session.username,
+                saved = saved,
+                botCheckSaved = botCheckSaved,
+            ),
         )
     }
 
@@ -154,7 +161,7 @@ fun Route.adminSettingsRoutes(
                 }
             when (result) {
                 is AdminResult.Success ->
-                    call.respondRedirect("/admin/workspaces/${workspace.slug}/settings?saved=true#bot-check")
+                    call.respondRedirect("/admin/workspaces/${workspace.slug}/settings?botCheckSaved=true#bot-check")
                 is AdminResult.Failure ->
                     call.respondHtml(
                         HttpStatusCode.UnprocessableEntity,

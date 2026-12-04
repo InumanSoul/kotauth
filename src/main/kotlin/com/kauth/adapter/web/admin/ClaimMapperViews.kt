@@ -1,5 +1,6 @@
 package com.kauth.adapter.web.admin
 
+import com.kauth.adapter.web.EnglishStrings
 import com.kauth.adapter.web.inlineSvgIcon
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantClaimMapper
@@ -19,7 +20,7 @@ internal fun claimMappersListPageImpl(
         val slug = workspace.slug
 
         adminShell(
-            pageTitle = "Claim Mappers · ${workspace.displayName}",
+            pageTitle = "Claim mappers · ${workspace.displayName}",
             activeRail = "settings",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -29,19 +30,19 @@ internal fun claimMappersListPageImpl(
             activeAppSection = "claim-mappers",
             toastMessage = toastMessage,
         ) {
-            div("content-inner") {
+            pageBody(PageKind.WIDE) {
                 adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
                     "Settings" to "/admin/workspaces/$slug/settings",
-                    title = "Claim Mappers",
+                    title = "Claim mappers",
                     subtitle =
                         "Control which user attributes appear as claims in access and ID tokens. " +
                             "Changes take effect on the next token issuance.",
                     actions = {
                         primaryLink(
                             "/admin/workspaces/$slug/settings/claim-mappers/new",
-                            "Create Mapper",
+                            "Create mapper",
                             "plus",
                         )
                     },
@@ -53,25 +54,18 @@ internal fun claimMappersListPageImpl(
 
                 if (mappers.isEmpty()) {
                     div("ov-card") {
-                        emptyState(
-                            iconName = "key",
-                            title = "No claim mappers configured",
-                            description =
-                                "Attributes won't appear in JWTs until you map them here. " +
-                                    "Example: map attribute key 'department' to claim name " +
-                                    "'custom:department' to surface org structure in your access and ID tokens.",
-                        )
+                        emptyLine(EnglishStrings.EMPTY_CLAIM_MAPPERS)
                     }
                 } else {
                     div("ov-card") {
-                        h2("ov-card__section-label") { +"Configured Mappers" }
+                        h2("ov-card__section-label") { +"Configured mappers" }
                         table("data-table") {
                             thead {
                                 tr {
-                                    th { +"Attribute Key" }
-                                    th { +"Claim Name" }
-                                    th { style = "width:120px;"; +"Access Token" }
-                                    th { style = "width:120px;"; +"ID Token" }
+                                    th { +"Attribute key" }
+                                    th { +"Claim name" }
+                                    th { style = "width:120px;"; +"Access token" }
+                                    th { style = "width:120px;"; +"ID token" }
                                     th { style = "width:80px;" }
                                 }
                             }
@@ -91,7 +85,7 @@ internal fun claimMappersListPageImpl(
                                                         "/admin/workspaces/$slug/settings/claim-mappers/" +
                                                             "${mapper.attributeKey}/delete",
                                                     label = "Delete",
-                                                    btnClass = "btn btn--danger btn--sm",
+                                                    btnClass = "btn btn--danger-text btn--sm",
                                                     confirmMessage =
                                                         "Delete mapper for '${mapper.attributeKey}'? The " +
                                                             "'${mapper.claimName}' claim will stop appearing in tokens.",
@@ -122,7 +116,7 @@ internal fun claimMapperFormPageImpl(
         val isEdit = prefill != null
 
         adminShell(
-            pageTitle = "${if (isEdit) "Edit Mapper" else "Create Mapper"} · ${workspace.displayName}",
+            pageTitle = "${if (isEdit) "Edit mapper" else "Create mapper"} · ${workspace.displayName}",
             activeRail = "settings",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -131,33 +125,26 @@ internal fun claimMapperFormPageImpl(
             loggedInAs = loggedInAs,
             activeAppSection = "claim-mappers",
         ) {
-            div("content-inner") {
-                breadcrumb(
+            pageBody(PageKind.FORM) {
+                adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
                     "Settings" to "/admin/workspaces/$slug/settings",
-                    "Claim Mappers" to "/admin/workspaces/$slug/settings/claim-mappers",
-                    (if (isEdit) "Edit Mapper" else "Create Mapper") to null,
+                    "Claim mappers" to "/admin/workspaces/$slug/settings/claim-mappers",
+                    title = if (isEdit) "Edit mapper" else "Create mapper",
+                    subtitle = "Project a user attribute into JWT claims under a custom name.",
+                    sticky = true,
+                    actions = {
+                        if (isEdit) {
+                            saveBarActions("claim-mapper-form", saved = false)
+                        } else {
+                            button(type = ButtonType.submit, classes = "btn btn--primary") {
+                                attributes["form"] = "claim-mapper-form"
+                                +"Create mapper"
+                            }
+                        }
+                    },
                 )
-
-                div("page-header") {
-                    div("page-header__left") {
-                        div("page-header__identity") {
-                            h1("page-header__title") {
-                                +(if (isEdit) "Edit Mapper" else "Create Mapper")
-                            }
-                            p("page-header__sub") {
-                                +"Project a user attribute into JWT claims under a custom name."
-                            }
-                        }
-                    }
-                    div("page-header__actions") {
-                        button(type = ButtonType.submit, classes = "btn btn--primary") {
-                            attributes["form"] = "claim-mapper-form"
-                            +(if (isEdit) "Save Changes" else "Create Mapper")
-                        }
-                    }
-                }
 
                 if (error != null) {
                     errorNotice(error)
@@ -174,15 +161,16 @@ internal fun claimMapperFormPageImpl(
                     encType = FormEncType.applicationXWwwFormUrlEncoded,
                 ) {
                     id = "claim-mapper-form"
+                    if (isEdit) attributes["data-dirty-form"] = ""
 
                     // ── Mapper details ──────────────────────────────────
                     div("ov-card") {
-                        h2("ov-card__section-label") { +"Mapper Details" }
+                        h2("ov-card__section-label") { +"Mapper details" }
 
                         div("edit-row") {
                             label("edit-row__label") {
                                 htmlFor = "field-attributeKey"
-                                +"Attribute Key"
+                                +"Attribute key"
                             }
                             div {
                                 input(type = InputType.text, name = "attributeKey") {
@@ -203,7 +191,7 @@ internal fun claimMapperFormPageImpl(
                         div("edit-row") {
                             label("edit-row__label") {
                                 htmlFor = "field-claimName"
-                                +"Claim Name"
+                                +"Claim name"
                             }
                             div {
                                 input(type = InputType.text, name = "claimName") {
@@ -224,39 +212,21 @@ internal fun claimMapperFormPageImpl(
 
                     // ── Token visibility (toggle-row for each) ──────────
                     div("ov-card") {
-                        h2("ov-card__section-label") { +"Token Visibility" }
+                        h2("ov-card__section-label") { +"Token visibility" }
 
-                        div("toggle-row") {
-                            div("toggle-row__body") {
-                                div("toggle-row__title") { +"Access Token" }
-                                div("toggle-row__desc") {
-                                    +"Include this claim in the short-lived bearer token sent with API requests."
-                                }
-                            }
-                            label("toggle") {
-                                input(type = InputType.checkBox, name = "includeInAccess") {
-                                    attributes["value"] = "true"
-                                    if (prefill?.includeInAccess != false) checked = true
-                                }
-                                span("toggle__track") { span("toggle__thumb") {} }
-                            }
-                        }
+                        switchRow(
+                            name = "includeInAccess",
+                            checked = prefill?.includeInAccess != false,
+                            label = "Access token",
+                            description = "Include this claim in the short-lived bearer token sent with API requests.",
+                        )
 
-                        div("toggle-row") {
-                            div("toggle-row__body") {
-                                div("toggle-row__title") { +"ID Token" }
-                                div("toggle-row__desc") {
-                                    +"Include this claim in the OIDC id_token consumed by clients to display user info."
-                                }
-                            }
-                            label("toggle") {
-                                input(type = InputType.checkBox, name = "includeInId") {
-                                    attributes["value"] = "true"
-                                    if (prefill?.includeInId == true) checked = true
-                                }
-                                span("toggle__track") { span("toggle__thumb") {} }
-                            }
-                        }
+                        switchRow(
+                            name = "includeInId",
+                            checked = prefill?.includeInId == true,
+                            label = "ID token",
+                            description = "Include this claim in the OIDC id_token consumed by clients to display user info.",
+                        )
                     }
                 }
             }

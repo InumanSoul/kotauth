@@ -8,6 +8,7 @@
  *   .btn--primary  — accent fill, dark text
  *   .btn--ghost    — outlined, muted
  *   .btn--danger   — red outlined
+ *   .btn--danger-text — red text, no fill or border (destructive action inside a table row)
  *   .btn--warning  — amber outlined
  *   .btn--sm       — compact size
  *   .btn--icon     — icon-only square button (no text padding)
@@ -71,6 +72,12 @@
   color: var(--color-red);
 }
 .btn--danger:hover { background: var(--color-red-bg); }
+
+.btn--danger-text {
+  border-color: transparent;
+  color: var(--color-red);
+}
+.btn--danger-text:hover { background: var(--color-red-bg); }
 
 .btn--warning {
   border-color: var(--color-amber-border);

@@ -436,6 +436,24 @@ class AdminSettingsTest {
         }
 
     @Test
+    fun `smtp settings is a form-width page whose header stays in reach with its Save button`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val body = authed.get("/admin/workspaces/acme/settings/smtp").bodyAsText()
+
+            assertTrue(body.contains("content-inner content-inner--form"), "SMTP settings must render at form width")
+            assertTrue(body.contains("page-header page-header--sticky"), "A page with Save must have a sticky header")
+            assertTrue(
+                Regex("""page-header__actions.*?<button[^>]*form="smtp-form"""", RegexOption.DOT_MATCHES_ALL)
+                    .containsMatchIn(body),
+                "Save must sit in the sticky header's actions",
+            )
+        }
+
+    @Test
     fun `POST smtp settings saves and redirects with saved flag`() =
         testApplication {
             application { installTestApp() }
@@ -461,6 +479,106 @@ class AdminSettingsTest {
 
             assertEquals(HttpStatusCode.Found, response.status)
             assertTrue(response.headers["Location"]?.contains("saved=true") == true)
+        }
+
+    // =========================================================================
+    // Unsaved changes: save bar and sidebar dot
+    // =========================================================================
+
+    private fun tagWith(
+        body: String,
+        marker: String,
+    ): String =
+        Regex("""<[a-z]+[^>]*$marker[^>]*>""").find(body)?.value
+            ?: error("no element carrying $marker")
+
+    private fun assertCleanSaveBar(
+        body: String,
+        formId: String,
+    ) {
+        assertTrue(
+            Regex("""<form[^>]*id="$formId"[^>]*data-dirty-form""").containsMatchIn(body),
+            "$formId must be tracked for unsaved changes",
+        )
+        val status = tagWith(body, """data-save-status="$formId"""")
+        assertContains(status, """aria-live="polite"""")
+        assertContains(status, """data-state="clean"""")
+        assertTrue(
+            body.contains("""$status</span>"""),
+            "without JS nothing claims the form is clean: the script fills that in",
+        )
+        val discard = tagWith(body, "data-discard")
+        assertContains(discard, """form="$formId"""")
+        assertContains(discard, """type="button"""")
+        assertContains(discard, "hidden")
+        assertTrue(
+            Regex(
+                """page-header__actions.*?<button[^>]*type="submit"[^>]*form="$formId"[^>]*>""" +
+                    EnglishStrings.SAVE_BAR_SAVE,
+                RegexOption.DOT_MATCHES_ALL,
+            ).containsMatchIn(body),
+            "Save changes sits in the sticky header",
+        )
+        val dot = tagWith(body, "data-unsaved-dot")
+        assertContains(dot, "sidebar__dot sidebar__dot--unsaved")
+        assertContains(dot, """aria-label="${EnglishStrings.SAVE_BAR_UNSAVED_DOT}"""")
+        assertContains(dot, "hidden")
+        assertFalse(
+            body.contains("""class="sidebar__dot""""),
+            "the old active-item dot is gone; the dot only means unsaved changes",
+        )
+    }
+
+    @Test
+    fun `smtp and general settings render a clean save bar and a hidden unsaved dot`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            assertCleanSaveBar(authed.get("/admin/workspaces/acme/settings/smtp").bodyAsText(), "smtp-form")
+            assertCleanSaveBar(authed.get("/admin/workspaces/acme/settings").bodyAsText(), "general-form")
+        }
+
+    @Test
+    fun `smtp and general settings read Saved straight after a save`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val pages =
+                listOf(
+                    "/admin/workspaces/acme/settings/smtp" to "smtp-form",
+                    "/admin/workspaces/acme/settings" to "general-form",
+                )
+            for ((url, formId) in pages) {
+                val body = authed.get("$url?saved=true").bodyAsText()
+                val status = tagWith(body, """data-save-status="$formId"""")
+                assertContains(status, """data-state="saved"""")
+                assertTrue(body.contains("""$status${EnglishStrings.SAVE_BAR_SAVED}</span>"""), "$url must read Saved")
+            }
+            val testSent = authed.get("/admin/workspaces/acme/settings/smtp?saved=test_sent").bodyAsText()
+            val testSentStatus = tagWith(testSent, """data-save-status="smtp-form"""")
+            assertContains(testSentStatus, """data-state="clean"""")
+            assertFalse(
+                testSent.contains("$testSentStatus${EnglishStrings.SAVE_BAR_SAVED}"),
+                "a test email is not a save",
+            )
+        }
+
+    @Test
+    fun `the strings the save bar script needs come from the server`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val status = tagWith(authed.get("/admin/workspaces/acme/settings").bodyAsText(), "data-save-status")
+            assertContains(status, """data-one="${EnglishStrings.SAVE_BAR_ONE_CHANGE}"""")
+            assertContains(status, """data-many="${EnglishStrings.SAVE_BAR_MANY_CHANGES}"""")
+            assertContains(status, """data-invalid="${EnglishStrings.SAVE_BAR_INVALID}"""")
+            assertContains(status, """data-clean="${EnglishStrings.SAVE_BAR_CLEAN}"""")
         }
 
     // =========================================================================
@@ -737,6 +855,18 @@ class AdminSettingsTest {
 
             assertTrue(body.contains("id=\"bot-check\""))
             assertTrue(body.contains("/admin/workspaces/acme/settings/bot-check"))
+            assertTrue(
+                Regex("""<form[^>]*id="bot-check-form"[^>]*data-dirty-form""").containsMatchIn(body),
+                "the bot check is tracked for unsaved changes on its own",
+            )
+            val card = Regex("""id="bot-check".*?</form>""", RegexOption.DOT_MATCHES_ALL).find(body)!!.value
+            val status = tagWith(card, """data-save-status="bot-check-form"""")
+            assertContains(status, """data-state="clean"""")
+            assertContains(tagWith(card, "data-discard"), """form="bot-check-form"""")
+            assertTrue(
+                Regex("""<button[^>]*type="submit"[^>]*form="bot-check-form"""").containsMatchIn(card),
+                "the bot check keeps its own Save in its card",
+            )
             assertTrue(body.contains("value=\"site-key-123\""))
             assertFalse(body.contains("secret-456"), "the secret key is never sent back")
         }
@@ -788,6 +918,37 @@ class AdminSettingsTest {
             val stored = tenantRepo.findBySlug("acme")!!.botCheck
             assertEquals("secret-456", stored.secretKey)
             assertTrue(stored.failOpen)
+        }
+
+    @Test
+    fun `a bot check save reads Saved in its card and leaves the General header alone`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+
+            val response =
+                authed.submitForm(
+                    url = "/admin/workspaces/acme/settings/bot-check",
+                    formParameters = Parameters.build { append("siteKey", "site-key-123") },
+                )
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertEquals("/admin/workspaces/acme/settings?botCheckSaved=true#bot-check", response.headers["Location"])
+
+            val body = authed.get("/admin/workspaces/acme/settings?botCheckSaved=true").bodyAsText()
+            val general = tagWith(body, """data-save-status="general-form"""")
+            assertContains(general, """data-state="clean"""")
+            assertTrue(body.contains("$general</span>"), "the General header does not claim a save it didn't make")
+            val botCheck = tagWith(body, """data-save-status="bot-check-form"""")
+            assertContains(botCheck, """data-state="saved"""")
+            assertTrue(
+                body.contains("$botCheck${EnglishStrings.SAVE_BAR_SAVED}</span>"),
+                "the bot check card reads Saved",
+            )
         }
 
     @Test
@@ -1334,8 +1495,8 @@ class AdminSettingsTest {
 
             val html = authed.get("/admin/workspaces/acme/settings/branding").bodyAsText()
 
-            assertContains(html, "Brand Identity")
-            assertContains(html, "Visual Theme")
+            assertContains(html, "Brand identity")
+            assertContains(html, "Visual theme")
             assertContains(html, "name=\"themeLogoUrl\"")
             assertContains(html, "name=\"themeAccentColor\"")
             assertContains(html, "name=\"emailSupportEmail\"")
@@ -1839,6 +2000,27 @@ class AdminSettingsTest {
                 },
         ),
     )
+
+    @Test
+    fun `provider detail keeps its Save in the sticky header beside the enable toggle`() =
+        testApplication {
+            application { installTestAppWithIdpRepo() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            idpRepo.seed(workspace.id, "oriana")
+
+            val body = authed.get("/admin/workspaces/acme/settings/identity-providers/oriana").bodyAsText()
+            val actions = body.substringAfter("page-header__actions").substringBefore("id=\"idp-form\"")
+            val form = body.substringAfter("id=\"idp-form\"")
+
+            assertContains(body, "page-header page-header--sticky")
+            assertContains(actions, "form=\"idp-form\"")
+            assertContains(actions, "/identity-providers/oriana/enabled")
+            assertFalse(
+                Regex("""<button type="submit" class="btn btn--primary""").containsMatchIn(form),
+                "The mid-form Save moved to the header",
+            )
+        }
 
     @Test
     fun `the identity providers page names the reason a sign-in failed`() =

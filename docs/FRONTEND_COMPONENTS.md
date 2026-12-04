@@ -87,6 +87,12 @@ Persistent banner with icon + body structure for admin console pages. Used for c
 
 ---
 
+### 4. Confirmation — in-page dialog
+
+Destructive actions confirm through the in-page `<dialog id="confirm-dialog">` driven by `confirm-dialog.js`, never the browser's `confirm()`. Put the question on the button as `data-confirm="…"` (or `hx-confirm` for htmx requests). If the dialog is missing, the action is blocked rather than sent unconfirmed. Workspace delete keeps its typed confirmation on top of this.
+
+---
+
 ### Decision Matrix
 
 | Scenario | Component | Bundle |
@@ -99,6 +105,7 @@ Persistent banner with icon + body structure for admin console pages. Used for c
 | Portal password change validation error | **Alert** (error) | portal |
 | One-time secret display (copy-field) | **Notice** (success) + copy-field | admin |
 | MFA setup completed | **Toast** | portal |
+| Delete, revoke or disable something | **Confirm dialog** | admin, portal |
 
 ---
 

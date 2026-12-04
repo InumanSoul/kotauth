@@ -20,9 +20,10 @@
 /* ── Content wrappers ─────────────────────────────────────────────────── */
 
 .content-outer {
+  --content-pad-top: var(--space-8);
   flex: 1;
   overflow-y: auto;
-  padding: var(--space-8) var(--space-10) var(--space-20);
+  padding: var(--content-pad-top) var(--space-10) var(--space-20);
 }
 
 .content-outer::-webkit-scrollbar       { width: 5px; }
@@ -30,9 +31,11 @@
 .content-outer::-webkit-scrollbar-thumb  { background: rgba(255, 255, 255, 0.08); }
 
 .content-inner {
-  max-width: 900px;
   margin: 0 auto;
 }
+
+.content-inner--wide { max-width: var(--page-width-wide); }
+.content-inner--form { max-width: var(--page-width-form); }
 
 /* Stack spacing for the content column.
  *
@@ -46,36 +49,60 @@
 
 /* Blocks that already carry their own bottom margin, each chosen for its own rhythm: the stack
  * must not add a second gap underneath them. */
-.content-inner > .breadcrumb + *,
 .content-inner > .page-header + *,
-.content-inner > .user-header + *,
 .content-inner > .notice + *,
 .content-inner > .insight-bar + * { margin-top: 0; }
-
-/* Page-specific width overrides */
-.content-inner--narrow { max-width: 620px; }
-.content-inner--wide   { max-width: 1020px; }
 
 /* ── Page header (new BEM) ─────────────────────────────────────────────── */
 
 .page-header {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: var(--space-6);
+  gap: var(--space-3) var(--space-6);
   margin-bottom: var(--space-6);
+}
+
+/* Stays in reach while a long form scrolls. The band runs the full width of the content column
+ * (shadow plus clip-path, which add no scrollable overflow) while its contents keep the page width. */
+.page-header--sticky {
+  position: sticky;
+  /* Sticky offsets are measured inside the scroller's padding; pin to its true top edge. */
+  top: calc(-1 * var(--content-pad-top));
+  z-index: 20;
+  align-items: center;
+  margin-top: calc(-1 * var(--content-pad-top));
+  padding: var(--space-4) 0 var(--space-3);
+  background: var(--color-bg);
+  box-shadow:
+    0 0 0 100vmax var(--color-bg),
+    0 0.5px 0 100vmax var(--color-border);
+  clip-path: inset(0 -100vmax -1px);
+}
+
+/* A narrow viewport wraps the header onto several lines; pinned, it would hold a third of the screen. */
+@media (max-width: 899px) {
+  .page-header--sticky { position: static; }
+}
+
+/* Keep a focused field or an anchor target from landing under the pinned header (WCAG 2.4.11). */
+@media (min-width: 900px) {
+  .content-outer:has(.page-header--sticky) { scroll-padding-top: var(--sticky-header-clearance); }
 }
 
 .page-header__left {
   display: flex;
   align-items: flex-start;
   gap: var(--space-4);
+  min-width: 0;
 }
 
 .page-header__identity {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  min-width: 0;
 }
 
 .page-header__title-row {
@@ -123,10 +150,9 @@
 
 .page-header__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  flex-shrink: 0;
-  padding-top: var(--space-1);
 }
 
 /* ── Page header (legacy — keep until Phase 2) ─────────────────────────── */
@@ -141,10 +167,12 @@
 
 .breadcrumb {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  margin-bottom: var(--space-5);
-  font-size: 12px;
+  margin-bottom: calc(var(--space-1) - var(--space-2));
+  font-size: var(--text-sm);
+  color: var(--color-muted);
 }
 
 .breadcrumb__link {

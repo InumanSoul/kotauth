@@ -8,7 +8,6 @@ import com.kauth.domain.model.WebhookDeliveryStatus
 import com.kauth.domain.model.WebhookEndpoint
 import com.kauth.domain.model.WebhookEventType
 import kotlinx.html.*
-import java.time.format.DateTimeFormatter
 
 // ─── Webhooks List Page ─────────────────────────────────────────────────────
 
@@ -34,33 +33,21 @@ internal fun webhooksListPageImpl(
             loggedInAs = loggedInAs,
             activeAppSection = "webhooks",
         ) {
-            div("content-inner") {
-            // ── Breadcrumb ───────────────────────────────────────────
-            breadcrumb(
+            pageBody(PageKind.WIDE) {
+            adminPage(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
                 "Settings" to "/admin/workspaces/$slug/settings",
-                "Webhooks" to null,
-            )
-
-            // ── Page header ──────────────────────────────────────────
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"Webhooks" }
-                        p("page-header__sub") {
-                            +"Receive HTTP callbacks when security events occur. Payloads signed with HMAC-SHA256."
-                        }
-                    }
-                }
-                div("page-header__actions") {
+                title = "Webhooks",
+                subtitle = "Receive HTTP callbacks when security events occur. Payloads signed with HMAC-SHA256.",
+                actions = {
                     primaryLink(
                         "/admin/workspaces/$slug/settings/webhooks/new",
-                        "Create Endpoint",
+                        "Create endpoint",
                         "plus",
                     )
-                }
-            }
+                },
+            )
 
             // ── One-time secret reveal ───────────────────────────────
             if (newSecret != null) {
@@ -91,22 +78,9 @@ internal fun webhooksListPageImpl(
 
             // ── Endpoints table / empty state ────────────────────────
             if (endpoints.isEmpty() && newSecret == null) {
-                emptyState(
-                    iconName = "pulse",
-                    title = "No webhook endpoints yet",
-                    description = "Add an endpoint to start receiving event deliveries.",
-                    cta = {
-                        a(
-                            href = "/admin/workspaces/$slug/settings/webhooks/new",
-                            classes = "empty-state__cta",
-                        ) {
-                            inlineSvgIcon("plus", "New")
-                            +"Create Endpoint"
-                        }
-                    },
-                )
+                emptyLine(EnglishStrings.EMPTY_WEBHOOKS)
             } else {
-                table("data-table") {
+                scrollingDataTable {
                     thead {
                         tr {
                             th { +"URL" }
@@ -133,10 +107,7 @@ internal fun webhooksListPageImpl(
                                 }
                                 td {
                                     span("data-table__meta") {
-                                        +DateTimeFormatter
-                                            .ofPattern("MMM d, yyyy")
-                                            .withZone(java.time.ZoneId.of("UTC"))
-                                            .format(ep.createdAt)
+                                        timestamp(ep.createdAt, dateOnly = true)
                                     }
                                 }
                                 td {
@@ -160,7 +131,7 @@ internal fun webhooksListPageImpl(
                                             method = FormMethod.post,
                                         ) {
                                             button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--ghost", "btn--sm", "btn--danger")
+                                                classes = setOf("btn", "btn--danger-text", "btn--sm")
                                                 attributes["data-confirm"] =
                                                     "Delete this webhook endpoint? All delivery history will be lost."
                                                 +"Delete"
@@ -178,7 +149,7 @@ internal fun webhooksListPageImpl(
             if (deliveries.isNotEmpty()) {
                 div("ov-card") {
                     div("ov-card__section-label") {
-                        h2("ov-card__heading") { +"Recent Delivery History" }
+                        h2("ov-card__heading") { +"Recent delivery history" }
                         span("text-muted text-sm") { +" (last ${deliveries.size})" }
                     }
                     table("data-table") {
@@ -213,14 +184,7 @@ internal fun webhooksListPageImpl(
                                     td { span("data-table__meta") { +d.attempts.toString() } }
                                     td {
                                         span("data-table__meta") {
-                                            +(
-                                                d.lastAttemptAt?.let {
-                                                    DateTimeFormatter
-                                                        .ofPattern("MMM d HH:mm")
-                                                        .withZone(java.time.ZoneId.of("UTC"))
-                                                        .format(it)
-                                                } ?: "\u2014"
-                                            )
+                                            timestampOr(d.lastAttemptAt, "\u2014")
                                         }
                                     }
                                 }
@@ -246,7 +210,7 @@ internal fun createWebhookPageImpl(
         val totalEvents = WebhookEventType.entries.size
 
         adminShell(
-            pageTitle = "Create Endpoint · ${workspace.displayName}",
+            pageTitle = "Create endpoint · ${workspace.displayName}",
             activeRail = "settings",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -255,33 +219,22 @@ internal fun createWebhookPageImpl(
             loggedInAs = loggedInAs,
             activeAppSection = "webhooks",
         ) {
-            div("content-inner") {
-            // ── Breadcrumb ───────────────────────────────────────────
-            breadcrumb(
+            pageBody(PageKind.FORM) {
+            adminPage(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
                 "Settings" to "/admin/workspaces/$slug/settings",
                 "Webhooks" to "/admin/workspaces/$slug/settings/webhooks",
-                "Create Endpoint" to null,
-            )
-
-            // ── Page header ──────────────────────────────────────────
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"Create Endpoint" }
-                        p("page-header__sub") {
-                            +"KotAuth will POST signed JSON payloads to your endpoint."
-                        }
-                    }
-                }
-                div("page-header__actions") {
+                title = "Create endpoint",
+                subtitle = "KotAuth will POST signed JSON payloads to your endpoint.",
+                sticky = true,
+                actions = {
                     button(type = ButtonType.submit, classes = "btn btn--primary") {
                         attributes["form"] = "create-webhook-form"
-                        +"Create Endpoint"
+                        +"Create endpoint"
                     }
-                }
-            }
+                },
+            )
 
             if (error != null) {
                 errorNotice(error)
@@ -289,7 +242,7 @@ internal fun createWebhookPageImpl(
 
             // ── Endpoint details ─────────────────────────────────────
             div("ov-card") {
-                h2("ov-card__section-label") { +"Endpoint Details" }
+                h2("ov-card__section-label") { +"Endpoint details" }
                 form(
                     action = "/admin/workspaces/$slug/settings/webhooks",
                     method = FormMethod.post,

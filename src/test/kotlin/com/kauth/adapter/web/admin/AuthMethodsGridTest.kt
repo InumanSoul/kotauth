@@ -55,6 +55,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AuthMethodsGridTest {
@@ -265,6 +266,24 @@ class AuthMethodsGridTest {
 
             assertEquals(HttpStatusCode.OK, response.status)
             assertContains(response.bodyAsText(), "method-table")
+        }
+
+    @Test
+    fun `each toggleable method is a switch posting the browser default value`() =
+        testApplication {
+            val ws = workspaceWith()
+            application { installTestApp(ws) }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val body = authed.get("/admin/workspaces/acme/settings/sign-in-methods").bodyAsText()
+            val at = body.indexOf("name=\"enabled_password\"")
+            val tag = body.substring(body.lastIndexOf("<input", at), body.indexOf(">", at) + 1)
+
+            assertContains(tag, "role=\"switch\"")
+            assertContains(tag, "aria-label=\"Password\"")
+            // The route reads "on"; a value attribute would change what the form posts.
+            assertFalse(tag.contains("value="))
         }
 
     @Test

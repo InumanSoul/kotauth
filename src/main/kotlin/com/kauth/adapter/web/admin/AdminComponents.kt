@@ -1,5 +1,6 @@
 package com.kauth.adapter.web.admin
 
+import com.kauth.adapter.web.EnglishStrings
 import com.kauth.adapter.web.inlineSvgIcon
 import com.kauth.domain.model.AccessType
 import kotlinx.html.*
@@ -22,23 +23,25 @@ internal fun renderFragment(block: DIV.() -> Unit): String {
     return wrapped.removePrefix("<div>").removeSuffix("</div>").trim()
 }
 
-/**
- * Renders a breadcrumb trail using BEM classes.
- *
- * @param crumbs Pairs of (label, href). The last crumb should have href = null
- *               to render as `.breadcrumb__current`.
- *
- * Usage:
- * ```
- * breadcrumb(
- *     "Workspaces" to "/admin",
- *     workspace.slug to "/admin/workspaces/${workspace.slug}",
- *     "Users" to null
- * )
- * ```
- */
-fun DIV.breadcrumb(vararg crumbs: Pair<String, String?>) {
+/** How wide a page's content column runs: lists, details and status pages are wide; forms are narrow. */
+enum class PageKind(
+    internal val modifier: String,
+) {
+    WIDE("content-inner--wide"),
+    FORM("content-inner--form"),
+}
+
+/** The content column every admin page renders into, at the width its [kind] calls for. */
+fun FlowContent.pageBody(
+    kind: PageKind,
+    block: DIV.() -> Unit,
+) {
+    div("content-inner ${kind.modifier}") { block() }
+}
+
+private fun DIV.breadcrumb(crumbs: List<Pair<String, String?>>) {
     nav("breadcrumb") {
+        attributes["aria-label"] = "Breadcrumb"
         crumbs.forEachIndexed { i, (label, href) ->
             if (i > 0) span("breadcrumb__sep") { +"›" }
             if (href != null) {
@@ -53,17 +56,11 @@ fun DIV.breadcrumb(vararg crumbs: Pair<String, String?>) {
 /**
  * Renders a page's breadcrumb and header together, from one source of truth.
  *
- * The trailing crumb defaults to [title], so the two cannot silently disagree. Before this
- * existed, `breadcrumb()` and `pageHeader()` were independent calls with independently typed
- * strings, and sixteen of thirty-seven pages had drifted — the console said "New Role" in the
- * crumb and "Create Role" in the heading.
+ * The trailing crumb defaults to [title], so the two cannot silently disagree. Pass [crumb] only
+ * where a shorter trailing crumb is deliberate, such as "MFA" for "Multi-factor authentication".
  *
- * Pass [crumb] only where a shorter trailing crumb is deliberate: "MFA" in the trail reads better
- * than "Multi-Factor Authentication", and a resource's identifier is often the right crumb for a
- * page titled with its display name. Being explicit makes that a decision a reviewer can see,
- * rather than an accident that looks identical to one.
- *
- * [ancestors] are the crumbs before this page, each a label and its href.
+ * [ancestors] are the crumbs before this page, each a label and its href. Pages with a Save or
+ * Create action pass [sticky] so the action stays in reach while the form scrolls.
  */
 fun DIV.adminPage(
     vararg ancestors: Pair<String, String>,
@@ -72,22 +69,26 @@ fun DIV.adminPage(
     subtitle: String? = null,
     subtitleContent: (P.() -> Unit)? = null,
     left: (DIV.() -> Unit)? = null,
+    titleSuffix: (DIV.() -> Unit)? = null,
     meta: (DIV.() -> Unit)? = null,
     actions: (DIV.() -> Unit)? = null,
+    sticky: Boolean = false,
 ) {
-    breadcrumb(*ancestors.map { it.first to it.second as String? }.toTypedArray(), crumb to null)
-    pageHeader(
+    renderPageHeader(
         title = title,
         subtitle = subtitle,
         subtitleContent = subtitleContent,
         left = left,
+        titleSuffix = titleSuffix,
         meta = meta,
         actions = actions,
+        sticky = sticky,
+        crumbs = ancestors.map { it.first to it.second as String? } + (crumb to null),
     )
 }
 
 /**
- * Renders the standard page header with title, optional meta row, and actions.
+ * Renders a page header without a breadcrumb, for top-level pages that have no trail.
  *
  * subtitleContent takes precedence over subtitle when both are provided.
  */
@@ -98,12 +99,37 @@ fun DIV.pageHeader(
     left: (DIV.() -> Unit)? = null,
     meta: (DIV.() -> Unit)? = null,
     actions: (DIV.() -> Unit)? = null,
+    sticky: Boolean = false,
 ) {
-    div("page-header") {
+    renderPageHeader(
+        title = title,
+        subtitle = subtitle,
+        subtitleContent = subtitleContent,
+        left = left,
+        meta = meta,
+        actions = actions,
+        sticky = sticky,
+    )
+}
+
+/** [titleSuffix] sits on the title's line, for a status badge. */
+private fun DIV.renderPageHeader(
+    title: String,
+    subtitle: String? = null,
+    subtitleContent: (P.() -> Unit)? = null,
+    left: (DIV.() -> Unit)? = null,
+    titleSuffix: (DIV.() -> Unit)? = null,
+    meta: (DIV.() -> Unit)? = null,
+    actions: (DIV.() -> Unit)? = null,
+    sticky: Boolean = false,
+    crumbs: List<Pair<String, String?>> = emptyList(),
+) {
+    div(if (sticky) "page-header page-header--sticky" else "page-header") {
         div("page-header__left") {
             left?.invoke(this)
             div("page-header__identity") {
-                h1("page-header__title") { +title }
+                if (crumbs.isNotEmpty()) breadcrumb(crumbs)
+                pageTitle(title, titleSuffix)
                 when {
                     subtitleContent != null -> p("page-header__sub") { subtitleContent() }
                     subtitle != null -> p("page-header__sub") { +subtitle }
@@ -115,6 +141,59 @@ fun DIV.pageHeader(
         }
         if (actions != null) {
             div("page-header__actions") { actions() }
+        }
+    }
+}
+
+/**
+ * The status, Discard and Save for a settings form, in its page's sticky header or, for a second
+ * form on the page, in its own card. The form itself carries `data-dirty-form`; dirty-form.js
+ * counts its edits and shows Discard while there are any. [saved] is true when the page was
+ * reached straight after a successful save of this form. Without JS the status is empty unless
+ * saved: the script fills in "No unsaved changes", which only it can know.
+ */
+fun DIV.saveBarActions(
+    formId: String,
+    saved: Boolean,
+    saveLabel: String = EnglishStrings.SAVE_BAR_SAVE,
+) {
+    div("save-bar") {
+        span("save-bar__status") {
+            id = "$formId-status"
+            attributes["aria-live"] = "polite"
+            attributes["data-save-status"] = formId
+            attributes["data-state"] = if (saved) "saved" else "clean"
+            attributes["data-clean"] = EnglishStrings.SAVE_BAR_CLEAN
+            attributes["data-one"] = EnglishStrings.SAVE_BAR_ONE_CHANGE
+            attributes["data-many"] = EnglishStrings.SAVE_BAR_MANY_CHANGES
+            attributes["data-invalid"] = EnglishStrings.SAVE_BAR_INVALID
+            if (saved) +EnglishStrings.SAVE_BAR_SAVED
+        }
+        button(type = ButtonType.button, classes = "btn btn--ghost") {
+            attributes["form"] = formId
+            attributes["data-discard"] = ""
+            hidden = true
+            +EnglishStrings.SAVE_BAR_DISCARD
+        }
+        button(type = ButtonType.submit, classes = "btn btn--primary") {
+            attributes["form"] = formId
+            // While the form is invalid the status says why Save won't send it.
+            attributes["aria-describedby"] = "$formId-status"
+            +saveLabel
+        }
+    }
+}
+
+private fun DIV.pageTitle(
+    title: String,
+    suffix: (DIV.() -> Unit)?,
+) {
+    if (suffix == null) {
+        h1("page-header__title") { +title }
+    } else {
+        div("page-header__title-row") {
+            h1("page-header__title") { +title }
+            suffix()
         }
     }
 }
@@ -344,16 +423,114 @@ fun DIV.emptyState(
     }
 }
 
-/** Danger zone card with description and an action slot (typically a button). */
+/** An empty list: one muted line, with an optional inline action (a link styled `empty-line__action`). */
+fun FlowContent.emptyLine(
+    text: String,
+    action: (P.() -> Unit)? = null,
+) {
+    p("empty-line") {
+        +text
+        action?.invoke(this)
+    }
+}
+
+/** A data table placed directly in the page, scrolling in place when it is wider than the viewport. */
+fun FlowContent.scrollingDataTable(block: TABLE.() -> Unit) {
+    div("table-scroll") { table("data-table") { block() } }
+}
+
+/** Trailing cell that marks a linked row; the row link itself is the first column's `data-table__name`. */
+fun TR.rowChevronCell() {
+    td("data-table__chevron") { inlineSvgIcon("chevron-right", "", decorative = true) }
+}
+
+/**
+ * A switch: a real checkbox with `role="switch"` inside its label, so the form posts without JS.
+ * [value] null posts the browser default "on".
+ */
+fun FlowContent.switchControl(
+    name: String,
+    checked: Boolean,
+    value: String? = "true",
+    form: String? = null,
+    disabled: Boolean = false,
+    inputId: String? = null,
+    ariaLabel: String? = null,
+    describedBy: String? = null,
+    visibleLabel: (LABEL.() -> Unit)? = null,
+) {
+    label("toggle") {
+        input(type = InputType.checkBox, name = name) {
+            if (inputId != null) id = inputId
+            attributes["role"] = "switch"
+            if (value != null) attributes["value"] = value
+            if (form != null) attributes["form"] = form
+            if (ariaLabel != null) attributes["aria-label"] = ariaLabel
+            if (describedBy != null) attributes["aria-describedby"] = describedBy
+            if (checked) this.checked = true
+            if (disabled) this.disabled = true
+        }
+        span("toggle__track") { span("toggle__thumb") {} }
+        visibleLabel?.invoke(this)
+    }
+}
+
+/** A setting that turns one feature on or off: title and optional description, switch on the right. */
+fun FlowContent.switchRow(
+    name: String,
+    checked: Boolean,
+    label: String,
+    description: String? = null,
+    disabled: Boolean = false,
+    form: String? = null,
+) {
+    val inputId = "switch-${form?.let { "$it-" }.orEmpty()}$name"
+    val descId = description?.let { "$inputId-desc" }
+    div("toggle-row") {
+        div("toggle-row__body") {
+            label("toggle-row__title") {
+                htmlFor = inputId
+                +label
+            }
+            if (descId != null) {
+                div("toggle-row__desc") {
+                    id = descId
+                    +description.orEmpty()
+                }
+            }
+        }
+        switchControl(
+            name = name,
+            checked = checked,
+            form = form,
+            disabled = disabled,
+            inputId = inputId,
+            describedBy = descId,
+        )
+    }
+}
+
+/** Disabling is destructive (red outline); enabling again is not (ghost). */
+fun enableToggleButtonClass(currentlyEnabled: Boolean): String =
+    if (currentlyEnabled) "btn btn--danger btn--sm" else "btn btn--ghost btn--sm"
+
+/** The page's danger zone: a red-bordered card with a plain heading, holding [dangerZoneCard] items. */
+fun FlowContent.dangerZone(items: DIV.() -> Unit) {
+    div("ov-card danger-zone") {
+        h2("ov-card__section-label") { +EnglishStrings.DANGER_ZONE_HEADING }
+        items()
+    }
+}
+
+/** One danger zone item: title and hint on the left, its action (a red outline button) on the right. */
 fun DIV.dangerZoneCard(
     title: String,
     description: String,
-    warning: Boolean = false,
     action: DIV.() -> Unit,
 ) {
-    div("danger-zone__card${if (warning) " danger-zone__card--warning" else ""}") {
-        div {
-            p("danger-zone__title${if (warning) " danger-zone__title--warning" else ""}") { +title }
+    div("danger-zone__card") {
+        div("danger-zone__body") {
+            p("danger-zone__title") { +title }
             p("danger-zone__desc") { +description }
         }
         action()
@@ -532,8 +709,41 @@ fun FlowContent.entityPickerResults(
 
 // ─── Timestamp Formatting ───────────────────────────────────────────────────
 
-private val TS_FMT =
+private val TIMESTAMP_FMT =
     java.time.format.DateTimeFormatter
-        .ofPattern("yyyy-MM-dd HH:mm:ss")
+        .ofPattern("MMM d, yyyy HH:mm", java.util.Locale.ENGLISH)
+        .withZone(java.time.ZoneOffset.UTC)
 
-fun java.time.Instant.toDisplayString(): String = TS_FMT.format(this.atOffset(java.time.ZoneOffset.UTC))
+private val DATE_FMT =
+    java.time.format.DateTimeFormatter
+        .ofPattern("MMM d, yyyy", java.util.Locale.ENGLISH)
+        .withZone(java.time.ZoneOffset.UTC)
+
+/**
+ * A point in time as `<time data-local-time>`: UTC text without JS, rewritten by local-time.js
+ * into the viewer's zone. [dateOnly] drops the time of day.
+ */
+fun FlowContent.timestamp(
+    instant: java.time.Instant,
+    dateOnly: Boolean = false,
+) {
+    val iso =
+        java.time.format.DateTimeFormatter.ISO_INSTANT.format(
+            instant.truncatedTo(java.time.temporal.ChronoUnit.SECONDS),
+        )
+    time {
+        attributes["datetime"] = iso
+        attributes["title"] = iso
+        attributes["data-local-time"] = if (dateOnly) "date" else ""
+        +(if (dateOnly) DATE_FMT.format(instant) else "${TIMESTAMP_FMT.format(instant)} UTC")
+    }
+}
+
+/** [timestamp], or [fallback] text when there is no instant. */
+fun FlowContent.timestampOr(
+    instant: java.time.Instant?,
+    fallback: String,
+    dateOnly: Boolean = false,
+) {
+    if (instant != null) timestamp(instant, dateOnly) else +fallback
+}

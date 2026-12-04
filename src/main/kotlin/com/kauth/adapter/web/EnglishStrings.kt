@@ -17,6 +17,39 @@ object EnglishStrings {
 
     // Password validation (client-side — mirrored in password-validation.js)
 
+    // Empty lists — the one muted line (emptyLine) shown in place of an empty table
+    const val EMPTY_REDIRECT_URIS = "No redirect URIs. Sign-in callbacks are blocked until one is added."
+    const val EMPTY_LAUNCHER = "Not in the launcher. Set a launcher URL to show this app there."
+    const val EMPTY_SIGNING_KEYS = "No signing keys yet."
+    const val EMPTY_ROLES = "No roles in this workspace yet."
+    const val EMPTY_GROUPS = "No groups in this workspace yet."
+    const val EMPTY_API_KEYS = "No API keys yet."
+    const val EMPTY_WORKSPACE_SESSIONS = "No active sessions in this workspace."
+    const val EMPTY_AUDIT_FILTERED = "No events match this filter."
+    const val EMPTY_AUDIT = "No audit events recorded yet."
+    const val EMPTY_USER_SESSIONS = "No active sessions."
+    const val EMPTY_USER_PASSKEYS = "No passkeys enrolled."
+    const val EMPTY_USERS = "No users yet."
+    const val EMPTY_USERS_CLEAR_FILTER = "Clear filter"
+    const val EMPTY_USER_ATTRIBUTES = "No custom attributes. They reach tokens only once mapped to a claim in"
+    const val EMPTY_USER_ATTRIBUTES_ACTION = "Settings → Claim mappers"
+    const val EMPTY_WEBHOOKS = "No webhook endpoints yet."
+    const val EMPTY_APPLICATIONS = "No applications yet."
+    const val EMPTY_CLAIM_MAPPERS =
+        "No claim mappers yet. Attributes don't appear in tokens until they are mapped to a claim."
+
+    fun emptyUsersSearch(search: String) = "No users match \u201c$search\u201d."
+
+    // Save bar — the status, Discard and Save in a settings page's sticky header
+    const val SAVE_BAR_SAVE = "Save changes"
+    const val SAVE_BAR_DISCARD = "Discard"
+    const val SAVE_BAR_CLEAN = "No unsaved changes"
+    const val SAVE_BAR_SAVED = "Saved"
+    const val SAVE_BAR_ONE_CHANGE = "1 unsaved change"
+    const val SAVE_BAR_MANY_CHANGES = "{count} unsaved changes"
+    const val SAVE_BAR_INVALID = "Fix the highlighted fields"
+    const val SAVE_BAR_UNSAVED_DOT = "Unsaved changes"
+
     // Toast messages — success feedback after form saves
     const val TOAST_SETTINGS_SAVED = "Settings saved."
     const val TOAST_SECURITY_POLICY_SAVED = "Security policy saved."
@@ -239,6 +272,7 @@ object EnglishStrings {
             "A new sign-in past the limit ends that user's oldest session in the app; other apps " +
             "are not affected. Leave empty for no limit."
     const val ADMIN_TOPBAR_SEARCH_LABEL = "Search users"
+    const val ADMIN_TOPBAR_SEARCH_PLACEHOLDER = "Search users, apps, settings\u2026"
     const val ADMIN_USERS_FILTER_LABEL = "Filter users"
     const val ADMIN_USERS_FILTER_PLACEHOLDER = "Filter by username, email, name or exact subject…"
     const val ADMIN_AUDIT_EVENT_FILTER_LABEL = "Event type"
@@ -328,10 +362,7 @@ object EnglishStrings {
     const val API_PAGE_SUBTITLE =
         "Register the APIs (resource servers) that your clients request audience-targeted tokens for. " +
             "Each API has an identifier (the `aud` claim) that resource servers use to validate incoming tokens."
-    const val API_EMPTY_TITLE = "No APIs yet"
-    const val API_EMPTY_BODY =
-        "Register an API to start issuing audience-targeted M2M tokens. Authorize clients per API to " +
-            "control which audiences each caller can request."
+    const val API_EMPTY_LINE = "No APIs yet."
     const val API_LIST_COLUMN_NAME = "Name"
     const val API_LIST_COLUMN_IDENTIFIER = "Audience"
     const val API_LIST_COLUMN_STATUS = "Status"
@@ -350,9 +381,7 @@ object EnglishStrings {
     const val API_AUTHORIZED_CLIENTS_HEADING = "Authorized APIs"
     const val API_AUTHORIZED_CLIENTS_HINT =
         "Tick each API this client is allowed to request as the audience of a client-credentials token."
-    const val API_AUTHORIZED_CLIENTS_EMPTY_TITLE = "No APIs in this workspace yet"
-    const val API_AUTHORIZED_CLIENTS_EMPTY_BODY =
-        "Register an API under Settings → APIs, then return here to authorize it for this client."
+    const val API_AUTHORIZED_CLIENTS_EMPTY_LINE = "No APIs in this workspace yet."
     const val API_AUTHORIZED_CLIENTS_EMPTY_CTA = "Register API"
     const val API_AUTHORIZED_CLIENTS_ALL = "All"
     const val API_AUTHORIZED_CLIENTS_NONE = "None"
@@ -376,7 +405,7 @@ object EnglishStrings {
             "for is issued."
 
     // Grant types
-    const val GRANT_TYPES_LABEL = "Grant Types"
+    const val GRANT_TYPES_LABEL = "Grant types"
     const val GRANT_TYPES_HINT =
         "Which OAuth2 grants this application may use. Only the selected grants will be accepted at the " +
             "token endpoint."
@@ -388,7 +417,7 @@ object EnglishStrings {
     const val AUTHORIZED_APIS_CARD_EMPTY_TITLE = "No APIs authorized"
     const val AUTHORIZED_APIS_CARD_EMPTY =
         "Token requests targeting an API will be refused until at least one API is authorized."
-    const val AUTHORIZED_APIS_CARD_ACTION = "Manage Authorized APIs"
+    const val AUTHORIZED_APIS_CARD_ACTION = "Manage authorized APIs"
 
     // Application forms — token audience
     const val APPLICATION_CONSENT_LABEL = "Ask users for consent"
@@ -398,7 +427,7 @@ object EnglishStrings {
     const val APPLICATION_CONSENT_ON = "Asks for consent"
     const val APPLICATION_CONSENT_OFF = "No consent screen"
     const val APPLICATION_CONSENT_ROW = "Consent"
-    const val APPLICATION_AUDIENCE_LABEL = "Token Audience"
+    const val APPLICATION_AUDIENCE_LABEL = "Token audience"
     const val APPLICATION_AUDIENCE_PLACEHOLDER = "https://api.example.com"
     const val APPLICATION_AUDIENCE_HINT_PREFIX = "Sets the "
     const val APPLICATION_AUDIENCE_HINT_CLAIM = "aud"
@@ -406,7 +435,7 @@ object EnglishStrings {
         " claim in issued JWTs. Leave blank to use the client ID as the audience."
 
     // Application forms — per-client access-token lifetime
-    const val APPLICATION_TOKEN_EXPIRY_LABEL = "Access Token Lifetime"
+    const val APPLICATION_TOKEN_EXPIRY_LABEL = "Access token lifetime"
     const val APPLICATION_TOKEN_EXPIRY_HINT_PREFIX = "Seconds, from 60 to 86400. Leave blank to use the workspace's "
     const val APPLICATION_TOKEN_EXPIRY_HINT_SUFFIX = " seconds."
 
@@ -448,7 +477,7 @@ object EnglishStrings {
     const val IMPORT_RECOVERY_OAUTH_SECRETS =
         "OAuth client secrets: regenerate per application after import."
     const val IMPORT_RECOVERY_SOCIAL_SECRETS =
-        "Social provider client secrets: re-enter in Settings › Identity Providers."
+        "Social provider client secrets: re-enter in Settings › Identity providers."
     const val IMPORT_RECOVERY_SMTP_PASSWORD =
         "SMTP password: reconfigure in Settings › SMTP."
     const val IMPORT_RECOVERY_MFA_SEEDS =
@@ -488,9 +517,6 @@ object EnglishStrings {
     const val COL_EVENT = "Event"
     const val COL_ROLES = "Roles"
 
-    /** The row action that opens a record. Named for what the reader gets, not for the gesture. */
-    const val ACTION_VIEW_DETAIL = "View detail"
-
     const val DANGER_ZONE_HEADING = "Danger zone"
 
     // Workspace delete (Settings → General danger zone).
@@ -511,7 +537,7 @@ object EnglishStrings {
         "SMTP is not configured for this workspace. OTP emails will fail silently until " +
             "you configure SMTP under workspace settings."
 
-    // Sign-in Methods grid rows (v1.20.1 — SecurityMethodsService)
+    // Sign-in methods grid rows (v1.20.1 — SecurityMethodsService)
     const val SIGN_IN_METHODS_PAGE_SUB =
         "Which methods this workspace supports. Anyone enrolled in MFA is still challenged, " +
             "whichever method they use."
@@ -551,19 +577,19 @@ object EnglishStrings {
     const val ADMIN_MFA_RESET_BUTTON = "Reset MFA"
 
     // Security rail nav labels (v1.20.1)
-    const val ADMIN_NAV_SIGN_IN_METHODS = "Sign-in Methods"
+    const val ADMIN_NAV_SIGN_IN_METHODS = "Sign-in methods"
 
     // Passkeys workspace page (v1.20.1 rewrite)
     // Admin — Security Policy page section labels
-    const val ADMIN_SECURITY_PASSWORD_POLICY_SECTION = "Password Policy"
-    const val ADMIN_SECURITY_PASSWORD_REQUIREMENTS_SECTION = "Password Requirements"
-    const val ADMIN_SECURITY_MAGIC_LINK_SECTION = "Magic Links"
+    const val ADMIN_SECURITY_PASSWORD_POLICY_SECTION = "Password policy"
+    const val ADMIN_SECURITY_PASSWORD_REQUIREMENTS_SECTION = "Password requirements"
+    const val ADMIN_SECURITY_MAGIC_LINK_SECTION = "Magic links"
     const val ADMIN_SECURITY_MAGIC_LINK_TTL_LABEL = "Link expiry"
     const val ADMIN_SECURITY_MAGIC_LINK_TTL_HINT =
         "Minutes a sign-in link stays valid after it is sent, from 1 to 1440. " +
             "The email and the confirmation page quote this time. " +
-            "Applies while magic links are on in Sign-in Methods."
-    const val ADMIN_SECURITY_EMAIL_OTP_SECTION = "Email Codes"
+            "Applies while magic links are on in Sign-in methods."
+    const val ADMIN_SECURITY_EMAIL_OTP_SECTION = "Email codes"
     const val ADMIN_SECURITY_EMAIL_OTP_SIGNUP_LABEL = "Create an account for a new address"
     const val ADMIN_SECURITY_EMAIL_OTP_SIGNUP_DESC =
         "When on, a code sent to an address with no account creates one at sign-in. " +
@@ -581,7 +607,7 @@ object EnglishStrings {
             "Their sessions stay signed in, and tokens issued afterwards carry the new preferred_username."
 
     // Admin — register-page bot check (General settings)
-    const val ADMIN_BOT_CHECK_SECTION = "Bot Check on Sign-Up"
+    const val ADMIN_BOT_CHECK_SECTION = "Bot check on sign-up"
     const val ADMIN_BOT_CHECK_DESC =
         "Asks the hosted register page to tell people from bots before an account is created. " +
             "The page loads the provider's widget only while this is on."
@@ -596,9 +622,9 @@ object EnglishStrings {
     const val ADMIN_BOT_CHECK_FAIL_OPEN_LABEL = "Let sign-ups through when the provider can't be reached"
     const val ADMIN_BOT_CHECK_FAIL_OPEN_DESC =
         "Off (recommended): sign-up waits until the provider answers. On: an outage lets sign-ups in unchecked."
-    const val ADMIN_BOT_CHECK_SAVE = "Save Bot Check"
+    const val ADMIN_BOT_CHECK_SAVE = "Save bot check"
 
-    const val ADMIN_NAME_FORMAT_SECTION = "Name Fields"
+    const val ADMIN_NAME_FORMAT_SECTION = "Name fields"
     const val ADMIN_NAME_FORMAT_FULL_LABEL = "Full name"
     const val ADMIN_NAME_FORMAT_FULL_DESC = "One field for the whole name. This is the default."
     const val ADMIN_NAME_FORMAT_GIVEN_FAMILY_LABEL = "First and last name"
@@ -607,7 +633,7 @@ object EnglishStrings {
             "as given_name and family_name. Existing users keep their names until they edit them."
     const val ADMIN_NAME_FORMAT_INVALID = "Not a recognised name format."
 
-    const val ADMIN_SIGN_IN_FLOW_SECTION = "Sign-In Flow"
+    const val ADMIN_SIGN_IN_FLOW_SECTION = "Sign-in flow"
     const val ADMIN_SIGN_IN_FLOW_SINGLE_PAGE_LABEL = "One page"
     const val ADMIN_SIGN_IN_FLOW_SINGLE_PAGE_DESC =
         "The identifier, the password and every other method on one page. This is the default."
@@ -616,7 +642,7 @@ object EnglishStrings {
         "The sign-in page asks only for the identifier, then shows the password on a second step " +
             "(or the email link and code, on a workspace without passwords). Every identifier reaches " +
             "the second step, so the page never says whether an account exists."
-    const val ADMIN_SIGNIN_IDENTIFIER_SECTION = "Sign-In Identifier"
+    const val ADMIN_SIGNIN_IDENTIFIER_SECTION = "Sign-in identifier"
     const val ADMIN_SIGNIN_IDENTIFIER_USERNAME_LABEL = "Username only"
     const val ADMIN_SIGNIN_IDENTIFIER_USERNAME_DESC =
         "Users sign in with their username. This is the default."
@@ -633,18 +659,18 @@ object EnglishStrings {
     const val ADMIN_PASSKEYS_ENROLLMENT_HINT = "users have enrolled at least one passkey"
     const val ADMIN_PASSKEYS_CONFIG_LABEL = "Passkey configuration"
     const val ADMIN_PASSKEYS_CONFIG_BODY =
-        "Passkey sign-in is enabled or disabled from the Sign-in Methods page."
-    const val ADMIN_PASSKEYS_OPEN_POLICY = "Open Sign-in Methods"
+        "Passkey sign-in is enabled or disabled from the Sign-in methods page."
+    const val ADMIN_PASSKEYS_OPEN_POLICY = "Open Sign-in methods"
 
     // Passkeys admin page — alerts
     const val ADMIN_PASSKEYS_ALERT_DISABLED_NO_USERS_TITLE = "Passkey sign-in is disabled"
     const val ADMIN_PASSKEYS_ALERT_DISABLED_NO_USERS_DESC =
-        "Enable it on Sign-in Methods to let users enroll."
+        "Enable it on Sign-in methods to let users enroll."
     const val ADMIN_PASSKEYS_ALERT_ENABLED_NO_USERS_TITLE = "No users have enrolled a passkey yet"
     const val ADMIN_PASSKEYS_ALERT_ENABLED_NO_USERS_DESC =
         "Sharing the enrollment URL below is the fastest way to get started."
     const val ADMIN_PASSKEYS_ALERT_DISABLED_HAS_USERS_TITLE = "Passkey sign-in is currently disabled"
-    const val ADMIN_PASSKEYS_ALERT_SIGN_IN_METHODS_LINK = "Open Sign-in Methods"
+    const val ADMIN_PASSKEYS_ALERT_SIGN_IN_METHODS_LINK = "Open Sign-in methods"
 
     // Passkeys admin page — enrollment URL card
     const val ADMIN_PASSKEYS_ENROLLMENT_URL_LABEL = "Self-service enrollment URL"
@@ -653,14 +679,13 @@ object EnglishStrings {
             "The link requires them to be signed in."
 
     // Passkeys admin page — users table
-    const val ADMIN_PASSKEYS_TABLE_COL_STATUS = "Passkey Status"
+    const val ADMIN_PASSKEYS_TABLE_COL_STATUS = "Passkey status"
     const val ADMIN_PASSKEYS_TABLE_BADGE_ENROLLED = "Enrolled"
     const val ADMIN_PASSKEYS_TABLE_BADGE_NOT_ENROLLED = "Not enrolled"
-    const val ADMIN_PASSKEYS_EMPTY_USERS_TITLE = "No users in this workspace"
-    const val ADMIN_PASSKEYS_EMPTY_USERS_DESC = "Users will appear here once they are added."
+    const val ADMIN_PASSKEYS_EMPTY_USERS_LINE = "No users in this workspace."
 
-    // Sign-in Methods — footer note
-    const val ADMIN_METHODS_MORE_SIGN_IN_OPTIONS = "Add more sign-in options via Identity Providers"
+    // Sign-in methods — footer note
+    const val ADMIN_METHODS_MORE_SIGN_IN_OPTIONS = "Add more sign-in options via Identity providers"
 
     // MFA overview page (v1.20.1)
     const val ADMIN_MFA_ALERT_NO_ENROLLED_TITLE = "No users have enrolled in MFA"
@@ -677,13 +702,12 @@ object EnglishStrings {
         "Admins need a second factor and set it up the next time they sign in. Other users may opt in."
     const val ADMIN_MFA_ALERT_OPTIONAL_LINK = "Change policy"
     const val ADMIN_MFA_TABLE_COL_USERNAME = "Username"
-    const val ADMIN_MFA_TABLE_COL_FULL_NAME = "Full Name"
+    const val ADMIN_MFA_TABLE_COL_FULL_NAME = "Full name"
     const val ADMIN_MFA_TABLE_COL_EMAIL = "Email"
-    const val ADMIN_MFA_TABLE_COL_STATUS = "MFA Status"
+    const val ADMIN_MFA_TABLE_COL_STATUS = "MFA status"
     const val ADMIN_MFA_TABLE_BADGE_ENROLLED = "Enrolled"
     const val ADMIN_MFA_TABLE_BADGE_NOT_ENROLLED = "Not enrolled"
-    const val ADMIN_MFA_EMPTY_USERS_TITLE = "No users in this workspace"
-    const val ADMIN_MFA_EMPTY_USERS_DESC = "Users will appear here once they are added."
+    const val ADMIN_MFA_EMPTY_USERS_LINE = "No users in this workspace."
 
     const val TOAST_BACKUP_EXPORTED = "Backup exported. Download started."
     const val TOAST_BACKUP_IMPORTED = "Workspace imported successfully."
@@ -1152,8 +1176,8 @@ object EnglishStrings {
     const val EMAIL_FOOTER_MAGIC_LINK = "If you did not request this link, you can safely ignore this email."
     const val EMAIL_FOOTER_OTP = "If you didn’t request a code, you can safely ignore this email."
 
-    const val BRAND_IDENTITY_HEADING = "Brand Identity"
-    const val VISUAL_THEME_HEADING = "Visual Theme"
+    const val BRAND_IDENTITY_HEADING = "Brand identity"
+    const val VISUAL_THEME_HEADING = "Visual theme"
 
     const val BRANDING_LOGIN_LAYOUT_TITLE = "Login layout"
     const val BRANDING_LOGIN_LAYOUT_DESC =
@@ -1243,9 +1267,9 @@ object EnglishStrings {
             API_KEY_SHOWN_ONCE
     const val SCIM_TOKEN_MANAGE_CTA = "Manage API keys"
     const val SCIM_TOKEN_CREATE_CTA = "Create a provisioning key"
-    const val SCIM_KEYS_EMPTY_TITLE = "No provisioning key yet"
-    const val SCIM_KEYS_EMPTY_BODY =
-        "Create an API key with the scim scope, then paste it into your identity provider as the secret token."
+    const val SCIM_KEYS_EMPTY_LINE =
+        "No provisioning key yet. Create an API key with the scim scope, then paste it into your identity provider " +
+            "as the secret token."
     const val SCIM_KEYS_COL_NAME = "Key"
     const val SCIM_KEYS_COL_DIALECT = "Dialect"
     const val SCIM_KEYS_COL_LAST_USED = "Last API use"
@@ -1399,7 +1423,7 @@ object EnglishStrings {
     const val USER_SUBJECT_LABEL = "Subject (sub)"
     const val USER_FAMILY_NAME_LABEL = "Family name"
     const val USER_NAME_PARTS_HINT =
-        "Optional. Stored separately from the display name, so filling these in never rewrites Full Name."
+        "Optional. Stored separately from the display name, so filling these in never rewrites Full name."
 
     /**
      * The username field's format rule, shown on the create-user form and the user-detail edit
@@ -1452,18 +1476,16 @@ object EnglishStrings {
         "This is the user's only way to sign in. After unlinking, they can't sign in until you set a " +
             "temporary password or send a reset email. Unlink anyway?"
 
-    const val IDP_PAGE_TITLE = "Identity Providers"
+    const val IDP_PAGE_TITLE = "Identity providers"
     const val IDP_PAGE_SUB = "Configure SSO. Users can sign in with their existing accounts."
     const val IDP_CONFIGURED_HEADING = "Configured providers"
     const val IDP_ADD_HEADING = "Add a provider"
-    const val IDP_NONE_TITLE = "No identity providers"
-    const val IDP_NONE_DESC = "Users sign in with a password until you connect one."
+    const val IDP_NONE_LINE = "No identity providers. Users sign in with a password until you connect one."
     const val IDP_COL_PROVIDER = "Provider"
     const val IDP_COL_ISSUER = "Issuer"
     const val IDP_COL_JIT = "Just-in-time"
     const val IDP_COL_FAILURES = "Recent failures"
     const val IDP_COL_STATUS = "Status"
-    const val IDP_CONFIGURE = "Configure"
     const val IDP_BUILT_IN = "Built-in adapter"
     const val IDP_JIT_OFF = "JIT off"
     const val IDP_STATUS_ENABLED = "Enabled"
@@ -1502,7 +1524,6 @@ object EnglishStrings {
 
     const val IDP_ADD_TITLE = "Add an OIDC provider"
     const val IDP_ADD_BUTTON = "Add provider"
-    const val IDP_SAVE_BUTTON = "Save Changes"
     const val IDP_DELETE_BUTTON = "Delete provider"
     const val IDP_DELETE_DESCRIPTION =
         "Anyone who signs in through this provider loses that route immediately. Accounts already " +
@@ -1537,7 +1558,7 @@ object EnglishStrings {
             "read from {issuer}/.well-known/openid-configuration."
     const val IDP_CLIENT_ID_LABEL = "Client ID"
     const val IDP_CLIENT_ID_PLACEHOLDER = "Client ID issued by the provider"
-    const val IDP_CLIENT_SECRET_LABEL = "Client Secret"
+    const val IDP_CLIENT_SECRET_LABEL = "Client secret"
     const val IDP_SECRET_NEW_HINT = "Stored encrypted."
     const val IDP_SECRET_STORED_HINT = "Stored encrypted. Leave blank to keep existing secret."
     const val IDP_SCOPES_LABEL = "Scopes"

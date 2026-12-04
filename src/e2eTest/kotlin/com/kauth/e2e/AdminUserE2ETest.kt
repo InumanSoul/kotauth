@@ -21,7 +21,7 @@ class AdminUserE2ETest : E2ETestBase() {
         page.fill("input[name=email]", "new@test.dev")
         page.fill("input[name=fullName]", "New User")
         page.fill("input[name=password]", "SecurePass123!")
-        page.locator("button:has-text('Create User')").click()
+        page.locator("button:has-text('Create user')").click()
 
         page.waitForURL(
             Pattern.compile(".*/users/\\d+"),

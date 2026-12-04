@@ -47,6 +47,7 @@
 @import "./components/update-chip.css";
 @import "./components/entity-picker.css";
 @import "./components/image-slot.css";
+@import "./components/save-bar.css";
 
 /* ── Page-specific ───────────────────────────────────────────────────────── */
 @import "./pages/workspace-overview.css";
@@ -58,5 +59,4 @@
 
 /* ── Admin-specific pages (legacy) ───────────────────────────────────────── */
 @import "./admin/login.css";
-@import "./admin/form-card.css";
 @import "./admin/welcome.css";

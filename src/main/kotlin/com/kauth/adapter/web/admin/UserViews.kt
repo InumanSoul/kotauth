@@ -17,8 +17,6 @@ import com.kauth.domain.service.ConsentedApplication
 import io.ktor.http.encodeURLParameter
 import kotlinx.html.*
 import java.time.Instant
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 
 /**
  * The impersonation this admin session currently holds, if any.
@@ -100,56 +98,52 @@ internal fun userDetailPageImpl(
             loggedInAs = loggedInAs,
             toastMessage = successMessage,
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.WIDE) {
+            adminPage(
                 "Workspaces" to "/admin",
                 workspace.slug to "/admin/workspaces/${workspace.slug}",
                 "Users" to "/admin/workspaces/${workspace.slug}/users",
-                user.username to null,
-            )
-            div("user-header") {
-                div("user-header__left") {
+                title = user.fullName.ifBlank { user.username },
+                crumb = user.username,
+                left = {
                     div("user-header__avatar") {
                         +userInitials(user.fullName, user.username)
                     }
-                    div {
-                        h1("user-header__name") { +user.fullName.ifBlank { user.username } }
-                        div("user-header__meta") {
-                            span("badge badge--id-muted") { +user.username }
-                            if (user.enabled) {
-                                span("badge badge--active") {
-                                    span("badge__dot") {}
-                                    +"Active"
-                                }
-                            } else {
-                                span("badge badge--inactive") {
-                                    span("badge__dot") {}
-                                    +"Disabled"
-                                }
-                            }
-                            if (!user.emailVerified) {
-                                span("badge badge--inactive") { +"Email unverified" }
-                            }
-                            if (user.isLocked) {
-                                span("badge badge--warn") {
-                                    span("badge__dot") {}
-                                    +"Locked"
-                                }
-                            }
-                            if (RequiredAction.SET_PASSWORD in user.requiredActions) {
-                                span("badge badge--warn") {
-                                    span("badge__dot") {}
-                                    +EnglishStrings.BADGE_INVITE_PENDING
-                                }
-                            }
-                            when {
-                                user.externalId != null -> idpManagedBadge()
-                                brokeredOrigin -> idpManagedBadge(EnglishStrings.IDP_MANAGED_BROKERED_ORIGIN)
-                            }
+                },
+                meta = {
+                    span("badge badge--id-muted") { +user.username }
+                    if (user.enabled) {
+                        span("badge badge--active") {
+                            span("badge__dot") {}
+                            +"Active"
+                        }
+                    } else {
+                        span("badge badge--inactive") {
+                            span("badge__dot") {}
+                            +"Disabled"
                         }
                     }
-                }
-                div("user-header__actions") {
+                    if (!user.emailVerified) {
+                        span("badge badge--inactive") { +"Email unverified" }
+                    }
+                    if (user.isLocked) {
+                        span("badge badge--warn") {
+                            span("badge__dot") {}
+                            +"Locked"
+                        }
+                    }
+                    if (RequiredAction.SET_PASSWORD in user.requiredActions) {
+                        span("badge badge--warn") {
+                            span("badge__dot") {}
+                            +EnglishStrings.BADGE_INVITE_PENDING
+                        }
+                    }
+                    when {
+                        user.externalId != null -> idpManagedBadge()
+                        brokeredOrigin -> idpManagedBadge(EnglishStrings.IDP_MANAGED_BROKERED_ORIGIN)
+                    }
+                },
+                actions = {
                     if (RequiredAction.SET_PASSWORD in user.requiredActions && workspace.isSmtpReady) {
                         form(
                             action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/resend-invite",
@@ -169,7 +163,7 @@ internal fun userDetailPageImpl(
                         postButton(
                             action =
                                 "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/set-temporary-password",
-                            label = "Set Temporary Password",
+                            label = "Set temporary password",
                             btnClass = "btn btn--ghost",
                             confirmMessage =
                                 "Force this user to change their password on next login? " +
@@ -179,12 +173,12 @@ internal fun userDetailPageImpl(
                     if (workspace.isSmtpReady) {
                         postButton(
                             action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/send-reset-email",
-                            label = "Send Reset Email",
+                            label = "Send reset email",
                             btnClass = "btn btn--ghost",
                         )
                     } else {
                         disabledButtonWithReason(
-                            label = "Send Reset Email",
+                            label = "Send reset email",
                             reason = EnglishStrings.ADMIN_RESET_EMAIL_NEEDS_SMTP,
                             reasonId = "reset-email-reason",
                         )
@@ -194,7 +188,7 @@ internal fun userDetailPageImpl(
                             "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/edit-fragment"
                         attributes["hx-target"] = "#profile-section"
                         attributes["hx-swap"] = "outerHTML"
-                        +"Edit Profile"
+                        +"Edit profile"
                     }
                     if (!workspace.isMaster) {
                         val impersonateBlockedReason =
@@ -230,8 +224,8 @@ internal fun userDetailPageImpl(
                             )
                         }
                     }
-                }
-            }
+                },
+            )
 
             if (editError != null) {
                 errorNotice(editError)
@@ -295,7 +289,7 @@ internal fun userDetailPageImpl(
             // ── Active Sessions ──────────────────────────────────────
             div("ov-card") {
                 div("ov-card__section-label") {
-                    h2("ov-card__heading") { +"Active Sessions" }
+                    h2("ov-card__heading") { +"Active sessions" }
                     div {
                         style = "display:flex;align-items:center;gap:10px;"
                         span {
@@ -319,26 +313,22 @@ internal fun userDetailPageImpl(
                     }
                 }
                 if (sessions.isEmpty()) {
-                    emptyState(
-                        iconName = "lock",
-                        title = "No active sessions",
-                        description = "This user hasn't logged into any application yet.",
-                    )
+                    emptyLine(EnglishStrings.EMPTY_USER_SESSIONS)
                 } else {
                     table("data-table") {
                         thead {
                             tr {
                                 th { +EnglishStrings.COL_CREATED }
                                 th { +EnglishStrings.COL_EXPIRES }
-                                th { +"IP Address" }
+                                th { +"IP address" }
                                 th { style = "width:80px;" }
                             }
                         }
                         tbody {
                             sessions.forEach { s ->
                                 tr {
-                                    td { +s.createdAt.toDisplayString() }
-                                    td { +s.expiresAt.toDisplayString() }
+                                    td { timestamp(s.createdAt) }
+                                    td { timestamp(s.expiresAt) }
                                     td {
                                         span("ov-card__value--mono") { +(s.ipAddress ?: "—") }
                                     }
@@ -347,7 +337,7 @@ internal fun userDetailPageImpl(
                                             postButton(
                                                 action = "/admin/workspaces/${workspace.slug}/sessions/${s.id?.value}/revoke",
                                                 label = "Revoke",
-                                                btnClass = "btn btn--ghost btn--sm",
+                                                btnClass = "btn btn--danger-text btn--sm",
                                                 confirmMessage = "Revoke this session? The user will be signed out.",
                                             )
                                         }
@@ -365,7 +355,7 @@ internal fun userDetailPageImpl(
             // ── Recent impersonations ────────────────────────────────
             if (recentImpersonations.isNotEmpty()) {
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Recent Impersonations" }
+                    h2("ov-card__section-label") { +"Recent impersonations" }
                     table("data-table") {
                         thead {
                             tr {
@@ -377,7 +367,7 @@ internal fun userDetailPageImpl(
                             recentImpersonations.forEach { record ->
                                 tr {
                                     td { span("data-table__name") { +record.adminUsername } }
-                                    td { +record.startedAt.toDisplayString() }
+                                    td { timestamp(record.startedAt) }
                                 }
                             }
                         }
@@ -387,7 +377,7 @@ internal fun userDetailPageImpl(
 
             if (recentOtpActivity.isNotEmpty()) {
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Recent OTP Activity" }
+                    h2("ov-card__section-label") { +"Recent OTP activity" }
                     table("data-table") {
                         thead {
                             tr {
@@ -407,7 +397,7 @@ internal fun userDetailPageImpl(
                                     }
                                     td { +(record.ipAddress ?: "—") }
                                     td { +(record.reason ?: "—") }
-                                    td { +record.occurredAt.toDisplayString() }
+                                    td { timestamp(record.occurredAt) }
                                 }
                             }
                         }
@@ -421,11 +411,7 @@ internal fun userDetailPageImpl(
                     h2("ov-card__heading") { +EnglishStrings.ADMIN_PASSKEYS_HEADING }
                 }
                 if (passkeys.isEmpty()) {
-                    emptyState(
-                        iconName = "key",
-                        title = "No passkeys enrolled",
-                        description = "This user has not registered any passkeys.",
-                    )
+                    emptyLine(EnglishStrings.EMPTY_USER_PASSKEYS)
                 } else {
                     table("data-table") {
                         thead {
@@ -441,13 +427,13 @@ internal fun userDetailPageImpl(
                                 tr {
                                     td { span("data-table__name") { +cred.name } }
                                     td { +(AaguidLookup.displayName(cred.aaguid)) }
-                                    td { +cred.createdAt.toDisplayString() }
+                                    td { timestamp(cred.createdAt) }
                                     td {
                                         div("data-table__actions") {
                                             postButton(
                                                 action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/passkeys/${cred.id}/revoke",
                                                 label = EnglishStrings.PORTAL_PASSKEYS_REVOKE,
-                                                btnClass = "btn btn--ghost btn--sm",
+                                                btnClass = "btn btn--danger-text btn--sm",
                                                 confirmMessage = "Revoke this passkey? The user will need to re-register it.",
                                             )
                                         }
@@ -471,52 +457,49 @@ internal fun userDetailPageImpl(
             }
 
             // ── Danger zone ──────────────────────────────────────────
-            div("ov-card") {
-                h2("ov-card__section-label ov-card__section-label--danger") { +EnglishStrings.DANGER_ZONE_HEADING }
-                div("danger-zone") {
-                    if (user.isLocked) {
-                        dangerZoneCard(
-                            title = "Unlock this account",
-                            description = "Reset the failed login counter and allow the user to log in immediately.",
-                        ) {
-                            postButton(
-                                action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/unlock",
-                                label = "Unlock",
-                                btnClass = "btn btn--primary btn--sm",
-                            )
-                        }
-                    }
+            dangerZone {
+                if (user.isLocked) {
                     dangerZoneCard(
-                        title = if (user.enabled) "Disable this user" else "Enable this user",
-                        description = if (user.enabled) {
-                            "Blocks all login attempts. Account data is preserved and this can be reversed."
-                        } else {
-                            "This user is currently disabled. Re-enable to allow login."
-                        },
+                        title = "Unlock this account",
+                        description = "Reset the failed login counter and allow the user to log in immediately.",
                     ) {
                         postButton(
-                            action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/toggle",
-                            label = if (user.enabled) "Disable" else "Enable",
-                            btnClass = "btn btn--danger btn--sm",
-                            confirmMessage = if (user.enabled) {
-                                "Disable this user? They will be unable to log in until re-enabled."
-                            } else {
-                                null
-                            },
+                            action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/unlock",
+                            label = "Unlock",
+                            btnClass = "btn btn--ghost btn--sm",
                         )
                     }
-                    if (user.mfaEnabled) {
-                        dangerZoneCard(
-                            title = "Reset MFA",
-                            description = "Removes all MFA enrollments and recovery codes for this user. They will need to re-enroll.",
-                        ) {
-                            postButton(
-                                action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/mfa/reset",
-                                label = EnglishStrings.ADMIN_MFA_RESET_BUTTON,
-                                btnClass = "btn btn--danger btn--sm",
-                                confirmMessage = "Reset MFA for this user? All enrollments and recovery codes will be removed.",
-                            )
-                        }
+                }
+                dangerZoneCard(
+                    title = if (user.enabled) "Disable this user" else "Enable this user",
+                    description = if (user.enabled) {
+                        "Blocks all login attempts. Account data is preserved and this can be reversed."
+                    } else {
+                        "This user is currently disabled. Re-enable to allow login."
+                    },
+                ) {
+                    postButton(
+                        action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/toggle",
+                        label = if (user.enabled) "Disable" else "Enable",
+                        btnClass = enableToggleButtonClass(currentlyEnabled = user.enabled),
+                        confirmMessage = if (user.enabled) {
+                            "Disable this user? They will be unable to log in until re-enabled."
+                        } else {
+                            null
+                        },
+                    )
+                }
+                if (user.mfaEnabled) {
+                    dangerZoneCard(
+                        title = "Reset MFA",
+                        description = "Removes all MFA enrollments and recovery codes for this user. They will need to re-enroll.",
+                    ) {
+                        postButton(
+                            action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/mfa/reset",
+                            label = EnglishStrings.ADMIN_MFA_RESET_BUTTON,
+                            btnClass = "btn btn--danger btn--sm",
+                            confirmMessage = "Reset MFA for this user? All enrollments and recovery codes will be removed.",
+                        )
                     }
                 }
             }
@@ -536,8 +519,6 @@ internal fun DIV.userProfileReadFragment(
     roles: List<Role> = emptyList(),
     groups: List<Group> = emptyList(),
 ) {
-    val dateFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy")
-
     div {
         id = "profile-section"
         if (successMessage != null) {
@@ -565,15 +546,14 @@ internal fun DIV.userProfileReadFragment(
                 +user.email
                 copyBtn(user.email)
             }
-            ovRowText("Full Name", user.fullName.ifBlank { "—" })
+            ovRowText("Full name", user.fullName.ifBlank { "—" })
             ovRowText(EnglishStrings.USER_GIVEN_NAME_LABEL, user.givenName ?: "—")
             ovRowText(EnglishStrings.USER_FAMILY_NAME_LABEL, user.familyName ?: "—")
 
-            val memberSince = user.createdAt
-                ?.atOffset(ZoneOffset.UTC)
-                ?.format(dateFormatter)
-                ?: "—"
-            ovRowMuted("Member since", memberSince)
+            div("ov-card__row") {
+                span("ov-card__label") { +"Member since" }
+                span("ov-card__value ov-card__value--muted") { timestampOr(user.createdAt, "—", dateOnly = true) }
+            }
 
             if (roles.isNotEmpty()) {
                 div("ov-card__row") {
@@ -604,7 +584,7 @@ internal fun DIV.userProfileReadFragment(
 
 /**
  * Profile edit form section — returned as a standalone fragment for htmx swap.
- * Replaces #profile-section when the user clicks "Edit Profile".
+ * Replaces #profile-section when the user clicks "Edit profile".
  */
 internal fun DIV.userProfileEditFragment(
     workspace: Tenant,
@@ -619,7 +599,7 @@ internal fun DIV.userProfileEditFragment(
             errorNotice(editError)
         }
         div("ov-card") {
-            h2("ov-card__section-label") { +"Edit Profile" }
+            h2("ov-card__section-label") { +"Edit profile" }
             form(
                 action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/edit",
                 encType = FormEncType.applicationXWwwFormUrlEncoded,
@@ -662,7 +642,7 @@ internal fun DIV.userProfileEditFragment(
                 div("edit-row") {
                     label("edit-row__label") {
                         htmlFor = "field-fullName"
-                        +"Full Name"
+                        +"Full name"
                     }
                     input(classes = "edit-row__field") {
                         this.id = "field-fullName"
@@ -684,7 +664,7 @@ internal fun DIV.userProfileEditFragment(
                 )
                 div("edit-actions") {
                     button(type = ButtonType.submit, classes = "btn btn--primary btn--sm") {
-                        +"Save Changes"
+                        +"Save changes"
                     }
                     button(classes = "btn btn--ghost btn--sm") {
                         type = ButtonType.button
@@ -815,28 +795,19 @@ internal fun userListPageImpl(
             activeAppSection = "users",
             loggedInAs = loggedInAs,
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.WIDE) {
+            adminPage(
                 "Workspaces" to "/admin",
                 workspace.slug to "/admin/workspaces/${workspace.slug}",
-                "Users" to null,
-            )
-
-            // ── Page header ──────────────────────────────────────────
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"Users" }
-                    }
-                }
-                div("page-header__actions") {
+                title = "Users",
+                actions = {
                     primaryLink(
                         "/admin/workspaces/${workspace.slug}/users/new",
-                        "Create User",
+                        "Create user",
                         "plus",
                     )
-                }
-            }
+                },
+            )
 
             // ── Search bar (server-side GET, htmx-enhanced) ──────────
             form(
@@ -884,34 +855,22 @@ internal fun userListPageImpl(
                 }
 
                 if (users.isEmpty()) {
-                    emptyState(
-                        iconName = "user",
-                        title = if (search != null) "No users found" else "No users yet",
-                        description = if (search != null) {
-                            "No users match \"$search\". Try a different username, email, or name."
-                        } else {
-                            "Create a user to get started."
-                        },
-                        cta = if (search != null) {
-                            {
-                                a(
-                                    href = "/admin/workspaces/${workspace.slug}/users",
-                                    classes = "empty-state__cta",
-                                ) { +"Clear filter" }
-                            }
-                        } else {
-                            null
-                        },
-                    )
+                    if (search != null) {
+                        emptyLine(EnglishStrings.emptyUsersSearch(search)) {
+                            a("/admin/workspaces/${workspace.slug}/users", classes = "empty-line__action") { +EnglishStrings.EMPTY_USERS_CLEAR_FILTER }
+                        }
+                    } else {
+                        emptyLine(EnglishStrings.EMPTY_USERS)
+                    }
                 } else {
-                    table("data-table") {
+                    scrollingDataTable {
                         thead {
                             tr {
                                 th { style = "width:200px;"; +"Username" }
-                                th { +"Full Name" }
+                                th { +"Full name" }
                                 th { +EnglishStrings.COL_EMAIL }
                                 th { style = "width:110px;"; +"Status" }
-                                th { style = "width:70px;" }
+                                th { style = "width:32px;" }
                             }
                         }
                         tbody {
@@ -948,16 +907,7 @@ internal fun userListPageImpl(
                                             }
                                         }
                                     }
-                                    td {
-                                        div("data-table__actions") {
-                                            a(
-                                                href = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}",
-                                                classes = "btn btn--ghost btn--sm",
-                                            ) {
-                                                +EnglishStrings.ACTION_VIEW_DETAIL
-                                            }
-                                        }
-                                    }
+                                    rowChevronCell()
                                 }
                             }
                         }
@@ -987,7 +937,7 @@ internal fun createUserPageImpl(
 ): HTML.() -> Unit =
     {
         adminShell(
-            pageTitle = "Create User · ${workspace.displayName}",
+            pageTitle = "Create user · ${workspace.displayName}",
             activeRail = "directory",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -996,27 +946,29 @@ internal fun createUserPageImpl(
             activeAppSection = "users",
             loggedInAs = loggedInAs,
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.FORM) {
+            adminPage(
                 "Workspaces" to "/admin",
                 workspace.slug to "/admin/workspaces/${workspace.slug}",
                 "Users" to "/admin/workspaces/${workspace.slug}/users",
-                "Create User" to null,
-            )
-
-            // ── Page header (narrow form variant) ────────────────────
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"Create User" }
-                        p("page-header__sub") {
-                            +"Add a user to the "
-                            strong { +workspace.displayName }
-                            +" workspace."
-                        }
+                title = "Create user",
+                subtitleContent = {
+                    +"Add a user to the "
+                    strong { +workspace.displayName }
+                    +" workspace."
+                },
+                sticky = true,
+                actions = {
+                    a(
+                        href = "/admin/workspaces/${workspace.slug}/users",
+                        classes = "btn btn--ghost",
+                    ) { +"Cancel" }
+                    button(type = ButtonType.submit, classes = "btn btn--primary") {
+                        attributes["form"] = "create-user-form"
+                        +"Create user"
                     }
-                }
-            }
+                },
+            )
 
             if (error != null) {
                 errorNotice(error)
@@ -1029,6 +981,7 @@ internal fun createUserPageImpl(
                     encType = FormEncType.applicationXWwwFormUrlEncoded,
                     method = FormMethod.post,
                 ) {
+                    id = "create-user-form"
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-username"
@@ -1068,7 +1021,7 @@ internal fun createUserPageImpl(
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-fullName"
-                            +"Full Name"
+                            +"Full name"
                         }
                         input(classes = "edit-row__field") {
                             this.id = "field-fullName"
@@ -1167,13 +1120,6 @@ internal fun createUserPageImpl(
                             div("edit-row__hint") { +EnglishStrings.PASSWORD_HINT_USER_CAN_CHANGE }
                         }
                     }
-                    div("edit-actions") {
-                        button(type = ButtonType.submit, classes = "btn btn--primary") { +"Create User" }
-                        a(
-                            href = "/admin/workspaces/${workspace.slug}/users",
-                            classes = "btn btn--ghost",
-                        ) { +"Cancel" }
-                    }
                 }
             }
                     }
@@ -1195,9 +1141,9 @@ private fun FlowContent.userAttributesSection(
 
     div("ov-card") {
         div("ov-card__section-label") {
-            h2("ov-card__heading") { +"Custom Attributes" }
+            h2("ov-card__heading") { +"Custom attributes" }
             a(href = "$base/new", classes = "btn btn--ghost btn--sm") {
-                +"Create Attribute"
+                +"Create attribute"
             }
         }
 
@@ -1206,20 +1152,20 @@ private fun FlowContent.userAttributesSection(
         }
 
         if (attributes.isEmpty()) {
-            emptyState(
-                iconName = "code",
-                title = "No custom attributes",
-                description =
-                    "Add key-value pairs to this user. Configure how they appear in JWTs under " +
-                        "Settings → Claim Mappers.",
-            )
+            emptyLine(EnglishStrings.EMPTY_USER_ATTRIBUTES) {
+                a("/admin/workspaces/$slug/settings/claim-mappers", classes = "empty-line__action") {
+                    +EnglishStrings.EMPTY_USER_ATTRIBUTES_ACTION
+                }
+                +"."
+            }
         } else {
             table("data-table") {
                 thead {
                     tr {
                         th { +"Key" }
                         th { +"Value" }
-                        th { style = "width:120px;" }
+                        th { style = "width:80px;" }
+                        th { style = "width:32px;" }
                     }
                 }
                 tbody {
@@ -1228,7 +1174,10 @@ private fun FlowContent.userAttributesSection(
                         .forEach { (key, value) ->
                             tr {
                                 td {
-                                    span("data-table__meta") { +key }
+                                    a(
+                                        href = "$base/${encodeUriComponent(key)}/edit",
+                                        classes = "data-table__name",
+                                    ) { +key }
                                     val claimName = mappedKeys[key]
                                     if (claimName != null) {
                                         div {
@@ -1249,14 +1198,10 @@ private fun FlowContent.userAttributesSection(
                                 td { +value }
                                 td {
                                     div("data-table__actions") {
-                                        a(
-                                            href = "$base/${encodeUriComponent(key)}/edit",
-                                            classes = "btn btn--ghost btn--sm",
-                                        ) { +"Edit" }
                                         postButton(
                                             action = "$base/${encodeUriComponent(key)}/delete",
                                             label = "Delete",
-                                            btnClass = "btn btn--danger btn--sm",
+                                            btnClass = "btn btn--danger-text btn--sm",
                                             confirmMessage =
                                                 if (mappedKeys.containsKey(key)) {
                                                     "Delete attribute '$key'? The '${mappedKeys[key]}' claim " +
@@ -1267,6 +1212,7 @@ private fun FlowContent.userAttributesSection(
                                         )
                                     }
                                 }
+                                rowChevronCell()
                             }
                         }
                 }
@@ -1291,7 +1237,7 @@ internal fun userAttributeFormPageImpl(
         val isEdit = existingKey != null
 
         adminShell(
-            pageTitle = "${if (isEdit) "Edit Attribute" else "Create Attribute"} · ${user.username}",
+            pageTitle = "${if (isEdit) "Edit attribute" else "Create attribute"} · ${user.username}",
             activeRail = "directory",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -1300,41 +1246,36 @@ internal fun userAttributeFormPageImpl(
             loggedInAs = loggedInAs,
             activeAppSection = "users",
         ) {
-            div("content-inner") {
-                breadcrumb(
+            pageBody(PageKind.FORM) {
+                adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
                     "Users" to "/admin/workspaces/$slug/users",
                     user.username to "/admin/workspaces/$slug/users/$userIdValue",
-                    (if (isEdit) "Edit Attribute" else "Create Attribute") to null,
+                    title = if (isEdit) "Edit attribute" else "Create attribute",
+                    subtitleContent = {
+                        +"Attribute values are stored as strings. They appear in JWTs only when a "
+                        +"claim mapper is configured for the key."
+                    },
+                    sticky = true,
+                    actions = {
+                        if (isEdit) {
+                            saveBarActions("attribute-form", saved = false)
+                        } else {
+                            button(type = ButtonType.submit, classes = "btn btn--primary") {
+                                attributes["form"] = "attribute-form"
+                                +"Create attribute"
+                            }
+                        }
+                    },
                 )
-
-                div("page-header") {
-                    div("page-header__left") {
-                        div("page-header__identity") {
-                            h1("page-header__title") {
-                                +(if (isEdit) "Edit Attribute" else "Create Attribute")
-                            }
-                            p("page-header__sub") {
-                                +"Attribute values are stored as strings. They appear in JWTs only when a "
-                                +"claim mapper is configured for the key."
-                            }
-                        }
-                    }
-                    div("page-header__actions") {
-                        button(type = ButtonType.submit, classes = "btn btn--primary") {
-                            attributes["form"] = "attribute-form"
-                            +(if (isEdit) "Save Changes" else "Create Attribute")
-                        }
-                    }
-                }
 
                 if (error != null) {
                     errorNotice(error)
                 }
 
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Attribute Details" }
+                    h2("ov-card__section-label") { +"Attribute details" }
                     form(
                         action =
                             if (isEdit) {
@@ -1347,6 +1288,7 @@ internal fun userAttributeFormPageImpl(
                         encType = FormEncType.applicationXWwwFormUrlEncoded,
                     ) {
                         id = "attribute-form"
+                        if (isEdit) attributes["data-dirty-form"] = ""
 
                         div("edit-row") {
                             label("edit-row__label") {
@@ -1435,7 +1377,7 @@ private fun FlowContent.appAccessCard(
                         td {
                             span("data-table__meta") { +grant.consent.scopes.sorted().joinToString(" ") }
                         }
-                        td { span("data-table__meta") { +grant.consent.updatedAt.toDisplayString() } }
+                        td { span("data-table__meta") { timestamp(grant.consent.updatedAt) } }
                         td {
                             div("data-table__actions") {
                                 postButton(
@@ -1443,7 +1385,7 @@ private fun FlowContent.appAccessCard(
                                         "/admin/workspaces/$slug/users/${user.id?.value}/app-access/" +
                                             "${grant.application.id.value}/revoke",
                                     label = EnglishStrings.APP_ACCESS_REVOKE,
-                                    btnClass = "btn btn--ghost btn--sm",
+                                    btnClass = "btn btn--danger-text btn--sm",
                                     confirmMessage = EnglishStrings.APP_ACCESS_REVOKE_CONFIRM,
                                 )
                             }
@@ -1492,7 +1434,7 @@ private fun FlowContent.linkedIdentitiesCard(
                             // The provider's own subject claim is the identity the link is keyed
                             // on; the email beside it can change without the link changing.
                             td { span("data-table__meta") { +account.providerUserId } }
-                            td { span("data-table__meta") { +account.linkedAt.toDisplayString() } }
+                            td { span("data-table__meta") { timestamp(account.linkedAt) } }
                             if (unlinkBase != null) {
                                 td {
                                     div("data-table__actions") {
@@ -1540,7 +1482,7 @@ private fun FlowContent.activeImpersonationCard(active: ActiveImpersonation) {
         }
         div("ov-card__row") {
             span("ov-card__label") { +EnglishStrings.IMPERSONATION_ACTIVE_SINCE }
-            span("ov-card__value ov-card__value--muted") { +active.startedAt.toDisplayString() }
+            span("ov-card__value ov-card__value--muted") { timestamp(active.startedAt) }
         }
         div("ov-card__actions") {
             postButton(

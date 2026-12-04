@@ -3,11 +3,7 @@
  * Page-specific styles for the user detail page.
  *
  * Components:
- *   .user-header           — page header with avatar, name, meta, actions
- *   .user-header__avatar   — 44px circular accent monogram
- *   .user-header__name     — user display name
- *   .user-header__meta     — badge row below name
- *   .user-header__actions  — action buttons (right side)
+ *   .user-header__avatar   — 44px circular accent monogram beside the page header
  *   .lock-icon             — small lock indicator for immutable fields
  *   .edit-row              — inline edit form row (grid: label + field)
  *   .edit-row__label       — left label column
@@ -19,20 +15,6 @@
 /* ── User header ───────────────────────────────────────────────────────── */
 #profile-section{
   margin-bottom: var(--space-5);
-}
-
-.user-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-  margin-bottom: var(--space-8);
-}
-
-.user-header__left {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
 }
 
 .user-header__avatar {
@@ -48,29 +30,7 @@
   font-weight: var(--weight-medium);
   color: var(--color-accent);
   flex-shrink: 0;
-}
-
-.user-header__name {
-  font-size: var(--text-lg);
-  font-weight: var(--weight-medium);
-  color: var(--color-text);
-  line-height: var(--leading-tight);
-  margin-bottom: var(--space-2);
-}
-
-.user-header__meta {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-
-.user-header__actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-shrink: 0;
-  padding-top: var(--space-1);
+  align-self: center;
 }
 
 /* ── Lock icon ─────────────────────────────────────────────────────────── */

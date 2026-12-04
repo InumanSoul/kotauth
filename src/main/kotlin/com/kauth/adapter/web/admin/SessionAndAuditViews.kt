@@ -36,7 +36,7 @@ internal fun activeSessionsPageImpl(
                 else -> null
             },
         ) {
-            div("content-inner") {
+            pageBody(PageKind.WIDE) {
                 val sessionSubtitle =
                     if (totalCount > sessions.size) {
                         "Showing the ${sessions.size} most recent of $totalCount active sessions"
@@ -47,15 +47,15 @@ internal fun activeSessionsPageImpl(
                     "Workspaces" to "/admin",
                     workspace.slug to "/admin/workspaces/${workspace.slug}",
                     "Security" to "/admin/workspaces/${workspace.slug}/settings/security",
-                    // Terse on purpose: the trail reads better than "Active Sessions".
+                    // Terse on purpose: the trail reads better than "Active sessions".
                     crumb = "Sessions",
-                    title = "Active Sessions",
+                    title = "Active sessions",
                     subtitle = sessionSubtitle,
                     actions = if (sessions.isNotEmpty()) {
                         {
                             postButton(
                                 action = "/admin/workspaces/${workspace.slug}/sessions/revoke-all",
-                                label = "Revoke All Sessions",
+                                label = "Revoke all sessions",
                                 btnClass = "btn btn--warning",
                                 confirmMessage = "Revoke all ${sessions.size} active session${if (sessions.size != 1) "s" else ""}? All users will be signed out immediately.",
                             )
@@ -66,19 +66,15 @@ internal fun activeSessionsPageImpl(
                 )
 
                 if (sessions.isEmpty()) {
-                    emptyState(
-                        iconName = "user",
-                        title = "No active sessions",
-                        description = "There are no active sessions in this workspace.",
-                    )
+                    emptyLine(EnglishStrings.EMPTY_WORKSPACE_SESSIONS)
                 } else {
-                    table("data-table") {
+                    scrollingDataTable {
                         thead {
                             tr {
                                 th { +"Session ID" }
                                 th { +"User" }
                                 th { +"Client" }
-                                th { +"IP Address" }
+                                th { +"IP address" }
                                 th { +EnglishStrings.COL_CREATED }
                                 th { +EnglishStrings.COL_EXPIRES }
                                 th { +"" }
@@ -106,15 +102,15 @@ internal fun activeSessionsPageImpl(
                                         }
                                     }
                                     td { span("data-table__email") { +(s.ipAddress ?: "—") } }
-                                    td { +s.createdAt.toDisplayString() }
-                                    td { +s.expiresAt.toDisplayString() }
+                                    td { timestamp(s.createdAt) }
+                                    td { timestamp(s.expiresAt) }
                                     td {
                                         val userName = s.userId?.let { userMap[it] } ?: "this user"
                                         div {
                                             postButton(
                                                 action = "/admin/workspaces/${workspace.slug}/sessions/${s.id?.value}/revoke",
                                                 label = "Revoke",
-                                                btnClass = "btn btn--ghost btn--sm",
+                                                btnClass = "btn btn--danger-text btn--sm",
                                                 confirmMessage = "Revoke session for $userName?",
                                             )
                                         }
@@ -143,7 +139,7 @@ internal fun auditLogPageImpl(
 ): HTML.() -> Unit =
     {
         adminShell(
-            pageTitle = "Audit Log · ${workspace.displayName}",
+            pageTitle = "Audit log · ${workspace.displayName}",
             activeRail = "logs",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -153,12 +149,12 @@ internal fun auditLogPageImpl(
             loggedInAs = loggedInAs,
             showSidebar = false,
         ) {
-            div("content-inner content-inner--wide") {
+            pageBody(PageKind.WIDE) {
                 adminPage(
                     "Workspaces" to "/admin",
                     workspace.slug to "/admin/workspaces/${workspace.slug}",
                     "Logs" to "/admin/workspaces/${workspace.slug}/logs",
-                    title = "Audit Log",
+                    title = "Audit log",
                     subtitle = "Security-relevant events for the ${workspace.displayName} workspace.",
                 )
 
@@ -192,17 +188,17 @@ internal fun auditLogPageImpl(
                                 +"All events"
                             }
                             // Order matters — each event lands in the first group it
-                            // matches. "Impersonation" must precede "Admin Actions" and
-                            // "Email OTP" must precede "Email & Password".
+                            // matches. "Impersonation" must precede "Admin actions" and
+                            // "Email OTP" must precede "Email & password".
                             val groups = linkedMapOf(
-                                "Login & Registration" to listOf("LOGIN_", "REGISTER_", "ACCOUNT_"),
-                                "Tokens & Authorization" to listOf("TOKEN_", "AUTHORIZATION_CODE_"),
+                                "Login & registration" to listOf("LOGIN_", "REGISTER_", "ACCOUNT_"),
+                                "Tokens & authorization" to listOf("TOKEN_", "AUTHORIZATION_CODE_"),
                                 "Sessions" to listOf("SESSION_"),
                                 "Impersonation" to listOf("ADMIN_IMPERSONATION_"),
-                                "Admin Actions" to listOf("ADMIN_"),
+                                "Admin actions" to listOf("ADMIN_"),
                                 "Email OTP" to listOf("EMAIL_OTP_"),
-                                "Email & Password" to listOf("EMAIL_", "PASSWORD_"),
-                                "User Self-Service" to listOf("USER_"),
+                                "Email & password" to listOf("EMAIL_", "PASSWORD_"),
+                                "User self-service" to listOf("USER_"),
                                 "MFA" to listOf("MFA_"),
                             )
                             val assignedTypes = mutableSetOf<AuditEventType>()
@@ -237,18 +233,13 @@ internal fun auditLogPageImpl(
 
                         // Data table
                         if (events.isEmpty()) {
-                            emptyState(
-                                iconName = "search",
-                                title = "No events found",
-                                description =
-                                    if (eventTypeFilter != null) {
-                                        "No events match the selected filter. Try clearing the filter."
-                                    } else {
-                                        "No audit events have been recorded for this workspace yet."
-                                    },
-                            )
+                            if (eventTypeFilter != null) {
+                                emptyLine(EnglishStrings.EMPTY_AUDIT_FILTERED)
+                            } else {
+                                emptyLine(EnglishStrings.EMPTY_AUDIT)
+                            }
                         } else {
-                            table("data-table") {
+                            scrollingDataTable {
                                 thead {
                                     tr {
                                         th { +"Time" }
@@ -261,7 +252,7 @@ internal fun auditLogPageImpl(
                                 tbody {
                                     events.forEach { e ->
                                         tr {
-                                            td { +e.createdAt.toDisplayString() }
+                                            td { timestamp(e.createdAt) }
                                             td {
                                                 span("badge ${e.eventType.badgeModifier()}") {
                                                     +e.eventType.name.lowercase().replace('_', ' ')

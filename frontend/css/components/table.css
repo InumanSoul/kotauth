@@ -16,6 +16,13 @@
  *   .data-table__meta    — monospace muted secondary cell (URLs, counts, timestamps)
  *   .data-table__meta--with-icon — meta cell carrying a trailing .inline-help icon
  *   .data-table__actions — right-aligned action buttons cell
+ *   .data-table__chevron — trailing cell marking the row as a link
+ *
+ * ROW LINK: the __name link in column one is stretched over its row with ::after, so the whole
+ * row is one link and one tab stop. Every other control in the row sits above that layer.
+ *
+ * .table-scroll — wrapper for a table placed directly in the page (an .ov-card already
+ *                 scrolls), so a wide table scrolls in place instead of widening the page.
  *
  * Inline filter: .filter-bar (reusable above any data-table)
  *   .filter-bar__icon    — positioned search icon
@@ -55,8 +62,62 @@
 }
 
 .data-table tbody tr:last-child td { border-bottom: none; }
-.data-table tbody tr { transition: background 0.1s; }
+.data-table tbody tr { position: relative; transition: background 0.1s; }
 .data-table tbody tr:hover { background: var(--color-row-hover); }
+
+.data-table tbody td:first-child a.data-table__name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.data-table tbody td:first-child a.data-table__name:focus-visible { outline: none; }
+
+.data-table tbody td:first-child a.data-table__name:focus-visible::after {
+  outline: 1px solid var(--color-accent);
+  outline-offset: -1px;
+}
+
+.data-table tbody :is(a, button, input, select, textarea, label, form, details) {
+  position: relative;
+  z-index: 1;
+}
+
+/* Identifiers people copy (client_id, slug, email) sit above the row link so they can be selected;
+ * a click elsewhere in the row still follows the link. */
+.data-table tbody :is(.data-table__meta, .data-table__email, .td-code) {
+  position: relative;
+  z-index: 1;
+  cursor: text;
+}
+
+/* A switch's input is hidden inside its label, which is what sits above the row link. */
+.data-table tbody .toggle input { position: absolute; }
+
+/* The row link itself stays static so its ::after measures against the row. */
+.data-table tbody td:first-child a.data-table__name {
+  position: static;
+  z-index: auto;
+}
+
+.data-table__chevron {
+  width: var(--space-8);
+  text-align: right;
+  color: var(--color-subtle);
+}
+
+.data-table__chevron svg {
+  width: var(--space-3);
+  height: var(--space-3);
+  vertical-align: middle;
+}
+
+.data-table tbody tr:hover .data-table__chevron { color: var(--color-muted); }
+
+.table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
 
 .data-table__name {
   font-size: var(--text-base);

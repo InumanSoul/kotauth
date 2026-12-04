@@ -27,42 +27,28 @@ internal fun rolesListPageImpl(
             activeAppSection = "roles",
             loggedInAs = loggedInAs,
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.WIDE) {
+            adminPage(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
-                "Roles" to null,
+                title = "Roles",
+                subtitle = "${roles.size} role${if (roles.size != 1) "s" else ""} in this workspace",
+                actions = {
+                    primaryLink("/admin/workspaces/$slug/roles/create", "Create role", iconName = "plus")
+                },
             )
 
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"Roles" }
-                        p("page-header__sub") {
-                            +"${roles.size} role${if (roles.size != 1) "s" else ""} in this workspace"
-                        }
-                    }
-                }
-                div("page-header__actions") {
-                    primaryLink("/admin/workspaces/$slug/roles/create", "Create Role", "plus")
-                }
-            }
-
             if (roles.isEmpty()) {
-                emptyState(
-                    iconName = "lock",
-                    title = "No roles yet",
-                    description = "Create a role to define permissions for this workspace.",
-                )
+                emptyLine(EnglishStrings.EMPTY_ROLES)
             } else {
-                table("data-table") {
+                scrollingDataTable {
                     thead {
                         tr {
                             th { +EnglishStrings.COL_NAME }
                             th { +"Scope" }
                             th { +EnglishStrings.COL_DESCRIPTION }
                             th { +"Composite" }
-                            th { style = "width:70px;" }
+                            th { style = "width:32px;" }
                         }
                     }
                     tbody {
@@ -86,14 +72,7 @@ internal fun rolesListPageImpl(
                                         +(if (role.childRoleIds.isNotEmpty()) "${role.childRoleIds.size} children" else "\u2014")
                                     }
                                 }
-                                td {
-                                    div("data-table__actions") {
-                                        a(
-                                            href = "/admin/workspaces/$slug/roles/${role.id?.value}",
-                                            classes = "btn btn--ghost btn--sm",
-                                        ) { +EnglishStrings.ACTION_VIEW_DETAIL }
-                                    }
-                                }
+                                rowChevronCell()
                             }
                         }
                     }
@@ -114,7 +93,7 @@ internal fun createRolePageImpl(
         val slug = workspace.slug
 
         adminShell(
-            pageTitle = "Create Role · ${workspace.displayName}",
+            pageTitle = "Create role · ${workspace.displayName}",
             activeRail = "directory",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -123,29 +102,22 @@ internal fun createRolePageImpl(
             activeAppSection = "roles",
             loggedInAs = loggedInAs,
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.FORM) {
+            adminPage(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
                 "Roles" to "/admin/workspaces/$slug/roles",
-                "Create Role" to null,
-            )
-
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"Create Role" }
-                        p("page-header__sub") { +"Add a role to ${workspace.displayName}." }
-                    }
-                }
-                div("page-header__actions") {
+                title = "Create role",
+                subtitle = "Add a role to ${workspace.displayName}.",
+                sticky = true,
+                actions = {
                     button(type = ButtonType.submit) {
                         classes = setOf("btn", "btn--primary")
                         attributes["form"] = "create-role-form"
-                        +"Create Role"
+                        +"Create role"
                     }
-                }
-            }
+                },
+            )
 
             if (error != null) {
                 errorNotice(error)
@@ -159,7 +131,7 @@ internal fun createRolePageImpl(
                 id = "create-role-form"
 
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Role Details" }
+                    h2("ov-card__section-label") { +"Role details" }
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-name"
@@ -268,27 +240,15 @@ internal fun roleDetailPageImpl(
             loggedInAs = loggedInAs,
             toastMessage = toastMessage,
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.WIDE) {
+            adminPage(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
                 "Roles" to "/admin/workspaces/$slug/roles",
-                role.name to null,
-            )
-
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +role.name }
-                        p("page-header__sub") { +"${role.scope.value} role \u00b7 ${role.description ?: "no description"}" }
-                    }
-                }
-                div("page-header__actions") {
-                    button(type = ButtonType.submit) {
-                        classes = setOf("btn", "btn--primary")
-                        attributes["form"] = "edit-role-form"
-                        +"Save Changes"
-                    }
+                title = role.name,
+                subtitle = "${role.scope.value} role \u00b7 ${role.description ?: "no description"}",
+                sticky = true,
+                actions = {
                     form(
                         action = "/admin/workspaces/$slug/roles/${role.id?.value}/delete",
                         method = FormMethod.post,
@@ -299,8 +259,9 @@ internal fun roleDetailPageImpl(
                             +"Delete"
                         }
                     }
-                }
-            }
+                    saveBarActions("edit-role-form", saved = false)
+                },
+            )
 
             // ── Edit name/description ────────────────────────────────
             form(
@@ -309,9 +270,10 @@ internal fun roleDetailPageImpl(
                 method = FormMethod.post,
             ) {
                 id = "edit-role-form"
+                attributes["data-dirty-form"] = ""
 
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Edit Role" }
+                    h2("ov-card__section-label") { +"Edit role" }
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-name"
@@ -340,7 +302,7 @@ internal fun roleDetailPageImpl(
 
             // ── Composite children ───────────────────────────────────
             div("ov-card") {
-                h2("ov-card__section-label") { +"Composite Children" }
+                h2("ov-card__section-label") { +"Composite children" }
                 if (role.childRoleIds.isEmpty()) {
                     p("edit-row__hint") {
                         style = "padding:12px 16px;"
@@ -350,7 +312,7 @@ internal fun roleDetailPageImpl(
                     table("data-table") {
                         thead {
                             tr {
-                                th { +"Child Role" }
+                                th { +"Child role" }
                                 th { style = "width:80px;" }
                             }
                         }
@@ -368,7 +330,7 @@ internal fun roleDetailPageImpl(
                                                 value = childId.value.toString()
                                             }
                                             button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--ghost", "btn--sm")
+                                                classes = setOf("btn", "btn--danger-text", "btn--sm")
                                                 +"Remove"
                                             }
                                         }
@@ -399,7 +361,7 @@ internal fun roleDetailPageImpl(
                             }
                             button(type = ButtonType.submit) {
                                 classes = setOf("btn", "btn--primary")
-                                +"Add Child"
+                                +"Add child"
                             }
                         }
                     }
@@ -408,7 +370,7 @@ internal fun roleDetailPageImpl(
 
             // ── Assigned users ───────────────────────────────────────
             div("ov-card") {
-                h2("ov-card__section-label") { +"Assigned Users" }
+                h2("ov-card__section-label") { +"Assigned users" }
                 if (assignedUsers.isNotEmpty()) {
                     table("data-table") {
                         thead {
@@ -437,7 +399,7 @@ internal fun roleDetailPageImpl(
                                                 value = u.id?.value.toString()
                                             }
                                             button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--ghost")
+                                                classes = setOf("btn", "btn--danger-text", "btn--sm")
                                                 +"Remove"
                                             }
                                         }
@@ -480,42 +442,28 @@ internal fun groupsListPageImpl(
             activeAppSection = "groups",
             loggedInAs = loggedInAs,
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.WIDE) {
+            adminPage(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
-                "Groups" to null,
+                title = "Groups",
+                subtitle = "${groups.size} group${if (groups.size != 1) "s" else ""} in this workspace",
+                actions = {
+                    primaryLink("/admin/workspaces/$slug/groups/create", "Create group", iconName = "plus")
+                },
             )
 
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"Groups" }
-                        p("page-header__sub") {
-                            +"${groups.size} group${if (groups.size != 1) "s" else ""} in this workspace"
-                        }
-                    }
-                }
-                div("page-header__actions") {
-                    primaryLink("/admin/workspaces/$slug/groups/create", "Create Group", "plus")
-                }
-            }
-
             if (groups.isEmpty()) {
-                emptyState(
-                    iconName = "user",
-                    title = "No groups yet",
-                    description = "Create a group to organize users and assign roles in bulk.",
-                )
+                emptyLine(EnglishStrings.EMPTY_GROUPS)
             } else {
-                table("data-table") {
+                scrollingDataTable {
                     thead {
                         tr {
                             th { +EnglishStrings.COL_NAME }
                             th { +"Parent" }
                             th { +EnglishStrings.COL_ROLES }
                             th { +EnglishStrings.COL_DESCRIPTION }
-                            th { style = "width:70px;" }
+                            th { style = "width:32px;" }
                         }
                     }
                     tbody {
@@ -539,14 +487,7 @@ internal fun groupsListPageImpl(
                                     }
                                 }
                                 td { span("data-table__name") { +(group.description ?: "\u2014") } }
-                                td {
-                                    div("data-table__actions") {
-                                        a(
-                                            href = "/admin/workspaces/$slug/groups/${group.id?.value}",
-                                            classes = "btn btn--ghost btn--sm",
-                                        ) { +EnglishStrings.ACTION_VIEW_DETAIL }
-                                    }
-                                }
+                                rowChevronCell()
                             }
                         }
                     }
@@ -567,7 +508,7 @@ internal fun createGroupPageImpl(
         val slug = workspace.slug
 
         adminShell(
-            pageTitle = "Create Group · ${workspace.displayName}",
+            pageTitle = "Create group · ${workspace.displayName}",
             activeRail = "directory",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -576,29 +517,22 @@ internal fun createGroupPageImpl(
             activeAppSection = "groups",
             loggedInAs = loggedInAs,
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.FORM) {
+            adminPage(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
                 "Groups" to "/admin/workspaces/$slug/groups",
-                "Create Group" to null,
-            )
-
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"Create Group" }
-                        p("page-header__sub") { +"Add a group to ${workspace.displayName}." }
-                    }
-                }
-                div("page-header__actions") {
+                title = "Create group",
+                subtitle = "Add a group to ${workspace.displayName}.",
+                sticky = true,
+                actions = {
                     button(type = ButtonType.submit) {
                         classes = setOf("btn", "btn--primary")
                         attributes["form"] = "create-group-form"
-                        +"Create Group"
+                        +"Create group"
                     }
-                }
-            }
+                },
+            )
 
             if (error != null) {
                 errorNotice(error)
@@ -612,7 +546,7 @@ internal fun createGroupPageImpl(
                 id = "create-group-form"
 
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Group Details" }
+                    h2("ov-card__section-label") { +"Group details" }
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-name"
@@ -639,7 +573,7 @@ internal fun createGroupPageImpl(
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-parentGroupId"
-                            +"Parent Group"
+                            +"Parent group"
                         }
                         div {
                             select {
@@ -692,36 +626,24 @@ internal fun groupDetailPageImpl(
             loggedInAs = loggedInAs,
             toastMessage = toastMessage,
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.WIDE) {
+            adminPage(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
                 "Groups" to "/admin/workspaces/$slug/groups",
-                group.name to null,
-            )
-
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        div("page-header__title-row") {
-                            h1("page-header__title") { +group.name }
-                            if (group.externalId != null) {
-                                idpManagedBadge()
-                            }
-                        }
-                        p("page-header__sub") {
-                            val parent = allGroups.find { it.id == group.parentGroupId }
-                            +(if (parent != null) "Child of ${parent.name}" else "Top-level group")
-                            +" \u00b7 ${group.description ?: "no description"}"
-                        }
+                title = group.name,
+                titleSuffix = {
+                    if (group.externalId != null) {
+                        idpManagedBadge()
                     }
-                }
-                div("page-header__actions") {
-                    button(type = ButtonType.submit) {
-                        classes = setOf("btn", "btn--primary")
-                        attributes["form"] = "edit-group-form"
-                        +"Save Changes"
-                    }
+                },
+                subtitleContent = {
+                    val parent = allGroups.find { it.id == group.parentGroupId }
+                    +(if (parent != null) "Child of ${parent.name}" else "Top-level group")
+                    +" \u00b7 ${group.description ?: "no description"}"
+                },
+                sticky = true,
+                actions = {
                     form(
                         action = "/admin/workspaces/$slug/groups/${group.id?.value}/delete",
                         method = FormMethod.post,
@@ -737,8 +659,9 @@ internal fun groupDetailPageImpl(
                             +EnglishStrings.GROUP_DELETE
                         }
                     }
-                }
-            }
+                    saveBarActions("edit-group-form", saved = false)
+                },
+            )
 
             if (error != null) {
                 errorNotice(error)
@@ -766,9 +689,10 @@ internal fun groupDetailPageImpl(
                 method = FormMethod.post,
             ) {
                 id = "edit-group-form"
+                attributes["data-dirty-form"] = ""
 
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Edit Group" }
+                    h2("ov-card__section-label") { +"Edit group" }
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-name"
@@ -797,7 +721,7 @@ internal fun groupDetailPageImpl(
 
             // ── Assigned roles ───────────────────────────────────────
             div("ov-card") {
-                h2("ov-card__section-label") { +"Assigned Roles" }
+                h2("ov-card__section-label") { +"Assigned roles" }
                 if (group.roleIds.isEmpty()) {
                     p("edit-row__hint") {
                         style = "padding:12px 16px;"
@@ -829,7 +753,7 @@ internal fun groupDetailPageImpl(
                                                 value = rid.value.toString()
                                             }
                                             button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--ghost", "btn--sm")
+                                                classes = setOf("btn", "btn--danger-text", "btn--sm")
                                                 +"Remove"
                                             }
                                         }
@@ -860,7 +784,7 @@ internal fun groupDetailPageImpl(
                             }
                             button(type = ButtonType.submit) {
                                 classes = setOf("btn", "btn--primary", "btn--sm")
-                                +"Assign Role"
+                                +"Assign role"
                             }
                         }
                     }
@@ -905,7 +829,7 @@ internal fun groupDetailPageImpl(
                                                 value = u.id?.value.toString()
                                             }
                                             button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--ghost", "btn--sm")
+                                                classes = setOf("btn", "btn--danger-text", "btn--sm")
                                                 +"Remove"
                                             }
                                         }

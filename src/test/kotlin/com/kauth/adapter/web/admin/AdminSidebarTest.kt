@@ -147,9 +147,9 @@ class AdminSidebarTest {
             val passkeysIdx = html.indexOf("settings/passkeys")
             val sessionsIdx = html.indexOf("/sessions\"")
 
-            assertTrue(signInIdx > 0, "Sign-in Methods link not found in sidebar")
-            assertTrue(secIdx > signInIdx, "Security Policy must appear after Sign-in Methods")
-            assertTrue(mfaIdx > secIdx, "MFA must appear after Security Policy")
+            assertTrue(signInIdx > 0, "Sign-in methods link not found in sidebar")
+            assertTrue(secIdx > signInIdx, "Security policy must appear after Sign-in methods")
+            assertTrue(mfaIdx > secIdx, "MFA must appear after Security policy")
             assertTrue(passkeysIdx > mfaIdx, "Passkeys must appear after MFA")
             assertTrue(sessionsIdx > passkeysIdx, "Sessions must appear after Passkeys")
         }
@@ -178,8 +178,8 @@ class AdminSidebarTest {
                     html.substring(panelStart)
                 }
             assertFalse(
-                settingsPanel.contains("Security Policy"),
-                "Security Policy must not appear in Settings sidebar",
+                settingsPanel.contains("Security policy"),
+                "Security policy must not appear in Settings sidebar",
             )
         }
 
@@ -231,8 +231,8 @@ class AdminSidebarTest {
 
             val html = authed.get("/admin/workspaces/acme/settings/passkeys").bodyAsText()
 
-            assertTrue(html.contains("Enrolled Users"), "Enrolled Users insight label missing")
-            assertTrue(html.contains("Not Enrolled"), "Not Enrolled insight label missing")
+            assertTrue(html.contains("Enrolled users"), "Enrolled users insight label missing")
+            assertTrue(html.contains("Not enrolled"), "Not enrolled insight label missing")
             // workspace uses default passkeysEnabled=true → badge should read Enabled
             assertTrue(html.contains("Enabled"), "Policy badge missing")
         }
@@ -249,7 +249,7 @@ class AdminSidebarTest {
             val html = authed.get("/admin/workspaces/acme/settings/passkeys").bodyAsText()
 
             assertTrue(html.contains("Passkey sign-in is disabled"), "Alert title missing")
-            assertTrue(html.contains("sign-in-methods"), "Sign-in Methods link missing")
+            assertTrue(html.contains("sign-in-methods"), "Sign-in methods link missing")
         }
 
     @Test

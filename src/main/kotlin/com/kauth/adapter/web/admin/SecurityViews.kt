@@ -49,14 +49,14 @@ internal fun mfaSettingsPageImpl(
             activeAppSection = "mfa",
             loggedInAs = loggedInAs,
         ) {
-            div("content-inner") {
+            pageBody(PageKind.WIDE) {
                 // Breadcrumb
                 adminPage(
                     "Workspaces" to "/admin",
                     workspace.slug to "/admin/workspaces/${workspace.slug}",
                     "Security" to "/admin/workspaces/${workspace.slug}/settings/security",
                     crumb = "MFA",
-                    title = "Multi-Factor Authentication",
+                    title = "Multi-factor authentication",
                     subtitleContent = {
                         +"TOTP-based MFA enrollment status for ${workspace.displayName}. Policy: "
                         val badgeMod =
@@ -91,7 +91,7 @@ internal fun mfaSettingsPageImpl(
                 // 2-column insight bar — policy cell moved to page subtitle
                 div("insight-bar insight-bar--cols-2") {
                     div("insight-item insight-item--static") {
-                        span("insight-item__label") { +"Enrolled Users" }
+                        span("insight-item__label") { +"Enrolled users" }
                         span("insight-item__value insight-item__value--mono") {
                             +"$enrolledUsers"
                             span("insight-item__denominator") { +" / $totalUsers" }
@@ -100,7 +100,7 @@ internal fun mfaSettingsPageImpl(
                     }
 
                     div("insight-item insight-item--static") {
-                        span("insight-item__label") { +"Not Enrolled" }
+                        span("insight-item__label") { +"Not enrolled" }
                         val notEnrolledValueClass = when {
                             notEnrolled == 0 -> "insight-item__value insight-item__value--ok"
                             isRequired -> "insight-item__value insight-item__value--warn"
@@ -139,11 +139,7 @@ internal fun mfaSettingsPageImpl(
                     val allUsers = (enrolledUserList + notEnrolledUserList)
                         .sortedWith(compareBy({ !it.mfaEnabled }, { it.username }))
                     if (allUsers.isEmpty()) {
-                        emptyState(
-                            iconName = "user",
-                            title = EnglishStrings.ADMIN_MFA_EMPTY_USERS_TITLE,
-                            description = EnglishStrings.ADMIN_MFA_EMPTY_USERS_DESC,
-                        )
+                        emptyLine(EnglishStrings.ADMIN_MFA_EMPTY_USERS_LINE)
                     } else {
                         table("data-table") {
                             thead {
@@ -210,7 +206,7 @@ internal fun identityProvidersIndexPageImpl(
         val base = "/admin/workspaces/$slug/settings/identity-providers"
 
         adminShell(
-            pageTitle = "Identity Providers · ${workspace.displayName}",
+            pageTitle = "Identity providers · ${workspace.displayName}",
             activeRail = "settings",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -225,22 +221,14 @@ internal fun identityProvidersIndexPageImpl(
                     else -> null
                 },
         ) {
-            div("content-inner") {
-                breadcrumb(
+            pageBody(PageKind.WIDE) {
+                adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
                     "Settings" to "/admin/workspaces/$slug/settings",
-                    EnglishStrings.IDP_PAGE_TITLE to null,
+                    title = EnglishStrings.IDP_PAGE_TITLE,
+                    subtitle = EnglishStrings.IDP_PAGE_SUB,
                 )
-
-                div("page-header") {
-                    div("page-header__left") {
-                        div("page-header__identity") {
-                            h1("page-header__title") { +EnglishStrings.IDP_PAGE_TITLE }
-                            p("page-header__sub") { +EnglishStrings.IDP_PAGE_SUB }
-                        }
-                    }
-                }
 
                 if (error != null) errorNotice(error)
 
@@ -250,11 +238,7 @@ internal fun identityProvidersIndexPageImpl(
                     h2("ov-card__section-label") { +EnglishStrings.IDP_CONFIGURED_HEADING }
                     if (configured.isEmpty()) {
                         // Deliberately no call to action: the catalog below is the one.
-                        emptyState(
-                            iconName = "globe",
-                            title = EnglishStrings.IDP_NONE_TITLE,
-                            description = EnglishStrings.IDP_NONE_DESC,
-                        )
+                        emptyLine(EnglishStrings.IDP_NONE_LINE)
                     } else {
                         table("data-table") {
                             thead {
@@ -346,8 +330,23 @@ private fun TBODY.providerRow(
             }
         }
         td { providerStatusBadge(provider) }
-        td("data-table__actions") {
-            a(href, classes = "btn btn--ghost btn--sm") { +EnglishStrings.IDP_CONFIGURE }
+        rowChevronCell()
+    }
+}
+
+private fun FlowContent.providerEnabledToggle(
+    action: String,
+    existing: IdentityProvider,
+) {
+    form(
+        action = action,
+        encType = FormEncType.applicationXWwwFormUrlEncoded,
+        method = FormMethod.post,
+    ) {
+        hiddenInput(name = "enabled") { value = (!existing.enabled).toString() }
+        button(type = ButtonType.submit) {
+            classes = setOf("btn", "btn--ghost", "btn--sm")
+            +(if (existing.enabled) EnglishStrings.IDP_DISABLE_ACTION else EnglishStrings.IDP_ENABLE_ACTION)
         }
     }
 }
@@ -429,48 +428,31 @@ internal fun identityProviderDetailPageImpl(
             activeAppSection = "identity-providers",
             toastMessage = if (saved) EnglishStrings.TOAST_IDP_SAVED else null,
         ) {
-            div("content-inner") {
-                breadcrumb(
+            pageBody(PageKind.FORM) {
+                adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
                     "Settings" to "/admin/workspaces/$slug/settings",
                     EnglishStrings.IDP_PAGE_TITLE to indexUrl,
-                    heading to null,
+                    title = heading,
+                    titleSuffix = { providerStatusBadge(existing) },
+                    sticky = true,
+                    actions = {
+                        // Its own one-field POST, so the switch means what it looks like it means.
+                        // As a field of the edit form it did nothing until a Save.
+                        if (existing != null) {
+                            providerEnabledToggle("$indexUrl/${provider!!.value}/enabled", existing)
+                        }
+                        if (isNew) {
+                            button(type = ButtonType.submit, classes = "btn btn--primary") {
+                                attributes["form"] = formId
+                                +EnglishStrings.IDP_ADD_BUTTON
+                            }
+                        } else {
+                            saveBarActions(formId, saved = saved)
+                        }
+                    },
                 )
-
-                div("page-header") {
-                    div("page-header__left") {
-                        div("page-header__identity") {
-                            div("page-header__title-row") {
-                                h1("page-header__title") { +heading }
-                                providerStatusBadge(existing)
-                            }
-                        }
-                    }
-                    // Its own one-field POST, so the switch means what it looks like it means.
-                    // As a field of the edit form it did nothing until a Save far below.
-                    if (existing != null) {
-                        div("page-header__actions") {
-                            form(
-                                action = "$indexUrl/${provider!!.value}/enabled",
-                                encType = FormEncType.applicationXWwwFormUrlEncoded,
-                                method = FormMethod.post,
-                            ) {
-                                hiddenInput(name = "enabled") { value = (!existing.enabled).toString() }
-                                button(type = ButtonType.submit) {
-                                    classes = setOf("btn", "btn--ghost", "btn--sm")
-                                    +(
-                                        if (existing.enabled) {
-                                            EnglishStrings.IDP_DISABLE_ACTION
-                                        } else {
-                                            EnglishStrings.IDP_ENABLE_ACTION
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
 
                 if (error != null) errorNotice(error)
 
@@ -480,6 +462,7 @@ internal fun identityProviderDetailPageImpl(
                     method = FormMethod.post,
                 ) {
                     id = formId
+                    if (!isNew) attributes["data-dirty-form"] = ""
                     // An existing provider's enabled state is owned by the toggle above; without
                     // this the edit form would post an unchecked box and switch it off on save.
                     hiddenInput(name = "enabled") { value = (existing?.enabled ?: true).toString() }
@@ -610,14 +593,10 @@ internal fun identityProviderDetailPageImpl(
                             }
                         }
 
-                        div("ov-card__actions") {
-                            button(type = ButtonType.submit) {
-                                classes = setOf("btn", "btn--primary", "btn--sm")
-                                +(if (isNew) EnglishStrings.IDP_ADD_BUTTON else EnglishStrings.IDP_SAVE_BUTTON)
-                            }
-                            // Sits in the same bar but posts elsewhere: a discovery test writes
-                            // nothing and must not carry a secret typed but not yet saved.
-                            if (existing?.issuer != null) {
+                        // Posts elsewhere: a discovery test writes nothing and must not carry a
+                        // secret typed but not yet saved.
+                        if (existing?.issuer != null) {
+                            div("ov-card__actions") {
                                 button(type = ButtonType.submit) {
                                     classes = setOf("btn", "btn--ghost", "btn--sm")
                                     attributes["form"] = "idp-discovery-form"
@@ -651,22 +630,17 @@ internal fun identityProviderDetailPageImpl(
                         identityProviderFailuresPanel(failures)
                     }
 
-                    div("ov-card") {
-                        h2("ov-card__section-label ov-card__section-label--danger") {
-                            +EnglishStrings.DANGER_ZONE_HEADING
-                        }
-                        div("danger-zone") {
-                            dangerZoneCard(
-                                title = EnglishStrings.IDP_DELETE_BUTTON,
-                                description = EnglishStrings.IDP_DELETE_DESCRIPTION,
-                            ) {
-                                postButton(
-                                    action = "$indexUrl/${provider!!.value}/delete",
-                                    label = EnglishStrings.IDP_DELETE_BUTTON,
-                                    btnClass = "btn btn--danger btn--sm",
-                                    confirmMessage = EnglishStrings.IDP_DELETE_CONFIRM,
-                                )
-                            }
+                    dangerZone {
+                        dangerZoneCard(
+                            title = EnglishStrings.IDP_DELETE_BUTTON,
+                            description = EnglishStrings.IDP_DELETE_DESCRIPTION,
+                        ) {
+                            postButton(
+                                action = "$indexUrl/${provider!!.value}/delete",
+                                label = EnglishStrings.IDP_DELETE_BUTTON,
+                                btnClass = "btn btn--danger btn--sm",
+                                confirmMessage = EnglishStrings.IDP_DELETE_CONFIRM,
+                            )
                         }
                     }
                 }
@@ -714,12 +688,7 @@ private fun FlowContent.jitControls(existing: IdentityProvider?) {
     div("edit-row") {
         span("edit-row__label") { +EnglishStrings.IDP_JIT_TITLE }
         div {
-            label("toggle") {
-                input(type = InputType.checkBox, name = "jitEnabled") {
-                    attributes["value"] = "true"
-                    if (existing?.jitEnabled == true) checked = true
-                }
-                span("toggle__track") { span("toggle__thumb") {} }
+            switchControl(name = "jitEnabled", checked = existing?.jitEnabled == true) {
                 span("toggle__label toggle__label--muted") { +EnglishStrings.IDP_JIT_ENABLE_LABEL }
             }
             div("edit-row__hint") { +EnglishStrings.IDP_JIT_HINT }
@@ -729,12 +698,7 @@ private fun FlowContent.jitControls(existing: IdentityProvider?) {
     div("edit-row") {
         span("edit-row__label") { +EnglishStrings.IDP_TRUST_EMAIL_LABEL }
         div {
-            label("toggle") {
-                input(type = InputType.checkBox, name = "trustEmailClaim") {
-                    attributes["value"] = "true"
-                    if (existing?.trustEmailClaim == true) checked = true
-                }
-                span("toggle__track") { span("toggle__thumb") {} }
+            switchControl(name = "trustEmailClaim", checked = existing?.trustEmailClaim == true) {
                 span("toggle__label toggle__label--muted") { +EnglishStrings.IDP_TRUST_EMAIL_TOGGLE }
             }
             div("edit-row__hint") { +EnglishStrings.IDP_TRUST_EMAIL_HINT }
@@ -902,7 +866,7 @@ internal fun apiKeysListPageImpl(
     val slug = workspace.slug
 
     adminShell(
-        pageTitle = "API Keys · ${workspace.displayName}",
+        pageTitle = "API keys · ${workspace.displayName}",
         activeRail = "settings",
         allWorkspaces = allWorkspaces,
         workspaceName = workspace.displayName,
@@ -911,34 +875,24 @@ internal fun apiKeysListPageImpl(
         loggedInAs = loggedInAs,
         activeAppSection = "api-keys",
     ) {
-            div("content-inner") {
-        // ── Breadcrumb ───────────────────────────────────────────
-        breadcrumb(
+            pageBody(PageKind.WIDE) {
+        adminPage(
             "Workspaces" to "/admin",
             slug to "/admin/workspaces/$slug",
             "Settings" to "/admin/workspaces/$slug/settings",
-            "API Keys" to null,
-        )
-
-        // ── Page header ──────────────────────────────────────────
-        div("page-header") {
-            div("page-header__left") {
-                div("page-header__identity") {
-                    h1("page-header__title") { +"API Keys" }
-                    p("page-header__sub") {
-                        +"Machine-to-machine authentication. "
-                        +EnglishStrings.API_KEY_SHOWN_ONCE
-                    }
-                }
-            }
-            div("page-header__actions") {
+            title = "API keys",
+            subtitleContent = {
+                +"Machine-to-machine authentication. "
+                +EnglishStrings.API_KEY_SHOWN_ONCE
+            },
+            actions = {
                 primaryLink(
                     "/admin/workspaces/$slug/settings/api-keys/new",
-                    "Create API Key",
+                    "Create API key",
                     "plus",
                 )
-            }
-        }
+            },
+        )
 
         // ── One-time key reveal ──────────────────────────────────
         if (newKeyRaw != null) {
@@ -965,22 +919,9 @@ internal fun apiKeysListPageImpl(
 
         // ── Keys table / empty state ─────────────────────────────
         if (apiKeys.isEmpty() && newKeyRaw == null) {
-            emptyState(
-                iconName = "key",
-                title = "No API keys yet",
-                description = "Create a key to enable machine-to-machine access to this workspace.",
-                cta = {
-                    a(
-                        href = "/admin/workspaces/$slug/settings/api-keys/new",
-                        classes = "empty-state__cta",
-                    ) {
-                        inlineSvgIcon("plus", "New")
-                        +"Create API Key"
-                    }
-                },
-            )
+            emptyLine(EnglishStrings.EMPTY_API_KEYS)
         } else {
-            table("data-table") {
+            scrollingDataTable {
                 thead {
                     tr {
                         th { +EnglishStrings.COL_NAME }
@@ -1007,26 +948,12 @@ internal fun apiKeysListPageImpl(
                             }
                             td {
                                 span("data-table__meta") {
-                                    +(
-                                        key.lastUsedAt?.let {
-                                            java.time.format.DateTimeFormatter
-                                                .ofPattern("MMM d, yyyy")
-                                                .withZone(java.time.ZoneId.of("UTC"))
-                                                .format(it)
-                                        } ?: "Never"
-                                    )
+                                    timestampOr(key.lastUsedAt, "Never", dateOnly = true)
                                 }
                             }
                             td {
                                 span("data-table__meta") {
-                                    +(
-                                        key.expiresAt?.let {
-                                            java.time.format.DateTimeFormatter
-                                                .ofPattern("MMM d, yyyy")
-                                                .withZone(java.time.ZoneId.of("UTC"))
-                                                .format(it)
-                                        } ?: "Never"
-                                    )
+                                    timestampOr(key.expiresAt, "Never", dateOnly = true)
                                 }
                             }
                             td {
@@ -1053,7 +980,7 @@ internal fun apiKeysListPageImpl(
                                             method = FormMethod.post,
                                         ) {
                                             button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--ghost", "btn--sm", "btn--danger")
+                                                classes = setOf("btn", "btn--danger-text", "btn--sm")
                                                 attributes["data-confirm"] =
                                                     "Revoke this API key? This cannot be undone."
                                                 +"Revoke"
@@ -1065,7 +992,7 @@ internal fun apiKeysListPageImpl(
                                             method = FormMethod.post,
                                         ) {
                                             button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--ghost", "btn--sm")
+                                                classes = setOf("btn", "btn--danger-text", "btn--sm")
                                                 attributes["data-confirm"] = "Delete this key?"
                                                 +"Delete"
                                             }
@@ -1094,7 +1021,7 @@ internal fun createApiKeyPageImpl(
     val totalScopes = scopes.size
 
     adminShell(
-        pageTitle = "Create API Key · ${workspace.displayName}",
+        pageTitle = "Create API key · ${workspace.displayName}",
         activeRail = "settings",
         allWorkspaces = allWorkspaces,
         workspaceName = workspace.displayName,
@@ -1103,33 +1030,22 @@ internal fun createApiKeyPageImpl(
         loggedInAs = loggedInAs,
         activeAppSection = "api-keys",
     ) {
-            div("content-inner") {
-        // ── Breadcrumb ───────────────────────────────────────────
-        breadcrumb(
+            pageBody(PageKind.FORM) {
+        adminPage(
             "Workspaces" to "/admin",
             slug to "/admin/workspaces/$slug",
             "Settings" to "/admin/workspaces/$slug/settings",
-            "API Keys" to "/admin/workspaces/$slug/settings/api-keys",
-            "Create API Key" to null,
-        )
-
-        // ── Page header ──────────────────────────────────────────
-        div("page-header") {
-            div("page-header__left") {
-                div("page-header__identity") {
-                    h1("page-header__title") { +"Create API Key" }
-                    p("page-header__sub") {
-                        +EnglishStrings.API_KEY_SHOWN_ONCE
-                    }
-                }
-            }
-            div("page-header__actions") {
+            "API keys" to "/admin/workspaces/$slug/settings/api-keys",
+            title = "Create API key",
+            subtitle = EnglishStrings.API_KEY_SHOWN_ONCE,
+            sticky = true,
+            actions = {
                 button(type = ButtonType.submit, classes = "btn btn--primary") {
                     attributes["form"] = "create-api-key-form"
-                    +"Create API Key"
+                    +"Create API key"
                 }
-            }
-        }
+            },
+        )
 
         if (error != null) {
             errorNotice(error)
@@ -1137,7 +1053,7 @@ internal fun createApiKeyPageImpl(
 
         // ── Form ─────────────────────────────────────────────────
         div("ov-card") {
-            h2("ov-card__section-label") { +"Key Details" }
+            h2("ov-card__section-label") { +"Key details" }
             form(
                 action = "/admin/workspaces/$slug/settings/api-keys",
                 method = FormMethod.post,

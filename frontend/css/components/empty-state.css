@@ -7,7 +7,10 @@
  *   .empty-state__icon    — 32×32 bordered icon box
  *   .empty-state__title   — short heading
  *   .empty-state__desc    — descriptive body text
- *   .empty-state__cta     — optional accent action button
+ *
+ * .empty-line           — an empty list: one muted line with an optional inline action.
+ *                          The whole-page .empty-state above is for a first-run page only.
+ * .empty-line__action    — the inline action, link-style
  *
  * Legacy classes (kept for backward compat with AdminView.kt):
  *   .empty-state-icon     — large emoji icon
@@ -65,30 +68,33 @@
   line-height: var(--leading-relaxed);
 }
 
-.empty-state__cta {
-  margin-top: var(--space-3);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-4);
-  border-radius: 0;
-  background: var(--color-accent-bg);
-  border: 0.5px solid var(--color-accent-border);
+/* ── Empty line (an empty list) ────────────────────────────────────────── */
+
+.empty-line {
+  background: var(--color-card);
+  border: 0.5px solid var(--color-border-md);
+  padding: var(--space-5) var(--space-4);
+  font-size: var(--text-base);
+  color: var(--color-muted);
+  line-height: var(--leading-normal);
+}
+
+.ov-card .empty-line {
+  background: transparent;
+  border: none;
+}
+
+.empty-line__action {
+  margin-left: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
   color: var(--color-accent);
-  font-size: 12px;
-  font-weight: var(--weight-medium);
   cursor: pointer;
-  transition: all 0.15s;
-  font-family: var(--font-sans);
 }
 
-.empty-state__cta svg {
-  width: 12px;
-  height: 12px;
-  object-fit: contain;
-}
-
-.empty-state__cta:hover { background: rgba(31, 188, 255, 0.14); }
+.empty-line__action:hover { color: var(--color-accent-hover); }
 
 /* ── Legacy classes (keep until Phase 2) ───────────────────────────────── */
 

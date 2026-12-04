@@ -32,17 +32,13 @@ private fun DIV.consentCheckRow(
     formId: String,
     checked: Boolean,
 ) {
-    label("check-row") {
-        input(type = InputType.checkBox, name = "consentRequired") {
-            attributes["form"] = formId
-            attributes["value"] = "true"
-            if (checked) this.checked = true
-        }
-        div("check-row__body") {
-            span("check-row__label") { +EnglishStrings.APPLICATION_CONSENT_LABEL }
-            span("check-row__desc") { +EnglishStrings.APPLICATION_CONSENT_DESC }
-        }
-    }
+    switchRow(
+        name = "consentRequired",
+        checked = checked,
+        label = EnglishStrings.APPLICATION_CONSENT_LABEL,
+        description = EnglishStrings.APPLICATION_CONSENT_DESC,
+        form = formId,
+    )
 }
 
 private fun grantTypeHint(grant: GrantType): String =
@@ -110,45 +106,37 @@ internal fun applicationDetailPageImpl(
             activeAppSection = "overview",
             loggedInAs = loggedInAs,
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.WIDE) {
+            adminPage(
                 "Workspaces" to "/admin",
                 workspace.slug to "/admin/workspaces/${workspace.slug}",
-                application.clientId to null,
-            )
-
-            // ── Page header ──────────────────────────────────────────
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        div("page-header__title-row") {
-                            h1("page-header__title") { +application.name }
-                            if (application.enabled) {
-                                span("badge badge--active") {
-                                    span("badge__dot") {}
-                                    +"Active"
-                                }
-                            } else {
-                                span("badge badge--inactive") {
-                                    span("badge__dot") {}
-                                    +"Disabled"
-                                }
-                            }
+                title = application.name,
+                crumb = application.clientId,
+                titleSuffix = {
+                    if (application.enabled) {
+                        span("badge badge--active") {
+                            span("badge__dot") {}
+                            +"Active"
                         }
-                        div("page-header__meta") {
-                            span("badge badge--id") { +application.clientId }
-                            accessTypeLabel(application.accessType)
+                    } else {
+                        span("badge badge--inactive") {
+                            span("badge__dot") {}
+                            +"Disabled"
                         }
                     }
-                }
-                div("page-header__actions") {
-                    loginPreviewUrl(workspace.slug, application)?.let { ghostLinkExternal(it, "Open Login") }
+                },
+                meta = {
+                    span("badge badge--id") { +application.clientId }
+                    accessTypeLabel(application.accessType)
+                },
+                actions = {
+                    loginPreviewUrl(workspace.slug, application)?.let { ghostLinkExternal(it, "Open login") }
                     primaryLink(
                         "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/edit",
-                        "Edit Application",
+                        "Edit application",
                     )
-                }
-            }
+                },
+            )
 
             // ── New secret banner (shown once after regeneration) ────
             if (newSecret != null) {
@@ -179,7 +167,7 @@ internal fun applicationDetailPageImpl(
                 } else {
                     ovRowMuted("Description", application.description)
                 }
-                ovRow("Access Type") {
+                ovRow("Access type") {
                     accessTypeLabel(application.accessType)
                 }
                 ovRow(EnglishStrings.GRANT_TYPES_LABEL) {
@@ -235,19 +223,10 @@ internal fun applicationDetailPageImpl(
                         a(
                             href = "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/edit",
                             classes = "btn btn--ghost btn--sm",
-                        ) { +"+ Add Redirect URI" }
+                        ) { +"+ Add redirect URI" }
                     }
                     if (application.redirectUris.isEmpty()) {
-                        emptyState(
-                            iconName = "redirect",
-                            title = "No redirect URIs configured",
-                            description = "Login callbacks will be blocked until at least one allowed URI is registered.",
-                        ) {
-                            a(
-                                href = "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/edit",
-                                classes = "empty-state__cta",
-                            ) { +"+ Add Redirect URI" }
-                        }
+                        emptyLine(EnglishStrings.EMPTY_REDIRECT_URIS)
                     } else {
                         application.redirectUris.forEach { uri ->
                             div("ov-card__row") {
@@ -272,16 +251,9 @@ internal fun applicationDetailPageImpl(
                         ) { +EnglishStrings.AUTHORIZED_APIS_CARD_ACTION }
                     }
                     if (authorizedApis.isEmpty()) {
-                        emptyState(
-                            iconName = "code",
-                            title = EnglishStrings.AUTHORIZED_APIS_CARD_EMPTY_TITLE,
-                            description = EnglishStrings.AUTHORIZED_APIS_CARD_EMPTY,
-                        ) {
-                            a(
-                                href = authorizedApisHref,
-                                classes = "empty-state__cta",
-                            ) { +EnglishStrings.AUTHORIZED_APIS_CARD_ACTION }
-                        }
+                        emptyLine(
+                            "${EnglishStrings.AUTHORIZED_APIS_CARD_EMPTY_TITLE}. ${EnglishStrings.AUTHORIZED_APIS_CARD_EMPTY}",
+                        )
                     } else {
                         authorizedApis.forEach { rs ->
                             div("ov-card__row") {
@@ -304,16 +276,7 @@ internal fun applicationDetailPageImpl(
                         ) { +"Configure" }
                     }
                     if (application.launcherUrl.isNullOrBlank()) {
-                        emptyState(
-                            iconName = "redirect",
-                            title = "Not in the launcher",
-                            description = "Set a launcher URL to surface this app in the workspace launcher.",
-                        ) {
-                            a(
-                                href = "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/edit",
-                                classes = "empty-state__cta",
-                            ) { +"+ Set launcher URL" }
-                        }
+                        emptyLine(EnglishStrings.EMPTY_LAUNCHER)
                     } else {
                         ovRowMono("Launcher URL", application.launcherUrl, copyable = true)
                         if (!application.iconUrl.isNullOrBlank()) {
@@ -340,7 +303,7 @@ internal fun applicationDetailPageImpl(
 
                 // ── Registration Defaults ──────────────────────────────
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Registration Defaults" }
+                    h2("ov-card__section-label") { +"Registration defaults" }
                     if (defaultRoles.isEmpty()) {
                         p("edit-row__hint") {
                             style = "padding:8px 16px 12px;"
@@ -375,7 +338,7 @@ internal fun applicationDetailPageImpl(
                                                     value = role.id?.value.toString()
                                                 }
                                                 button(type = ButtonType.submit) {
-                                                    classes = setOf("btn", "btn--ghost", "btn--sm")
+                                                    classes = setOf("btn", "btn--danger-text", "btn--sm")
                                                     +"Remove"
                                                 }
                                             }
@@ -414,7 +377,7 @@ internal fun applicationDetailPageImpl(
                                 }
                                 button(type = ButtonType.submit) {
                                     classes = setOf("btn", "btn--ghost")
-                                    +"Add Role"
+                                    +"Add role"
                                 }
                             }
                         }
@@ -423,45 +386,41 @@ internal fun applicationDetailPageImpl(
             }
 
             // ── Danger zone ──────────────────────────────────────────
-            div("ov-card") {
-                h2("ov-card__section-label ov-card__section-label--danger") { +EnglishStrings.DANGER_ZONE_HEADING }
-                div("danger-zone") {
+            dangerZone {
+                dangerZoneCard(
+                    title =
+                        if (application.enabled) {
+                            "Disable this application"
+                        } else {
+                            "Enable this application"
+                        },
+                    description =
+                        if (application.enabled) {
+                            "All login attempts will be rejected. This can be reversed at any time."
+                        } else {
+                            "Login attempts are being rejected. Enabling accepts them again."
+                        },
+                ) {
+                    postButton(
+                        action = "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/toggle",
+                        label = if (application.enabled) "Disable" else "Enable",
+                        btnClass = enableToggleButtonClass(currentlyEnabled = application.enabled),
+                    )
+                }
+                if (application.accessType == AccessType.CONFIDENTIAL) {
                     dangerZoneCard(
-                        title =
-                            if (application.enabled) {
-                                "Disable this application"
-                            } else {
-                                "Enable this application"
-                            },
+                        title = "Regenerate client secret",
                         description =
-                            if (application.enabled) {
-                                "All login attempts will be rejected. This can be reversed at any time."
-                            } else {
-                                "Login attempts are being rejected. Enabling accepts them again."
-                            },
+                            "The current secret will be invalidated immediately. All " +
+                                "integrations using it will break.",
                     ) {
                         postButton(
-                            action = "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/toggle",
-                            label = if (application.enabled) "Disable" else "Enable",
+                            action =
+                                "/admin/workspaces/${workspace.slug}/applications/" +
+                                    "${application.clientId}/regenerate-secret",
+                            label = "Regenerate",
                             btnClass = "btn btn--danger btn--sm",
                         )
-                    }
-                    if (application.accessType == AccessType.CONFIDENTIAL) {
-                        dangerZoneCard(
-                            title = "Regenerate client secret",
-                            description =
-                                "The current secret will be invalidated immediately. All " +
-                                    "integrations using it will break.",
-                            warning = true,
-                        ) {
-                            postButton(
-                                action =
-                                    "/admin/workspaces/${workspace.slug}/applications/" +
-                                        "${application.clientId}/regenerate-secret",
-                                label = "Regenerate",
-                                btnClass = "btn btn--warning btn--sm",
-                            )
-                        }
                     }
                 }
             }
@@ -479,7 +438,7 @@ internal fun createApplicationPageImpl(
 ): HTML.() -> Unit =
     {
         adminShell(
-            pageTitle = "Create Application · ${workspace.displayName}",
+            pageTitle = "Create application · ${workspace.displayName}",
             activeRail = "apps",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -488,33 +447,25 @@ internal fun createApplicationPageImpl(
             loggedInAs = loggedInAs,
             showSidebar = false,
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.FORM) {
+            adminPage(
                 "Workspaces" to "/admin",
                 workspace.slug to "/admin/workspaces/${workspace.slug}",
-                "Create Application" to null,
-            )
-
-            // ── Page header with external submit ───────────────────
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"Create Application" }
-                        p("page-header__sub") {
-                            +"Register a new OAuth2 / OIDC application in the "
-                            strong { +workspace.displayName }
-                            +" workspace."
-                        }
-                    }
-                }
-                div("page-header__actions") {
+                title = "Create application",
+                subtitleContent = {
+                    +"Register a new OAuth2 / OIDC application in the "
+                    strong { +workspace.displayName }
+                    +" workspace."
+                },
+                sticky = true,
+                actions = {
                     a("/admin/workspaces/${workspace.slug}", classes = "btn btn--ghost") { +"Cancel" }
                     button(type = ButtonType.submit, classes = "btn btn--primary") {
                         attributes["form"] = "create-app-form"
-                        +"Create Application"
+                        +"Create application"
                     }
-                }
-            }
+                },
+            )
 
             if (error != null) {
                 errorNotice(error)
@@ -586,7 +537,7 @@ internal fun createApplicationPageImpl(
                 div("edit-row") {
                     label("edit-row__label") {
                         htmlFor = "accessType"
-                        +"Access Type"
+                        +"Access type"
                     }
                     select {
                         attributes["form"] = "create-app-form"
@@ -686,34 +637,22 @@ internal fun editApplicationPageImpl(
             activeAppSection = "overview",
             loggedInAs = loggedInAs,
         ) {
-            div("content-inner") {
-            breadcrumb(
+            pageBody(PageKind.FORM) {
+            adminPage(
                 "Workspaces" to "/admin",
                 workspace.slug to "/admin/workspaces/${workspace.slug}",
-                application.clientId to
-                    "/admin/workspaces/${workspace.slug}/applications/${application.clientId}",
-                "Edit Application" to null,
-            )
-
-            // ── Page header with external submit ───────────────────
-            div("page-header") {
-                div("page-header__left") {
-                    div("page-header__identity") {
-                        h1("page-header__title") { +"Edit Application" }
-                        p("page-header__sub") { +"Update settings for ${application.name}." }
-                    }
-                }
-                div("page-header__actions") {
+                application.clientId to "/admin/workspaces/${workspace.slug}/applications/${application.clientId}",
+                title = "Edit application",
+                subtitle = "Update settings for ${application.name}.",
+                sticky = true,
+                actions = {
                     a(
                         "/admin/workspaces/${workspace.slug}/applications/${application.clientId}",
                         classes = "btn btn--ghost",
                     ) { +"Cancel" }
-                    button(type = ButtonType.submit, classes = "btn btn--primary") {
-                        attributes["form"] = "edit-app-form"
-                        +"Save Changes"
-                    }
-                }
-            }
+                    saveBarActions("edit-app-form", saved = false)
+                },
+            )
 
             if (error != null) {
                 errorNotice(error)
@@ -728,6 +667,7 @@ internal fun editApplicationPageImpl(
                     method = FormMethod.post,
                 ) {
                     id = "edit-app-form"
+                    attributes["data-dirty-form"] = ""
 
                     div("edit-row") {
                         label("edit-row__label") {
@@ -782,7 +722,7 @@ internal fun editApplicationPageImpl(
                 div("edit-row") {
                     label("edit-row__label") {
                         htmlFor = "accessType"
-                        +"Access Type"
+                        +"Access type"
                     }
                     select {
                         attributes["form"] = "edit-app-form"
@@ -913,19 +853,13 @@ internal fun editApplicationPageImpl(
                         hint = EnglishStrings.IMAGE_ICON_HINT,
                     )
                 }
-                label("check-row") {
-                    input(type = InputType.checkBox, name = "launcherVisible") {
-                        attributes["form"] = "edit-app-form"
-                        if (application.launcherVisible) checked = true
-                        attributes["value"] = "true"
-                    }
-                    div("check-row__body") {
-                        span("check-row__label") { +"Show in launcher" }
-                        span("check-row__desc") {
-                            +"Hide this app from the launcher without unsetting the URL above."
-                        }
-                    }
-                }
+                switchRow(
+                    name = "launcherVisible",
+                    checked = application.launcherVisible,
+                    label = "Show in launcher",
+                    description = "Hide this app from the launcher without unsetting the URL above.",
+                    form = "edit-app-form",
+                )
                 div("edit-row") {
                     label("edit-row__label") {
                         htmlFor = "launcherDisplayOrder"
