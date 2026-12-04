@@ -27,7 +27,7 @@ Content-Type: application/json
 In the console, pick it under **Return to application** on the new-user form.
 
 After the user sets a password, the page shows **Continue to {application}**. It links to the
-application's **launcher URL**, so set one on the application (Applications → the app →
+application's **launcher URL**, so set one on the application (Apps → Applications → the app →
 Launcher). That URL should start your sign-in, for example by redirecting to Kotauth's
 `/authorize`. Accepting the invite already signed the user in to the workspace, so `/authorize`
 issues a code without showing the login form.

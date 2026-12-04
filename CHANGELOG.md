@@ -40,8 +40,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   field each value goes in for Okta, Microsoft Entra ID and other SCIM clients. The key is shown
   once, right after it is created; reloading the page or going back does not show it again.
 
+- **Delete an application from the console.** **Delete application** on the application's page
+  asks for its client ID before it deletes anything. The built-in applications stay undeletable.
+- **See which applications use an API.** The APIs list and an API's page show a **Used by**
+  column and card: the applications authorized for it, with disabled ones marked.
+- **API changes are recorded in the audit log:** `ADMIN_API_CREATED`, `ADMIN_API_UPDATED`,
+  `ADMIN_API_ENABLED`, `ADMIN_API_DISABLED`, `ADMIN_API_DELETED` and `ADMIN_CLIENT_APIS_UPDATED`
+  (an application's authorized APIs or allowed scopes changed). A save that changes nothing, or is
+  refused, records nothing. The events carry the API's identifier and the number of scopes
+  changed, never a secret.
+
 ### Changed
 
+- **The application page is redesigned.** It opens with an overview of the application, then
+  cards for redirect URIs, authorized APIs, sign-in and token settings, with the client secret
+  and the application's status in side cards. The client secret is shown masked; **Regenerate**
+  asks in the page first ("The current secret stops working immediately") and shows the new
+  value once, to copy. Public and bearer-only applications have no secret and say so.
+- **Create and Edit application use the form layout:** sections down one column with the Save
+  or Create button pinned to the header. When a save is refused, what you typed stays in the
+  form, including a typed icon URL.
 - **Redirect URIs are checked when they are added.** In the console and the API, a new redirect
   URI must be https, http for a loopback host (localhost, 127.0.0.1, [::1]) only, or an app's own
   reverse-domain scheme such as `com.example.app:/callback`, and may not carry a user name or
@@ -49,8 +67,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   registered are left as they are, so existing applications keep saving.
 - **APIs list and API settings redesigned.** The list shows each API's scopes (the first three),
   the applications that use it and its status, and marks an API with no scopes as **Any scope**.
-  An API's page edits scopes as rows, scope and consent text, or as text in the one-per-line format;
-  lists the applications authorized for it; and deletes it after its audience identifier is typed.
+  An API's page edits scopes as rows, scope and consent text, with **Edit as text** for the
+  one-per-line format; lists the applications authorized for it under **Used by**; and keeps
+  delete in a danger zone that asks for the audience identifier.
 - **Scopes are checked when an API is saved.** In the console and the API, a new scope must be an
   RFC 6749 scope token (printable ASCII with no spaces, double quotes or backslashes) of at most
   255 characters, no scope may be listed twice, and an API may list at most 100 scopes. A refused
@@ -127,6 +146,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A refused application edit no longer loses what you typed: the form re-renders with your values
+  and the reason, instead of the stored ones.
+- Enabling or disabling an API that does not exist no longer reports success; it answers not
+  found.
 - The built-in `kotauth-portal` and `kotauth-admin` applications can no longer be deleted, from
   the console or the API (`409`), and their client IDs can't be taken by a new application.
 - A refused role or group change in the console now says why. A rename to a name already in use,

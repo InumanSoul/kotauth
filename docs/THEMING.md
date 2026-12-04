@@ -114,7 +114,7 @@ border are `color-mix()`ed from the color into the surface, so they fit any card
 ### Uploaded images
 
 The logo, favicon, sign-in background and application icons can be uploaded in the console
-(**Settings → Branding**, **Applications → Edit**) instead of linked. **Use URL instead** remains
+(**Settings → Branding**, **Apps → Applications → Edit**) instead of linked. **Use URL instead** remains
 for an image hosted elsewhere. There is no upload endpoint in the REST API.
 
 PNG, JPEG and WebP are accepted, recognised by their content rather than the file name, up to
@@ -244,7 +244,7 @@ register, magic-link, email-code, MFA, forgot- and reset-password pages all pick
 disabled application, a refused `/authorize` link, or a page opened outside a flow renders the
 workspace branding only, exactly as before.
 
-Set the tagline and colour under **Applications → Edit → Sign-in page**, or with `loginTagline`
+Set the tagline and colour under **Apps → Applications → Edit → Sign-in page**, or with `loginTagline`
 and `brandColor` on `POST`/`PUT /api/v1/applications`. Both are optional. The colour must be hex
 (`#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`), the same rule the workspace theme uses, because it is
 inlined into the page's CSS. Stored in `clients.login_tagline` and `clients.brand_color` (V77).

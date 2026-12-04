@@ -47,7 +47,7 @@ sign in again; send `prompt=login` for that.
 
 - `openid`, `profile` and `email` have built-in text: confirm who you are, see your name and
   username, see your email address.
-- A scope an API declares (Applications → APIs) shows the text you give it, with the API's name
+- A scope an API declares (Apps → APIs) shows the text you give it, with the API's name
   under it. In the console, write it on the scope's line after the scope:
 
   ```
