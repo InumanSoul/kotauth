@@ -4,7 +4,6 @@
  * Rendered by dangerZone { dangerZoneCard(...) } in AdminComponents.kt.
  *
  * .danger-zone          — on the .ov-card: red-tinted border, plain heading
- * .danger-zone__items   — the stack of items
  * .danger-zone__card    — one item: title and hint left, action right (wraps when narrow)
  * .danger-zone__body    — title + hint column
  * .danger-zone__title   — item title

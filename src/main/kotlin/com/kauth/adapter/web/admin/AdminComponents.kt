@@ -424,11 +424,11 @@ fun DIV.emptyState(
 /** An empty list: one muted line, with an optional inline action (a link styled `empty-line__action`). */
 fun FlowContent.emptyLine(
     text: String,
-    action: (SPAN.() -> Unit)? = null,
+    action: (P.() -> Unit)? = null,
 ) {
     p("empty-line") {
         +text
-        if (action != null) span { action() }
+        action?.invoke(this)
     }
 }
 
@@ -508,11 +508,15 @@ fun FlowContent.switchRow(
     }
 }
 
+/** Disabling is destructive (red outline); enabling again is not (ghost). */
+fun enableToggleButtonClass(currentlyEnabled: Boolean): String =
+    if (currentlyEnabled) "btn btn--danger btn--sm" else "btn btn--ghost btn--sm"
+
 /** The page's danger zone: a red-bordered card with a plain heading, holding [dangerZoneCard] items. */
 fun FlowContent.dangerZone(items: DIV.() -> Unit) {
     div("ov-card danger-zone") {
         h2("ov-card__section-label") { +EnglishStrings.DANGER_ZONE_HEADING }
-        div("danger-zone__items") { items() }
+        items()
     }
 }
 

@@ -68,7 +68,8 @@
  * (shadow plus clip-path, which add no scrollable overflow) while its contents keep the page width. */
 .page-header--sticky {
   position: sticky;
-  top: 0;
+  /* Sticky offsets are measured inside the scroller's padding; pin to its true top edge. */
+  top: calc(-1 * var(--content-pad-top));
   z-index: 20;
   align-items: center;
   margin-top: calc(-1 * var(--content-pad-top));

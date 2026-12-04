@@ -418,7 +418,7 @@ internal fun resourceServerFormPageImpl(
                                     "/admin/workspaces/$slug/apis/" +
                                         "${existingId.value}/${if (prefill.enabled) "disable" else "enable"}",
                                 label = if (prefill.enabled) "Disable" else "Enable",
-                                btnClass = "btn btn--danger btn--sm",
+                                btnClass = enableToggleButtonClass(currentlyEnabled = prefill.enabled),
                             )
                         }
 

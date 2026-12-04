@@ -83,6 +83,14 @@
   z-index: 1;
 }
 
+/* Identifiers people copy (client_id, slug, email) sit above the row link so they can be selected;
+ * a click elsewhere in the row still follows the link. */
+.data-table tbody :is(.data-table__meta, .data-table__email, .td-code) {
+  position: relative;
+  z-index: 1;
+  cursor: text;
+}
+
 /* A switch's input is hidden inside its label, which is what sits above the row link. */
 .data-table tbody .toggle input { position: absolute; }
 

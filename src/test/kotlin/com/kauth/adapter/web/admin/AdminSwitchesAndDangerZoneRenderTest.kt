@@ -98,4 +98,40 @@ class AdminSwitchesAndDangerZoneRenderTest {
         assertFalse(zone.contains("btn--primary"), "danger zone actions are never primary")
         assertContains(zone, "btn btn--danger btn--sm")
     }
+
+    @Test
+    fun `enabling a disabled user is a ghost button, not a red one`() {
+        val disabled =
+            User(
+                id = UserId(10),
+                tenantId = workspace.id,
+                username = "bob",
+                email = "bob@acme.example",
+                fullName = "Bob",
+                passwordHash = "x",
+                enabled = false,
+            )
+        val html = render(userDetailPageImpl(workspace, disabled, emptyList(), emptyList(), "admin"))
+        val enableButton = html.substringAfter("/users/10/toggle").substringBefore("</button>")
+
+        assertContains(enableButton, "btn btn--ghost btn--sm")
+        assertFalse(enableButton.contains("btn--danger"))
+    }
+
+    @Test
+    fun `an empty attribute list points at the claim mappers`() {
+        val user =
+            User(
+                id = UserId(11),
+                tenantId = workspace.id,
+                username = "cy",
+                email = "cy@acme.example",
+                fullName = "Cy",
+                passwordHash = "x",
+            )
+        val html = render(userDetailPageImpl(workspace, user, emptyList(), emptyList(), "admin"))
+
+        assertContains(html, "No custom attributes.")
+        assertContains(html, "href=\"/admin/workspaces/acme/settings/claim-mappers\"")
+    }
 }

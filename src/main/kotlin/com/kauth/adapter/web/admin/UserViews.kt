@@ -483,7 +483,7 @@ internal fun userDetailPageImpl(
                     postButton(
                         action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/toggle",
                         label = if (user.enabled) "Disable" else "Enable",
-                        btnClass = "btn btn--danger btn--sm",
+                        btnClass = enableToggleButtonClass(currentlyEnabled = user.enabled),
                         confirmMessage = if (user.enabled) {
                             "Disable this user? They will be unable to log in until re-enabled."
                         } else {
@@ -1157,7 +1157,12 @@ private fun FlowContent.userAttributesSection(
         }
 
         if (attributes.isEmpty()) {
-            emptyLine("No custom attributes.")
+            emptyLine("No custom attributes. They reach tokens only once mapped to a claim in") {
+                a("/admin/workspaces/$slug/settings/claim-mappers", classes = "empty-line__action") {
+                    +"Settings → Claim mappers"
+                }
+                +"."
+            }
         } else {
             table("data-table") {
                 thead {

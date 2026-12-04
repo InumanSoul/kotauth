@@ -404,7 +404,7 @@ internal fun applicationDetailPageImpl(
                     postButton(
                         action = "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/toggle",
                         label = if (application.enabled) "Disable" else "Enable",
-                        btnClass = "btn btn--danger btn--sm",
+                        btnClass = enableToggleButtonClass(currentlyEnabled = application.enabled),
                     )
                 }
                 if (application.accessType == AccessType.CONFIDENTIAL) {
@@ -419,7 +419,7 @@ internal fun applicationDetailPageImpl(
                                 "/admin/workspaces/${workspace.slug}/applications/" +
                                     "${application.clientId}/regenerate-secret",
                             label = "Regenerate",
-                            btnClass = "btn btn--warning btn--sm",
+                            btnClass = "btn btn--danger btn--sm",
                         )
                     }
                 }
