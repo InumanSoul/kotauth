@@ -702,4 +702,24 @@ class ApplicationManagementServiceTest {
         assertNotNull(applicationRepo.findById(portal.id))
         assertEquals(0, auditLog.countOf(AuditEventType.ADMIN_CLIENT_DELETED))
     }
+
+    @Test
+    fun `createApplication refuses the built-in client IDs`() {
+        listOf("kotauth-portal", "kotauth-admin").forEach { clientId ->
+            val result =
+                service.createApplication(
+                    tenantId = tenantId,
+                    clientId = clientId,
+                    name = "Imposter",
+                    description = null,
+                    accessType = "public",
+                    redirectUris = listOf("https://app.example.com/cb"),
+                    grantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+                )
+
+            assertIs<AdminResult.Failure>(result)
+            assertIs<AdminError.Conflict>(result.error)
+            assertNull(applicationRepo.findByClientId(tenantId, clientId))
+        }
+    }
 }

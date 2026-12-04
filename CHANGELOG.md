@@ -42,6 +42,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Redirect URIs are checked when they are added.** In the console and the API, a new redirect
+  URI must be https, http for a loopback host (localhost, 127.0.0.1, [::1]) only, or an app's own
+  reverse-domain scheme such as `com.example.app:/callback`, and may not carry a user name or
+  password, a fragment or a wildcard. A refused URI answers `422` with the reason. URIs already
+  registered are left as they are, so existing applications keep saving.
+- **Redirect URIs are added and removed on the application's page**, and an application can be
+  deleted from the console after typing its client ID.
 - **Breaking change: an access token carries only the roles of the application it is issued
   to.** A token issued to an application now carries that application's roles in
   `resource_access.<its client id>.roles`, plus workspace roles in `realm_access.roles`
@@ -109,6 +116,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The built-in `kotauth-portal` and `kotauth-admin` applications can no longer be deleted, from
+  the console or the API (`409`), and their client IDs can't be taken by a new application.
 - A refused role or group change in the console now says why. A rename to a name already in use,
   or making a role grant one that already grants it, answers `422` with the reason on the page,
   and a refused rename keeps what was typed. Before, the console redirected back as if the change

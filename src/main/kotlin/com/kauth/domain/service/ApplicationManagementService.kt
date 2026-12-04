@@ -111,6 +111,11 @@ class ApplicationManagementService(
         launcherFailure(launcherUrl.trimmedOrNull(), redirectUris)?.let { return it }
         // No icon row exists before the application does, so no asset path is its own yet.
         iconFailure(iconUrl.trimmedOrNull(), tenantId, appId = null)?.let { return it }
+        if (ConsentService.isBuiltIn(clientId)) {
+            return AdminResult.Failure(
+                AdminError.Conflict("Client ID '$clientId' is reserved for a built-in application."),
+            )
+        }
         if (applicationRepository.existsByClientId(tenantId, clientId)) {
             return AdminResult.Failure(AdminError.Conflict("Client ID '$clientId' already exists."))
         }

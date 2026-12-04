@@ -388,7 +388,12 @@ components:
         name:         { type: string }
         description:  { type: [string, "null"] }
         accessType:   { type: string, enum: [public, confidential] }
-        redirectUris: { type: array, items: { type: string, format: uri } }
+        redirectUris:
+          type: array
+          items: { type: string, format: uri }
+          description: |
+            Replaces the list. Each URI must be https, http for a loopback host (localhost, 127.0.0.1, [::1]) only, or a private-use reverse-domain scheme such as `com.example.app:/callback`; no user name or password, fragment or wildcard. A URI that breaks this is refused with 422. Only URIs this request adds are checked: ones
+            already registered are kept as they are.
         grantTypes:
           type: array
           items: { $ref: "#/components/schemas/GrantType" }
@@ -441,7 +446,9 @@ components:
         clientId:
           type: string
           pattern: "^[a-z0-9-]+$"
-          description: Lowercase alphanumeric + hyphens only. Must be unique per workspace.
+          description: |
+            Lowercase alphanumeric + hyphens only. Must be unique per workspace. `kotauth-portal` and
+            `kotauth-admin` are reserved for the built-in applications.
         name: { type: string }
         description: { type: [string, "null"] }
         accessType:
@@ -454,6 +461,7 @@ components:
           description: |
             Required only when `grantTypes` includes `authorization_code` (the default when
             `grantTypes` is omitted). A `client_credentials`-only application needs none.
+            Each URI must be https, http for a loopback host (localhost, 127.0.0.1, [::1]) only, or a private-use reverse-domain scheme such as `com.example.app:/callback`; no user name or password, fragment or wildcard. A URI that breaks this is refused with 422.
         grantTypes:
           type: array
           items: { $ref: "#/components/schemas/GrantType" }
@@ -2105,7 +2113,9 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409":
-          description: Client ID already in use in this workspace (including previously deleted apps)
+          description: |
+            Client ID already in use in this workspace (including previously deleted apps), or
+            reserved for a built-in application (`kotauth-portal`, `kotauth-admin`)
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/ProblemDetail" }
@@ -2168,6 +2178,13 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: |
+            A built-in application (`kotauth-portal`, `kotauth-admin`) can't be deleted: Kotauth's
+            own pages sign in with it.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
 
   /applications/{appId}/regenerate-secret:
     parameters:

@@ -133,7 +133,7 @@ fun Route.adminApplicationRoutes(
 
         route("/{clientId}") {
             val detail =
-                ApplicationDetailResponder(applicationManagementService, roleGroupService, resourceServerService, flash)
+                ApplicationDetailResponder(applicationManagementService, roleGroupService, resourceServerService)
 
             get {
                 val workspace = call.attributes[WorkspaceAttr]
@@ -142,7 +142,10 @@ fun Route.adminApplicationRoutes(
                 val app =
                     applicationRepository.findByClientId(workspace.id, clientId)
                         ?: return@get call.respond(HttpStatusCode.NotFound)
-                detail.respond(call, app)
+                val session = call.sessions.get<AdminSession>()!!
+                // Only a plain page view takes the one-time secret; a 422 re-render leaves it alone.
+                val newSecret = flash.take(call, clientSecretFlash(workspace.slug, clientId), session.username)
+                detail.respond(call, app, newSecret = newSecret)
             }
 
             post("/redirect-uris") {
@@ -519,7 +522,6 @@ private class ApplicationDetailResponder(
     private val applicationManagementService: ApplicationManagementService,
     private val roleGroupService: RoleGroupService,
     private val resourceServerService: com.kauth.domain.service.ResourceServerService?,
-    private val flash: FlashCookies,
 ) {
     suspend fun respond(
         call: ApplicationCall,
@@ -527,10 +529,10 @@ private class ApplicationDetailResponder(
         status: HttpStatusCode = HttpStatusCode.OK,
         redirectUriError: String? = null,
         redirectUriDraft: String? = null,
+        newSecret: String? = null,
     ) {
         val session = call.sessions.get<AdminSession>()!!
         val workspace = call.attributes[WorkspaceAttr]
-        val newSecret = flash.take(call, clientSecretFlash(workspace.slug, app.clientId), session.username)
         val defaultRoles =
             when (val r = roleGroupService.getClientDefaultRoles(workspace.id, app.id)) {
                 is AdminResult.Success -> r.value

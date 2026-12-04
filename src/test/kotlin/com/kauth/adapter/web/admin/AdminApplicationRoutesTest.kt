@@ -806,6 +806,51 @@ class AdminApplicationRoutesTest {
             assertEquals(0, auditLogPort.countOf(updated))
         }
 
+    @Test
+    fun `a refused redirect URI does not use up a secret waiting to be shown`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            val app = webApp()
+
+            authed.post("/admin/workspaces/$tenantSlug/applications/web-app/regenerate-secret")
+            val secret = appRepo.findClientSecretHash(app.id)!!.removePrefix("hashed:")
+            val refused =
+                authed.submitForm(
+                    "/admin/workspaces/$tenantSlug/applications/web-app/redirect-uris",
+                    Parameters.build { append("uri", "http://app.acme.test/callback") },
+                )
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, refused.status)
+            assertFalse(refused.bodyAsText().contains(secret))
+            assertTrue(authed.get("/admin/workspaces/$tenantSlug/applications/web-app").bodyAsText().contains(secret))
+        }
+
+    @Test
+    fun `the create form refuses a built-in client ID`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val response =
+                authed.submitForm(
+                    "/admin/workspaces/$tenantSlug/applications",
+                    Parameters.build {
+                        append("clientId", "kotauth-portal")
+                        append("name", "Fake portal")
+                        append("accessType", "public")
+                        append("grantTypes", "authorization_code")
+                        append("redirectUris", "https://evil.example/cb")
+                    },
+                )
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertTrue(response.bodyAsText().contains("reserved for a built-in application"))
+            assertEquals(null, appRepo.findByClientId(tenantId, "kotauth-portal"))
+        }
+
     // =========================================================================
     // Delete application
     // =========================================================================
@@ -905,6 +950,14 @@ class AdminApplicationRoutesTest {
                     .submitForm(
                         "$base/redirect-uris",
                         Parameters.build { append("uri", "https://x.test/cb") },
+                    ).status,
+            )
+            assertEquals(
+                HttpStatusCode.NotFound,
+                authed
+                    .submitForm(
+                        "$base/redirect-uris/remove",
+                        Parameters.build { append("uri", "https://app.acme.test/callback") },
                     ).status,
             )
             assertEquals(

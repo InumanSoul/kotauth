@@ -665,7 +665,7 @@ object EnglishStrings {
     const val APP_SIGN_IN_PAGE_WORKSPACE_BEFORE = "Uses the workspace "
     const val APP_SIGN_IN_PAGE_WORKSPACE_LINK = "branding"
     const val APP_SIGN_IN_PAGE_WORKSPACE_AFTER = "."
-    const val APP_SIGN_IN_PAGE_OWN = "Shows this application's own tagline or colour, over the workspace "
+    const val APP_SIGN_IN_PAGE_OWN = "Shows this application's own tagline or color, over the workspace "
     const val APP_DEFAULT_ROLES = "Default roles"
     const val APP_DEFAULT_ROLES_HINT =
         "Granted to users who sign up through this application. Users an admin creates don't get them."
