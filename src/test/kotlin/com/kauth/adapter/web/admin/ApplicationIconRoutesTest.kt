@@ -131,6 +131,7 @@ class ApplicationIconRoutesTest {
             assertContains(page, """action="$base/icon"""")
             assertContains(page, EnglishStrings.IMAGE_USE_URL_INSTEAD)
             assertContains(page, """name="iconUrlRendered"""")
+            assertContains(page, """data-unsaved="${EnglishStrings.IMAGE_UNSAVED_CHANGES}"""")
         }
 
     @Test

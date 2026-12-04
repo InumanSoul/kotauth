@@ -306,6 +306,7 @@ class BrandingImageRoutesTest {
             assertContains(logoDetails, """form="branding-form"""")
             assertContains(page, EnglishStrings.IMAGE_LOGO_HINT)
             assertContains(page, EnglishStrings.IMAGE_FORMATS_HINT)
+            assertContains(page, """data-unsaved="${EnglishStrings.IMAGE_UNSAVED_CHANGES}"""")
         }
 
     @Test

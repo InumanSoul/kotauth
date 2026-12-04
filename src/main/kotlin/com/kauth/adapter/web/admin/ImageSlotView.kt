@@ -62,6 +62,7 @@ internal fun FlowContent.imageSlot(
                         attributes["data-max-bytes"] = IMAGE_MAX_BYTES.toString()
                         attributes["data-too-large"] = EnglishStrings.IMAGE_TOO_LARGE
                         attributes["data-unsupported"] = EnglishStrings.IMAGE_UNSUPPORTED_TYPE
+                        attributes["data-unsaved"] = EnglishStrings.IMAGE_UNSAVED_CHANGES
                     }
                     button(type = ButtonType.submit) {
                         classes = setOf("btn", "btn--ghost", "btn--sm")

@@ -1185,6 +1185,7 @@ object EnglishStrings {
     const val IMAGE_TOO_LARGE = "Images can be up to 5 MB."
     const val IMAGE_MISSING = "Choose an image to upload."
     const val IMAGE_RATE_LIMITED = "Too many uploads. Wait a minute and try again."
+    const val IMAGE_UNSAVED_CHANGES = "Save your other changes first, or press Upload to discard them."
     const val IMAGE_UNSUPPORTED_TYPE = com.kauth.domain.service.IMAGE_UNSUPPORTED_TYPE
     const val IMAGE_TOO_MANY_PIXELS = com.kauth.domain.service.IMAGE_TOO_MANY_PIXELS
     const val IMAGE_UNREADABLE = com.kauth.domain.service.IMAGE_UNREADABLE
