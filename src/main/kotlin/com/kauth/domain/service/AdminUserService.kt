@@ -61,8 +61,6 @@ class AdminUserService(
         dispatchInvite: Boolean = true,
         // The application the invitee returns to after accepting; null sends them to the account portal.
         inviteApplicationId: ApplicationId? = null,
-        // Asks for a new password at first sign-in. Only with a password set now; an invitee sets their own.
-        mustChangePassword: Boolean = false,
     ): AdminResult<User> {
         val tenant =
             tenantRepository.findById(tenantId)
@@ -80,7 +78,7 @@ class AdminUserService(
                 is AdminResult.Failure -> return r
             }
         val credentials =
-            when (val r = initialCredentials(tenant, password, sendInvite, mustChangePassword)) {
+            when (val r = initialCredentials(tenant, password, sendInvite)) {
                 is AdminResult.Success -> r.value
                 is AdminResult.Failure -> return r
             }
@@ -148,13 +146,7 @@ class AdminUserService(
                     "Username must be ${UsernamePolicy.MAX_LENGTH} characters or fewer."
                 null -> collisionCheck.check(tenantId, resolved, email)
             }
-        return if (problem !=
-            null
-        ) {
-            AdminResult.Failure(AdminError.Validation(problem))
-        } else {
-            AdminResult.Success(resolved)
-        }
+        return problem?.let { AdminResult.Failure(AdminError.Validation(it)) } ?: AdminResult.Success(resolved)
     }
 
     private data class InitialCredentials(
@@ -167,7 +159,6 @@ class AdminUserService(
         tenant: Tenant,
         password: String?,
         sendInvite: Boolean,
-        mustChangePassword: Boolean,
     ): AdminResult<InitialCredentials> {
         if (sendInvite) {
             return AdminResult.Success(
@@ -185,8 +176,7 @@ class AdminUserService(
                 ?: "Password must be at least ${tenant.passwordPolicyMinLength} characters."
                     .takeIf { passwordPolicy == null && pw.length < tenant.passwordPolicyMinLength }
         if (policyError != null) return AdminResult.Failure(AdminError.Validation(policyError))
-        val actions = if (mustChangePassword) setOf(RequiredAction.CHANGE_PASSWORD) else emptySet()
-        return AdminResult.Success(InitialCredentials(passwordHasher.hash(pw), actions))
+        return AdminResult.Success(InitialCredentials(passwordHasher.hash(pw), emptySet()))
     }
 
     private fun newUserConflict(
@@ -214,13 +204,14 @@ class AdminUserService(
      * SCIM provisioning, which must also roll back an enable/disable failure — can commit first
      * and only then pay for the SMTP round-trip, instead of holding a pool connection across it.
      * A no-op (not a failure) when there's no pending invite or SMTP isn't configured, mirroring
-     * [createUser]'s own silent skip in those cases.
+     * [createUser]'s own silent skip in those cases. Succeeds with whether the invite email went out.
      */
     fun dispatchPendingInvite(
         userId: UserId,
         tenantId: TenantId,
         baseUrl: String,
-    ): AdminResult<Unit> {
+        applicationId: ApplicationId? = null,
+    ): AdminResult<Boolean> {
         val tenant =
             tenantRepository.findById(tenantId)
                 ?: return AdminResult.Failure(AdminError.NotFound("Workspace not found."))
@@ -228,10 +219,11 @@ class AdminUserService(
             userRepository.findById(userId, tenantId)
                 ?: return AdminResult.Failure(AdminError.NotFound("User ${userId.value} not found."))
 
-        if (RequiredAction.SET_PASSWORD in user.requiredActions && tenant.isSmtpReady) {
-            dispatchInviteEmail(user, tenant, baseUrl)
-        }
-        return AdminResult.Success(Unit)
+        val sent =
+            RequiredAction.SET_PASSWORD in user.requiredActions &&
+                tenant.isSmtpReady &&
+                dispatchInviteEmail(user, tenant, baseUrl, applicationId)
+        return AdminResult.Success(sent)
     }
 
     /** Applications an invite can return the user to: enabled, with an http(s) launcher URL. */
@@ -269,9 +261,9 @@ class AdminUserService(
         tenant: Tenant,
         baseUrl: String,
         applicationId: ApplicationId? = null,
-    ) {
+    ): Boolean =
         when (credentialFlowService.initiateInvite(user, tenant, baseUrl, applicationId)) {
-            is SelfServiceResult.Success ->
+            is SelfServiceResult.Success -> {
                 auditLog.record(
                     AuditEvent(
                         tenantId = tenant.id,
@@ -283,9 +275,10 @@ class AdminUserService(
                         details = mapOf("username" to user.username),
                     ),
                 )
-            is SelfServiceResult.Failure -> Unit
+                true
+            }
+            is SelfServiceResult.Failure -> false
         }
-    }
 
     fun resendInvite(
         userId: UserId,

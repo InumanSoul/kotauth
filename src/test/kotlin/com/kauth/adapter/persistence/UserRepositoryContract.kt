@@ -228,6 +228,14 @@ abstract class UserRepositoryContract {
     }
 
     @Test
+    fun `save does not write a last sign-in the new user never had`() {
+        val tid = tenantId()
+        val saved = repo.save(newUser(tid).copy(lastLoginAt = Instant.parse("2026-12-03T21:48:00Z")))
+
+        assertEquals(null, repo.findById(assertNotNull(saved.id), tid)?.lastLoginAt)
+    }
+
+    @Test
     fun `update leaves the last sign-in alone`() {
         val tid = tenantId()
         val saved = repo.save(newUser(tid))

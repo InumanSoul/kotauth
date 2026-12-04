@@ -793,7 +793,6 @@ data class UserPrefill(
     val familyName: String = "",
     /** `invite` or `password`; null picks the default for the workspace. */
     val setupMode: String? = null,
-    val mustChangePassword: Boolean = false,
 )
 
 /** The user list's filter and the page of it being shown. */
@@ -1125,11 +1124,9 @@ private fun FlowContent.createUserNameRows(
             }
         NameFormat.GIVEN_FAMILY -> {
             createUserTextRow("field-givenName", "givenName", EnglishStrings.NAME_GIVEN, prefill.givenName) {
-                required = true
                 autoComplete = "off"
             }
             createUserTextRow("field-familyName", "familyName", EnglishStrings.NAME_FAMILY, prefill.familyName) {
-                required = true
                 autoComplete = "off"
             }
         }
@@ -1216,13 +1213,6 @@ private fun FlowContent.createUserAccessOptions(
         id = "passwordField"
         if (invite) style = "display:none;"
         createUserPasswordRow(workspace)
-        label("check-row") {
-            input(type = InputType.checkBox, name = "mustChangePassword") {
-                value = "true"
-                checked = prefill.mustChangePassword
-            }
-            span("check-row__label") { +EnglishStrings.CREATE_USER_MUST_CHANGE_PASSWORD }
-        }
     }
 }
 

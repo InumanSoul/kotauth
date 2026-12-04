@@ -631,7 +631,8 @@ class AdminServicesTest {
 
         val result = userSvc.dispatchPendingInvite(created.value.id!!, TenantId(1), "http://localhost:8080")
 
-        assertIs<AdminResult.Success<Unit>>(result)
+        assertIs<AdminResult.Success<Boolean>>(result)
+        assertTrue(result.value, "the invite went out")
         assertEquals(1, emailPort.sent.size)
         assertEquals("invite", emailPort.sent[0].type)
         assertTrue(auditLog.hasEvent(AuditEventType.USER_INVITE_SENT))
@@ -641,7 +642,8 @@ class AdminServicesTest {
     fun `dispatchPendingInvite - no-op when the user has no pending invite`() {
         val result = userSvc.dispatchPendingInvite(alice.id!!, TenantId(1), "http://localhost:8080")
 
-        assertIs<AdminResult.Success<Unit>>(result)
+        assertIs<AdminResult.Success<Boolean>>(result)
+        assertFalse(result.value, "nothing was sent")
         assertEquals(0, emailPort.sent.size)
     }
 
@@ -663,7 +665,8 @@ class AdminServicesTest {
 
         val result = userSvc.dispatchPendingInvite(created.value.id!!, TenantId(2), "http://localhost:8080")
 
-        assertIs<AdminResult.Success<Unit>>(result)
+        assertIs<AdminResult.Success<Boolean>>(result)
+        assertFalse(result.value, "nothing was sent")
         assertEquals(0, emailPort.sent.size)
     }
 

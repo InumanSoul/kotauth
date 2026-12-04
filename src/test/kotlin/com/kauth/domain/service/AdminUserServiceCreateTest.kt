@@ -19,7 +19,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-/** Create user's first-sign-in choices, and the user list's status filter. */
+/** Create user's first-sign-in credentials, and the user list's status filter. */
 class AdminUserServiceCreateTest {
     private val tenants = FakeTenantRepository()
     private val users = FakeUserRepository()
@@ -57,16 +57,7 @@ class AdminUserServiceCreateTest {
     }
 
     @Test
-    fun `asking for a new password at first sign-in sets CHANGE_PASSWORD`() {
-        val result =
-            svc.createUser(tenantId, "ada", "ada@x.com", "Ada", password = "Password8!", mustChangePassword = true)
-
-        assertIs<AdminResult.Success<User>>(result)
-        assertEquals(setOf(RequiredAction.CHANGE_PASSWORD), result.value.requiredActions)
-    }
-
-    @Test
-    fun `a password set now without the request leaves no required action`() {
+    fun `a password set now leaves no required action`() {
         val result = svc.createUser(tenantId, "ada", "ada@x.com", "Ada", password = "Password8!")
 
         assertIs<AdminResult.Success<User>>(result)
@@ -74,9 +65,8 @@ class AdminUserServiceCreateTest {
     }
 
     @Test
-    fun `an invitee chooses their own password, so the request is ignored`() {
-        val result =
-            svc.createUser(tenantId, "ada", "ada@x.com", "Ada", sendInvite = true, mustChangePassword = true)
+    fun `an invitee chooses their own password`() {
+        val result = svc.createUser(tenantId, "ada", "ada@x.com", "Ada", sendInvite = true)
 
         assertIs<AdminResult.Success<User>>(result)
         assertEquals(setOf(RequiredAction.SET_PASSWORD), result.value.requiredActions)

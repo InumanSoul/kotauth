@@ -78,6 +78,7 @@ class AdminUserDirectoryRoutesTest {
     private val groupRepo = FakeGroupRepository()
     private val auditLogPort = FakeAuditLogPort()
     private val passkeys = FakeWebAuthnCredentialRepository()
+    private val emailPort = FakeEmailPort()
     private val hasher = FakePasswordHasher()
 
     private val workspace =
@@ -267,8 +268,7 @@ class AdminUserDirectoryRoutesTest {
             assertTrue(body.contains("name=\"fullName\""))
             assertFalse(body.contains("name=\"givenName\""), "a full-name workspace asks for one name")
             assertTrue(body.contains("data-username-suggest"))
-            assertTrue(body.contains("name=\"mustChangePassword\""))
-            assertTrue(body.contains(EnglishStrings.CREATE_USER_MUST_CHANGE_PASSWORD))
+            assertFalse(body.contains("mustChangePassword"), "no first sign-in password box until that flow exists")
         }
 
     @Test
@@ -292,13 +292,17 @@ class AdminUserDirectoryRoutesTest {
 
             assertTrue(form.contains("name=\"givenName\"") && form.contains("name=\"familyName\""))
             assertFalse(form.contains("name=\"fullName\""))
+            for (field in listOf("givenName", "familyName")) {
+                val tag = form.substringAfter("name=\"$field\"").substringBefore(">")
+                assertFalse(tag.contains("required"), "a mononym can leave $field empty")
+            }
             val stored = userRepo.findByEmail(workspace.id, "ada@example.com")!!
             assertEquals("Ada Lovelace", stored.fullName)
             assertEquals("Ada", stored.givenName)
         }
 
     @Test
-    fun `asking for a new password at first sign-in is stored, and the new user's page says it was created`() =
+    fun `a password user's page says it was created and offers to create another`() =
         testApplication {
             val client = signedIn()
 
@@ -312,7 +316,6 @@ class AdminUserDirectoryRoutesTest {
                             append("fullName", "Ada Lovelace")
                             append("setupMode", "password")
                             append("password", "correct-horse-battery")
-                            append("mustChangePassword", "true")
                         },
                 )
             val location = response.headers["Location"]!!
@@ -320,7 +323,7 @@ class AdminUserDirectoryRoutesTest {
 
             assertEquals(HttpStatusCode.Found, response.status)
             val stored = userRepo.findByUsername(workspace.id, "ada")!!
-            assertEquals(setOf(RequiredAction.CHANGE_PASSWORD), stored.requiredActions)
+            assertTrue(stored.requiredActions.isEmpty())
             assertEquals("/admin/workspaces/acme/users/${stored.id!!.value}?created=true", location)
             assertTrue(detail.contains(EnglishStrings.USER_CREATED), detail)
             assertTrue(detail.contains("href=\"/admin/workspaces/acme/users/new\""))
@@ -345,21 +348,48 @@ class AdminUserDirectoryRoutesTest {
                                 append("email", "ada@example.com")
                                 append("fullName", "Ada Lovelace")
                                 append("setupMode", "invite")
-                                append("mustChangePassword", "true")
                             },
                     ).headers["Location"]!!
 
+            val stored = userRepo.findByUsername(workspace.id, "ada")!!
+            assertEquals("/admin/workspaces/acme/users/${stored.id!!.value}?created=invited", location)
             assertTrue(client.get(location).bodyAsText().contains(EnglishStrings.USER_CREATED_INVITED))
-            assertEquals(
-                setOf(RequiredAction.SET_PASSWORD),
-                userRepo.findByUsername(workspace.id, "ada")!!.requiredActions,
-                "an invitee sets their own password, so the request is ignored",
-            )
+            assertEquals(setOf(RequiredAction.SET_PASSWORD), stored.requiredActions)
+            assertEquals(listOf("invite"), emailPort.sent.map { it.type })
         }
 
     @Test
-    fun `a refused create keeps the chosen first sign-in options`() =
+    fun `an invite that could not be sent is not reported as sent`() =
         testApplication {
+            val client = signedIn()
+
+            val location =
+                client
+                    .submitForm(
+                        url = "/admin/workspaces/acme/users",
+                        formParameters =
+                            Parameters.build {
+                                append("username", "ada")
+                                append("email", "ada@example.com")
+                                append("setupMode", "invite")
+                            },
+                    ).headers["Location"]!!
+            val detail = client.get(location).bodyAsText()
+
+            val stored = userRepo.findByUsername(workspace.id, "ada")!!
+            assertEquals("/admin/workspaces/acme/users/${stored.id!!.value}?saved=invite_send_failed", location)
+            assertFalse(detail.contains(EnglishStrings.USER_CREATED_INVITED))
+            assertTrue(detail.contains(EnglishStrings.TOAST_INVITE_SEND_FAILED), detail)
+            assertTrue(emailPort.sent.isEmpty())
+        }
+
+    @Test
+    fun `a refused create keeps the chosen first sign-in option`() =
+        testApplication {
+            // Invite is the default where email works, so a kept password choice shows.
+            tenantRepo.add(
+                workspace.copy(smtpEnabled = true, smtpHost = "smtp.acme.test", smtpFromAddress = "no-reply@acme.test"),
+            )
             val client = signedIn()
 
             val body =
@@ -372,12 +402,11 @@ class AdminUserDirectoryRoutesTest {
                                 append("email", "not-an-email")
                                 append("setupMode", "password")
                                 append("password", "correct-horse-battery")
-                                append("mustChangePassword", "true")
                             },
                     ).bodyAsText()
 
-            val checkbox = body.substringAfter("name=\"mustChangePassword\"").substringBefore(">")
-            assertTrue(checkbox.contains("checked"), checkbox)
+            val radio = body.substringAfter("id=\"setupMode_password\"").substringBefore(">")
+            assertTrue(radio.contains("checked"), radio)
         }
 
     private fun io.ktor.server.application.Application.installTestApp() {
@@ -395,7 +424,7 @@ class AdminUserDirectoryRoutesTest {
                 auditLog = auditLogPort,
                 evTokenRepo = FakeEmailVerificationTokenRepository(),
                 prTokenRepo = FakePasswordResetTokenRepository(),
-                emailPort = FakeEmailPort(),
+                emailPort = emailPort,
                 emailScope = CoroutineScope(Dispatchers.Unconfined),
                 applicationRepository = appRepo,
             )

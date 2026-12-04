@@ -174,10 +174,12 @@ class FakeUserRepository :
     ): Long = findByTenantId(tenantId, search, status = status).size.toLong()
 
     override fun save(user: User): User {
-        // Like production: a saved user gets a random subject unless it brings one (import).
+        // Like production: a saved user gets a random subject unless it brings one (import),
+        // and the insert never writes a last sign-in.
         val normalized =
             user.normalizedForWrite().let {
                 it.copy(
+                    lastLoginAt = null,
                     subject =
                         it.subject ?: java.util.UUID
                             .randomUUID()

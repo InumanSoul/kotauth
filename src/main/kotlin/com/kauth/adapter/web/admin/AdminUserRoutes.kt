@@ -6,7 +6,6 @@ import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.ProviderKey
-import com.kauth.domain.model.RequiredAction
 import com.kauth.domain.model.SessionId
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.UserId
@@ -57,6 +56,17 @@ private fun AuditLogRepository?.recordedJitProvisioning(
     this
         ?.findByTenant(tenantId, AuditEventType.JIT_USER_PROVISIONED, userId = userId, limit = 1)
         ?.isNotEmpty() ?: false
+
+/** Sends a new user's invite and names the detail page's notice by whether the email actually went out. */
+private fun com.kauth.domain.service.AdminUserService.newUserInviteOutcome(
+    userId: UserId,
+    tenantId: TenantId,
+    baseUrl: String,
+    app: AdminResult<ApplicationId?>,
+): String {
+    val sent = dispatchPendingInvite(userId, tenantId, baseUrl, (app as? AdminResult.Success)?.value)
+    return if ((sent as? AdminResult.Success)?.value == true) "created=invited" else "saved=invite_send_failed"
+}
 
 /**
  * The display name a console-created user gets. A first-and-last workspace asks only for the two
@@ -159,8 +169,9 @@ fun Route.adminUserRoutes(
             val name = createdUserName(ctx.workspace.nameFormat, fullName, givenName, familyName)
             val baseUrl = call.resolvedBaseUrl()
             val inviteClientId = params["invite_client_id"].takeIf { sendInvite }
+            val app = adminUserService.resolveInviteApplication(ctx.workspace.id, inviteClientId)
             val result =
-                when (val app = adminUserService.resolveInviteApplication(ctx.workspace.id, inviteClientId)) {
+                when (app) {
                     is AdminResult.Failure -> app
                     is AdminResult.Success ->
                         adminUserService.createUser(
@@ -173,15 +184,21 @@ fun Route.adminUserRoutes(
                             baseUrl,
                             givenName = givenName,
                             familyName = familyName,
+                            dispatchInvite = false,
                             inviteApplicationId = app.value,
-                            mustChangePassword = params["mustChangePassword"] == "true",
                         )
                 }
             when (result) {
-                is AdminResult.Success ->
-                    call.respondRedirect(
-                        "/admin/workspaces/${ctx.slug}/users/${result.value.id?.value}?created=true",
-                    )
+                is AdminResult.Success -> {
+                    val userId = result.value.id!!
+                    val outcome =
+                        if (sendInvite) {
+                            adminUserService.newUserInviteOutcome(userId, ctx.workspace.id, baseUrl, app)
+                        } else {
+                            "created=true"
+                        }
+                    call.respondRedirect("/admin/workspaces/${ctx.slug}/users/${userId.value}?$outcome")
+                }
                 is AdminResult.Failure -> {
                     val prefill =
                         UserPrefill(
@@ -191,7 +208,6 @@ fun Route.adminUserRoutes(
                             givenName = givenName ?: "",
                             familyName = familyName ?: "",
                             setupMode = if (sendInvite) "invite" else "password",
-                            mustChangePassword = params["mustChangePassword"] == "true",
                         )
                     call.respondHtml(
                         HttpStatusCode.UnprocessableEntity,
@@ -299,10 +315,10 @@ fun Route.adminUserRoutes(
                                 .toSet()
                         }.orEmpty()
                 val createdMsg =
-                    when {
-                        call.request.queryParameters["created"] != "true" -> null
-                        RequiredAction.SET_PASSWORD in user.requiredActions -> EnglishStrings.USER_CREATED_INVITED
-                        else -> EnglishStrings.USER_CREATED
+                    when (call.request.queryParameters["created"]) {
+                        "true" -> EnglishStrings.USER_CREATED
+                        "invited" -> EnglishStrings.USER_CREATED_INVITED
+                        else -> null
                     }
                 call.respondHtml(
                     HttpStatusCode.OK,

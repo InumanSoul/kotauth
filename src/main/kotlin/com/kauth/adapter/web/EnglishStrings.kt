@@ -72,7 +72,6 @@ object EnglishStrings {
     const val CREATE_USER_CANCEL = "Cancel"
     const val CREATE_USER_WHO_HEADING = "Who they are"
     const val CREATE_USER_ACCESS_HEADING = "How they get in the first time"
-    const val CREATE_USER_MUST_CHANGE_PASSWORD = "Ask for a new password at first sign-in"
     const val USER_CREATED = "User created."
     const val USER_CREATED_INVITED = "User created and invite email sent."
     const val USER_CREATED_CREATE_ANOTHER = "Create another"
