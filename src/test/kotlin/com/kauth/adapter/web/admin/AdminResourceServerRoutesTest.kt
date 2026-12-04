@@ -337,6 +337,51 @@ class AdminResourceServerRoutesTest {
         }
 
     @Test
+    fun `a real edit records exactly one ADMIN_API_UPDATED`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            val rs = seedApi()
+
+            authed.submitForm(
+                url = "/admin/workspaces/$tenantSlug/apis/${rs.id!!.value}",
+                formParameters = form("Orders API v2", scopeLines(rs)),
+            )
+
+            assertEquals(1, auditLogPort.countOf(AuditEventType.ADMIN_API_UPDATED))
+            assertEquals(1, auditLogPort.events.size)
+        }
+
+    @Test
+    fun `an API that already declares a non-RFC scope still saves a name change`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            val rs =
+                fakeResourceServerRepo.seed(
+                    ResourceServer(
+                        tenantId = tenantId,
+                        identifier = "legacy-api",
+                        name = "Legacy",
+                        scopes = listOf("lectura:catálogo", "read"),
+                    ),
+                )
+
+            val edit = authed.get("/admin/workspaces/$tenantSlug/apis/${rs.id!!.value}/edit").bodyAsText()
+            val save =
+                authed.submitForm(
+                    url = "/admin/workspaces/$tenantSlug/apis/${rs.id!!.value}",
+                    formParameters = form("Legacy v2", scopeLines(rs)),
+                )
+
+            assertTrue(edit.contains("data-declared=\"lectura:catálogo\nread\""))
+            assertEquals(HttpStatusCode.Found, save.status)
+            assertEquals("Legacy v2", fakeResourceServerRepo.findById(tenantId, rs.id!!)!!.name)
+        }
+
+    @Test
     fun `posting the edit page's text back unchanged records no update`() =
         testApplication {
             application { installTestApp() }

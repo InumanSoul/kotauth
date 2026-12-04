@@ -158,6 +158,34 @@ class AdminApiE2ETest : E2ETestBase() {
     }
 
     @Test
+    fun `a scope the API already declares is not held to the new rules, but a new one is`() {
+        val legacy =
+            resourceServerRepo.seed(
+                ResourceServer(
+                    tenantId = workspace.id,
+                    identifier = "legacy-api",
+                    name = "Legacy",
+                    scopes = listOf("lectura:catálogo"),
+                ),
+            )
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/api-ws/apis/${legacy.id!!.value}/edit")
+
+        assertEquals(null, nameInput(0).getAttribute("aria-invalid"))
+        page.locator("[data-scope-add]").click()
+        nameInput(1).fill("escritura:catálogo")
+        assertEquals("true", nameInput(1).getAttribute("aria-invalid"))
+        rows.nth(1).locator("[data-scope-remove]").click()
+
+        page.locator("input[name=name]").fill("Legacy v2")
+        page.locator("button[type=submit][form=api-form]").click()
+        waitForList()
+        val stored = resourceServerRepo.findById(workspace.id, legacy.id!!)!!
+        assertEquals("Legacy v2", stored.name)
+        assertEquals(listOf("lectura:catálogo"), stored.scopes)
+    }
+
+    @Test
     fun `without JS the textarea is the editor and saves`() {
         val noJs = browser.newContext(Browser.NewContextOptions().setJavaScriptEnabled(false))
         try {

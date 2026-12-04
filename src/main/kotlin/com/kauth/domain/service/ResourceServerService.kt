@@ -18,6 +18,12 @@ import com.kauth.domain.util.validateResourceIdentifier
 /** The longest text a scope's consent-screen description may hold. */
 const val MAX_SCOPE_DESCRIPTION = 200
 
+/** The longest scope name a save may add. */
+const val MAX_SCOPE_LENGTH = 255
+
+/** The most scopes a save may leave an API with, unless it already had more and adds none. */
+const val MAX_SCOPES_PER_API = 100
+
 // Caps the identifiers an authorization event lists, so one save can't bloat an audit row.
 private const val MAX_AUDITED_APIS = 20
 
@@ -102,10 +108,13 @@ class ResourceServerService(
         scopes: List<String>,
         alreadyDeclared: List<String>,
     ): ResourceServerError.InvalidScopes? {
-        val invalid = scopes.filter { it !in alreadyDeclared && !isValidScopeToken(it) }.distinct()
+        val added = scopes.filter { it !in alreadyDeclared }
+        val invalid = added.filter { !isValidScopeToken(it) || it.length > MAX_SCOPE_LENGTH }.distinct()
         val duplicates = duplicateScopes(scopes)
-        if (invalid.isEmpty() && duplicates.isEmpty()) return null
-        return ResourceServerError.InvalidScopes(invalid = invalid, duplicates = duplicates)
+        val tooMany =
+            scopes.size > MAX_SCOPES_PER_API && (scopes.size > alreadyDeclared.size || added.isNotEmpty())
+        if (invalid.isEmpty() && duplicates.isEmpty() && !tooMany) return null
+        return ResourceServerError.InvalidScopes(invalid = invalid, duplicates = duplicates, tooMany = tooMany)
     }
 
     // Only declared scopes keep a description, so removing a scope drops its text too.
@@ -259,10 +268,14 @@ sealed class ResourceServerError {
 
     object IdentifierAlreadyExists : ResourceServerError()
 
-    /** Scopes that are not RFC 6749 scope tokens, and scopes listed more than once. */
+    /**
+     * New scopes that are not RFC 6749 scope tokens or are longer than [MAX_SCOPE_LENGTH], scopes
+     * listed more than once, and whether the list grows past [MAX_SCOPES_PER_API].
+     */
     data class InvalidScopes(
         val invalid: List<String>,
         val duplicates: List<String>,
+        val tooMany: Boolean = false,
     ) : ResourceServerError()
 
     object NotFound : ResourceServerError()

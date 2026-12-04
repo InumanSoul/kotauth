@@ -209,6 +209,7 @@ object EnglishStrings {
 
     // Save bar — the status, Discard and Save in a settings page's sticky header
     const val SAVE_BAR_SAVE = "Save changes"
+    const val FORM_CANCEL = "Cancel"
     const val SAVE_BAR_DISCARD = "Discard"
     const val SAVE_BAR_CLEAN = "No unsaved changes"
     const val SAVE_BAR_SAVED = "Saved"
@@ -536,7 +537,7 @@ object EnglishStrings {
     const val API_PAGE_SUBTITLE =
         "An API is something your applications call with a token. Each one has an audience identifier, " +
             "sent as the aud claim, and a list of scopes it accepts."
-    const val API_EMPTY_LINE = "No APIs yet. "
+    const val API_EMPTY_LINE = "No APIs yet."
     const val API_EMPTY_ACTION = "Register API"
     const val API_LIST_COLUMN_API = "API"
     const val API_LIST_COLUMN_SCOPES = "Scopes"
@@ -546,6 +547,7 @@ object EnglishStrings {
     const val API_LIST_ANY_SCOPE_NOTE =
         "means no scopes are listed, so a token for that API keeps every scope the application asked for."
     const val API_LIST_MORE = "+{count} more"
+    const val API_LIST_MORE_APPS = "+{count}"
     const val API_LIST_NOT_USED = "\u2014"
     const val API_LIST_NOT_USED_LABEL = "Not used yet"
     const val API_APP_DISABLED = "(disabled)"
@@ -580,10 +582,12 @@ object EnglishStrings {
     const val API_SCOPES_EDIT_AS_TEXT = "Edit as text"
     const val API_SCOPES_EDIT_AS_ROWS = "Edit as rows"
     const val API_SCOPES_ROW_INVALID =
-        "Use letters, digits and symbols, with no spaces, quotes or backslashes, and list each scope once."
+        "Use up to {max} letters, digits and symbols, with no spaces, quotes or backslashes, and list each " +
+            "scope once."
     const val API_SCOPES_ERROR_INVALID =
-        "Not a valid scope: {scopes}. A scope is letters, digits and symbols, with no spaces, quotes or " +
-            "backslashes."
+        "Not a valid scope: {scopes}. A scope is up to {max} letters, digits and symbols, with no spaces, " +
+            "quotes or backslashes."
+    const val API_SCOPES_ERROR_TOO_MANY = "An API can list at most {max} scopes."
     const val API_SCOPES_ERROR_DUPLICATE = "Listed more than once: {scopes}."
     const val API_USED_BY_HEADING = "Used by"
     const val API_USED_BY_HINT = "Applications authorized to request tokens for this API."

@@ -125,7 +125,10 @@ private fun TD.apiUsedByCell(apps: List<AuthorizedApplication>) {
         if (!app.enabled) span("api-list__app-disabled") { +" ${EnglishStrings.API_APP_DISABLED}" }
     }
     if (apps.size > LIST_APPS_SHOWN) {
-        span("api-list__more") { +" +${apps.size - LIST_APPS_SHOWN}" }
+        span("api-list__more") {
+            +" "
+            +EnglishStrings.API_LIST_MORE_APPS.replace("{count}", (apps.size - LIST_APPS_SHOWN).toString())
+        }
     }
 }
 

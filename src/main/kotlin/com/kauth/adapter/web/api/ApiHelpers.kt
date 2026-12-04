@@ -6,6 +6,8 @@ import com.kauth.domain.model.UserId
 import com.kauth.domain.service.AdminError
 import com.kauth.domain.service.ApiKeyError
 import com.kauth.domain.service.AttributeResult
+import com.kauth.domain.service.MAX_SCOPES_PER_API
+import com.kauth.domain.service.MAX_SCOPE_LENGTH
 import com.kauth.domain.service.ResourceServerError
 import com.kauth.domain.service.WebAuthnError
 import io.ktor.http.HttpHeaders
@@ -205,9 +207,10 @@ internal suspend fun ApplicationCall.respondResourceServerError(error: ResourceS
 private fun ResourceServerError.InvalidScopes.describe(): String =
     listOfNotNull(
         invalid.takeIf { it.isNotEmpty() }?.let {
-            "Not RFC 6749 scope tokens: ${it.joinToString(", ")}."
+            "Not RFC 6749 scope tokens of at most $MAX_SCOPE_LENGTH characters: ${it.joinToString(", ")}."
         },
         duplicates.takeIf { it.isNotEmpty() }?.let { "Listed more than once: ${it.joinToString(", ")}." },
+        "A resource server may list at most $MAX_SCOPES_PER_API scopes.".takeIf { tooMany },
     ).joinToString(" ")
 
 internal suspend fun ApplicationCall.respondApiKeyError(error: ApiKeyError): Unit =

@@ -5,6 +5,7 @@ import com.kauth.domain.model.AuthorizedApplication
 import com.kauth.domain.model.ResourceServer
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.service.MAX_SCOPE_DESCRIPTION
+import com.kauth.domain.service.MAX_SCOPE_LENGTH
 import kotlinx.html.*
 
 /** The register and edit API form. [api] is the stored API when editing, null when registering. */
@@ -85,7 +86,7 @@ private fun DIV.apiFormHeader(
         titleSuffix = page.api?.let { api -> { apiStatusBadge(api.enabled) } },
         sticky = true,
         actions = {
-            a(href = page.list, classes = "btn btn--ghost") { +EnglishStrings.API_DELETE_CANCEL }
+            a(href = page.list, classes = "btn btn--ghost") { +EnglishStrings.FORM_CANCEL }
             if (page.api != null) {
                 saveBarActions(FORM_ID, saved = false)
             } else {
@@ -211,7 +212,11 @@ private fun FORM.apiScopesCard(page: ApiFormPage) {
             attributes["data-label-description"] = EnglishStrings.API_SCOPES_DESCRIPTION_LABEL
             attributes["data-placeholder-description"] = EnglishStrings.API_SCOPES_DESCRIPTION_PLACEHOLDER
             attributes["data-label-remove"] = EnglishStrings.API_SCOPES_REMOVE
-            attributes["data-invalid-message"] = EnglishStrings.API_SCOPES_ROW_INVALID
+            attributes["data-invalid-message"] =
+                EnglishStrings.API_SCOPES_ROW_INVALID.replace("{max}", MAX_SCOPE_LENGTH.toString())
+            attributes["data-scope-max-length"] = MAX_SCOPE_LENGTH.toString()
+            // Scopes the API already declares save as they are, so the rows don't hold them to the rules.
+            page.api?.let { attributes["data-declared"] = it.scopes.joinToString("\n") }
             attributes["data-description-max"] = MAX_SCOPE_DESCRIPTION.toString()
             scopeRows()
             div("scope-text") {

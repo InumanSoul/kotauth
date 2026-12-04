@@ -41,6 +41,9 @@ class ResourceServerServiceTest {
             ),
         )
 
+    private fun scopeError(result: ResourceServerResult<*>) =
+        assertIs<ResourceServerError.InvalidScopes>(assertIs<ResourceServerResult.Failure>(result).error)
+
     private fun api(
         identifier: String = "https://orders.example.com",
         scopes: List<String> = listOf("read:orders", "write:orders"),
@@ -152,6 +155,32 @@ class ResourceServerServiceTest {
         val result = service.update(tenant, rs.id!!, "Orders v2", null, listOf("legacy scope"))
 
         assertIs<ResourceServerResult.Success<ResourceServer>>(result)
+    }
+
+    @Test
+    fun `a new scope longer than 255 characters is refused`() {
+        val long = "a".repeat(MAX_SCOPE_LENGTH + 1)
+
+        val result = service.create(tenant, "https://orders.example.com", "Orders", null, listOf(long))
+
+        assertEquals(listOf(long), scopeError(result).invalid)
+    }
+
+    @Test
+    fun `a save past 100 scopes is refused, but a longer existing list keeps saving while it adds none`() {
+        val hundred = (1..MAX_SCOPES_PER_API).map { "s$it" }
+        val big = api(scopes = (1..105).map { "s$it" })
+        val full = api(identifier = "https://full.example.com", scopes = hundred)
+
+        val create = service.create(tenant, "https://new.example.com", "New", null, hundred + "extra")
+        val shrink = service.update(tenant, big.id!!, "Orders", null, big.scopes.dropLast(1))
+        val swap = service.update(tenant, big.id!!, "Orders", null, big.scopes.dropLast(2) + "new")
+        val grow = service.update(tenant, full.id!!, "Orders", null, hundred + "extra")
+
+        assertTrue(scopeError(create).tooMany)
+        assertIs<ResourceServerResult.Success<ResourceServer>>(shrink)
+        assertTrue(scopeError(swap).tooMany)
+        assertTrue(scopeError(grow).tooMany)
     }
 
     @Test

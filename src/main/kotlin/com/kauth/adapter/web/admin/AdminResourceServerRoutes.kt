@@ -3,6 +3,8 @@ package com.kauth.adapter.web.admin
 import com.kauth.adapter.web.EnglishStrings
 import com.kauth.domain.model.ResourceServer
 import com.kauth.domain.model.ResourceServerId
+import com.kauth.domain.service.MAX_SCOPES_PER_API
+import com.kauth.domain.service.MAX_SCOPE_LENGTH
 import com.kauth.domain.service.ResourceServerError
 import com.kauth.domain.service.ResourceServerResult
 import com.kauth.domain.service.ResourceServerService
@@ -170,8 +172,13 @@ private class ApiPages(
     ) {
         val ctx = call.adminContext()
         val api = find(call) ?: return call.respond(HttpStatusCode.NotFound)
-        service.setEnabled(ctx.workspace.id, api.id!!, enabled)
-        call.respondRedirect("/admin/workspaces/${ctx.slug}/apis?saved=${if (enabled) "enabled" else "disabled"}")
+        when (service.setEnabled(ctx.workspace.id, api.id!!, enabled)) {
+            is ResourceServerResult.Success ->
+                call.respondRedirect(
+                    "/admin/workspaces/${ctx.slug}/apis?saved=${if (enabled) "enabled" else "disabled"}",
+                )
+            is ResourceServerResult.Failure -> call.respond(HttpStatusCode.NotFound)
+        }
     }
 
     suspend fun delete(
@@ -253,11 +260,16 @@ private fun errorMessage(error: ResourceServerError): String =
 private fun scopeErrorMessage(error: ResourceServerError.InvalidScopes): String =
     listOfNotNull(
         error.invalid.takeIf { it.isNotEmpty() }?.let {
-            EnglishStrings.API_SCOPES_ERROR_INVALID.replace("{scopes}", it.joinToString(", "))
+            EnglishStrings.API_SCOPES_ERROR_INVALID
+                .replace("{scopes}", it.joinToString(", "))
+                .replace("{max}", MAX_SCOPE_LENGTH.toString())
         },
         error.duplicates.takeIf { it.isNotEmpty() }?.let {
             EnglishStrings.API_SCOPES_ERROR_DUPLICATE.replace("{scopes}", it.joinToString(", "))
         },
+        EnglishStrings.API_SCOPES_ERROR_TOO_MANY
+            .replace("{max}", MAX_SCOPES_PER_API.toString())
+            .takeIf { error.tooMany },
     ).joinToString(" ")
 
 /** The scopes textarea's text for a stored API: one scope per line, its consent text after it. */

@@ -853,8 +853,10 @@ components:
           items: { type: string }
           default: []
           description: |
-            Each an RFC 6749 scope token (printable ASCII, no spaces, double quotes or
-            backslashes), listed once. Otherwise the request answers `422`.
+            Each new scope an RFC 6749 scope token (printable ASCII, no spaces, double quotes
+            or backslashes) of at most 255 characters, each listed once, at most 100 in all.
+            Scopes the resource server already declares are kept as they are, and a list already
+            longer than 100 may be saved if it adds none. Otherwise the request answers `422`.
         scopeDescriptions:
           type: object
           additionalProperties: { type: string, maxLength: 200 }
@@ -873,8 +875,10 @@ components:
           items: { type: string }
           default: []
           description: |
-            Each an RFC 6749 scope token (printable ASCII, no spaces, double quotes or
-            backslashes), listed once. Otherwise the request answers `422`.
+            Each new scope an RFC 6749 scope token (printable ASCII, no spaces, double quotes
+            or backslashes) of at most 255 characters, each listed once, at most 100 in all.
+            Scopes the resource server already declares are kept as they are, and a list already
+            longer than 100 may be saved if it adds none. Otherwise the request answers `422`.
         scopeDescriptions:
           type: object
           additionalProperties: { type: string, maxLength: 200 }

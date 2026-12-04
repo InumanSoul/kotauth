@@ -52,9 +52,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   An API's page edits scopes as rows, scope and consent text, or as text in the one-per-line format;
   lists the applications authorized for it; and deletes it after its audience identifier is typed.
 - **Scopes are checked when an API is saved.** In the console and the API, a new scope must be an
-  RFC 6749 scope token (printable ASCII with no spaces, double quotes or backslashes), and no scope
-  may be listed twice. A refused save answers `422` naming the scopes. Scopes an API already
-  declares are left as they are, so existing APIs keep saving.
+  RFC 6749 scope token (printable ASCII with no spaces, double quotes or backslashes) of at most
+  255 characters, no scope may be listed twice, and an API may list at most 100 scopes. A refused
+  save answers `422` naming the scopes. Scopes an API already declares are left as they are, and an
+  API that already lists more than 100 keeps saving as long as it adds none, so existing APIs keep
+  saving. An API that already lists the same scope twice must drop the repeat before its next
+  update, in the console or the API.
 - **Redirect URIs are added and removed on the application's page**, and an application can be
   deleted from the console after typing its client ID.
 - **Breaking change: an access token carries only the roles of the application it is issued

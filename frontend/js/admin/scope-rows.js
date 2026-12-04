@@ -7,12 +7,14 @@
  * rebuilds the rows. The row inputs have no name, so dirty-form.js counts only the textarea.
  *
  * Expected markup (ApiFormViews.kt):
- *   [data-scope-editor][data-flagged][data-label-*][data-invalid-message][data-description-max]
+ *   [data-scope-editor][data-flagged][data-declared][data-scope-max-length][data-label-*]
+ *     [data-invalid-message][data-description-max]
  *     [data-scope-rows] hidden → [data-scope-row-list], button[data-scope-add]
  *     [data-scope-text] → textarea
  *   in the same card: button[data-scope-mode] hidden, [data-scope-count], [data-scope-empty]
  *
- * A row is marked invalid when its scope isn't an RFC 6749 scope token, repeats an earlier row,
+ * A row is marked invalid when a new scope isn't an RFC 6749 scope token of at most
+ * [data-scope-max-length] characters (scopes in [data-declared] are exempt), repeats an earlier row,
  * or is empty with a description; the scopes the server refused ([data-flagged]) stay marked until
  * the first edit. Invalid rows carry a custom validity, so Save holds until they are fixed.
  */
@@ -34,6 +36,9 @@
 
   const labels = editor.dataset;
   const SCOPE_TOKEN = /^[\x21\x23-\x5b\x5d-\x7e]+$/;
+  const maxLength = Number(labels.scopeMaxLength) || 255;
+  // Already declared on this API: the server keeps these as they are, so only repeats count against them.
+  const declared = new Set((labels.declared || '').split('\n').filter(Boolean));
   let flagged = new Set((labels.flagged || '').split('\n').filter(Boolean));
   let mode = 'rows';
 
@@ -65,7 +70,8 @@
     const seen = new Set();
     return entries.map((e) => {
       if (!e.name) return Boolean(e.desc);
-      const bad = !SCOPE_TOKEN.test(e.name) || seen.has(e.name) || flagged.has(e.name);
+      const malformed = !declared.has(e.name) && (!SCOPE_TOKEN.test(e.name) || e.name.length > maxLength);
+      const bad = malformed || seen.has(e.name) || flagged.has(e.name);
       seen.add(e.name);
       return bad;
     });

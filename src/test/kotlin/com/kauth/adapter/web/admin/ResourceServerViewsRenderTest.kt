@@ -171,7 +171,7 @@ class ResourceServerViewsRenderTest {
         assertTrue(html.contains("(disabled)"))
         assertTrue(html.contains("api-list__app\">Web shop</span>"))
         assertFalse(html.contains("Mobile"))
-        assertTrue(html.contains("+1"))
+        assertTrue(html.contains("api-list__more\"> +1</span>"))
     }
 
     @Test
@@ -192,6 +192,7 @@ class ResourceServerViewsRenderTest {
         assertTrue(html.contains("No scopes listed. Tokens are not narrowed"))
         assertFalse(html.contains("data-dirty-form"))
         assertFalse(html.contains("Danger zone"))
+        assertFalse(html.contains("data-declared"))
     }
 
     @Test
@@ -203,6 +204,7 @@ class ResourceServerViewsRenderTest {
         assertTrue(html.contains("The aud claim your API checks. It cannot be changed."))
         assertTrue(html.contains(">read:orders See your orders\nwrite:orders</textarea>"))
         assertTrue(html.contains("data-dirty-form"))
+        assertTrue(html.contains("data-declared=\"read:orders\nwrite:orders\""))
         assertTrue(Regex("data-scope-empty=\"\"[^>]*hidden|hidden[^>]*data-scope-empty").containsMatchIn(html))
     }
 
