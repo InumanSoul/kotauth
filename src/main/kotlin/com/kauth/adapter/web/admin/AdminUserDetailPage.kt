@@ -37,9 +37,9 @@ private val SAVED_TOASTS =
         "verification_sent" to EnglishStrings.TOAST_VERIFICATION_SENT,
         "invite_sent" to EnglishStrings.TOAST_INVITE_SENT,
         "invite_resent" to EnglishStrings.TOAST_INVITE_RESENT,
-        "attribute_saved" to "Attribute saved.",
-        "attribute_deleted" to "Attribute deleted.",
-        "impersonation_ended" to "Impersonation session ended.",
+        "attribute_saved" to EnglishStrings.TOAST_ATTRIBUTE_SAVED,
+        "attribute_deleted" to EnglishStrings.TOAST_ATTRIBUTE_DELETED,
+        "impersonation_ended" to EnglishStrings.TOAST_IMPERSONATION_ENDED,
         "passkey_revoked" to EnglishStrings.TOAST_PASSKEY_REVOKED,
         "identity_unlinked" to EnglishStrings.TOAST_IDENTITY_UNLINKED,
         "passkeys_reset" to EnglishStrings.TOAST_PASSKEYS_RESET,
@@ -50,10 +50,10 @@ private val SAVED_TOASTS =
 /** `?saved=` values that end in an error notice on the user page. */
 private val SAVED_ERRORS =
     mapOf(
-        "reset_email_failed" to "Failed to send password reset email. Check SMTP configuration.",
-        "verification_failed" to "Failed to send verification email. Check SMTP configuration.",
+        "reset_email_failed" to EnglishStrings.USER_RESET_EMAIL_FAILED,
+        "verification_failed" to EnglishStrings.USER_VERIFICATION_FAILED,
         "invite_send_failed" to EnglishStrings.TOAST_INVITE_SEND_FAILED,
-        "temp_password_failed" to "Could not generate a temporary password link. Try again.",
+        "temp_password_failed" to EnglishStrings.USER_TEMP_PASSWORD_FAILED,
         "impersonation_disabled" to EnglishStrings.IMPERSONATE_FAILED_DISABLED,
         "impersonation_locked" to EnglishStrings.IMPERSONATE_FAILED_LOCKED,
         "impersonation_not_found" to EnglishStrings.IMPERSONATE_FAILED_GENERIC,

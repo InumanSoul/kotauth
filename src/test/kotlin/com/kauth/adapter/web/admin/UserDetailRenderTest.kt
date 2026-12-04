@@ -89,6 +89,11 @@ class UserDetailRenderTest {
         assertContains(signIn, "/users/7/passkeys/41/revoke")
         val unlink = signIn.substringAfter("/users/7/identities/google/unlink").substringBefore("</form>")
         assertContains(unlink, "only way to sign in")
+        val account = signIn.substringAfter("Google").substringBefore("/identities/google/unlink")
+        assertContains(account, "ada@gmail.example")
+        assertContains(account, "g-1")
+        assertContains(account, EnglishStrings.USER_LINKED_ACCOUNT_LINKED)
+        assertContains(signIn, EnglishStrings.LINKED_IDENTITIES_HINT)
         assertContains(html.substringAfter("id=\"profile-section\""), EnglishStrings.USER_EMAIL_VERIFIED)
     }
 

@@ -37,6 +37,7 @@ import com.kauth.fakes.FakeRelyingPartyAdapter
 import com.kauth.fakes.FakeRoleRepository
 import com.kauth.fakes.FakeSessionRepository
 import com.kauth.fakes.FakeTenantClaimMapperRepository
+import com.kauth.fakes.FakeTenantKeyRepository
 import com.kauth.fakes.FakeTenantRepository
 import com.kauth.fakes.FakeUserAttributeRepository
 import com.kauth.fakes.FakeUserRepository
@@ -62,7 +63,6 @@ import io.ktor.server.sessions.sessions
 import io.ktor.server.sessions.set
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
-import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import java.time.Instant
@@ -320,6 +320,7 @@ class AdminUserDetailRoutesTest {
             val viewer = role("viewer", scope = RoleScope.CLIENT, clientId = app("CRM").id)
             val org = group("Org")
             groupRepo.assignRoleToGroup(org.id!!, developer.id!!)
+            groupRepo.assignRoleToGroup(org.id!!, viewer.id!!)
             val core = group("Core Team", parent = org)
             groupRepo.assignRoleToGroup(core.id!!, admin.id!!)
             roleRepo.assignRoleToUser(ada.id!!, viewer.id!!)
@@ -331,7 +332,7 @@ class AdminUserDetailRoutesTest {
             val overview = access.substringAfter("</details>")
             assertTrue(overview.contains(">viewer (CRM)<"), overview)
             assertTrue(overview.contains(">Core Team<"))
-            assertTrue(overview.contains("adds admin, developer"))
+            assertTrue(overview.contains("adds admin, developer, viewer (CRM)"))
             val panel = access.substringBefore("</details>")
             assertTrue(panel.contains(">${EnglishStrings.USER_ACCESS_MANAGE}<"))
             val addRole = panel.substringAfter("name=\"roleId\"").substringBefore("</select>")
@@ -530,7 +531,7 @@ class AdminUserDetailRoutesTest {
                 userRepository = userRepo,
                 sessionRepository = sessionRepo,
                 auditLogRepository = FakeAuditLogRepository(),
-                keyProvisioningService = mockk<KeyProvisioningService>(relaxed = true),
+                keyProvisioningService = KeyProvisioningService(tenantRepo, FakeTenantKeyRepository()),
                 apiKeyService = ApiKeyService(apiKeyRepository = FakeApiKeyRepository(), tenantRepository = tenantRepo),
                 encryptionService = EncryptionService("test-secret-key"),
                 roleRepository = roleRepo,

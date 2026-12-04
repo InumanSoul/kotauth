@@ -170,12 +170,41 @@ object EnglishStrings {
     const val USER_LINKED_ACCOUNTS_NONE = "None"
     const val USER_LINKED_ACCOUNTS_NONE_PASSWORD = "None — signs in with a password"
     const val USER_LAST_SIGN_IN_LABEL = "Last sign-in"
+    const val USER_LINKED_ACCOUNT_LINKED = "linked"
+    const val LINKED_IDENTITIES_HINT =
+        "A link is what lets this person sign in through that provider. Unlinking removes it, and the " +
+            "user is emailed. Removing a provider instead leaves the link in place but unusable."
     const val USER_PASSKEY_COUNT_ONE = "1 passkey"
     const val USER_PASSKEY_COUNT_MANY = "{count} passkeys"
 
     // User detail — custom attributes
     const val USER_ATTRIBUTES_HEADING = "Custom attributes"
     const val USER_ATTRIBUTES_ADD = "Add"
+    const val USER_ATTRIBUTES_COL_KEY = "Key"
+    const val USER_ATTRIBUTES_COL_VALUE = "Value"
+    const val USER_ATTRIBUTE_DELETE = "Delete"
+    const val USER_ATTRIBUTE_CONFIGURE_MAPPING = "Configure mapping \u2192"
+    const val USER_ATTRIBUTE_DELETE_CONFIRM = "Delete attribute \u201c{key}\u201d?"
+    const val USER_ATTRIBUTE_DELETE_MAPPED_CONFIRM =
+        "Delete attribute \u201c{key}\u201d? The \u201c{claim}\u201d claim will stop appearing in tokens for this user."
+
+    // User detail — impersonation and OTP activity
+    const val USER_IMPERSONATIONS_HEADING = "Recent impersonations"
+    const val USER_IMPERSONATIONS_COL_ADMIN = "Admin"
+    const val USER_IMPERSONATIONS_COL_STARTED = "Started"
+    const val USER_OTP_ACTIVITY_HEADING = "Recent OTP activity"
+    const val USER_OTP_ACTIVITY_COL_IP = "IP"
+    const val USER_OTP_ACTIVITY_COL_REASON = "Reason"
+    const val USER_OTP_ACTIVITY_COL_WHEN = "When"
+    const val USER_TEMP_LINK_COPY = "Copy"
+
+    // User detail — outcomes named by ?saved=
+    const val TOAST_ATTRIBUTE_SAVED = "Attribute saved."
+    const val TOAST_ATTRIBUTE_DELETED = "Attribute deleted."
+    const val TOAST_IMPERSONATION_ENDED = "Impersonation session ended."
+    const val USER_RESET_EMAIL_FAILED = "Failed to send password reset email. Check SMTP configuration."
+    const val USER_VERIFICATION_FAILED = "Failed to send verification email. Check SMTP configuration."
+    const val USER_TEMP_PASSWORD_FAILED = "Could not generate a temporary password link. Try again."
 
     // Save bar — the status, Discard and Save in a settings page's sticky header
     const val SAVE_BAR_SAVE = "Save changes"

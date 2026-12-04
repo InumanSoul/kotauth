@@ -6,7 +6,7 @@
  *   .user-header__avatar   — 44px circular accent monogram beside the page header
  *   .user-header__handle   — "username · email" under the name, monospace
  *   .user-detail           — two columns: profile, access and sessions; sign-in, consent and attributes
- *   .user-access           — Roles and groups card; its summary is the card header, Manage opens the panel
+ *   .user-access           — Roles and groups card; the Manage toggle sits in its header and opens the panel
  *   .item-list             — rows of name, muted meta and a red-text action (passkeys, linked accounts…)
  *   .lock-icon             — small lock indicator for immutable fields
  *   .edit-row              — inline edit form row (grid: label + field)
@@ -80,15 +80,16 @@
 
 /* ── Roles and groups ──────────────────────────────────────────────────── */
 
-.user-access__summary {
+/* The Manage toggle is the details' summary, lifted into the card's header row. */
+.user-access { position: relative; }
+
+.user-access__toggle {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-4);
   list-style: none;
-  cursor: pointer;
 }
-.user-access__summary::-webkit-details-marker { display: none; }
-.user-access__summary:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: -2px;
-}
+.user-access__toggle::-webkit-details-marker { display: none; }
 
 .user-access__manage[open] .user-access__when-closed,
 .user-access__manage:not([open]) .user-access__when-open { display: none; }

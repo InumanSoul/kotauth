@@ -304,8 +304,8 @@ private fun FlowContent.tempPasswordNotice(link: String) {
             button(type = ButtonType.button) {
                 classes = setOf("copy-field__btn")
                 attributes["data-copy"] = link
-                title = "Copy"
-                inlineSvgIcon("copy", "Copy")
+                title = EnglishStrings.USER_TEMP_LINK_COPY
+                inlineSvgIcon("copy", EnglishStrings.USER_TEMP_LINK_COPY)
             }
         }
         div("notice__desc") { +EnglishStrings.USER_TEMP_LINK_SHARE }
@@ -436,14 +436,13 @@ private fun DIV.rolesAndGroupsSection(page: UserDetailPage) {
     val access = page.access
     div("ov-card user-access") {
         id = "roles"
+        ovSectionLabel(EnglishStrings.USER_ACCESS_HEADING)
+        // The toggle sits in the header row (CSS); the panel opens below it.
         details("user-access__manage") {
             if (page.notices.accessError != null) attributes["open"] = ""
-            summary("ov-card__section-label user-access__summary") {
-                h2("ov-card__heading") { +EnglishStrings.USER_ACCESS_HEADING }
-                span("btn btn--ghost btn--sm user-access__toggle") {
-                    span("user-access__when-closed") { +EnglishStrings.USER_ACCESS_MANAGE }
-                    span("user-access__when-open") { +EnglishStrings.USER_ACCESS_DONE }
-                }
+            summary("btn btn--ghost btn--sm user-access__toggle") {
+                span("user-access__when-closed") { +EnglishStrings.USER_ACCESS_MANAGE }
+                span("user-access__when-open") { +EnglishStrings.USER_ACCESS_DONE }
             }
             div("user-access__panel") {
                 page.notices.accessError?.let { errorNotice(it) }
@@ -458,7 +457,7 @@ private fun DIV.rolesAndGroupsSection(page: UserDetailPage) {
         }
         div("ov-card__row") {
             span("ov-card__label") { +EnglishStrings.USER_ACCESS_GROUPS }
-            div("ov-card__value user-access__groups") { groupLines(access) }
+            div("ov-card__value user-access__groups") { groupLines(page) }
         }
     }
 }
@@ -474,7 +473,8 @@ private fun FlowContent.roleBadges(
     roles.sortedBy { it.name.lowercase() }.forEach { span("badge badge--id-muted") { +roleLabel(it, appNames) } }
 }
 
-private fun FlowContent.groupLines(access: UserAccess) {
+private fun FlowContent.groupLines(page: UserDetailPage) {
+    val access = page.access
     if (access.groups.isEmpty()) {
         span("ov-card__value--muted") { +EnglishStrings.USER_ACCESS_NONE }
         return
@@ -482,18 +482,18 @@ private fun FlowContent.groupLines(access: UserAccess) {
     access.groups.sortedBy { it.name.lowercase() }.forEach { group ->
         div("user-access__group") {
             span("badge badge--id-muted") { +group.name }
-            groupAddsText(access, group)
+            groupAddsText(page, group)
         }
     }
 }
 
 private fun FlowContent.groupAddsText(
-    access: UserAccess,
+    page: UserDetailPage,
     group: Group,
 ) {
-    val added = access.rolesAddedBy(group)
+    val added = page.access.rolesAddedBy(group).map { roleLabel(it, page.applicationNames) }
     if (added.isNotEmpty()) {
-        span("user-access__adds") { +EnglishStrings.USER_ACCESS_GROUP_ADDS.replace("{roles}", added.joinToString(", ") { it.name }) }
+        span("user-access__adds") { +EnglishStrings.USER_ACCESS_GROUP_ADDS.replace("{roles}", added.joinToString(", ")) }
     }
 }
 
@@ -591,7 +591,7 @@ private fun DIV.manageGroups(page: UserDetailPage) {
             div("item-list__row") {
                 div("item-list__main") {
                     span("item-list__name") { +group.name }
-                    groupAddsText(access, group)
+                    groupAddsText(page, group)
                 }
                 postButton(
                     action = "${page.base}/groups/${group.id?.value}/remove",
@@ -819,6 +819,9 @@ private fun DIV.linkedAccountsRow(page: UserDetailPage) {
             }
         }
         accounts.sortedBy { it.provider.value }.forEach { linkedAccountItem(page, it) }
+        if (accounts.isNotEmpty() && page.signIn.canUnlink) {
+            span("item-list__meta") { +EnglishStrings.LINKED_IDENTITIES_HINT }
+        }
     }
 }
 
@@ -829,8 +832,12 @@ private fun DIV.linkedAccountItem(
     div("item-list__row") {
         div("item-list__main") {
             span("item-list__name") { +EnglishStrings.providerDisplayName(account.provider) }
+            account.providerEmail?.takeIf { it.isNotBlank() }?.let { span("item-list__meta") { +it } }
+            // The provider's subject is what the link is keyed on; the email beside it can change.
+            span("item-list__meta item-list__meta--mono") { +account.providerUserId }
             span("item-list__meta") {
-                +(account.providerEmail?.takeIf { it.isNotBlank() } ?: account.providerUserId)
+                +"${EnglishStrings.USER_LINKED_ACCOUNT_LINKED} "
+                timestamp(account.linkedAt, dateOnly = true)
             }
         }
         if (page.signIn.canUnlink) {
@@ -932,8 +939,8 @@ private fun DIV.attributesTable(
     table("data-table") {
         thead {
             tr {
-                th { +"Key" }
-                th { +"Value" }
+                th { +EnglishStrings.USER_ATTRIBUTES_COL_KEY }
+                th { +EnglishStrings.USER_ATTRIBUTES_COL_VALUE }
                 th { style = "width:80px;" }
                 th { style = "width:32px;" }
             }
@@ -961,7 +968,7 @@ private fun TBODY.attributeRow(
                     span("badge badge--id-muted") { +"→ $claimName" }
                 } else {
                     a(href = "/admin/workspaces/${page.workspace.slug}/settings/claim-mappers/new?attributeKey=$key") {
-                        +"Configure mapping →"
+                        +EnglishStrings.USER_ATTRIBUTE_CONFIGURE_MAPPING
                     }
                 }
             }
@@ -971,13 +978,13 @@ private fun TBODY.attributeRow(
             div("data-table__actions") {
                 postButton(
                     action = "$base/${encodeUriComponent(key)}/delete",
-                    label = "Delete",
+                    label = EnglishStrings.USER_ATTRIBUTE_DELETE,
                     btnClass = "btn btn--danger-text btn--sm",
                     confirmMessage =
                         if (claimName != null) {
-                            "Delete attribute '$key'? The '$claimName' claim will stop appearing in tokens for this user."
+                            EnglishStrings.USER_ATTRIBUTE_DELETE_MAPPED_CONFIRM.replace("{key}", key).replace("{claim}", claimName)
                         } else {
-                            "Delete attribute '$key'?"
+                            EnglishStrings.USER_ATTRIBUTE_DELETE_CONFIRM.replace("{key}", key)
                         },
                 )
             }
@@ -1023,12 +1030,12 @@ private fun FlowContent.activeImpersonationCard(active: ActiveImpersonation) {
 private fun FlowContent.recentImpersonationsCard(records: List<ImpersonationRecord>) {
     if (records.isEmpty()) return
     div("ov-card") {
-        h2("ov-card__section-label") { +"Recent impersonations" }
+        h2("ov-card__section-label") { +EnglishStrings.USER_IMPERSONATIONS_HEADING }
         table("data-table") {
             thead {
                 tr {
-                    th { +"Admin" }
-                    th { +"Started" }
+                    th { +EnglishStrings.USER_IMPERSONATIONS_COL_ADMIN }
+                    th { +EnglishStrings.USER_IMPERSONATIONS_COL_STARTED }
                 }
             }
             tbody {
@@ -1046,14 +1053,14 @@ private fun FlowContent.recentImpersonationsCard(records: List<ImpersonationReco
 private fun FlowContent.recentOtpActivityCard(records: List<OtpActivityRecord>) {
     if (records.isEmpty()) return
     div("ov-card") {
-        h2("ov-card__section-label") { +"Recent OTP activity" }
+        h2("ov-card__section-label") { +EnglishStrings.USER_OTP_ACTIVITY_HEADING }
         table("data-table") {
             thead {
                 tr {
                     th { +EnglishStrings.COL_EVENT }
-                    th { +"IP" }
-                    th { +"Reason" }
-                    th { +"When" }
+                    th { +EnglishStrings.USER_OTP_ACTIVITY_COL_IP }
+                    th { +EnglishStrings.USER_OTP_ACTIVITY_COL_REASON }
+                    th { +EnglishStrings.USER_OTP_ACTIVITY_COL_WHEN }
                 }
             }
             tbody {
