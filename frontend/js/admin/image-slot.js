@@ -16,22 +16,23 @@
 ;(function () {
   'use strict';
 
-  const selectChanged = (select) => {
-    const options = Array.from(select.options);
-    if (select.multiple) return options.some((o) => o.selected !== o.defaultSelected);
-    const initial = Math.max(0, options.findIndex((o) => o.defaultSelected));
-    return options.length > 0 && select.selectedIndex !== initial;
+  // A control's current state, or null for one that is skipped. Compared against a snapshot taken
+  // when this script runs, since a colour input's value is sanitized and no longer matches its default.
+  const controlState = (el) => {
+    if (el.disabled || !el.name) return null;
+    if (el.tagName === 'SELECT') return Array.from(el.options).map((o) => o.selected).join(',');
+    if (el.type === 'checkbox' || el.type === 'radio') return String(el.checked);
+    if (el.tagName === 'TEXTAREA') return el.value;
+    if (el.tagName !== 'INPUT' || ['file', 'hidden', 'submit', 'button', 'reset'].includes(el.type)) return null;
+    return el.value;
   };
 
-  // Compared against the values the page was rendered with, so no snapshot has to be taken on load.
-  const hasUnsavedChanges = (form) =>
+  const snapshot = (form) => new Map(Array.from(form.elements).map((el) => [el, controlState(el)]));
+
+  const hasUnsavedChanges = (form, initial) =>
     Array.from(form.elements).some((el) => {
-      if (el.disabled || !el.name) return false;
-      if (el.tagName === 'SELECT') return selectChanged(el);
-      if (el.type === 'checkbox' || el.type === 'radio') return el.checked !== el.defaultChecked;
-      if (el.tagName === 'TEXTAREA') return el.value !== el.defaultValue;
-      if (el.tagName !== 'INPUT' || ['file', 'hidden', 'submit', 'button', 'reset'].includes(el.type)) return false;
-      return el.value !== el.defaultValue;
+      const state = controlState(el);
+      return state !== null && (!initial.has(el) || initial.get(el) !== state);
     });
 
   document.querySelectorAll('[data-image-slot]').forEach((slot) => {
@@ -40,6 +41,7 @@
     if (!input || !input.form || !error) return;
     const urlField = slot.querySelector('input[form]');
     const mainForm = urlField ? urlField.form : null;
+    const initial = mainForm ? snapshot(mainForm) : null;
 
     const accepted = (input.getAttribute('accept') || '').split(',').map((t) => t.trim()).filter(Boolean);
 
@@ -66,7 +68,7 @@
         return;
       }
 
-      if (mainForm && hasUnsavedChanges(mainForm)) {
+      if (mainForm && hasUnsavedChanges(mainForm, initial)) {
         error.textContent = input.dataset.unsaved || '';
         error.hidden = false;
         return;

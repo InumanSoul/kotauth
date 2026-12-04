@@ -128,4 +128,28 @@ class WorkspaceSettingsServiceThemeTest {
         val https = TenantEmailBranding(tenantId = TenantId(1), brandLogoUrl = "https://cdn.example.com/mail-logo.png")
         assertIs<AdminResult.Success<TenantEmailBranding>>(service.updateEmailBranding("acme", https))
     }
+
+    @Test
+    fun `updateEmailBranding keeps a stored asset path on an unchanged save but refuses changing to one`() {
+        val emailBranding = FakeTenantEmailBrandingRepository()
+        val service =
+            WorkspaceSettingsService(tenants, auditLog, themes, emailBrandingRepository = emailBranding)
+        val stored = "/t/acme/assets/${"a".repeat(64)}.png"
+        emailBranding.upsert(TenantEmailBranding(tenantId = TenantId(1), brandLogoUrl = stored))
+
+        val unchanged =
+            service.updateEmailBranding(
+                "acme",
+                TenantEmailBranding(tenantId = TenantId(1), brandLogoUrl = stored, supportEmail = "help@acme.test"),
+            )
+        assertIs<AdminResult.Success<TenantEmailBranding>>(unchanged)
+        assertEquals(stored, emailBranding.findByTenantId(TenantId(1))?.brandLogoUrl)
+
+        val other = "/t/acme/assets/${"b".repeat(64)}.png"
+        val changed =
+            service.updateEmailBranding("acme", TenantEmailBranding(tenantId = TenantId(1), brandLogoUrl = other))
+        val error = assertIs<AdminError.Validation>(assertIs<AdminResult.Failure>(changed).error)
+        assertEquals("Leave this empty to use the uploaded workspace logo.", error.message)
+        assertEquals(stored, emailBranding.findByTenantId(TenantId(1))?.brandLogoUrl)
+    }
 }

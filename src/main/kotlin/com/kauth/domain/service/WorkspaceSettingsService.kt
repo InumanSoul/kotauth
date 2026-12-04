@@ -181,7 +181,9 @@ class WorkspaceSettingsService(
             return AdminResult.Failure(AdminError.Validation("Brand color must be a hex value like #1FBCFF."))
         }
         val logoUrl = branding.brandLogoUrl?.trim()?.takeIf { it.isNotBlank() }
-        if (logoUrl != null && isAssetPath(logoUrl)) {
+        // Checked only on a change, so re-saving a value stored before this rule never fails.
+        val storedLogoUrl = repo.findByTenantId(tenant.id)?.brandLogoUrl
+        if (logoUrl != null && logoUrl != storedLogoUrl && isAssetPath(logoUrl)) {
             return AdminResult.Failure(AdminError.Validation(EMAIL_LOGO_ASSET_MESSAGE))
         }
 
