@@ -220,7 +220,9 @@ class RoleGroupService(
             )
         }
 
-        roleRepository.addChildRole(parentRoleId, childRoleId)
+        if (childRoleId !in roleRepository.findChildRoleIds(parentRoleId)) {
+            roleRepository.addChildRole(parentRoleId, childRoleId)
+        }
         return AdminResult.Success(Unit)
     }
 
@@ -278,6 +280,8 @@ class RoleGroupService(
             return AdminResult.Failure(AdminError.Validation("User and role must belong to the same workspace."))
         }
 
+        // Already held: nothing changes, so nothing is recorded.
+        if (holdsRole(userId, roleId)) return AdminResult.Success(Unit)
         roleRepository.assignRoleToUser(userId, roleId)
 
         auditLog.record(
@@ -310,6 +314,7 @@ class RoleGroupService(
             return AdminResult.Failure(AdminError.Validation("User and role must belong to the same workspace."))
         }
 
+        if (!holdsRole(userId, roleId)) return AdminResult.Success(Unit)
         roleRepository.unassignRoleFromUser(userId, roleId)
 
         auditLog.record(
@@ -360,6 +365,16 @@ class RoleGroupService(
     }
 
     fun getRolesForUser(userId: UserId): List<Role> = roleRepository.findRolesForUser(userId)
+
+    private fun holdsRole(
+        userId: UserId,
+        roleId: RoleId,
+    ): Boolean = roleRepository.findRolesForUser(userId).any { it.id == roleId }
+
+    private fun isMember(
+        userId: UserId,
+        groupId: GroupId,
+    ): Boolean = groupRepository.findGroupsForUser(userId).any { it.id == groupId }
 
     fun getEffectiveRolesForUser(
         userId: UserId,
@@ -592,6 +607,7 @@ class RoleGroupService(
             return AdminResult.Failure(AdminError.Validation("Group and role must belong to the same workspace."))
         }
 
+        if (roleId in groupRepository.findRoleIdsForGroup(groupId)) return AdminResult.Success(Unit)
         groupRepository.assignRoleToGroup(groupId, roleId)
 
         auditLog.record(
@@ -644,6 +660,7 @@ class RoleGroupService(
             return AdminResult.Failure(AdminError.Validation("User and group must belong to the same workspace."))
         }
 
+        if (isMember(userId, groupId)) return AdminResult.Success(Unit)
         groupRepository.addUserToGroup(userId, groupId)
 
         auditLog.record(
@@ -676,6 +693,7 @@ class RoleGroupService(
             return AdminResult.Failure(AdminError.Validation("User and group must belong to the same workspace."))
         }
 
+        if (!isMember(userId, groupId)) return AdminResult.Success(Unit)
         groupRepository.removeUserFromGroup(userId, groupId)
 
         auditLog.record(

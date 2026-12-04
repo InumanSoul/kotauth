@@ -789,4 +789,81 @@ class RoleGroupServiceTest {
         assertIs<AdminResult.Failure>(result)
         assertIs<AdminError.NotFound>(result.error)
     }
+
+    // =========================================================================
+    // Idempotent assignment: a change that changes nothing records nothing
+    // =========================================================================
+
+    private fun workspaceRole(name: String) =
+        roles.add(Role(tenantId = TenantId(1), name = name, scope = RoleScope.TENANT))
+
+    private fun workspaceGroup(name: String) = groups.add(Group(tenantId = TenantId(1), name = name))
+
+    @Test
+    fun `assignRoleToUser - a role already held succeeds without a second audit event`() {
+        val role = workspaceRole("editor")
+        svc.assignRoleToUser(UserId(10), role.id!!, TenantId(1))
+
+        val again = svc.assignRoleToUser(UserId(10), role.id!!, TenantId(1))
+
+        assertIs<AdminResult.Success<Unit>>(again)
+        assertEquals(1, auditLog.countOf(AuditEventType.ADMIN_ROLE_ASSIGNED))
+        assertEquals(listOf(role.id), roles.findRolesForUser(UserId(10)).map { it.id })
+    }
+
+    @Test
+    fun `unassignRoleFromUser - a role not held succeeds and records nothing`() {
+        val role = workspaceRole("editor")
+
+        val result = svc.unassignRoleFromUser(UserId(10), role.id!!, TenantId(1))
+
+        assertIs<AdminResult.Success<Unit>>(result)
+        assertFalse(auditLog.hasEvent(AuditEventType.ADMIN_ROLE_UNASSIGNED))
+    }
+
+    @Test
+    fun `addUserToGroup - a member already in the group succeeds without a second audit event`() {
+        val group = workspaceGroup("team")
+        svc.addUserToGroup(UserId(10), group.id!!, TenantId(1))
+
+        val again = svc.addUserToGroup(UserId(10), group.id!!, TenantId(1))
+
+        assertIs<AdminResult.Success<Unit>>(again)
+        assertEquals(1, auditLog.countOf(AuditEventType.ADMIN_GROUP_MEMBER_ADDED))
+    }
+
+    @Test
+    fun `removeUserFromGroup - a user not in the group succeeds and records nothing`() {
+        val group = workspaceGroup("team")
+
+        val result = svc.removeUserFromGroup(UserId(10), group.id!!, TenantId(1))
+
+        assertIs<AdminResult.Success<Unit>>(result)
+        assertFalse(auditLog.hasEvent(AuditEventType.ADMIN_GROUP_MEMBER_REMOVED))
+    }
+
+    @Test
+    fun `assignRoleToGroup - a role the group already adds succeeds without a second audit event`() {
+        val group = workspaceGroup("team")
+        val role = workspaceRole("editor")
+        svc.assignRoleToGroup(group.id!!, role.id!!, TenantId(1))
+
+        val again = svc.assignRoleToGroup(group.id!!, role.id!!, TenantId(1))
+
+        assertIs<AdminResult.Success<Unit>>(again)
+        assertEquals(1, auditLog.countOf(AuditEventType.ADMIN_GROUP_ROLE_ASSIGNED))
+        assertEquals(1, groups.assignRoleToGroupCalls.size, "the second assign writes nothing")
+    }
+
+    @Test
+    fun `addChildRole - a child already included succeeds and writes once`() {
+        val parent = workspaceRole("parent")
+        val child = workspaceRole("child")
+        svc.addChildRole(parent.id!!, child.id!!, TenantId(1))
+
+        val again = svc.addChildRole(parent.id!!, child.id!!, TenantId(1))
+
+        assertIs<AdminResult.Success<Unit>>(again)
+        assertEquals(listOf(child.id), roles.findChildRoleIds(parent.id!!))
+    }
 }

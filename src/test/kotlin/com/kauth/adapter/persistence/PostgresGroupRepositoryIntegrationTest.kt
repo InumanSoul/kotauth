@@ -4,6 +4,7 @@ import com.kauth.domain.model.Group
 import com.kauth.domain.model.Role
 import com.kauth.domain.model.RoleScope
 import com.kauth.domain.model.TenantId
+import com.kauth.domain.model.UserId
 import com.kauth.infrastructure.DatabaseFactory
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -91,5 +92,31 @@ class PostgresGroupRepositoryIntegrationTest {
             }
 
         assertTrue(threw, "the foreign key must refuse a parent delete while a subgroup exists")
+    }
+
+    @Test
+    fun `adding a membership or an assignment that already exists is a no-op, not a key violation`() {
+        val tenantId = masterTenantId()
+        val group = repo.save(Group(tenantId = tenantId, name = "double-add-group"))
+        val role = roleRepo.save(Role(tenantId = tenantId, name = "double-add-role", scope = RoleScope.TENANT))
+        val child = roleRepo.save(Role(tenantId = tenantId, name = "double-add-child", scope = RoleScope.TENANT))
+        val userId =
+            UserId(
+                transaction {
+                    UsersTable.selectAll().where { UsersTable.tenantId eq tenantId.value }.first()[UsersTable.id]
+                },
+            )
+
+        repeat(2) {
+            repo.addUserToGroup(userId, group.id!!)
+            repo.assignRoleToGroup(group.id!!, role.id!!)
+            roleRepo.assignRoleToUser(userId, role.id!!)
+            roleRepo.addChildRole(role.id!!, child.id!!)
+        }
+
+        assertEquals(1, repo.findGroupsForUser(userId).count { it.id == group.id })
+        assertEquals(listOf(role.id), repo.findRoleIdsForGroup(group.id!!))
+        assertEquals(1, roleRepo.findRolesForUser(userId).count { it.id == role.id })
+        assertEquals(listOf(child.id), roleRepo.findChildRoleIds(role.id!!))
     }
 }

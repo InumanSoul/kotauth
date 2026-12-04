@@ -143,7 +143,7 @@ class PostgresGroupRepository : GroupRepository {
         roleId: RoleId,
     ): Unit =
         transaction {
-            GroupRolesTable.insert {
+            GroupRolesTable.insertIgnore {
                 it[this.groupId] = groupId.value
                 it[this.roleId] = roleId.value
                 it[this.assignedAt] = OffsetDateTime.now(ZoneOffset.UTC)
@@ -177,7 +177,7 @@ class PostgresGroupRepository : GroupRepository {
         groupId: GroupId,
     ): Unit =
         transaction {
-            UserGroupsTable.insert {
+            UserGroupsTable.insertIgnore {
                 it[this.userId] = userId.value
                 it[this.groupId] = groupId.value
                 it[this.joinedAt] = OffsetDateTime.now(ZoneOffset.UTC)
