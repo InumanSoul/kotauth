@@ -151,13 +151,15 @@ private fun TBODY.roleHolderRow(
                 holder.reasons.forEach { span("badge badge--id-muted") { +reasonLabel(it, page.appNames) } }
             }
         }
-        td("data-table__actions") {
+        td {
             if (holder.isDirect) {
-                form(action = "${page.base}/unassign-user", method = FormMethod.post, classes = "inline-form") {
-                    input(type = InputType.hidden, name = "userId") { value = user.id?.value.toString() }
-                    button(type = ButtonType.submit, classes = "btn btn--danger-text btn--sm") {
-                        attributes["data-confirm"] = removeHolderConfirm(page, holder)
-                        +EnglishStrings.RBAC_REMOVE
+                div("data-table__actions") {
+                    form(action = "${page.base}/unassign-user", method = FormMethod.post, classes = "inline-form") {
+                        input(type = InputType.hidden, name = "userId") { value = user.id?.value.toString() }
+                        button(type = ButtonType.submit, classes = "btn btn--danger-text btn--sm") {
+                            attributes["data-confirm"] = removeHolderConfirm(page, holder)
+                            +EnglishStrings.RBAC_REMOVE
+                        }
                     }
                 }
             }

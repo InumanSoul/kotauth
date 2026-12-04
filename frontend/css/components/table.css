@@ -16,7 +16,7 @@
  *   .data-table__meta    — monospace muted secondary cell (URLs, counts, timestamps)
  *   .data-table__sub     — a second line under the row's name, such as a username
  *   .data-table__meta--with-icon — meta cell carrying a trailing .inline-help icon
- *   .data-table__actions — right-aligned action buttons cell
+ *   .data-table__actions — right-aligned action buttons: a wrapper div in a cell, or the cell itself
  *   .data-table__chevron — trailing cell marking the row as a link
  *
  * ROW LINK: the __name link in column one is stretched over its row with ::after, so the whole
@@ -152,6 +152,21 @@
   justify-content: flex-end;
   gap: var(--space-2);
 }
+
+/* On the cell itself it stays a table cell, so an empty one keeps the row's height and border. */
+td.data-table__actions {
+  display: table-cell;
+  text-align: right;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+td.data-table__actions > * {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+td.data-table__actions > * + * { margin-left: var(--space-2); }
 
 /* ── Inline filter bar (reusable above any data-table) ─────────────────── */
 

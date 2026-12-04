@@ -467,7 +467,7 @@ Used inside ov-cards for settings and edit forms. Grid layout matching ov-card__
 .data-table__name        /* the row's identity; on an <a> in column one, the row link */
 .data-table__email       /* secondary text cell */
 .data-table__meta        /* monospace muted technical value (slug, client_id, UUID) */
-.data-table__actions     /* right-aligned action buttons */
+.data-table__actions     /* right-aligned action buttons: a div inside the cell (or the cell itself, kept a table cell) */
 ```
 
 **Row identity rule.** The thing a human uses to tell one row from another leads
