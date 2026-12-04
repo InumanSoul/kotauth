@@ -22,6 +22,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Backups carry uploaded images.** An import checks each image, stores it under the new
   workspace's slug and clears, with a note in the result (`clearedImageUrls`), any image the
   backup did not include.
+- **Last sign-in for every user.** The users list and the user's page show when each person last
+  signed in, or "Never". It moves on every completed sign-in, whether by password, passkey, email
+  code, email link or an identity provider. Opening another application with an existing sign-in
+  does not move it, and neither do failed attempts or token refreshes.
+- **Manage a user's roles and groups from their page.** **Manage** on the Roles and groups card
+  adds and removes workspace roles, application roles and groups in place. Each group shows the
+  roles it adds, and removing anything asks first.
+- **See who has a role and why.** A role's page lists everyone who holds it with the reason:
+  assigned directly, through a group (or a parent group), or through another role that includes
+  it. Only direct assignments offer **Remove**. The page also shows the roles it grants, the
+  groups that give it, and what it adds to access tokens, as the claim and the JSON array a token
+  carries.
+- **Create a provisioning key on the Provisioning page.** Directory → Provisioning walks through
+  setup in three steps: copy the base URL, create a key (with the `scim` scope only, and the
+  identity provider's dialect), and paste both into the identity provider, with the name of the
+  field each value goes in for Okta, Microsoft Entra ID and other SCIM clients. The key is shown
+  once, right after it is created; reloading the page or going back does not show it again.
 
 ### Changed
 
@@ -48,9 +65,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   time on hover. Without JavaScript they show the same format in UTC.
 - **Console text uses sentence case** ("Save changes", "Create user", "Active sessions"), and the
   top search box reads "Search users, apps, settings…". It still searches users.
-- **The console rail is Overview, Apps, Directory, Authentication, Logs and Settings.** Overview is
-  the workspace dashboard. Apps holds **Applications**, now a list page of its own, and **APIs**.
-  Directory is unchanged.
+- **The console rail is Overview, Apps, Directory, Auth, Logs and Settings.** Overview is the
+  workspace dashboard. Apps holds **Applications**, now a list page of its own, and **APIs**. Auth
+  opens the Authentication pages, which keep that name in the sidebar and in their addresses.
+- **Directory pages are redesigned.**
+  - **Users:** the list shows each user's second factor (authenticator, passkey or both), last
+    sign-in and status, with an All, Active, Disabled and Locked filter next to the search box.
+  - **Create user** asks who the person is and how they get in the first time: email them an
+    invitation, or set a password now. The username is suggested from the email until you edit
+    it, and the new user's page offers **Create another**.
+  - **User page:** Profile, Roles and groups, Sign-in (password, authenticator, passkeys, linked
+    accounts and last sign-in), active sessions and custom attributes. The header holds **Edit
+    profile** and two menus: **Reset password** (email a reset link, or set a temporary password)
+    and **More** (resend invite, send verification email, revoke all sessions, unlock, disable or
+    enable, impersonate). The danger zone is gone: unlock and disable are under **More**, and MFA
+    is reset with **Reset** next to Authenticator. Menu items that need email delivery say so
+    instead of failing.
+  - **Groups:** a group's page shows its members, subgroups, the roles every member gets, the
+    roles inherited from its parent group, and whether an identity provider manages it.
 - **Workspace settings moved to the page they belong to:**
   - **Authentication → Sign-in methods:** what users type to identify themselves, the sign-in
     flow, the methods (with the email link expiry and the email code lockout under their rows),
@@ -76,6 +108,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A refused role or group change in the console now says why. A rename to a name already in use,
+  making a role grant one that already grants it, or deleting a group that still has subgroups
+  answers `422` with the reason on the page, and a refused rename keeps what was typed. Before,
+  the console redirected back as if the change had worked.
+- Adding a role or group a user already has no longer fails, in the console and the REST API, and
+  removing one they do not have no longer records an audit event. The same holds for a role
+  already on a group and a role already included in another.
 - An enabled identity provider now counts as a way to sign in when any settings page is saved,
   and on `PATCH /workspace`, which now accepts every built-in sign-in method off while a provider
   is enabled. A workspace whose users sign in only through a provider could not save its other

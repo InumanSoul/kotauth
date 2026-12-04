@@ -231,7 +231,7 @@ This is the phase previously listed below as "Phase 7 — Advanced Authenticatio
 - Deleting a group removes the group and its memberships — the member accounts themselves are untouched
 - A group that still has subgroups is refused rather than cascaded, so a delete cannot silently destroy a subtree
 - Per-key wire dialects — chosen explicitly by the operator on the API key, never sniffed from a request header; the non-default dialects normalise the wire-format deviations the major identity providers document, leaving the spec-compliant path untouched
-- Admin provisioning page — endpoint URL, SCIM-scoped keys, in-place dialect correction, and a marker on every record a provisioning client owns
+- Admin provisioning page — three setup steps (copy the base URL, create a SCIM-scoped key shown once, where each value goes in the identity provider), in-place dialect correction, and a marker on every record a provisioning client owns
 
 Conformance target is RFC 7644 and RFC 7643. No verification against, or certification for, any particular identity product is claimed.
 

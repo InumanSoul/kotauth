@@ -94,7 +94,7 @@ project-root/
 │       │   ├── workspace-overview.css ← Workspace overview page
 │       │   ├── app-detail.css         ← Application detail page
 │       │   ├── user-detail.css        ← .user-header, .lock-icon, .edit-row/actions (BEM)
-│       │   ├── directory-detail.css   ← Role and group detail columns, cards, rows (BEM)
+│       │   ├── directory-detail.css   ← Role/group detail columns, cards, rows; provisioning steps (BEM)
 │       │   ├── branding.css           ← Branding settings page
 │       │   └── settings.css           ← .toggle-row, .provider-header, .copy-field,
 │       │                                 .key-table, .setup-row (settings pages)
@@ -377,7 +377,7 @@ Most existing classes in the admin console use a single-dash modifier convention
 | `pages/workspace-overview.css` | Admin | Workspace overview page |
 | `pages/app-detail.css` | Admin | Application detail page |
 | `pages/user-detail.css` | Admin | `.user-header`, `.lock-icon`, `.edit-row`, `.edit-actions` |
-| `pages/directory-detail.css` | Admin | Role and group detail: `.detail-columns`, `.detail-card__*`, `.detail-list__row`, `.reason-tags`, `.token-claim` |
+| `pages/directory-detail.css` | Admin | Role and group detail: `.detail-columns`, `.detail-card__*`, `.detail-list__row`, `.reason-tags`, `.token-claim`; Provisioning: `.setup-steps` |
 | `pages/branding.css` | Admin | Branding settings (preset-group, color-grid) |
 | `pages/settings.css` | Admin | `.toggle-row`, `.provider-header`, `.copy-field`, `.key-table`, `.setup-row` |
 | `admin/login.css` | Admin | Admin login page layout |
@@ -652,7 +652,8 @@ dropdownMenu("More", align = MenuAlign.END) {
 It renders `details.menu > summary.btn.btn--ghost` (the label, then an `aria-hidden` ▾)
 and `div.menu__list` with the items in order (`menu.css`); `divider()` is an `hr`. It is a
 disclosure, not an ARIA `menu`: there is no arrow-key navigation, so it carries no
-`menu`/`menuitem` roles and Tab moves through the items. `post` is a one-button form; `confirm` goes through the in-page confirm dialog; `danger` is red text;
+`menu`/`menuitem` roles and Tab moves through the items. `link` is a plain link; `post` is a
+one-button form; `confirm` goes through the in-page confirm dialog; `danger` is red text;
 `disabledReason` renders an `aria-disabled` button with the reason in place of the hint
 and no form. `MenuAlign.END` anchors the list to the button's right edge, `START` to its left.
 
@@ -694,6 +695,7 @@ link keeps the search term typed since the page loaded.
 | `.radio-row` | `radio-row.css` | Labeled radio button with description |
 | `.notice` | `notice.css` | Alert banner (`--success`, `--error`) |
 | `.segmented` | `segmented.css` | Row of links showing one list several ways (All / Active / Disabled) |
+| `.setup-steps` | `directory-detail.css` | Numbered setup steps in a card (`__step` with `id="step-N"`, `__num`, `__title`, `__hint`, `__form`), a status line under them (`__status`) |
 | `.badge` | `badge.css` | Status pills (`--active`, `--inactive`, `--confidential`, `--danger`) |
 | `.page-header` | `content.css` | Page title with breadcrumb and action buttons |
 | `.breadcrumb` | `content.css` | Navigation breadcrumb trail |

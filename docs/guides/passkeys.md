@@ -53,12 +53,12 @@ Passkey authentication inherently satisfies MFA per FIDO2 (device possession + u
 
 ## Admin management
 
-Operators can view and revoke individual credentials from the per-user detail page (reachable via **Authentication → MFA and passkeys**, then the user row):
+Operators manage a user's credentials in the **Sign-in** section of the user's page (**Directory → Users**, or a user row on **Authentication → MFA and passkeys**):
 
-- List enrolled passkeys with device (via AAGUID lookup) and last-used date.
-- Revoke a single credential.
-- Reset all passkeys for a user (blocked when the tenant is passwordless-only and SMTP is not ready — see ADR-17).
-- Reset MFA (TOTP enrollments + recovery codes) — also on the same page.
+- **Passkeys** lists each enrolled passkey with its device (via AAGUID lookup) and the date it was added.
+- **Revoke** on a passkey removes that one credential.
+- **Reset all** removes every passkey for the user (blocked when the tenant is passwordless-only and SMTP is not ready — see ADR-17).
+- **Reset** next to **Authenticator** removes the TOTP enrollment and recovery codes.
 
 CLI equivalents for master-tenant emergency recovery:
 
