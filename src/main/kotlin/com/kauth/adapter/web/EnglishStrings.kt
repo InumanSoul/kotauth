@@ -696,8 +696,9 @@ object EnglishStrings {
     fun toastBackupImported(
         rewrites: Int,
         newSubjects: Int,
+        clearedImages: Int = 0,
     ): String {
-        if (rewrites == 0 && newSubjects == 0) return TOAST_BACKUP_IMPORTED
+        if (rewrites == 0 && newSubjects == 0 && clearedImages == 0) return TOAST_BACKUP_IMPORTED
         val parts = mutableListOf("Workspace imported.")
         if (rewrites > 0) {
             parts += "$rewrites username${if (rewrites == 1) " was" else "s were"} rewritten to meet the " +
@@ -706,6 +707,10 @@ object EnglishStrings {
         if (newSubjects > 0) {
             parts += "The backup predates v1.31.0, so $newSubjects user${if (newSubjects == 1) "" else "s"} got a " +
                 "new sub — apps that store sub must relink them."
+        }
+        if (clearedImages > 0) {
+            parts += "$clearedImages image link${if (clearedImages == 1) " was" else "s were"} cleared because the " +
+                "backup didn't include the image — see the audit log, then upload them again."
         }
         return parts.joinToString(" ")
     }

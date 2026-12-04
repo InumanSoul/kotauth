@@ -525,6 +525,7 @@ fun Route.adminRoutes(
                             com.kauth.adapter.web.EnglishStrings.toastBackupImported(
                                 rewrites = call.request.queryParameters["rewrites"]?.toIntOrNull() ?: 0,
                                 newSubjects = call.request.queryParameters["newsubjects"]?.toIntOrNull() ?: 0,
+                                clearedImages = call.request.queryParameters["clearedimages"]?.toIntOrNull() ?: 0,
                             )
                         } else {
                             null

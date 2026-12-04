@@ -83,6 +83,19 @@ data class TenantBackup(
     val publicBaseUrl: String? = null,
     /** Null for backups taken before the register-page bot check existed. */
     val botCheck: BotCheckBackup? = null,
+    /** Uploaded images; empty for backups taken before images were exported. */
+    val assets: List<AssetBackup> = emptyList(),
+)
+
+/** An uploaded image; [applicationClientId] is set for an application's icon. */
+@Serializable
+data class AssetBackup(
+    val slot: AssetSlot,
+    val applicationClientId: String? = null,
+    val sha256: String,
+    val width: Int,
+    val height: Int,
+    val dataBase64: String,
 )
 
 /** The bot check without its secret key, which is never exported. */

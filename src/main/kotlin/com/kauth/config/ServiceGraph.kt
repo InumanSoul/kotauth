@@ -801,6 +801,7 @@ data class ServiceGraph(
                     userAttributeRepository = userAttributeRepository,
                     auditLogRepository = auditLogRepository,
                     resourceServerRepository = resourceServerRepository,
+                    assetStore = assetStore,
                 )
             val backupImporterService =
                 BackupImporterService(
@@ -825,6 +826,8 @@ data class ServiceGraph(
                             portalClientProvisioning,
                             apiKeyBootstrapService,
                         ),
+                    assetStore = assetStore,
+                    imageProcessor = ImageIoImageProcessor(),
                 )
 
             return ServiceGraph(

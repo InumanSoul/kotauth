@@ -1298,6 +1298,10 @@ components:
         usersWithNewSubject:
           type: integer
           description: Users the backup carried no `sub` for (taken before 1.31.0). They were given a new one.
+        clearedImageUrls:
+          type: array
+          description: Image links cleared because the backup did not include the uploaded image, as `field: url`.
+          items: { type: string }
 
     BackupCounts:
       type: object

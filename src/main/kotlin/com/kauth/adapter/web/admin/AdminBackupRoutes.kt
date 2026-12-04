@@ -249,6 +249,7 @@ fun Route.adminBackupRoutes(
                                         "resourceServers" to s.resourceServers.toString(),
                                         "usernameRewrites" to s.usernameRewrites.size.toString(),
                                         "usersWithNewSubject" to s.usersWithNewSubject.toString(),
+                                        "clearedImageUrls" to s.clearedImageUrls.joinToString("; "),
                                     ),
                             ),
                         )
@@ -281,6 +282,7 @@ fun Route.adminBackupRoutes(
                                         UsernameRewriteDto(from = it.from, to = it.to, email = it.email)
                                     },
                                 usersWithNewSubject = s.usersWithNewSubject,
+                                clearedImageUrls = s.clearedImageUrls,
                             ),
                         )
                     }
@@ -428,6 +430,8 @@ data class ImportResponse(
     val usernameRewrites: List<UsernameRewriteDto> = emptyList(),
     /** Users the backup carried no `sub` for (taken before v1.31.0); they got a new one. */
     val usersWithNewSubject: Int = 0,
+    /** Image URLs cleared because the backup did not carry the uploaded image, as `field: url`. */
+    val clearedImageUrls: List<String> = emptyList(),
 )
 
 @Serializable
