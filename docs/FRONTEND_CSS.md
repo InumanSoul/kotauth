@@ -570,11 +570,12 @@ under it (WCAG 2.4.11). Raise the token if a header grows taller.
 Settings pages put `saveBarActions(formId, saved)` in their sticky header's `actions`.
 The form carries `id` and `data-dirty-form`; the header's buttons join it with `form=`.
 
-A second form on the page that saves on its own (General settings' bot check,
-`bot-check-form`) is tracked the same way: it carries its own `id` and `data-dirty-form`
+A second form on the page that saves on its own (the bot check on Sign-up,
+`bot-check-form`, or the session limit card on Sessions, `session-limit-form`) is tracked
+the same way: it carries its own `id` and `data-dirty-form`
 and calls `saveBarActions` in its card's `.ov-card__actions`, so its status, Discard and
-Save sit in the card and the header keeps speaking for the main form only. Its save
-redirects with its own flag (`?botCheckSaved=true#bot-check`), so only the card reads
+Save sit in the card and the header keeps speaking for the main form only. The bot check
+redirects with its own flag (`?botCheckSaved=true#bot-check`), so only its card reads
 "Saved".
 
 - **Status** (`.save-bar__status`, `aria-live="polite"`): "No unsaved changes" (muted),

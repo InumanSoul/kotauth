@@ -8,7 +8,6 @@ import com.kauth.domain.model.DEFAULT_OIDC_SCOPES
 import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.LoginLayout
 import com.kauth.domain.model.MethodKey
-import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.PortalLayout
 import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.model.ProviderKind
@@ -67,18 +66,13 @@ fun Route.adminSettingsRoutes(
 
     get("/settings") {
         val session = call.sessions.get<AdminSession>()!!
-        val workspace = call.attributes[WorkspaceAttr]
-        val wsPairs = call.attributes[WsPairsAttr]
-        val saved = call.request.queryParameters["saved"] == "true"
-        val botCheckSaved = call.request.queryParameters["botCheckSaved"] == "true"
         call.respondHtml(
             HttpStatusCode.OK,
             AdminView.workspaceSettingsPage(
-                workspace,
-                wsPairs,
+                call.attributes[WorkspaceAttr],
+                call.attributes[WsPairsAttr],
                 session.username,
-                saved = saved,
-                botCheckSaved = botCheckSaved,
+                saved = call.request.queryParameters["saved"] == "true",
             ),
         )
     }
@@ -86,55 +80,72 @@ fun Route.adminSettingsRoutes(
     post("/settings") {
         val session = call.sessions.get<AdminSession>()!!
         val workspace = call.attributes[WorkspaceAttr]
-        val slug = workspace.slug
         val params = call.receiveParameters()
-        val update =
+        val values =
             WorkspaceSettingsUpdate.from(workspace).copy(
                 displayName = params["displayName"]?.trim() ?: "",
                 issuerUrl = params["issuerUrl"]?.trim()?.takeIf { it.isNotBlank() },
                 publicBaseUrl = params["publicBaseUrl"]?.trim()?.takeIf { it.isNotBlank() },
                 tokenExpirySeconds = params["tokenExpirySeconds"]?.toLongOrNull() ?: 3600L,
                 refreshTokenExpirySeconds = params["refreshTokenExpirySeconds"]?.toLongOrNull() ?: 86400L,
-                registrationEnabled = params["registrationEnabled"] == "true",
-                emailVerificationRequired = params["emailVerificationRequired"] == "true",
+                corsAllowCredentials = params.switch("corsAllowCredentials"),
             )
-        val nameFormatRaw = params["nameFormat"]
-        val nameFormat = NameFormat.parseOrNull(nameFormatRaw)
-        val result =
-            if (nameFormatRaw != null && nameFormat == null) {
-                AdminResult.Failure(AdminError.Validation(EnglishStrings.ADMIN_NAME_FORMAT_INVALID))
-            } else {
-                workspaceSettingsService.updateWorkspaceSettings(
-                    slug,
-                    update.copy(nameFormat = nameFormat ?: workspace.nameFormat),
-                )
-            }
-        when (result) {
-            is AdminResult.Success -> {
-                val portalLayout =
-                    params["portalLayout"]?.let { runCatching { PortalLayout.valueOf(it) }.getOrNull() }
-                if (portalLayout != null) {
-                    workspaceSettingsService.updatePortalLayout(slug, portalLayout)
-                }
-                call.respondRedirect("/admin/workspaces/$slug/settings?saved=true")
-            }
-            is AdminResult.Failure -> {
-                val wsPairs = call.attributes[WsPairsAttr]
-                call.respondHtml(
-                    HttpStatusCode.UnprocessableEntity,
-                    AdminView.workspaceSettingsPage(
-                        workspace,
-                        wsPairs,
-                        session.username,
-                        error = result.error.message,
-                    ),
-                )
-            }
+        call.saveWorkspaceSettings(
+            workspaceSettingsService,
+            values,
+            savedUrl = "/admin/workspaces/${workspace.slug}/settings?saved=true",
+        ) { error ->
+            AdminView.workspaceSettingsPage(workspace, call.attributes[WsPairsAttr], session.username, values, error)
         }
     }
 
     // -------------------------------------------------------------------
-    // Register-page bot check (General settings)
+    // Account portal
+    // -------------------------------------------------------------------
+
+    get("/settings/account-portal") {
+        val session = call.sessions.get<AdminSession>()!!
+        val workspace = call.attributes[WorkspaceAttr]
+        call.respondHtml(
+            HttpStatusCode.OK,
+            AdminView.accountPortalPage(
+                workspace,
+                call.attributes[WsPairsAttr],
+                session.username,
+                portalUrl = "${workspace.publicOrigin(baseUrl)}/t/${workspace.slug}/account",
+                saved = call.request.queryParameters["saved"] == "true",
+            ),
+        )
+    }
+
+    post("/settings/account-portal") {
+        val session = call.sessions.get<AdminSession>()!!
+        val workspace = call.attributes[WorkspaceAttr]
+        val params = call.receiveParameters()
+        val layoutRaw = params["portalLayout"]
+        val layout = layoutRaw?.let { raw -> PortalLayout.entries.firstOrNull { it.name == raw } }
+        val usernameChange = params.switch("usernameChangeEnabled")
+        call.saveWorkspaceSettings(
+            workspaceSettingsService,
+            WorkspaceSettingsUpdate.from(workspace).copy(usernameChangeEnabled = usernameChange),
+            savedUrl = "/admin/workspaces/${workspace.slug}/settings/account-portal?saved=true",
+            refusal = EnglishStrings.ACCOUNT_PORTAL_LAYOUT_INVALID.takeIf { layoutRaw != null && layout == null },
+            afterSave = { if (layout != null) workspaceSettingsService.updatePortalLayout(workspace.slug, layout) },
+        ) { error ->
+            AdminView.accountPortalPage(
+                workspace,
+                call.attributes[WsPairsAttr],
+                session.username,
+                portalUrl = "${workspace.publicOrigin(baseUrl)}/t/${workspace.slug}/account",
+                layout = layout ?: workspace.portalConfig.layout,
+                usernameChange = usernameChange,
+                error = error,
+            )
+        }
+    }
+
+    // -------------------------------------------------------------------
+    // Register-page bot check (Sign-up page)
     // -------------------------------------------------------------------
 
     if (botCheckSettingsService != null) {
@@ -161,11 +172,13 @@ fun Route.adminSettingsRoutes(
                 }
             when (result) {
                 is AdminResult.Success ->
-                    call.respondRedirect("/admin/workspaces/${workspace.slug}/settings?botCheckSaved=true#bot-check")
+                    call.respondRedirect(
+                        "/admin/workspaces/${workspace.slug}/authentication/sign-up?botCheckSaved=true#bot-check",
+                    )
                 is AdminResult.Failure ->
                     call.respondHtml(
                         HttpStatusCode.UnprocessableEntity,
-                        AdminView.workspaceSettingsPage(
+                        AdminView.signUpPage(
                             workspace,
                             call.attributes[WsPairsAttr],
                             session.username,
@@ -510,7 +523,7 @@ fun Route.adminSettingsRoutes(
     }
 
     // -------------------------------------------------------------------
-    // Security policy
+    // Security policy: MFA and sign-in options not yet on their own pages
     // -------------------------------------------------------------------
 
     get("/settings/security") {
@@ -557,38 +570,13 @@ fun Route.adminSettingsRoutes(
 
         val update =
             WorkspaceSettingsUpdate.from(workspace).copy(
-                passwordPolicyMinLength =
-                    params["passwordPolicyMinLength"]?.toIntOrNull() ?: s.passwordMinLength,
-                passwordPolicyRequireSpecial = params["passwordPolicyRequireSpecial"] == "true",
-                passwordPolicyRequireUppercase = params["passwordPolicyRequireUppercase"] == "true",
-                passwordPolicyRequireNumber = params["passwordPolicyRequireNumber"] == "true",
-                passwordPolicyHistoryCount =
-                    params["passwordPolicyHistoryCount"]?.toIntOrNull() ?: s.passwordHistoryCount,
-                passwordPolicyMaxAgeDays =
-                    params["passwordPolicyMaxAgeDays"]?.toIntOrNull() ?: s.passwordMaxAgeDays,
-                passwordPolicyBlacklistEnabled = params["passwordPolicyBlacklistEnabled"] == "true",
                 mfaPolicy = params["mfaPolicy"]?.trim() ?: s.mfaPolicy,
-                lockoutMaxAttempts = params["lockoutMaxAttempts"]?.toIntOrNull() ?: s.lockoutMaxAttempts,
-                lockoutDurationMinutes = params["lockoutDurationMinutes"]?.toIntOrNull() ?: s.lockoutDurationMinutes,
-                corsAllowCredentials = params["corsAllowCredentials"] == "true",
-                hibpCheckEnabled = params["hibpCheckEnabled"] == "true",
+                loginIdentifierMode = parsedLoginIdentifierMode ?: s.loginIdentifierMode,
+                signInFlow = parsedSignInFlow ?: s.signInFlow,
                 magicLinkTokenTtlMinutes =
                     params["magicLinkTokenTtlMinutes"]?.toIntOrNull() ?: s.magicLinkTokenTtlMinutes,
-                emailOtpSignupEnabled = params["emailOtpSignupEnabled"] == "true",
                 emailOtpLockoutThreshold =
                     params["emailOtpLockoutThreshold"]?.toIntOrNull() ?: s.emailOtpLockoutThreshold,
-                loginIdentifierMode = parsedLoginIdentifierMode ?: s.loginIdentifierMode,
-                usernameChangeEnabled = params["usernameChangeEnabled"] == "true",
-                signInFlow = parsedSignInFlow ?: s.signInFlow,
-                maxConcurrentSessions =
-                    params["maxConcurrentSessions"]?.trim().let { raw ->
-                        when {
-                            raw == null -> workspace.maxConcurrentSessions
-                            raw.isEmpty() -> null
-                            // An unparseable value is passed on as out of range so the save is refused.
-                            else -> raw.toIntOrNull() ?: -1
-                        }
-                    },
             )
 
         when (val policyResult = workspaceSettingsService.updateWorkspaceSettings(slug, update)) {

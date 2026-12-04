@@ -628,15 +628,15 @@ object EnglishStrings {
     const val ADMIN_SECURITY_EMAIL_OTP_LOCKOUT_LABEL = "Lock after failed codes"
     const val ADMIN_SECURITY_EMAIL_OTP_LOCKOUT_HINT =
         "Codes used up on wrong guesses before the IP address that sent them is refused for the " +
-            "Lockout duration above. The account itself is never locked. 0 turns this off. Maximum 50."
+            "lockout duration set in Passwords. The account itself is never locked. 0 turns this off. Maximum 50."
 
-    // Admin — sign-in identifier (workspace security policy)
-    const val ADMIN_USERNAME_CHANGE_LABEL = "Users can change their own username"
+    // Admin — Account portal: self-service username change
+    const val ADMIN_USERNAME_CHANGE_LABEL = "Username"
     const val ADMIN_USERNAME_CHANGE_DESC =
-        "Adds a username field to the account portal. A user can rename themselves once every 30 days. " +
+        "Adds an edit field to the profile page. A user can rename themselves once every 30 days. " +
             "Their sessions stay signed in, and tokens issued afterwards carry the new preferred_username."
 
-    // Admin — register-page bot check (General settings)
+    // Admin — register-page bot check (Sign-up page)
     const val ADMIN_BOT_CHECK_SECTION = "Bot check on sign-up"
     const val ADMIN_BOT_CHECK_DESC =
         "Asks the hosted register page to tell people from bots before an account is created. " +
@@ -653,6 +653,89 @@ object EnglishStrings {
     const val ADMIN_BOT_CHECK_FAIL_OPEN_DESC =
         "Off (recommended): sign-up waits until the provider answers. On: an outage lets sign-ups in unchecked."
     const val ADMIN_BOT_CHECK_SAVE = "Save bot check"
+
+    // Admin — Sign-up page
+    const val SIGN_UP_TITLE = "Sign-up"
+    const val SIGN_UP_SUBTITLE = "Who can create an account, and what is checked before it can be used."
+    const val SIGN_UP_REGISTRATION_SECTION = "Registration"
+    const val SIGN_UP_OPEN_LABEL = "Let people create their own account"
+    const val SIGN_UP_OPEN_DESC =
+        "On: the sign-in page shows a link to the register page. " +
+            "Off: accounts are created by an admin, by invitation or through provisioning."
+    const val SIGN_UP_EMAIL_OTP_LABEL = "Create an account from an email code"
+    const val SIGN_UP_CHECKS_SECTION = "Checks before the account is usable"
+    const val SIGN_UP_VERIFY_EMAIL_LABEL = "Verify the email address"
+    const val SIGN_UP_VERIFY_EMAIL_DESC =
+        "New users confirm their address before they can sign in. Needs email delivery to be working."
+
+    // Admin — Passwords page
+    const val PASSWORDS_TITLE = "Passwords"
+    const val PASSWORDS_SUBTITLE = "Rules for new passwords, and what happens after repeated wrong ones."
+    const val PASSWORDS_SUMMARY_SECTION = "What users are told"
+    const val PASSWORDS_SUMMARY_DESC = "Shown under the password field on sign-up and password change."
+    const val PASSWORDS_SUMMARY_COMMON = "Common passwords are not accepted."
+    const val PASSWORDS_LENGTH_SECTION = "Length and reuse"
+    const val PASSWORDS_MIN_LENGTH_LABEL = "Minimum length"
+    const val PASSWORDS_HISTORY_LABEL = "Block reuse of the last"
+    const val PASSWORDS_HISTORY_HINT = "Passwords a user cannot pick again. 0 allows reuse. Maximum 24."
+    const val PASSWORDS_EXPIRY_LABEL = "Expire after"
+    const val PASSWORDS_EXPIRY_HINT =
+        "Days before a password must be changed. 0 means it never expires. Forced changes tend to " +
+            "produce weaker passwords. Leave at 0 unless a policy you follow requires rotation."
+    const val PASSWORDS_RULES_SECTION = "A password must"
+    const val PASSWORDS_RULE_UPPERCASE = "Contain an uppercase letter"
+    const val PASSWORDS_RULE_NUMBER = "Contain a number"
+    const val PASSWORDS_RULE_SPECIAL = "Contain a special character"
+    const val PASSWORDS_RULE_SPECIAL_HINT = "Any of ! @ # \$ % ^ & * and similar."
+    const val PASSWORDS_RULE_COMMON = "Not be a common or breached password"
+    const val PASSWORDS_RULE_COMMON_HINT = "Checked against a list of known leaked passwords. Recommended."
+    const val PASSWORDS_HIBP_LABEL = "Also check Have I Been Pwned"
+    const val PASSWORDS_HIBP_DESC =
+        "Checks new passwords against the Have I Been Pwned breach list. Only the first 5 characters " +
+            "of the password's SHA-1 hash leave the server. If the service can't be reached the " +
+            "password is accepted, so an outage never blocks sign-up."
+    const val PASSWORDS_LOCKOUT_SECTION = "Failed attempts"
+    const val PASSWORDS_LOCKOUT_ATTEMPTS_LABEL = "Lock the account after"
+    const val PASSWORDS_LOCKOUT_ATTEMPTS_HINT =
+        "Wrong passwords in a row before the account is locked. 0 turns lockout off. Maximum 100."
+    const val PASSWORDS_LOCKOUT_DURATION_LABEL = "Unlock after"
+    const val PASSWORDS_LOCKOUT_DURATION_HINT =
+        "Minutes before a locked account unlocks on its own, from 1 to 1440. Applies only while lockout is on."
+
+    const val PASSWORDS_MIN_LENGTH_HINT =
+        "Between {min} and {max} characters. Length protects more than character rules do. " +
+            "12 or more is a good default."
+
+    // Admin — Account portal page
+    const val ACCOUNT_PORTAL_TITLE = "Account portal"
+    const val ACCOUNT_PORTAL_SUBTITLE = "The pages where users manage their own account."
+    const val ACCOUNT_PORTAL_LAYOUT_SECTION = "Navigation layout"
+    const val ACCOUNT_PORTAL_LAYOUT_DESC = "How the account portal is laid out for every user of this workspace."
+    const val ACCOUNT_PORTAL_LAYOUT_SIDEBAR = "Sidebar"
+    const val ACCOUNT_PORTAL_LAYOUT_SIDEBAR_DESC = "Sections down the left. Best when most users are on desktop."
+    const val ACCOUNT_PORTAL_LAYOUT_TABS = "Centered tabs"
+    const val ACCOUNT_PORTAL_LAYOUT_TABS_DESC = "Sections across the top of one centered column. Best on phones."
+    const val ACCOUNT_PORTAL_BRANDING_NOTE = "Colors, logo and font come from "
+    const val ACCOUNT_PORTAL_SELF_SERVICE_SECTION = "What users can change themselves"
+    const val ACCOUNT_PORTAL_SELF_SERVICE_DESC =
+        "Name, password, authenticator app, passkeys and sessions are always available."
+    const val ACCOUNT_PORTAL_ADDRESS_SECTION = "Portal address"
+    const val ACCOUNT_PORTAL_OPEN = "Open portal"
+    const val ACCOUNT_PORTAL_LAYOUT_INVALID = "Not a recognised portal layout."
+
+    // Admin — Sessions page: the per-application limit card
+    const val SESSION_LIMIT_SECTION = "Session limit"
+    const val SESSION_LIMIT_SAVE = "Save limit"
+    const val SESSIONS_TOKENS_NOTE =
+        "Access tokens already issued stay valid until they expire. Lifetimes are set in "
+
+    // Admin — General settings
+    const val GENERAL_ADVANCED_SECTION = "Advanced"
+    const val GENERAL_CORS_CREDENTIALS_LABEL = "Send credentials cross-origin"
+    const val GENERAL_CORS_CREDENTIALS_DESC =
+        "Off by default. Turn on only if a single-page app sends cookies cross-origin to Kotauth " +
+            "(the backend-for-frontend pattern). Public clients using PKCE and bearer tokens don't need it."
+    const val GENERAL_SUBTITLE = "The workspace's name, addresses and token lifetimes."
 
     const val ADMIN_NAME_FORMAT_SECTION = "Name fields"
     const val ADMIN_NAME_FORMAT_FULL_LABEL = "Full name"

@@ -6,6 +6,7 @@ import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.AuditLogRepository
 import com.kauth.domain.port.SessionRepository
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.call
 import io.ktor.server.html.respondHtml
 import io.ktor.server.response.respond
@@ -28,30 +29,7 @@ fun Route.adminSessionAuditRoutes(
     // -------------------------------------------------------------------
 
     get("/sessions") {
-        val session = call.sessions.get<AdminSession>()!!
-        val workspace = call.attributes[WorkspaceAttr]
-        val sessionsLimit = 100
-        val totalCount = sessionRepository.countActiveByTenant(workspace.id)
-        val sessions = sessionRepository.findActiveByTenant(workspace.id, limit = sessionsLimit)
-        val sessionUserIds = sessions.mapNotNull { it.userId }.distinct()
-        val sessionUserMap = resolveUsernames(sessionUserIds, workspace.id, adminUserService)
-        val sessionClientIds = sessions.mapNotNull { it.clientId }.distinct()
-        val sessionClientMap = resolveClientNames(sessionClientIds, applicationRepository)
-        val wsPairs = call.attributes[WsPairsAttr]
-        val savedParam = call.request.queryParameters["saved"]
-        call.respondHtml(
-            HttpStatusCode.OK,
-            AdminView.activeSessionsPage(
-                workspace,
-                sessions,
-                wsPairs,
-                session.username,
-                sessionUserMap,
-                sessionClientMap,
-                savedParam = savedParam,
-                totalCount = totalCount,
-            ),
-        )
+        call.respondSessionsPage(sessionRepository, adminUserService, applicationRepository)
     }
 
     post("/sessions/{sessionId}/revoke") {
@@ -115,4 +93,37 @@ fun Route.adminSessionAuditRoutes(
             ),
         )
     }
+}
+
+/** The Sessions page: the most recent active sessions and the session limit card. */
+internal suspend fun ApplicationCall.respondSessionsPage(
+    sessionRepository: SessionRepository,
+    adminUserService: com.kauth.domain.service.AdminUserService,
+    applicationRepository: ApplicationRepository,
+    status: HttpStatusCode = HttpStatusCode.OK,
+    limitValue: String? = null,
+    limitError: String? = null,
+) {
+    val session = sessions.get<AdminSession>()!!
+    val workspace = attributes[WorkspaceAttr]
+    val sessionsLimit = 100
+    val totalCount = sessionRepository.countActiveByTenant(workspace.id)
+    val active = sessionRepository.findActiveByTenant(workspace.id, limit = sessionsLimit)
+    val userMap = resolveUsernames(active.mapNotNull { it.userId }.distinct(), workspace.id, adminUserService)
+    val clientMap = resolveClientNames(active.mapNotNull { it.clientId }.distinct(), applicationRepository)
+    respondHtml(
+        status,
+        AdminView.activeSessionsPage(
+            workspace,
+            active,
+            attributes[WsPairsAttr],
+            session.username,
+            userMap,
+            clientMap,
+            savedParam = request.queryParameters["saved"],
+            totalCount = totalCount,
+            limitValue = limitValue ?: workspace.maxConcurrentSessions?.toString().orEmpty(),
+            limitError = limitError,
+        ),
+    )
 }

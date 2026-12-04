@@ -141,23 +141,23 @@ class AdminSettingsE2ETest : E2ETestBase() {
         loginAsAdmin()
         navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings")
         val status = page.locator("[data-save-status=general-form]")
-        val registration = page.locator("input[role=switch][name=registrationEnabled]")
-        val wasOn = registration.isChecked
+        val credentials = page.locator("input[role=switch][name=corsAllowCredentials]")
+        val wasOn = credentials.isChecked
 
-        page.locator("label[for=switch-registrationEnabled]").click()
-        assertEquals(!wasOn, registration.isChecked)
+        page.locator("label[for=switch-corsAllowCredentials]").click()
+        assertEquals(!wasOn, credentials.isChecked)
         assertEquals("1 unsaved change", status.textContent())
 
         page.locator("[data-discard][form=general-form]").click()
-        assertEquals(wasOn, registration.isChecked)
+        assertEquals(wasOn, credentials.isChecked)
         assertEquals("No unsaved changes", status.textContent())
     }
 
     @Test
-    fun `a bot check edit marks its own card and leaves the General header clean`() {
+    fun `a bot check edit marks its own card and leaves the Sign-up header clean`() {
         loginAsAdmin()
-        navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings")
-        val general = page.locator("[data-save-status=general-form]")
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/authentication/sign-up")
+        val signUp = page.locator("[data-save-status=sign-up-form]")
         val botCheck = page.locator("[data-save-status=bot-check-form]")
         val discard = page.locator("[data-discard][form=bot-check-form]")
         val dot = page.locator("[data-unsaved-dot]")
@@ -165,8 +165,8 @@ class AdminSettingsE2ETest : E2ETestBase() {
         assertEquals("No unsaved changes", botCheck.textContent())
         page.locator("input[name=siteKey]").fill("site-key-123")
         assertEquals("1 unsaved change", botCheck.textContent())
-        assertEquals("No unsaved changes", general.textContent())
-        assertTrue(isHidden(page.locator("[data-discard][form=general-form]")))
+        assertEquals("No unsaved changes", signUp.textContent())
+        assertTrue(isHidden(page.locator("[data-discard][form=sign-up-form]")))
         assertFalse(isHidden(discard))
         assertFalse(isHidden(dot), "the sidebar dot covers every tracked form on the page")
 
@@ -174,6 +174,42 @@ class AdminSettingsE2ETest : E2ETestBase() {
         assertEquals("", page.locator("input[name=siteKey]").inputValue())
         assertEquals("No unsaved changes", botCheck.textContent())
         assertTrue(isHidden(dot))
+    }
+
+    @Test
+    fun `a sign-up switch toggled by its label counts as a change and Discard turns it back`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/authentication/sign-up")
+        val status = page.locator("[data-save-status=sign-up-form]")
+        val registration = page.locator("input[role=switch][name=registrationEnabled]")
+        val wasOn = registration.isChecked
+
+        page.locator("label[for=switch-registrationEnabled]").click()
+        assertEquals(!wasOn, registration.isChecked)
+        assertEquals("1 unsaved change", status.textContent())
+
+        page.locator("[data-discard][form=sign-up-form]").click()
+        assertEquals(wasOn, registration.isChecked)
+        assertEquals("No unsaved changes", status.textContent())
+    }
+
+    @Test
+    fun `a session limit edit marks its own card and saves on its own`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/sessions")
+        val status = page.locator("[data-save-status=session-limit-form]")
+
+        assertEquals("No unsaved changes", status.textContent())
+        page.locator("input[name=maxConcurrentSessions]").fill("3")
+        assertEquals("1 unsaved change", status.textContent())
+
+        page.locator("button[type=submit][form=session-limit-form]").click()
+        page.waitForURL(
+            Pattern.compile(".*/sessions\\?saved=true"),
+            Page.WaitForURLOptions().setWaitUntil(WaitUntilState.DOMCONTENTLOADED).setTimeout(5000.0),
+        )
+        assertEquals("Saved", page.locator("[data-save-status=session-limit-form]").textContent())
+        assertEquals(3, tenantRepo.findBySlug("settings-ws")!!.maxConcurrentSessions)
     }
 
     @Test

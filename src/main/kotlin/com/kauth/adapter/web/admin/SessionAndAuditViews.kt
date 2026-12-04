@@ -4,6 +4,7 @@ import com.kauth.adapter.web.EnglishStrings
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
+import com.kauth.domain.model.MAX_SESSIONS_PER_APP
 import com.kauth.domain.model.Session
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.UserId
@@ -19,6 +20,8 @@ internal fun activeSessionsPageImpl(
     clientMap: Map<ApplicationId, String> = emptyMap(),
     savedParam: String? = null,
     totalCount: Int = 0,
+    limitValue: String = workspace.maxConcurrentSessions?.toString().orEmpty(),
+    limitError: String? = null,
 ): HTML.() -> Unit =
     {
         adminShell(
@@ -30,11 +33,7 @@ internal fun activeSessionsPageImpl(
             workspaceLogoUrl = workspace.theme.logoUrl,
             activeAppSection = "sessions",
             loggedInAs = loggedInAs,
-            toastMessage = when (savedParam) {
-                "revoked" -> "Session revoked."
-                "revoked_all" -> "All sessions revoked."
-                else -> null
-            },
+            toastMessage = sessionsToast(savedParam),
         ) {
             pageBody(PageKind.WIDE) {
                 val sessionSubtitle =
@@ -64,6 +63,9 @@ internal fun activeSessionsPageImpl(
                         null
                     },
                 )
+
+                if (limitError != null) errorNotice(limitError)
+                sessionLimitCard(workspace.slug, limitValue, saved = savedParam == "true")
 
                 if (sessions.isEmpty()) {
                     emptyLine(EnglishStrings.EMPTY_WORKSPACE_SESSIONS)
@@ -120,9 +122,68 @@ internal fun activeSessionsPageImpl(
                         }
                     }
                 }
+                p("edit-row__hint") {
+                    +EnglishStrings.SESSIONS_TOKENS_NOTE
+                    a(href = "/admin/workspaces/${workspace.slug}/settings") { +EnglishStrings.ADMIN_NAV_GENERAL }
+                    +"."
+                }
             }
         }
     }
+
+private fun sessionsToast(savedParam: String?): String? =
+    when (savedParam) {
+        "revoked" -> "Session revoked."
+        "revoked_all" -> "All sessions revoked."
+        "true" -> EnglishStrings.TOAST_SETTINGS_SAVED
+        else -> null
+    }
+
+internal const val SESSION_LIMIT_FORM_ID = "session-limit-form"
+
+/** The per-application session limit: its own small form above the list, saved from its card. */
+private fun FlowContent.sessionLimitCard(
+    slug: String,
+    value: String,
+    saved: Boolean,
+) {
+    div("ov-card") {
+        id = "session-limit"
+        h2("ov-card__section-label") { +EnglishStrings.SESSION_LIMIT_SECTION }
+        form(
+            action = "/admin/workspaces/$slug/sessions/limit",
+            encType = FormEncType.applicationXWwwFormUrlEncoded,
+            method = FormMethod.post,
+        ) {
+            id = SESSION_LIMIT_FORM_ID
+            attributes["data-dirty-form"] = ""
+            div("edit-row") {
+                label("edit-row__label") {
+                    htmlFor = "field-maxConcurrentSessions"
+                    +EnglishStrings.ADMIN_SECURITY_SESSIONS_PER_APP_LABEL
+                }
+                div {
+                    input(type = InputType.number, name = "maxConcurrentSessions") {
+                        id = "field-maxConcurrentSessions"
+                        classes = setOf("edit-row__field", "edit-row__field--mono")
+                        attributes["min"] = MAX_SESSIONS_PER_APP.first.toString()
+                        attributes["max"] = MAX_SESSIONS_PER_APP.last.toString()
+                        attributes["aria-describedby"] = "field-maxConcurrentSessions-hint"
+                        placeholder = EnglishStrings.ADMIN_SECURITY_SESSIONS_NO_LIMIT
+                        this.value = value
+                    }
+                    div("edit-row__hint") {
+                        id = "field-maxConcurrentSessions-hint"
+                        +EnglishStrings.ADMIN_SECURITY_SESSIONS_PER_APP_HINT
+                    }
+                }
+            }
+            div("ov-card__actions") {
+                saveBarActions(SESSION_LIMIT_FORM_ID, saved = saved, saveLabel = EnglishStrings.SESSION_LIMIT_SAVE)
+            }
+        }
+    }
+}
 
 // Audit log.
 internal fun auditLogPageImpl(

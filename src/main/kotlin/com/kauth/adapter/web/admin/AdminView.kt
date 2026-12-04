@@ -7,6 +7,7 @@ import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.Group
+import com.kauth.domain.model.PortalLayout
 import com.kauth.domain.model.IdentityProvider
 import com.kauth.domain.model.Role
 import com.kauth.domain.model.Session
@@ -16,6 +17,7 @@ import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
 import com.kauth.domain.model.WebhookDelivery
 import com.kauth.domain.model.WebhookEndpoint
+import com.kauth.domain.model.WorkspaceSettingsUpdate
 import kotlinx.html.*
 
 /**
@@ -81,10 +83,42 @@ object AdminView {
         workspace: Tenant,
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
+        values: WorkspaceSettingsUpdate = WorkspaceSettingsUpdate.from(workspace),
+        error: String? = null,
+        saved: Boolean = false,
+    ): HTML.() -> Unit = workspaceSettingsPageImpl(workspace, allWorkspaces, loggedInAs, values, error, saved)
+
+    fun signUpPage(
+        workspace: Tenant,
+        allWorkspaces: List<WorkspaceStub>,
+        loggedInAs: String,
+        values: WorkspaceSettingsUpdate = WorkspaceSettingsUpdate.from(workspace),
         error: String? = null,
         saved: Boolean = false,
         botCheckSaved: Boolean = false,
-    ): HTML.() -> Unit = workspaceSettingsPageImpl(workspace, allWorkspaces, loggedInAs, error, saved, botCheckSaved)
+    ): HTML.() -> Unit =
+        signUpPageImpl(workspace, allWorkspaces, loggedInAs, values, error, saved, botCheckSaved)
+
+    fun passwordsPage(
+        workspace: Tenant,
+        allWorkspaces: List<WorkspaceStub>,
+        loggedInAs: String,
+        values: WorkspaceSettingsUpdate = WorkspaceSettingsUpdate.from(workspace),
+        error: String? = null,
+        saved: Boolean = false,
+    ): HTML.() -> Unit = passwordsPageImpl(workspace, allWorkspaces, loggedInAs, values, error, saved)
+
+    fun accountPortalPage(
+        workspace: Tenant,
+        allWorkspaces: List<WorkspaceStub>,
+        loggedInAs: String,
+        portalUrl: String,
+        layout: PortalLayout = workspace.portalConfig.layout,
+        usernameChange: Boolean = workspace.securityConfig.usernameChangeEnabled,
+        error: String? = null,
+        saved: Boolean = false,
+    ): HTML.() -> Unit =
+        accountPortalPageImpl(workspace, allWorkspaces, loggedInAs, portalUrl, layout, usernameChange, error, saved)
 
     fun securityPolicyPage(
         workspace: Tenant,
@@ -296,8 +330,21 @@ object AdminView {
         clientMap: Map<ApplicationId, String> = emptyMap(),
         savedParam: String? = null,
         totalCount: Int = 0,
+        limitValue: String = workspace.maxConcurrentSessions?.toString().orEmpty(),
+        limitError: String? = null,
     ): HTML.() -> Unit =
-        activeSessionsPageImpl(workspace, sessions, allWorkspaces, loggedInAs, userMap, clientMap, savedParam, totalCount)
+        activeSessionsPageImpl(
+            workspace,
+            sessions,
+            allWorkspaces,
+            loggedInAs,
+            userMap,
+            clientMap,
+            savedParam,
+            totalCount,
+            limitValue,
+            limitError,
+        )
 
     fun auditLogPage(
         workspace: Tenant,

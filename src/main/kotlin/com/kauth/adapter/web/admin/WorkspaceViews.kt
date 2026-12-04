@@ -11,11 +11,8 @@ import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.SignInFlow
 import com.kauth.domain.model.LoginLayout
 import com.kauth.domain.model.MAGIC_LINK_TTL_MINUTES
-import com.kauth.domain.model.NameFormat
-import com.kauth.domain.model.PASSWORD_MIN_LENGTH_RANGE
-import com.kauth.domain.model.MAX_SESSIONS_PER_APP
-import com.kauth.domain.model.PortalLayout
 import com.kauth.domain.model.Tenant
+import com.kauth.domain.model.WorkspaceSettingsUpdate
 import kotlinx.html.*
 
 /**
@@ -97,7 +94,7 @@ internal fun workspaceDetailPageImpl(
             div("insight-bar") {
                 // Registration
                 a(
-                    href = "/admin/workspaces/${workspace.slug}/settings/security",
+                    href = "/admin/workspaces/${workspace.slug}/authentication/sign-up",
                     classes = "insight-item",
                 ) {
                     span("insight-item__label") { +"Registration" }
@@ -110,14 +107,14 @@ internal fun workspaceDetailPageImpl(
                         +"Email verification ${if (workspace.emailVerificationRequired) "on" else "off"}"
                     }
                     span("insight-item__arrow") {
-                        +"Security policy"
+                        +EnglishStrings.ADMIN_NAV_SIGN_UP
                         inlineSvgIcon("arrow-small", "arrow")
                     }
                 }
 
                 // Token TTL
                 a(
-                    href = "/admin/workspaces/${workspace.slug}/settings/security",
+                    href = "/admin/workspaces/${workspace.slug}/settings",
                     classes = "insight-item",
                 ) {
                     span("insight-item__label") { +"Token TTL" }
@@ -128,7 +125,7 @@ internal fun workspaceDetailPageImpl(
                     }
                     span("insight-item__hint") { +"Access · Refresh" }
                     span("insight-item__arrow") {
-                        +"Security policy"
+                        +EnglishStrings.ADMIN_NAV_GENERAL
                         inlineSvgIcon("arrow-small", "arrow")
                     }
                 }
@@ -385,9 +382,9 @@ internal fun workspaceSettingsPageImpl(
     workspace: Tenant,
     allWorkspaces: List<WorkspaceStub>,
     loggedInAs: String,
+    values: WorkspaceSettingsUpdate = WorkspaceSettingsUpdate.from(workspace),
     error: String? = null,
     saved: Boolean = false,
-    botCheckSaved: Boolean = false,
 ): HTML.() -> Unit =
     {
         val slug = workspace.slug
@@ -400,7 +397,7 @@ internal fun workspaceSettingsPageImpl(
             workspaceSlug = slug,
             workspaceLogoUrl = workspace.theme.logoUrl,
             loggedInAs = loggedInAs,
-            toastMessage = if (saved || botCheckSaved) EnglishStrings.TOAST_SETTINGS_SAVED else null,
+            toastMessage = if (saved) EnglishStrings.TOAST_SETTINGS_SAVED else null,
         ) {
             pageBody(PageKind.FORM) {
             adminPage(
@@ -409,7 +406,7 @@ internal fun workspaceSettingsPageImpl(
                 "Settings" to "/admin/workspaces/$slug/settings",
                 title = "General settings",
                 crumb = "General",
-                subtitle = "Configure identity, token lifetimes and registration policy for ${workspace.displayName}.",
+                subtitle = EnglishStrings.GENERAL_SUBTITLE,
                 sticky = true,
                 actions = {
                     saveBarActions("general-form", saved = saved)
@@ -439,7 +436,7 @@ internal fun workspaceSettingsPageImpl(
                             this.id = "field-displayName"
                             classes = setOf("edit-row__field")
                             required = true
-                            value = workspace.displayName
+                            value = values.displayName
                         }
                     }
                     div("edit-row") {
@@ -452,7 +449,7 @@ internal fun workspaceSettingsPageImpl(
                                 this.id = "field-publicBaseUrl"
                                 classes = setOf("edit-row__field")
                                 placeholder = "https://auth.example.com"
-                                value = workspace.publicBaseUrl ?: ""
+                                value = values.publicBaseUrl.orEmpty()
                             }
                             div("edit-row__hint") { +EnglishStrings.WORKSPACE_PUBLIC_DOMAIN_HINT }
                         }
@@ -467,7 +464,7 @@ internal fun workspaceSettingsPageImpl(
                                 this.id = "field-issuerUrl"
                                 classes = setOf("edit-row__field")
                                 placeholder = "https://auth.example.com"
-                                value = workspace.issuerUrl ?: ""
+                                value = values.issuerUrl.orEmpty()
                             }
                             div("edit-row__hint") {
                                 +"The "
@@ -494,7 +491,7 @@ internal fun workspaceSettingsPageImpl(
                                 classes = setOf("edit-row__field", "edit-row__field--mono")
                                 required = true
                                 attributes["min"] = "60"
-                                value = workspace.tokenExpirySeconds.toString()
+                                value = values.tokenExpirySeconds.toString()
                             }
                             div("edit-row__hint") { +"Seconds. Minimum 60. Typical: 3600 (1h)." }
                         }
@@ -510,83 +507,23 @@ internal fun workspaceSettingsPageImpl(
                                 classes = setOf("edit-row__field", "edit-row__field--mono")
                                 required = true
                                 attributes["min"] = "60"
-                                value = workspace.refreshTokenExpirySeconds.toString()
+                                value = values.refreshTokenExpirySeconds.toString()
                             }
                             div("edit-row__hint") { +"Seconds. Must be ≥ access token TTL. Typical: 86400 (24h)." }
                         }
                     }
                 }
 
-                // ── Registration Policy ────────────────────────────
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Registration policy" }
+                    h2("ov-card__section-label") { +EnglishStrings.GENERAL_ADVANCED_SECTION }
                     switchRow(
-                        name = "registrationEnabled",
-                        checked = workspace.registrationEnabled,
-                        label = "Allow public registration",
+                        name = "corsAllowCredentials",
+                        checked = values.corsAllowCredentials,
+                        label = EnglishStrings.GENERAL_CORS_CREDENTIALS_LABEL,
+                        description = EnglishStrings.GENERAL_CORS_CREDENTIALS_DESC,
                     )
-                    switchRow(
-                        name = "emailVerificationRequired",
-                        checked = workspace.emailVerificationRequired,
-                        label = "Require email verification",
-                    )
-                }
-
-                // ── Name Fields ──────────────────────────────────────
-                div("ov-card") {
-                    h2("ov-card__section-label") { +EnglishStrings.ADMIN_NAME_FORMAT_SECTION }
-                    div("radio-group") {
-                        radioRow(
-                            "nameFormat",
-                            NameFormat.FULL_NAME.name,
-                            workspace.nameFormat == NameFormat.FULL_NAME,
-                            EnglishStrings.ADMIN_NAME_FORMAT_FULL_LABEL,
-                            EnglishStrings.ADMIN_NAME_FORMAT_FULL_DESC,
-                        )
-                        radioRow(
-                            "nameFormat",
-                            NameFormat.GIVEN_FAMILY.name,
-                            workspace.nameFormat == NameFormat.GIVEN_FAMILY,
-                            EnglishStrings.ADMIN_NAME_FORMAT_GIVEN_FAMILY_LABEL,
-                            EnglishStrings.ADMIN_NAME_FORMAT_GIVEN_FAMILY_DESC,
-                        )
-                    }
-                }
-
-                // ── Portal Layout ────────────────────────────────────
-                div("ov-card") {
-                    h2("ov-card__section-label") { +"Self-service portal" }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-portalLayout"
-                            +"Layout"
-                        }
-                        div {
-                            select {
-                                this.id = "field-portalLayout"
-                                name = "portalLayout"
-                                classes = setOf("edit-row__field")
-                                for (layout in PortalLayout.entries) {
-                                    option {
-                                        value = layout.name
-                                        if (workspace.portalConfig.layout == layout) selected = true
-                                        +when (layout) {
-                                            PortalLayout.SIDEBAR -> "Sidebar"
-                                            PortalLayout.CENTERED -> "Centered tabs"
-                                        }
-                                    }
-                                }
-                            }
-                            div("edit-row__hint") {
-                                +"Controls the navigation style of the user self-service portal."
-                            }
-                        }
-                    }
                 }
             }
-
-            // Its own form, so a blank secret field means "keep", not "clear".
-            botCheckCard(workspace, saved = botCheckSaved)
 
             // ── Danger zone (outside the settings form: forms can't nest) ──
             if (!workspace.isMaster) {
@@ -639,7 +576,7 @@ internal fun securityPolicyPageImpl(
         adminShell(
             pageTitle = "Security policy · ${workspace.displayName}",
             activeRail = Rail.AUTHENTICATION,
-            activeAppSection = "passwords",
+            activeAppSection = "sign-in-methods",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = slug,
@@ -653,7 +590,7 @@ internal fun securityPolicyPageImpl(
                 slug to "/admin/workspaces/$slug",
                 EnglishStrings.ADMIN_RAIL_AUTHENTICATION to "/admin/workspaces/$slug/authentication/sign-in-methods",
                 title = "Security policy",
-                subtitle = "Configure password rules and MFA requirements for ${workspace.displayName}.",
+                subtitle = "Configure MFA and sign-in options for ${workspace.displayName}.",
                 sticky = true,
                 actions = {
                     saveBarActions("security-form", saved = savedParam == "true")
@@ -663,7 +600,7 @@ internal fun securityPolicyPageImpl(
                 errorNotice(error)
             }
 
-            // ── Form (wraps both cards) ──────────────────────────────
+            // ── Form ──────────────────────────────
             form(
                 action = "/admin/workspaces/$slug/settings/security",
                 encType = FormEncType.applicationXWwwFormUrlEncoded,
@@ -671,101 +608,6 @@ internal fun securityPolicyPageImpl(
             ) {
                 id = "security-form"
                 attributes["data-dirty-form"] = ""
-
-                // ── Password Policy (numeric limits) ─────────────────
-                div("ov-card") {
-                    h2("ov-card__section-label") { +EnglishStrings.ADMIN_SECURITY_PASSWORD_POLICY_SECTION }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-passwordPolicyMinLength"
-                            +"Minimum length"
-                        }
-                        div {
-                            input(type = InputType.number, name = "passwordPolicyMinLength") {
-                                this.id = "field-passwordPolicyMinLength"
-                                classes = setOf("edit-row__field", "edit-row__field--mono")
-                                required = true
-                                // A minimum stored below the floor before it existed still submits unchanged.
-                                attributes["min"] =
-                                    minOf(
-                                        PASSWORD_MIN_LENGTH_RANGE.first,
-                                        workspace.securityConfig.passwordMinLength,
-                                    ).toString()
-                                attributes["max"] = PASSWORD_MIN_LENGTH_RANGE.last.toString()
-                                value = workspace.passwordPolicyMinLength.toString()
-                            }
-                            div("edit-row__hint") { +"Between 4 and 128 characters." }
-                        }
-                    }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-passwordPolicyHistoryCount"
-                            +"Password history"
-                        }
-                        div {
-                            input(type = InputType.number, name = "passwordPolicyHistoryCount") {
-                                this.id = "field-passwordPolicyHistoryCount"
-                                classes = setOf("edit-row__field", "edit-row__field--mono")
-                                attributes["min"] = "0"
-                                attributes["max"] = "24"
-                                value = workspace.passwordPolicyHistoryCount.toString()
-                            }
-                            div("edit-row__hint") { +"Previous passwords to remember. 0 = disabled, max 24." }
-                        }
-                    }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-passwordPolicyMaxAgeDays"
-                            +"Password expiry"
-                        }
-                        div {
-                            input(type = InputType.number, name = "passwordPolicyMaxAgeDays") {
-                                this.id = "field-passwordPolicyMaxAgeDays"
-                                classes = setOf("edit-row__field", "edit-row__field--mono")
-                                attributes["min"] = "0"
-                                attributes["max"] = "365"
-                                value = workspace.passwordPolicyMaxAgeDays.toString()
-                            }
-                            div("edit-row__hint") { +"Days before forced change. 0 = never expires." }
-                        }
-                    }
-                }
-
-                // ── Password requirements (character-class checkboxes) ──
-                div("ov-card") {
-                    div("ov-card__section-label") {
-                        h2("ov-card__heading") { +EnglishStrings.ADMIN_SECURITY_PASSWORD_REQUIREMENTS_SECTION }
-                    }
-                    label("check-row") {
-                        input(type = InputType.checkBox, name = "passwordPolicyRequireSpecial") {
-                            attributes["value"] = "true"
-                            if (workspace.passwordPolicyRequireSpecial) checked = true
-                        }
-                        span("check-row__label") { +"Require special character" }
-                        span("check-row__hint") { +"!@#\$%…" }
-                    }
-                    label("check-row") {
-                        input(type = InputType.checkBox, name = "passwordPolicyRequireUppercase") {
-                            attributes["value"] = "true"
-                            if (workspace.passwordPolicyRequireUppercase) checked = true
-                        }
-                        span("check-row__label") { +"Require uppercase letter" }
-                    }
-                    label("check-row") {
-                        input(type = InputType.checkBox, name = "passwordPolicyRequireNumber") {
-                            attributes["value"] = "true"
-                            if (workspace.passwordPolicyRequireNumber) checked = true
-                        }
-                        span("check-row__label") { +"Require at least one number" }
-                    }
-                    label("check-row") {
-                        input(type = InputType.checkBox, name = "passwordPolicyBlacklistEnabled") {
-                            attributes["value"] = "true"
-                            if (workspace.passwordPolicyBlacklistEnabled) checked = true
-                        }
-                        span("check-row__label") { +"Block common / breached passwords" }
-                    }
-                }
 
                 // ── Multi-Factor Authentication ──────────────────────
                 div("ov-card") {
@@ -833,12 +675,6 @@ internal fun securityPolicyPageImpl(
                             EnglishStrings.ADMIN_SIGNIN_IDENTIFIER_EITHER_DESC,
                         )
                     }
-                    switchRow(
-                        name = "usernameChangeEnabled",
-                        checked = workspace.securityConfig.usernameChangeEnabled,
-                        label = EnglishStrings.ADMIN_USERNAME_CHANGE_LABEL,
-                        description = EnglishStrings.ADMIN_USERNAME_CHANGE_DESC,
-                    )
                 }
 
                 // ── Sign-In Flow ─────────────────────────────────────
@@ -857,70 +693,6 @@ internal fun securityPolicyPageImpl(
                             EnglishStrings.ADMIN_IDENTIFIER_FIRST_LABEL,
                             EnglishStrings.ADMIN_IDENTIFIER_FIRST_DESC,
                         )
-                    }
-                }
-
-                // ── Account Lockout ──────────────────────────────────
-                div("ov-card") {
-                    h2("ov-card__section-label") { +"Account lockout" }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-lockoutMaxAttempts"
-                            +"Max failed attempts"
-                        }
-                        div {
-                            input(type = InputType.number, name = "lockoutMaxAttempts") {
-                                this.id = "field-lockoutMaxAttempts"
-                                classes = setOf("edit-row__field", "edit-row__field--mono")
-                                attributes["min"] = "0"
-                                attributes["max"] = "100"
-                                value = workspace.securityConfig.lockoutMaxAttempts.toString()
-                            }
-                            div("edit-row__hint") {
-                                +"Set to 0 to disable lockout. Maximum 100."
-                            }
-                        }
-                    }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-lockoutDurationMinutes"
-                            +"Lockout duration"
-                        }
-                        div {
-                            input(type = InputType.number, name = "lockoutDurationMinutes") {
-                                this.id = "field-lockoutDurationMinutes"
-                                classes = setOf("edit-row__field", "edit-row__field--mono")
-                                attributes["min"] = "1"
-                                attributes["max"] = "1440"
-                                value = workspace.securityConfig.lockoutDurationMinutes.toString()
-                            }
-                            div("edit-row__hint") {
-                                +"Minutes before the account automatically unlocks. "
-                                +"Only applies when Max failed attempts is greater than 0."
-                            }
-                        }
-                    }
-                }
-
-                // ── Sessions ─────────────────────────────────────────
-                div("ov-card") {
-                    h2("ov-card__section-label") { +EnglishStrings.ADMIN_SECURITY_SESSIONS_SECTION }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-maxConcurrentSessions"
-                            +EnglishStrings.ADMIN_SECURITY_SESSIONS_PER_APP_LABEL
-                        }
-                        div {
-                            input(type = InputType.number, name = "maxConcurrentSessions") {
-                                this.id = "field-maxConcurrentSessions"
-                                classes = setOf("edit-row__field", "edit-row__field--mono")
-                                attributes["min"] = MAX_SESSIONS_PER_APP.first.toString()
-                                attributes["max"] = MAX_SESSIONS_PER_APP.last.toString()
-                                placeholder = EnglishStrings.ADMIN_SECURITY_SESSIONS_NO_LIMIT
-                                value = workspace.maxConcurrentSessions?.toString().orEmpty()
-                            }
-                            div("edit-row__hint") { +EnglishStrings.ADMIN_SECURITY_SESSIONS_PER_APP_HINT }
-                        }
                     }
                 }
 
@@ -948,12 +720,6 @@ internal fun securityPolicyPageImpl(
                 // ── Email Codes ──────────────────────────────────────
                 div("ov-card") {
                     h2("ov-card__section-label") { +EnglishStrings.ADMIN_SECURITY_EMAIL_OTP_SECTION }
-                    switchRow(
-                        name = "emailOtpSignupEnabled",
-                        checked = workspace.securityConfig.emailOtpSignupEnabled,
-                        label = EnglishStrings.ADMIN_SECURITY_EMAIL_OTP_SIGNUP_LABEL,
-                        description = EnglishStrings.ADMIN_SECURITY_EMAIL_OTP_SIGNUP_DESC,
-                    )
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-emailOtpLockoutThreshold"
@@ -970,35 +736,6 @@ internal fun securityPolicyPageImpl(
                             div("edit-row__hint") { +EnglishStrings.ADMIN_SECURITY_EMAIL_OTP_LOCKOUT_HINT }
                         }
                     }
-                }
-
-                // ── Cross-Origin (CORS) ──────────────────────────────
-                div("ov-card") {
-                    h2("ov-card__section-label") { +"Cross-Origin (CORS)" }
-                    switchRow(
-                        name = "corsAllowCredentials",
-                        checked = workspace.securityConfig.corsAllowCredentials,
-                        label = "Send credentials cross-origin",
-                        description =
-                            "Off by default. Enable only if your SPA sends cookies cross-origin " +
-                                "to Kotauth (BFF pattern). PKCE public clients using Bearer tokens " +
-                                "do not need this.",
-                    )
-                }
-
-                // ── Breach Detection (HIBP) ──────────────────────────
-                div("ov-card") {
-                    h2("ov-card__section-label") { +"Breach detection" }
-                    switchRow(
-                        name = "hibpCheckEnabled",
-                        checked = workspace.securityConfig.hibpCheckEnabled,
-                        label = "Block passwords found in data breaches",
-                        description =
-                            "Checks new passwords against the Have I Been Pwned breach corpus " +
-                                "using k-anonymity (only the first 5 chars of the SHA-1 hash leave " +
-                                "the server). Fails open if HIBP is unreachable, so registrations " +
-                                "will not be blocked by outages.",
-                    )
                 }
 
             }
@@ -1438,7 +1175,7 @@ private fun DIV.colorField(label: String, key: String, formName: String, current
     }
 }
 
-private fun FlowContent.radioRow(
+internal fun FlowContent.radioRow(
     name: String,
     value: String,
     checked: Boolean,
