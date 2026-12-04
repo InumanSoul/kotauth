@@ -21,14 +21,16 @@ internal class RoleHolders(
     private val groupRepository: GroupRepository,
     private val userRepository: UserRepository,
 ) {
-    /** [roles] are the workspace's roles with their included roles filled in. */
+    /** [roles] and [groups] are the workspace's, roles with included roles and groups with roles filled in. */
     fun of(
         tenantId: TenantId,
         roleId: RoleId,
         roles: List<Role>,
+        groups: List<Group>,
     ): List<RoleHolder> {
-        if (roles.none { it.id == roleId }) return emptyList()
-        val granting = rolesGranting(roleId, roles)
+        val tenantRoles = roles.filter { it.tenantId == tenantId }
+        if (tenantRoles.none { it.id == roleId }) return emptyList()
+        val granting = rolesGranting(roleId, tenantRoles)
         val reasons = mutableMapOf<UserId, LinkedHashSet<RoleReason>>()
 
         fun add(
@@ -43,7 +45,8 @@ internal class RoleHolders(
         granting.values.forEach { held ->
             roleRepository.findUserIdsForRole(held.id!!).forEach { add(it, held, null) }
         }
-        groupGrants(tenantId, granting).forEach { (userId, held, via) -> add(userId, held, via) }
+        val tenantGroups = groups.filter { it.tenantId == tenantId }
+        groupGrants(tenantGroups, granting).forEach { (userId, held, via) -> add(userId, held, via) }
 
         if (reasons.isEmpty()) return emptyList()
         return userRepository
@@ -59,10 +62,9 @@ internal class RoleHolders(
     )
 
     private fun groupGrants(
-        tenantId: TenantId,
+        groups: List<Group>,
         granting: Map<RoleId, Role>,
     ): List<GroupGrant> {
-        val groups = groupRepository.findByTenantId(tenantId)
         val childrenOf = groups.groupBy { it.parentGroupId }
         val grantingGroups = groups.filter { g -> g.roleIds.any { it in granting } }
         if (grantingGroups.isEmpty()) return emptyList()

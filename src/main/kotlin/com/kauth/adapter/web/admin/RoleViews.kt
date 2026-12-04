@@ -144,6 +144,7 @@ private fun TBODY.roleHolderRow(
                 +user.fullName.ifBlank { user.username }
             }
             span("holder__username") { +user.username }
+            if (!user.enabled) userStatusBadge(user)
         }
         td {
             div("reason-tags") {
@@ -155,13 +156,28 @@ private fun TBODY.roleHolderRow(
                 form(action = "${page.base}/unassign-user", method = FormMethod.post, classes = "inline-form") {
                     input(type = InputType.hidden, name = "userId") { value = user.id?.value.toString() }
                     button(type = ButtonType.submit, classes = "btn btn--danger-text btn--sm") {
-                        attributes["data-confirm"] = EnglishStrings.RbacRemoveConfirm.roleFromUser(page.role.name, user.username)
+                        attributes["data-confirm"] = removeHolderConfirm(page, holder)
                         +EnglishStrings.RBAC_REMOVE
                     }
                 }
             }
         }
     }
+}
+
+/** Removing a direct assignment from someone who also has the role another way says they keep it. */
+private fun removeHolderConfirm(
+    page: RoleDetailPage,
+    holder: RoleHolder,
+): String {
+    val ask = EnglishStrings.RbacRemoveConfirm.roleFromUser(page.role.name, holder.user.username)
+    val others = holder.reasons.filter { it != RoleReason.Direct }
+    if (others.isEmpty()) return ask
+    val keeps =
+        EnglishStrings.ROLE_REMOVE_KEEPS
+            .replace("{user}", holder.user.username)
+            .replace("{reasons}", others.joinToString("; ") { reasonLabel(it, page.appNames) })
+    return "$ask $keeps"
 }
 
 internal fun reasonLabel(
@@ -245,7 +261,7 @@ private fun DIV.roleIncludesCard(page: RoleDetailPage) {
 private fun DIV.roleGroupsCard(page: RoleDetailPage) {
     val giving = page.groups.filter { page.role.id in it.roleIds }.sortedBy { it.name.lowercase() }
     div("ov-card") {
-        detailCardHead(EnglishStrings.ROLE_GROUPS_HEADING)
+        detailCardHead(EnglishStrings.ROLE_GROUPS_HEADING, hint = EnglishStrings.ROLE_GROUPS_HINT)
         if (giving.isEmpty()) {
             p("detail-card__empty") { +EnglishStrings.ROLE_GROUPS_EMPTY }
             return@div
@@ -270,39 +286,60 @@ private fun DIV.roleGroupsCard(page: RoleDetailPage) {
 // ─── In tokens ──────────────────────────────────────────────────────────────
 
 private fun DIV.roleTokensCard(page: RoleDetailPage) {
-    val claims = tokenClaims(page)
+    val hint =
+        if (page.role.scope == RoleScope.CLIENT) {
+            EnglishStrings.ROLE_TOKENS_HINT_APPLICATION.replace("{app}", appName(page, page.role))
+        } else {
+            EnglishStrings.ROLE_TOKENS_HINT_WORKSPACE
+        }
     div("ov-card") {
         detailCardHead(EnglishStrings.ROLE_TOKENS_HEADING)
-        p("detail-card__body") { +EnglishStrings.ROLE_TOKENS_HINT }
-        claims.forEach { (path, names) ->
+        p("detail-card__body") { +hint }
+        tokenClaims(page).forEach { claim ->
             p("token-claim") {
-                code("token-claim__path") { +path }
-                code("token-claim__value") { +names.joinToString(", ", "[", "]") { "\"${jsonEscape(it)}\"" } }
+                code("token-claim__path") { +claim.path }
+                code("token-claim__value") { +claim.names.joinToString(", ", "[", "]") { "\"${jsonEscape(it)}\"" } }
+                claim.onlyFor?.let { span("token-claim__note") { +EnglishStrings.ROLE_TOKENS_ONLY_FOR.replace("{app}", it) } }
             }
         }
     }
 }
 
+private fun appName(
+    page: RoleDetailPage,
+    role: Role,
+): String = role.clientId?.let { page.appNames[it] } ?: "\u2014"
+
+/** One claim in the preview; [onlyFor] names the application whose tokens alone carry it. */
+internal data class TokenClaim(
+    val path: String,
+    val names: List<String>,
+    val onlyFor: String? = null,
+)
+
 /**
  * Where the role and every role it includes land in an access token: workspace roles in
  * `realm_access.roles`, an application's roles in `resource_access.<client id>.roles`. The role's
- * own claim comes first; each list is sorted.
+ * own claim comes first; each list is sorted. Another application's roles are marked as reaching
+ * only that application's tokens.
  */
-internal fun tokenClaims(page: RoleDetailPage): List<Pair<String, List<String>>> {
+internal fun tokenClaims(page: RoleDetailPage): List<TokenClaim> {
     val clientIds = page.applications.associate { it.id to it.clientId }
 
     fun claimOf(role: Role): String =
         if (role.scope == RoleScope.CLIENT) {
-            "resource_access.${role.clientId?.let { clientIds[it] } ?: "—"}.roles"
+            "resource_access.${role.clientId?.let { clientIds[it] } ?: "\u2014"}.roles"
         } else {
             "realm_access.roles"
         }
     val own = claimOf(page.role)
     return rolesIncludedBy(page.role, page.allRoles)
         .groupBy { claimOf(it) }
-        .mapValues { (_, roles) -> roles.map { it.name }.distinct().sorted() }
-        .toList()
-        .sortedWith(compareBy({ it.first != own }, { it.first }))
+        .map { (path, roles) ->
+            val sample = roles.first()
+            val elsewhere = sample.scope == RoleScope.CLIENT && sample.clientId != page.role.clientId
+            TokenClaim(path, roles.map { it.name }.distinct().sorted(), if (elsewhere) appName(page, sample) else null)
+        }.sortedWith(compareBy({ it.path != own }, { it.path }))
 }
 
 private fun jsonEscape(value: String): String = value.replace("\\", "\\\\").replace("\"", "\\\"")

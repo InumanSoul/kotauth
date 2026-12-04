@@ -1528,9 +1528,15 @@ object EnglishStrings {
     const val ROLE_INCLUDE = "Include"
     const val ROLE_INCLUDES_CYCLE_HINT = "A role cannot include one that already includes it."
     const val ROLE_GROUPS_HEADING = "Given through groups"
-    const val ROLE_GROUPS_EMPTY = "No group gives this role."
+    const val ROLE_GROUPS_HINT =
+        "The groups this role is assigned to. Their members, and members of their subgroups, get it."
+    const val ROLE_GROUPS_EMPTY = "This role is not assigned to any group."
     const val ROLE_TOKENS_HEADING = "In tokens"
-    const val ROLE_TOKENS_HINT = "Sent to applications in access tokens, with every role it also grants:"
+    const val ROLE_TOKENS_HINT_WORKSPACE =
+        "Every access token from this workspace carries it, with every role it also grants:"
+    const val ROLE_TOKENS_HINT_APPLICATION = "Access tokens issued to {app} carry it, with every role it also grants:"
+    const val ROLE_TOKENS_ONLY_FOR = "(only in tokens issued to {app})"
+    const val ROLE_REMOVE_KEEPS = "{user} keeps it through {reasons}."
 
     const val MEMBER_COUNT_ONE = "1 member"
     const val MEMBER_COUNT_MANY = "{count} members"
@@ -1557,8 +1563,8 @@ object EnglishStrings {
     const val GROUP_PROVISIONING_LOCAL_LINK = "provisioning"
     const val GROUP_PROVISIONING_LOCAL_AFTER = " are managed by it."
 
-    const val GROUP_ROLES_NOTE_ONE = "1 member gets {roles}."
-    const val GROUP_ROLES_NOTE_MANY = "{count} members get {roles}."
+    const val GROUP_ROLES_NOTE_ONE = "1 direct member gets {roles}."
+    const val GROUP_ROLES_NOTE_MANY = "{count} direct members get {roles}."
 
     fun groupDeleteConfirm(groupName: String) = "Delete group $groupName?"
 

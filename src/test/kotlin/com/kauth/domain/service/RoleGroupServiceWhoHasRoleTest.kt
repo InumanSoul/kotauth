@@ -174,20 +174,45 @@ class RoleGroupServiceWhoHasRoleTest {
     }
 
     @Test
+    fun `a role on an ancestor group that includes this one reaches a subgroup member`() {
+        val ivy = user(10, "ivy")
+        groups.assignRoleToGroup(org.id!!, admin.id!!)
+        groups.addUserToGroup(ivy.id!!, platform.id!!)
+
+        val reasons = reasonsOf("ivy")!!
+
+        assertTrue(
+            RoleReason.ViaRole(listedRole(admin), RoleReason.ViaGroup(withRoles(platform), withRoles(org))) in reasons,
+        )
+        assertTrue(RoleReason.ViaGroup(withRoles(platform), withRoles(org)) in reasons, "org also holds reader itself")
+    }
+
+    @Test
     fun `the holders are exactly the users whose effective roles include the role`() {
-        val everyone = (1..12).map { user(it, "user$it") }
+        // A composite on an ancestor group: admin on org reaches everyone in eng and platform.
+        groups.assignRoleToGroup(org.id!!, admin.id!!)
+        val everyone = (1..14).map { user(it, "user$it") }
         val groupList = listOf(org, eng, platform, ops, opsOncall, editors)
-        everyone.forEachIndexed { i, u ->
-            if (i % 3 == 0) groups.addUserToGroup(u.id!!, groupList[i % groupList.size].id!!)
-            if (i % 4 == 1) groups.addUserToGroup(u.id!!, groupList[(i + 2) % groupList.size].id!!)
-            if (i % 5 == 2) roles.assignRoleToUser(u.id!!, listOf(admin, editor, unrelated)[i % 3].id!!)
-        }
+        // Every group, leaves included, has at least one member; some users sit in two.
+        groupList.forEachIndexed { i, g -> groups.addUserToGroup(everyone[i].id!!, g.id!!) }
+        groups.addUserToGroup(everyone[6].id!!, platform.id!!)
+        groups.addUserToGroup(everyone[6].id!!, opsOncall.id!!)
+        groups.addUserToGroup(everyone[7].id!!, ops.id!!)
+        roles.assignRoleToUser(everyone[8].id!!, admin.id!!)
+        roles.assignRoleToUser(everyone[9].id!!, editor.id!!)
+        roles.assignRoleToUser(everyone[10].id!!, reader.id!!)
+        roles.assignRoleToUser(everyone[10].id!!, unrelated.id!!)
+        roles.assignRoleToUser(everyone[11].id!!, unrelated.id!!)
+        // everyone[12] and everyone[13] have nothing.
 
         for (role in listOf(reader, editor, admin, unrelated)) {
             val expected = everyone.filter { role.id!! in effectiveRoleIds(it.id!!) }.map { it.username }.toSet()
             val actual = svc.whoHasRole(tenant, role.id!!).map { it.user.username }.toSet()
             assertEquals(expected, actual, "holders of ${role.name}")
         }
+        val readers = svc.whoHasRole(tenant, reader.id!!).map { it.user.username }.toSet()
+        assertTrue("user3" in readers && "user5" in readers && "user9" in readers, "the fixture reaches every path")
+        assertTrue("user4" !in readers && "user13" !in readers)
     }
 
     // How PostgresRoleRepository.resolveEffectiveRoles decides: direct roles plus the roles of

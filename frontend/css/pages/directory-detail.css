@@ -180,3 +180,8 @@ a.detail-list__name:hover { color: var(--color-accent); }
 .token-claim__path { color: var(--color-muted); }
 
 .token-claim__value { color: var(--color-text); }
+
+.token-claim__note {
+  font-size: 12px;
+  color: var(--color-subtle);
+}

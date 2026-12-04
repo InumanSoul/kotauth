@@ -602,7 +602,7 @@ class AdminRbacRoutesTest {
             val alicesRow = rows.single { it.contains("/users/2") }
             assertContains(alicesRow, "Assigned directly")
             assertContains(alicesRow, "Group: Org")
-            assertContains(alicesRow, "Remove role viewer from alice?")
+            assertContains(alicesRow, "Remove role viewer from alice? alice keeps it through Group: Org.")
             val bobsRow = rows.single { it.contains("/users/3") }
             assertContains(bobsRow, "Group: Team, from Org")
             assertFalse(bobsRow.contains(">Remove<"), "an inherited holder is removed by changing the group")
@@ -613,6 +613,7 @@ class AdminRbacRoutesTest {
             // Given through groups: Org, counting everyone it reaches (alice in Org, bob below it).
             assertContains(body, """href="/admin/workspaces/acme/groups/${org.id!!.value}"""")
             assertContains(body, "2 members")
+            assertContains(body, EnglishStrings.ROLE_GROUPS_HINT)
         }
 
     @Test
@@ -633,8 +634,10 @@ class AdminRbacRoutesTest {
             assertContains(body, "Anyone with admin-role also gets: editor.")
             assertContains(body, ">${EnglishStrings.ROLE_INCLUDE}<")
             assertContains(body, EnglishStrings.ROLE_INCLUDES_CYCLE_HINT)
+            assertContains(body, EnglishStrings.ROLE_TOKENS_HINT_WORKSPACE)
             assertContains(body, "realm_access.roles")
             assertContains(body, "[&quot;admin-role&quot;, &quot;editor&quot;, &quot;viewer&quot;]")
+            assertFalse(body.contains("only in tokens issued to"))
         }
 
     @Test
@@ -665,8 +668,73 @@ class AdminRbacRoutesTest {
             val body = client.get("/admin/workspaces/acme/roles/${role.id!!.value}").bodyAsText()
 
             assertContains(body, "Application role \u00b7 Billing")
+            assertContains(body, "Access tokens issued to Billing carry it, with every role it also grants:")
             assertContains(body, "resource_access.billing-web.roles")
             assertContains(body, "[&quot;payer&quot;]")
+            assertFalse(body.contains("only in tokens issued to"), "its own app's claim needs no caveat")
+        }
+
+    @Test
+    fun `a role including another application's role says that claim reaches only that application`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+
+            fun app(
+                id: Int,
+                clientId: String,
+                name: String,
+            ) = appRepo.add(
+                com.kauth.domain.model.Application(
+                    id =
+                        com.kauth.domain.model
+                            .ApplicationId(id),
+                    tenantId = workspace.id,
+                    clientId = clientId,
+                    name = name,
+                    description = null,
+                    accessType = com.kauth.domain.model.AccessType.PUBLIC,
+                    enabled = true,
+                ),
+            )
+            val billing = app(50, "billing-web", "Billing")
+            val reports = app(51, "reports-web", "Reports")
+            val payer =
+                roleRepo.add(
+                    Role(tenantId = workspace.id, name = "payer", scope = RoleScope.CLIENT, clientId = billing.id),
+                )
+            val reader =
+                roleRepo.add(
+                    Role(tenantId = workspace.id, name = "reader", scope = RoleScope.CLIENT, clientId = reports.id),
+                )
+            roleRepo.addChildRole(payer.id!!, reader.id!!)
+
+            val body = client.get("/admin/workspaces/acme/roles/${payer.id!!.value}").bodyAsText()
+
+            assertContains(body, "resource_access.billing-web.roles")
+            assertContains(body, "resource_access.reports-web.roles")
+            assertContains(body, "(only in tokens issued to Reports)")
+            assertFalse(body.contains("(only in tokens issued to Billing)"))
+        }
+
+    @Test
+    fun `a disabled holder is marked Disabled`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+            val role = workspaceRole("viewer")
+            val dora = userRepo.add(workspaceUser(5, "dora").copy(enabled = false))
+            roleRepo.assignRoleToUser(dora.id!!, role.id!!)
+            val eve = workspaceUser(6, "eve")
+            roleRepo.assignRoleToUser(eve.id!!, role.id!!)
+
+            val body = client.get("/admin/workspaces/acme/roles/${role.id!!.value}").bodyAsText()
+
+            val rows = Regex("""<tr>.*?</tr>""", RegexOption.DOT_MATCHES_ALL).findAll(body).map { it.value }.toList()
+            assertContains(rows.single { it.contains("/users/5") }, EnglishStrings.USERS_STATUS_DISABLED)
+            assertFalse(rows.single { it.contains("/users/6") }.contains(EnglishStrings.USERS_STATUS_DISABLED))
         }
 
     @Test
@@ -726,6 +794,22 @@ class AdminRbacRoutesTest {
         }
 
     @Test
+    fun `a provisioned group's provisioning card shows the IdP-managed details instead of the local note`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+            val group = groupRepo.add(Group(tenantId = workspace.id, name = "Engineering", externalId = "idp-42"))
+
+            val body = client.get("/admin/workspaces/acme/groups/${group.id!!.value}").bodyAsText()
+
+            assertContains(body, EnglishStrings.SCIM_IDP_MANAGED_HEADING)
+            assertContains(body, "idp-42")
+            assertContains(body, EnglishStrings.SCIM_IDP_MANAGED_ROLES_EDITABLE)
+            assertFalse(body.contains(EnglishStrings.GROUP_PROVISIONING_LOCAL_BEFORE))
+        }
+
+    @Test
     fun `a subgroup links its parent and shows the roles it inherits from above`() =
         testApplication {
             application { installTestApp() }
@@ -766,7 +850,7 @@ class AdminRbacRoutesTest {
             assertContains(body, """href="/admin/workspaces/acme/groups/create?parent=${org.id!!.value}"""")
             assertContains(body, EnglishStrings.GROUP_DELETE_BLOCKED)
             assertContains(body, "menu__item--disabled")
-            assertContains(body, "1 member gets viewer.")
+            assertContains(body, "1 direct member gets viewer.")
         }
 
     @Test

@@ -377,12 +377,17 @@ class RoleGroupService(
         groupId: GroupId,
     ): Boolean = groupRepository.findGroupsForUser(userId).any { it.id == groupId }
 
-    /** Everyone in [tenantId] who ends up with [roleId], and why; empty when the role is not in [tenantId]. */
+    /**
+     * Everyone in [tenantId] who ends up with [roleId], and why; empty when the role is not in [tenantId].
+     * A caller that already loaded [listRoles] and [listGroups] passes them to save loading them again.
+     */
     fun whoHasRole(
         tenantId: TenantId,
         roleId: RoleId,
+        roles: List<Role> = listRoles(tenantId),
+        groups: List<Group> = listGroups(tenantId),
     ): List<RoleHolder> =
-        RoleHolders(roleRepository, groupRepository, userRepository).of(tenantId, roleId, listRoles(tenantId))
+        RoleHolders(roleRepository, groupRepository, userRepository).of(tenantId, roleId, roles, groups)
 
     fun getEffectiveRolesForUser(
         userId: UserId,

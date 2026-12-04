@@ -518,13 +518,14 @@ private suspend fun ApplicationCall.respondRoleDetail(
     val service = detail.roleGroupService
     val roles = service.listRoles(workspace.id)
     val role = roles.find { it.id == roleId } ?: return respondGone(goneUrl)
+    val groups = service.listGroups(workspace.id)
     val page =
         RoleDetailPage(
             workspace = workspace,
             role = role,
             allRoles = roles,
-            holders = service.whoHasRole(workspace.id, roleId),
-            groups = service.listGroups(workspace.id),
+            holders = service.whoHasRole(workspace.id, roleId, roles, groups),
+            groups = groups,
             applications = detail.applicationRepository.findByTenantId(workspace.id),
             allWorkspaces = attributes[WsPairsAttr],
             loggedInAs = sessions.get<AdminSession>()!!.username,
