@@ -442,16 +442,89 @@ fun TR.rowChevronCell() {
     td("data-table__chevron") { inlineSvgIcon("chevron-right", "", decorative = true) }
 }
 
-/** Danger zone card with description and an action slot (typically a button). */
+/**
+ * A switch: a real checkbox with `role="switch"` inside its label, so the form posts without JS.
+ * [value] null posts the browser default "on".
+ */
+fun FlowContent.switchControl(
+    name: String,
+    checked: Boolean,
+    value: String? = "true",
+    form: String? = null,
+    disabled: Boolean = false,
+    inputId: String? = null,
+    ariaLabel: String? = null,
+    describedBy: String? = null,
+    visibleLabel: (LABEL.() -> Unit)? = null,
+) {
+    label("toggle") {
+        input(type = InputType.checkBox, name = name) {
+            if (inputId != null) id = inputId
+            attributes["role"] = "switch"
+            if (value != null) attributes["value"] = value
+            if (form != null) attributes["form"] = form
+            if (ariaLabel != null) attributes["aria-label"] = ariaLabel
+            if (describedBy != null) attributes["aria-describedby"] = describedBy
+            if (checked) this.checked = true
+            if (disabled) this.disabled = true
+        }
+        span("toggle__track") { span("toggle__thumb") {} }
+        visibleLabel?.invoke(this)
+    }
+}
+
+/** A setting that turns one feature on or off: title and optional description, switch on the right. */
+fun FlowContent.switchRow(
+    name: String,
+    checked: Boolean,
+    label: String,
+    description: String? = null,
+    disabled: Boolean = false,
+    form: String? = null,
+) {
+    val inputId = "switch-${form?.let { "$it-" }.orEmpty()}$name"
+    val descId = description?.let { "$inputId-desc" }
+    div("toggle-row") {
+        div("toggle-row__body") {
+            label("toggle-row__title") {
+                htmlFor = inputId
+                +label
+            }
+            if (descId != null) {
+                div("toggle-row__desc") {
+                    id = descId
+                    +description.orEmpty()
+                }
+            }
+        }
+        switchControl(
+            name = name,
+            checked = checked,
+            form = form,
+            disabled = disabled,
+            inputId = inputId,
+            describedBy = descId,
+        )
+    }
+}
+
+/** The page's danger zone: a red-bordered card with a plain heading, holding [dangerZoneCard] items. */
+fun FlowContent.dangerZone(items: DIV.() -> Unit) {
+    div("ov-card danger-zone") {
+        h2("ov-card__section-label") { +EnglishStrings.DANGER_ZONE_HEADING }
+        div("danger-zone__items") { items() }
+    }
+}
+
+/** One danger zone item: title and hint on the left, its action (a red outline button) on the right. */
 fun DIV.dangerZoneCard(
     title: String,
     description: String,
-    warning: Boolean = false,
     action: DIV.() -> Unit,
 ) {
-    div("danger-zone__card${if (warning) " danger-zone__card--warning" else ""}") {
-        div {
-            p("danger-zone__title${if (warning) " danger-zone__title--warning" else ""}") { +title }
+    div("danger-zone__card") {
+        div("danger-zone__body") {
+            p("danger-zone__title") { +title }
             p("danger-zone__desc") { +description }
         }
         action()

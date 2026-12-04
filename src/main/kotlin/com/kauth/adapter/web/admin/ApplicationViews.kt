@@ -32,17 +32,13 @@ private fun DIV.consentCheckRow(
     formId: String,
     checked: Boolean,
 ) {
-    label("check-row") {
-        input(type = InputType.checkBox, name = "consentRequired") {
-            attributes["form"] = formId
-            attributes["value"] = "true"
-            if (checked) this.checked = true
-        }
-        div("check-row__body") {
-            span("check-row__label") { +EnglishStrings.APPLICATION_CONSENT_LABEL }
-            span("check-row__desc") { +EnglishStrings.APPLICATION_CONSENT_DESC }
-        }
-    }
+    switchRow(
+        name = "consentRequired",
+        checked = checked,
+        label = EnglishStrings.APPLICATION_CONSENT_LABEL,
+        description = EnglishStrings.APPLICATION_CONSENT_DESC,
+        form = formId,
+    )
 }
 
 private fun grantTypeHint(grant: GrantType): String =
@@ -390,45 +386,41 @@ internal fun applicationDetailPageImpl(
             }
 
             // ── Danger zone ──────────────────────────────────────────
-            div("ov-card") {
-                h2("ov-card__section-label ov-card__section-label--danger") { +EnglishStrings.DANGER_ZONE_HEADING }
-                div("danger-zone") {
+            dangerZone {
+                dangerZoneCard(
+                    title =
+                        if (application.enabled) {
+                            "Disable this application"
+                        } else {
+                            "Enable this application"
+                        },
+                    description =
+                        if (application.enabled) {
+                            "All login attempts will be rejected. This can be reversed at any time."
+                        } else {
+                            "Login attempts are being rejected. Enabling accepts them again."
+                        },
+                ) {
+                    postButton(
+                        action = "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/toggle",
+                        label = if (application.enabled) "Disable" else "Enable",
+                        btnClass = "btn btn--danger btn--sm",
+                    )
+                }
+                if (application.accessType == AccessType.CONFIDENTIAL) {
                     dangerZoneCard(
-                        title =
-                            if (application.enabled) {
-                                "Disable this application"
-                            } else {
-                                "Enable this application"
-                            },
+                        title = "Regenerate client secret",
                         description =
-                            if (application.enabled) {
-                                "All login attempts will be rejected. This can be reversed at any time."
-                            } else {
-                                "Login attempts are being rejected. Enabling accepts them again."
-                            },
+                            "The current secret will be invalidated immediately. All " +
+                                "integrations using it will break.",
                     ) {
                         postButton(
-                            action = "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/toggle",
-                            label = if (application.enabled) "Disable" else "Enable",
-                            btnClass = "btn btn--danger btn--sm",
+                            action =
+                                "/admin/workspaces/${workspace.slug}/applications/" +
+                                    "${application.clientId}/regenerate-secret",
+                            label = "Regenerate",
+                            btnClass = "btn btn--warning btn--sm",
                         )
-                    }
-                    if (application.accessType == AccessType.CONFIDENTIAL) {
-                        dangerZoneCard(
-                            title = "Regenerate client secret",
-                            description =
-                                "The current secret will be invalidated immediately. All " +
-                                    "integrations using it will break.",
-                            warning = true,
-                        ) {
-                            postButton(
-                                action =
-                                    "/admin/workspaces/${workspace.slug}/applications/" +
-                                        "${application.clientId}/regenerate-secret",
-                                label = "Regenerate",
-                                btnClass = "btn btn--warning btn--sm",
-                            )
-                        }
                     }
                 }
             }
@@ -861,19 +853,13 @@ internal fun editApplicationPageImpl(
                         hint = EnglishStrings.IMAGE_ICON_HINT,
                     )
                 }
-                label("check-row") {
-                    input(type = InputType.checkBox, name = "launcherVisible") {
-                        attributes["form"] = "edit-app-form"
-                        if (application.launcherVisible) checked = true
-                        attributes["value"] = "true"
-                    }
-                    div("check-row__body") {
-                        span("check-row__label") { +"Show in launcher" }
-                        span("check-row__desc") {
-                            +"Hide this app from the launcher without unsetting the URL above."
-                        }
-                    }
-                }
+                switchRow(
+                    name = "launcherVisible",
+                    checked = application.launcherVisible,
+                    label = "Show in launcher",
+                    description = "Hide this app from the launcher without unsetting the URL above.",
+                    form = "edit-app-form",
+                )
                 div("edit-row") {
                     label("edit-row__label") {
                         htmlFor = "launcherDisplayOrder"

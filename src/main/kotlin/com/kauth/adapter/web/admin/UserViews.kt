@@ -459,52 +459,49 @@ internal fun userDetailPageImpl(
             }
 
             // ── Danger zone ──────────────────────────────────────────
-            div("ov-card") {
-                h2("ov-card__section-label ov-card__section-label--danger") { +EnglishStrings.DANGER_ZONE_HEADING }
-                div("danger-zone") {
-                    if (user.isLocked) {
-                        dangerZoneCard(
-                            title = "Unlock this account",
-                            description = "Reset the failed login counter and allow the user to log in immediately.",
-                        ) {
-                            postButton(
-                                action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/unlock",
-                                label = "Unlock",
-                                btnClass = "btn btn--primary btn--sm",
-                            )
-                        }
-                    }
+            dangerZone {
+                if (user.isLocked) {
                     dangerZoneCard(
-                        title = if (user.enabled) "Disable this user" else "Enable this user",
-                        description = if (user.enabled) {
-                            "Blocks all login attempts. Account data is preserved and this can be reversed."
-                        } else {
-                            "This user is currently disabled. Re-enable to allow login."
-                        },
+                        title = "Unlock this account",
+                        description = "Reset the failed login counter and allow the user to log in immediately.",
                     ) {
                         postButton(
-                            action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/toggle",
-                            label = if (user.enabled) "Disable" else "Enable",
-                            btnClass = "btn btn--danger btn--sm",
-                            confirmMessage = if (user.enabled) {
-                                "Disable this user? They will be unable to log in until re-enabled."
-                            } else {
-                                null
-                            },
+                            action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/unlock",
+                            label = "Unlock",
+                            btnClass = "btn btn--ghost btn--sm",
                         )
                     }
-                    if (user.mfaEnabled) {
-                        dangerZoneCard(
-                            title = "Reset MFA",
-                            description = "Removes all MFA enrollments and recovery codes for this user. They will need to re-enroll.",
-                        ) {
-                            postButton(
-                                action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/mfa/reset",
-                                label = EnglishStrings.ADMIN_MFA_RESET_BUTTON,
-                                btnClass = "btn btn--danger btn--sm",
-                                confirmMessage = "Reset MFA for this user? All enrollments and recovery codes will be removed.",
-                            )
-                        }
+                }
+                dangerZoneCard(
+                    title = if (user.enabled) "Disable this user" else "Enable this user",
+                    description = if (user.enabled) {
+                        "Blocks all login attempts. Account data is preserved and this can be reversed."
+                    } else {
+                        "This user is currently disabled. Re-enable to allow login."
+                    },
+                ) {
+                    postButton(
+                        action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/toggle",
+                        label = if (user.enabled) "Disable" else "Enable",
+                        btnClass = "btn btn--danger btn--sm",
+                        confirmMessage = if (user.enabled) {
+                            "Disable this user? They will be unable to log in until re-enabled."
+                        } else {
+                            null
+                        },
+                    )
+                }
+                if (user.mfaEnabled) {
+                    dangerZoneCard(
+                        title = "Reset MFA",
+                        description = "Removes all MFA enrollments and recovery codes for this user. They will need to re-enroll.",
+                    ) {
+                        postButton(
+                            action = "/admin/workspaces/${workspace.slug}/users/${user.id?.value}/mfa/reset",
+                            label = EnglishStrings.ADMIN_MFA_RESET_BUTTON,
+                            btnClass = "btn btn--danger btn--sm",
+                            confirmMessage = "Reset MFA for this user? All enrollments and recovery codes will be removed.",
+                        )
                     }
                 }
             }

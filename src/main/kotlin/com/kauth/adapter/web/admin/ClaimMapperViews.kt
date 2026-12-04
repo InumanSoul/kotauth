@@ -215,37 +215,19 @@ internal fun claimMapperFormPageImpl(
                     div("ov-card") {
                         h2("ov-card__section-label") { +"Token Visibility" }
 
-                        div("toggle-row") {
-                            div("toggle-row__body") {
-                                div("toggle-row__title") { +"Access Token" }
-                                div("toggle-row__desc") {
-                                    +"Include this claim in the short-lived bearer token sent with API requests."
-                                }
-                            }
-                            label("toggle") {
-                                input(type = InputType.checkBox, name = "includeInAccess") {
-                                    attributes["value"] = "true"
-                                    if (prefill?.includeInAccess != false) checked = true
-                                }
-                                span("toggle__track") { span("toggle__thumb") {} }
-                            }
-                        }
+                        switchRow(
+                            name = "includeInAccess",
+                            checked = prefill?.includeInAccess != false,
+                            label = "Access token",
+                            description = "Include this claim in the short-lived bearer token sent with API requests.",
+                        )
 
-                        div("toggle-row") {
-                            div("toggle-row__body") {
-                                div("toggle-row__title") { +"ID Token" }
-                                div("toggle-row__desc") {
-                                    +"Include this claim in the OIDC id_token consumed by clients to display user info."
-                                }
-                            }
-                            label("toggle") {
-                                input(type = InputType.checkBox, name = "includeInId") {
-                                    attributes["value"] = "true"
-                                    if (prefill?.includeInId == true) checked = true
-                                }
-                                span("toggle__track") { span("toggle__thumb") {} }
-                            }
-                        }
+                        switchRow(
+                            name = "includeInId",
+                            checked = prefill?.includeInId == true,
+                            label = "ID token",
+                            description = "Include this claim in the OIDC id_token consumed by clients to display user info.",
+                        )
                     }
                 }
             }

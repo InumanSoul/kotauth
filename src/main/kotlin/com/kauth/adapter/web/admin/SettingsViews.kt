@@ -69,21 +69,12 @@ internal fun smtpSettingsPageImpl(
 
                 // ── Enable toggle ────────────────────────────────────
                 div("ov-card") {
-                    div("toggle-row") {
-                        div("toggle-row__body") {
-                            div("toggle-row__title") { +"Enable email delivery" }
-                            div("toggle-row__desc") {
-                                +"When off, verification and reset emails will not be sent."
-                            }
-                        }
-                        label("toggle") {
-                            input(type = InputType.checkBox, name = "smtpEnabled") {
-                                attributes["value"] = "true"
-                                if (workspace.smtpEnabled) checked = true
-                            }
-                            span("toggle__track") { span("toggle__thumb") {} }
-                        }
-                    }
+                    switchRow(
+                        name = "smtpEnabled",
+                        checked = workspace.smtpEnabled,
+                        label = "Enable email delivery",
+                        description = "When off, verification and reset emails will not be sent.",
+                    )
                 }
 
                 // ── Server ───────────────────────────────────────────
@@ -118,18 +109,11 @@ internal fun smtpSettingsPageImpl(
                             div("edit-row__hint") { +"Common: 25 (SMTP), 465 (SMTPS), 587 (STARTTLS)." }
                         }
                     }
-                    div("toggle-row") {
-                        div("toggle-row__body") {
-                            div("toggle-row__title") { +"Enable TLS / STARTTLS" }
-                        }
-                        label("toggle") {
-                            input(type = InputType.checkBox, name = "smtpTlsEnabled") {
-                                attributes["value"] = "true"
-                                if (workspace.smtpTlsEnabled) checked = true
-                            }
-                            span("toggle__track") { span("toggle__thumb") {} }
-                        }
-                    }
+                    switchRow(
+                        name = "smtpTlsEnabled",
+                        checked = workspace.smtpTlsEnabled,
+                        label = "Enable TLS / STARTTLS",
+                    )
                 }
 
                 // ── Authentication ───────────────────────────────────

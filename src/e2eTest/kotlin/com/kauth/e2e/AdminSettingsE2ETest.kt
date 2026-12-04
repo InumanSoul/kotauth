@@ -137,6 +137,23 @@ class AdminSettingsE2ETest : E2ETestBase() {
     }
 
     @Test
+    fun `a switch toggled by its label counts as a change and Discard turns it back`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings")
+        val status = page.locator("[data-save-status=general-form]")
+        val registration = page.locator("input[role=switch][name=registrationEnabled]")
+        val wasOn = registration.isChecked
+
+        page.locator("label[for=switch-registrationEnabled]").click()
+        assertEquals(!wasOn, registration.isChecked)
+        assertEquals("1 unsaved change", status.textContent())
+
+        page.locator("[data-discard][form=general-form]").click()
+        assertEquals(wasOn, registration.isChecked)
+        assertEquals("No unsaved changes", status.textContent())
+    }
+
+    @Test
     fun `branding with colour inputs reads clean on load`() {
         loginAsAdmin()
         navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings/branding")

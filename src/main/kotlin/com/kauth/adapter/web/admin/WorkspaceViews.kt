@@ -359,32 +359,20 @@ internal fun createWorkspacePageImpl(
             // ── Registration Policy card ───────────────────────────
             div("ov-card") {
                 h2("ov-card__section-label") { +"Registration Policy" }
-                label("check-row") {
-                    input(type = InputType.checkBox, name = "registrationEnabled") {
-                        attributes["form"] = "create-workspace-form"
-                        if (prefill.registrationEnabled) checked = true
-                        attributes["value"] = "true"
-                    }
-                    div("check-row__body") {
-                        span("check-row__label") { +"Allow public registration" }
-                        span("check-row__desc") {
-                            +"Anyone can create an account via the hosted login page."
-                        }
-                    }
-                }
-                label("check-row") {
-                    input(type = InputType.checkBox, name = "emailVerificationRequired") {
-                        attributes["form"] = "create-workspace-form"
-                        if (prefill.emailVerificationRequired) checked = true
-                        attributes["value"] = "true"
-                    }
-                    div("check-row__body") {
-                        span("check-row__label") { +"Require email verification" }
-                        span("check-row__desc") {
-                            +"Users must confirm their email address before they can sign in."
-                        }
-                    }
-                }
+                switchRow(
+                    name = "registrationEnabled",
+                    checked = prefill.registrationEnabled,
+                    label = "Allow public registration",
+                    description = "Anyone can create an account via the hosted login page.",
+                    form = "create-workspace-form",
+                )
+                switchRow(
+                    name = "emailVerificationRequired",
+                    checked = prefill.emailVerificationRequired,
+                    label = "Require email verification",
+                    description = "Users must confirm their email address before they can sign in.",
+                    form = "create-workspace-form",
+                )
             }
 
             div("page-footer-link") {
@@ -533,20 +521,16 @@ internal fun workspaceSettingsPageImpl(
                 // ── Registration Policy ────────────────────────────
                 div("ov-card") {
                     h2("ov-card__section-label") { +"Registration Policy" }
-                    label("check-row") {
-                        input(type = InputType.checkBox, name = "registrationEnabled") {
-                            attributes["value"] = "true"
-                            if (workspace.registrationEnabled) checked = true
-                        }
-                        span("check-row__label") { +"Allow public registration" }
-                    }
-                    label("check-row") {
-                        input(type = InputType.checkBox, name = "emailVerificationRequired") {
-                            attributes["value"] = "true"
-                            if (workspace.emailVerificationRequired) checked = true
-                        }
-                        span("check-row__label") { +"Require email verification" }
-                    }
+                    switchRow(
+                        name = "registrationEnabled",
+                        checked = workspace.registrationEnabled,
+                        label = "Allow public registration",
+                    )
+                    switchRow(
+                        name = "emailVerificationRequired",
+                        checked = workspace.emailVerificationRequired,
+                        label = "Require email verification",
+                    )
                 }
 
                 // ── Name Fields ──────────────────────────────────────
@@ -607,37 +591,32 @@ internal fun workspaceSettingsPageImpl(
 
             // ── Danger zone (outside the settings form: forms can't nest) ──
             if (!workspace.isMaster) {
-                div("ov-card") {
-                    h2("ov-card__section-label ov-card__section-label--danger") {
-                        +EnglishStrings.DANGER_ZONE_HEADING
-                    }
-                    div("danger-zone") {
-                        dangerZoneCard(
-                            title = EnglishStrings.WORKSPACE_DELETE_TITLE,
-                            description = EnglishStrings.WORKSPACE_DELETE_DESC,
+                dangerZone {
+                    dangerZoneCard(
+                        title = EnglishStrings.WORKSPACE_DELETE_TITLE,
+                        description = EnglishStrings.WORKSPACE_DELETE_DESC,
+                    ) {
+                        form(
+                            action = "/admin/workspaces/$slug/settings/delete",
+                            encType = FormEncType.applicationXWwwFormUrlEncoded,
+                            method = FormMethod.post,
+                            classes = "danger-zone__confirm",
                         ) {
-                            form(
-                                action = "/admin/workspaces/$slug/settings/delete",
-                                encType = FormEncType.applicationXWwwFormUrlEncoded,
-                                method = FormMethod.post,
-                                classes = "danger-zone__confirm",
-                            ) {
-                                id = "workspace-delete-form"
-                                input(type = InputType.text, name = "confirmSlug") {
-                                    this.id = "field-deleteConfirmSlug"
-                                    classes = setOf("edit-row__field", "edit-row__field--mono")
-                                    attributes["aria-label"] = EnglishStrings.WORKSPACE_DELETE_CONFIRM_LABEL
-                                    attributes["pattern"] = escapeForHtmlPattern(slug)
-                                    attributes["required"] = "required"
-                                    attributes["autocomplete"] = "off"
-                                    attributes["data-confirm-slug"] = slug
-                                    attributes["data-confirm-target"] = "#workspace-delete-button"
-                                    placeholder = slug
-                                }
-                                button(type = ButtonType.submit, classes = "btn btn--danger btn--sm") {
-                                    this.id = "workspace-delete-button"
-                                    +EnglishStrings.WORKSPACE_DELETE_BUTTON
-                                }
+                            id = "workspace-delete-form"
+                            input(type = InputType.text, name = "confirmSlug") {
+                                this.id = "field-deleteConfirmSlug"
+                                classes = setOf("edit-row__field", "edit-row__field--mono")
+                                attributes["aria-label"] = EnglishStrings.WORKSPACE_DELETE_CONFIRM_LABEL
+                                attributes["pattern"] = escapeForHtmlPattern(slug)
+                                attributes["required"] = "required"
+                                attributes["autocomplete"] = "off"
+                                attributes["data-confirm-slug"] = slug
+                                attributes["data-confirm-target"] = "#workspace-delete-button"
+                                placeholder = slug
+                            }
+                            button(type = ButtonType.submit, classes = "btn btn--danger btn--sm") {
+                                this.id = "workspace-delete-button"
+                                +EnglishStrings.WORKSPACE_DELETE_BUTTON
                             }
                         }
                     }
@@ -855,16 +834,12 @@ internal fun securityPolicyPageImpl(
                             EnglishStrings.ADMIN_SIGNIN_IDENTIFIER_EITHER_DESC,
                         )
                     }
-                    label("check-row") {
-                        input(type = InputType.checkBox, name = "usernameChangeEnabled") {
-                            attributes["value"] = "true"
-                            if (workspace.securityConfig.usernameChangeEnabled) checked = true
-                        }
-                        div("check-row__body") {
-                            span("check-row__label") { +EnglishStrings.ADMIN_USERNAME_CHANGE_LABEL }
-                            span("check-row__desc") { +EnglishStrings.ADMIN_USERNAME_CHANGE_DESC }
-                        }
-                    }
+                    switchRow(
+                        name = "usernameChangeEnabled",
+                        checked = workspace.securityConfig.usernameChangeEnabled,
+                        label = EnglishStrings.ADMIN_USERNAME_CHANGE_LABEL,
+                        description = EnglishStrings.ADMIN_USERNAME_CHANGE_DESC,
+                    )
                 }
 
                 // ── Sign-In Flow ─────────────────────────────────────
@@ -974,16 +949,12 @@ internal fun securityPolicyPageImpl(
                 // ── Email Codes ──────────────────────────────────────
                 div("ov-card") {
                     h2("ov-card__section-label") { +EnglishStrings.ADMIN_SECURITY_EMAIL_OTP_SECTION }
-                    label("check-row") {
-                        input(type = InputType.checkBox, name = "emailOtpSignupEnabled") {
-                            attributes["value"] = "true"
-                            if (workspace.securityConfig.emailOtpSignupEnabled) checked = true
-                        }
-                        div("check-row__body") {
-                            span("check-row__label") { +EnglishStrings.ADMIN_SECURITY_EMAIL_OTP_SIGNUP_LABEL }
-                            span("check-row__desc") { +EnglishStrings.ADMIN_SECURITY_EMAIL_OTP_SIGNUP_DESC }
-                        }
-                    }
+                    switchRow(
+                        name = "emailOtpSignupEnabled",
+                        checked = workspace.securityConfig.emailOtpSignupEnabled,
+                        label = EnglishStrings.ADMIN_SECURITY_EMAIL_OTP_SIGNUP_LABEL,
+                        description = EnglishStrings.ADMIN_SECURITY_EMAIL_OTP_SIGNUP_DESC,
+                    )
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-emailOtpLockoutThreshold"
@@ -1005,40 +976,30 @@ internal fun securityPolicyPageImpl(
                 // ── Cross-Origin (CORS) ──────────────────────────────
                 div("ov-card") {
                     h2("ov-card__section-label") { +"Cross-Origin (CORS)" }
-                    label("check-row") {
-                        input(type = InputType.checkBox, name = "corsAllowCredentials") {
-                            attributes["value"] = "true"
-                            if (workspace.securityConfig.corsAllowCredentials) checked = true
-                        }
-                        div("check-row__body") {
-                            span("check-row__label") { +"Send credentials cross-origin" }
-                            span("check-row__desc") {
-                                +"Off by default. Enable only if your SPA sends cookies cross-origin "
-                                +"to Kotauth (BFF pattern). PKCE public clients using Bearer tokens "
-                                +"do not need this."
-                            }
-                        }
-                    }
+                    switchRow(
+                        name = "corsAllowCredentials",
+                        checked = workspace.securityConfig.corsAllowCredentials,
+                        label = "Send credentials cross-origin",
+                        description =
+                            "Off by default. Enable only if your SPA sends cookies cross-origin " +
+                                "to Kotauth (BFF pattern). PKCE public clients using Bearer tokens " +
+                                "do not need this.",
+                    )
                 }
 
                 // ── Breach Detection (HIBP) ──────────────────────────
                 div("ov-card") {
                     h2("ov-card__section-label") { +"Breach Detection" }
-                    label("check-row") {
-                        input(type = InputType.checkBox, name = "hibpCheckEnabled") {
-                            attributes["value"] = "true"
-                            if (workspace.securityConfig.hibpCheckEnabled) checked = true
-                        }
-                        div("check-row__body") {
-                            span("check-row__label") { +"Block passwords found in data breaches" }
-                            span("check-row__desc") {
-                                +"Checks new passwords against the Have I Been Pwned breach corpus "
-                                +"using k-Anonymity (only the first 5 chars of the SHA-1 hash leave "
-                                +"the server). Fails open if HIBP is unreachable, so registrations "
-                                +"will not be blocked by outages."
-                            }
-                        }
-                    }
+                    switchRow(
+                        name = "hibpCheckEnabled",
+                        checked = workspace.securityConfig.hibpCheckEnabled,
+                        label = "Block passwords found in data breaches",
+                        description =
+                            "Checks new passwords against the Have I Been Pwned breach corpus " +
+                                "using k-Anonymity (only the first 5 chars of the SHA-1 hash leave " +
+                                "the server). Fails open if HIBP is unreachable, so registrations " +
+                                "will not be blocked by outages.",
+                    )
                 }
 
             }
@@ -1320,15 +1281,13 @@ internal fun brandingPageImpl(
                                 div("edit-row__hint") { +EnglishStrings.BRANDING_LOGIN_LAYOUT_DESC }
                             }
                         }
-                        label("check-row") {
-                            input(type = InputType.checkBox, name = "themeShowSignInApp") {
-                                attributes["form"] = "branding-form"
-                                attributes["value"] = "true"
-                                if (t.showSignInApp) checked = true
-                            }
-                            span("check-row__label") { +EnglishStrings.BRANDING_SHOW_SIGN_IN_APP }
-                            span("check-row__hint") { +EnglishStrings.BRANDING_SHOW_SIGN_IN_APP_HINT }
-                        }
+                        switchRow(
+                            name = "themeShowSignInApp",
+                            checked = t.showSignInApp,
+                            label = EnglishStrings.BRANDING_SHOW_SIGN_IN_APP,
+                            description = EnglishStrings.BRANDING_SHOW_SIGN_IN_APP_HINT,
+                            form = "branding-form",
+                        )
                         div("edit-col") {
                             label("edit-row__label") {
                                 htmlFor = "field-login-tagline"

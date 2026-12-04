@@ -630,22 +630,17 @@ internal fun identityProviderDetailPageImpl(
                         identityProviderFailuresPanel(failures)
                     }
 
-                    div("ov-card") {
-                        h2("ov-card__section-label ov-card__section-label--danger") {
-                            +EnglishStrings.DANGER_ZONE_HEADING
-                        }
-                        div("danger-zone") {
-                            dangerZoneCard(
-                                title = EnglishStrings.IDP_DELETE_BUTTON,
-                                description = EnglishStrings.IDP_DELETE_DESCRIPTION,
-                            ) {
-                                postButton(
-                                    action = "$indexUrl/${provider!!.value}/delete",
-                                    label = EnglishStrings.IDP_DELETE_BUTTON,
-                                    btnClass = "btn btn--danger btn--sm",
-                                    confirmMessage = EnglishStrings.IDP_DELETE_CONFIRM,
-                                )
-                            }
+                    dangerZone {
+                        dangerZoneCard(
+                            title = EnglishStrings.IDP_DELETE_BUTTON,
+                            description = EnglishStrings.IDP_DELETE_DESCRIPTION,
+                        ) {
+                            postButton(
+                                action = "$indexUrl/${provider!!.value}/delete",
+                                label = EnglishStrings.IDP_DELETE_BUTTON,
+                                btnClass = "btn btn--danger btn--sm",
+                                confirmMessage = EnglishStrings.IDP_DELETE_CONFIRM,
+                            )
                         }
                     }
                 }
@@ -693,12 +688,7 @@ private fun FlowContent.jitControls(existing: IdentityProvider?) {
     div("edit-row") {
         span("edit-row__label") { +EnglishStrings.IDP_JIT_TITLE }
         div {
-            label("toggle") {
-                input(type = InputType.checkBox, name = "jitEnabled") {
-                    attributes["value"] = "true"
-                    if (existing?.jitEnabled == true) checked = true
-                }
-                span("toggle__track") { span("toggle__thumb") {} }
+            switchControl(name = "jitEnabled", checked = existing?.jitEnabled == true) {
                 span("toggle__label toggle__label--muted") { +EnglishStrings.IDP_JIT_ENABLE_LABEL }
             }
             div("edit-row__hint") { +EnglishStrings.IDP_JIT_HINT }
@@ -708,12 +698,7 @@ private fun FlowContent.jitControls(existing: IdentityProvider?) {
     div("edit-row") {
         span("edit-row__label") { +EnglishStrings.IDP_TRUST_EMAIL_LABEL }
         div {
-            label("toggle") {
-                input(type = InputType.checkBox, name = "trustEmailClaim") {
-                    attributes["value"] = "true"
-                    if (existing?.trustEmailClaim == true) checked = true
-                }
-                span("toggle__track") { span("toggle__thumb") {} }
+            switchControl(name = "trustEmailClaim", checked = existing?.trustEmailClaim == true) {
                 span("toggle__label toggle__label--muted") { +EnglishStrings.IDP_TRUST_EMAIL_TOGGLE }
             }
             div("edit-row__hint") { +EnglishStrings.IDP_TRUST_EMAIL_HINT }

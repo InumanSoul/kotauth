@@ -1,53 +1,47 @@
 /* frontend/css/components/danger-zone.css
  *
- * Danger zone cards — destructive action confirmations at page bottom.
+ * Danger zone — the destructive actions at the bottom of a settings or detail page.
+ * Rendered by dangerZone { dangerZoneCard(...) } in AdminComponents.kt.
  *
- * .danger-zone              — vertical stack of cards
- * .danger-zone__card        — red-tinted card with action button
- * .danger-zone__card--warning — amber variant (e.g. disable vs delete)
- * .danger-zone__title       — card heading
- * .danger-zone__title--warning — amber heading variant
- * .danger-zone__desc        — descriptive body text
+ * .danger-zone          — on the .ov-card: red-tinted border, plain heading
+ * .danger-zone__items   — the stack of items
+ * .danger-zone__card    — one item: title and hint left, action right (wraps when narrow)
+ * .danger-zone__body    — title + hint column
+ * .danger-zone__title   — item title
+ * .danger-zone__desc    — item hint
+ * .danger-zone__confirm — typed confirmation beside a destructive button (e.g. delete a workspace)
+ *
+ * Its buttons are red outline (.btn--danger) or amber outline (.btn--warning); never primary.
  */
 
-.danger-zone {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
+.ov-card.danger-zone { border-color: var(--color-red-border); }
 
 .danger-zone__card {
-  background: rgba(248, 113, 113, 0.03);
-  border: 0.5px solid rgba(248, 113, 113, 0.12);
-  border-radius: 0;
-  padding: var(--space-4) var(--space-4);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
+  gap: var(--space-3);
+  padding: 14px var(--space-4);
 }
 
-.danger-zone__card--warning {
-  background: rgba(251, 191, 36, 0.03);
-  border-color: rgba(251, 191, 36, 0.12);
-}
+.danger-zone__card + .danger-zone__card { border-top: 0.5px solid var(--color-border); }
+
+.danger-zone__body { flex: 1 1 320px; min-width: 0; }
 
 .danger-zone__title {
   font-size: var(--text-base);
   font-weight: var(--weight-medium);
-  color: var(--color-red);
-  margin-bottom: var(--space-1);
+  color: var(--color-text);
 }
 
-.danger-zone__title--warning { color: var(--color-amber); }
-
 .danger-zone__desc {
+  margin-top: 2px;
   font-size: 12px;
   color: var(--color-muted);
   line-height: var(--leading-normal);
 }
 
-/* Typed confirmation beside a destructive button (e.g. delete a workspace). */
 .danger-zone__confirm {
   display: flex;
   align-items: center;

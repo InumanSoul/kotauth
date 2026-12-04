@@ -83,6 +83,9 @@
   z-index: 1;
 }
 
+/* A switch's input is hidden inside its label, which is what sits above the row link. */
+.data-table tbody .toggle input { position: absolute; }
+
 /* The row link itself stays static so its ::after measures against the row. */
 .data-table tbody td:first-child a.data-table__name {
   position: static;
