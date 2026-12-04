@@ -10,6 +10,7 @@ import com.kauth.adapter.web.admin.adminRoutes
 import com.kauth.adapter.web.admin.adminTenantRoutes
 import com.kauth.adapter.web.api.apiRoutes
 import com.kauth.adapter.web.api.respondProblem
+import com.kauth.adapter.web.assetRoutes
 import com.kauth.adapter.web.auth.authRoutes
 import com.kauth.adapter.web.badRequestsAsClientErrors
 import com.kauth.adapter.web.healthRoutes
@@ -535,6 +536,8 @@ fun Application.module(
             sessionRepository = s.sessionRepository,
             secure = config.baseUrl.startsWith("https://", ignoreCase = true),
         )
+
+        assetRoutes(tenantRepository = s.tenantRepository, assetStore = s.assetStore)
 
         launcherRoutes(
             launcherService = s.launcherService,
