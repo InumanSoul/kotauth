@@ -18,7 +18,7 @@ internal fun workspaceListPageImpl(
     {
         adminShell(
             pageTitle = "Workspaces",
-            activeRail = "apps",
+            activeRail = Rail.OVERVIEW,
             allWorkspaces = allWorkspaces,
             workspaceName = "KotAuth",
             workspaceSlug = null,

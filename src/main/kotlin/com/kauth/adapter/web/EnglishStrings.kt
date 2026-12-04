@@ -510,6 +510,8 @@ object EnglishStrings {
     const val COL_NAME = "Name"
     const val COL_DESCRIPTION = "Description"
     const val COL_STATUS = "Status"
+    const val COL_CLIENT_ID = "Client ID"
+    const val COL_TYPE = "Type"
     const val COL_USERNAME = "Username"
     const val COL_EMAIL = "Email"
     const val COL_CREATED = "Created"
@@ -576,8 +578,36 @@ object EnglishStrings {
     const val ADMIN_PASSKEYS_RESET_ALL_BUTTON = "Reset all passkeys"
     const val ADMIN_MFA_RESET_BUTTON = "Reset MFA"
 
-    // Security rail nav labels (v1.20.1)
+    // Admin rail
+    const val ADMIN_RAIL_OVERVIEW = "Overview"
+    const val ADMIN_RAIL_APPS = "Apps"
+    const val ADMIN_RAIL_DIRECTORY = "Directory"
+    const val ADMIN_RAIL_AUTHENTICATION = "Authentication"
+    const val ADMIN_RAIL_LOGS = "Logs"
+    const val ADMIN_RAIL_SETTINGS = "Settings"
+    const val ADMIN_RAIL_NO_WORKSPACE_SUFFIX = ". Select a workspace first"
+
+    // Admin sidebar items
+    const val ADMIN_NAV_APPLICATIONS = "Applications"
+    const val ADMIN_NAV_USERS = "Users"
+    const val ADMIN_NAV_GROUPS = "Groups"
+    const val ADMIN_NAV_ROLES = "Roles"
     const val ADMIN_NAV_SIGN_IN_METHODS = "Sign-in methods"
+    const val ADMIN_NAV_SIGN_UP = "Sign-up"
+    const val ADMIN_NAV_PASSWORDS = "Passwords"
+    const val ADMIN_NAV_MFA = "MFA and passkeys"
+    const val ADMIN_NAV_SESSIONS = "Sessions"
+    const val ADMIN_NAV_GENERAL = "General"
+    const val ADMIN_NAV_BRANDING = "Branding"
+    const val ADMIN_NAV_ACCOUNT_PORTAL = "Account portal"
+    const val ADMIN_NAV_EMAIL = "Email delivery"
+    const val ADMIN_NAV_SIGNING_KEYS = "Signing keys"
+    const val ADMIN_NAV_API_KEYS = "API keys"
+    const val ADMIN_NAV_WEBHOOKS = "Webhooks"
+    const val ADMIN_NAV_CLAIM_MAPPERS = "Claim mappers"
+
+    // Applications list page
+    const val APPLICATIONS_CREATE = "Create application"
 
     // Passkeys workspace page (v1.20.1 rewrite)
     // Admin — Security Policy page section labels

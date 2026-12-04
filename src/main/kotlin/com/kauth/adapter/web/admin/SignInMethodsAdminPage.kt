@@ -17,7 +17,7 @@ internal fun HTML.signInMethodsAdminPage(
 
     adminShell(
         pageTitle = "${EnglishStrings.ADMIN_NAV_SIGN_IN_METHODS} · ${workspace.displayName}",
-        activeRail = "security",
+        activeRail = Rail.AUTHENTICATION,
         activeAppSection = "sign-in-methods",
         allWorkspaces = allWorkspaces,
         workspaceName = workspace.displayName,
@@ -30,7 +30,7 @@ internal fun HTML.signInMethodsAdminPage(
             adminPage(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
-                "Security" to "/admin/workspaces/$slug/settings/security",
+                EnglishStrings.ADMIN_RAIL_AUTHENTICATION to "/admin/workspaces/$slug/authentication/sign-in-methods",
                 title = EnglishStrings.ADMIN_NAV_SIGN_IN_METHODS,
                 subtitle = EnglishStrings.SIGN_IN_METHODS_PAGE_SUB,
                 sticky = true,

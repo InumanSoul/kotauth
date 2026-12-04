@@ -126,6 +126,13 @@ object AdminView {
 
     // ── Application ─────────────────────────────────────────────────────
 
+    fun applicationsListPage(
+        workspace: Tenant,
+        allWorkspaces: List<WorkspaceStub>,
+        apps: List<Application>,
+        loggedInAs: String,
+    ): HTML.() -> Unit = applicationsListPageImpl(workspace, allWorkspaces, apps, loggedInAs)
+
     fun createApplicationPage(
         workspace: Tenant,
         allWorkspaces: List<WorkspaceStub>,
@@ -138,7 +145,6 @@ object AdminView {
         workspace: Tenant,
         application: Application,
         allWorkspaces: List<WorkspaceStub>,
-        allApps: List<Application>,
         loggedInAs: String,
         newSecret: String? = null,
         defaultRoles: List<com.kauth.domain.model.Role> = emptyList(),
@@ -149,7 +155,6 @@ object AdminView {
             workspace,
             application,
             allWorkspaces,
-            allApps,
             loggedInAs,
             newSecret,
             defaultRoles,
@@ -161,10 +166,9 @@ object AdminView {
         workspace: Tenant,
         application: Application,
         allWorkspaces: List<WorkspaceStub>,
-        allApps: List<Application>,
         loggedInAs: String,
         error: String? = null,
-    ): HTML.() -> Unit = editApplicationPageImpl(workspace, application, allWorkspaces, allApps, loggedInAs, error)
+    ): HTML.() -> Unit = editApplicationPageImpl(workspace, application, allWorkspaces, loggedInAs, error)
 
     // ── User ────────────────────────────────────────────────────────────
 
@@ -596,7 +600,6 @@ object AdminView {
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
         application: com.kauth.domain.model.Application,
-        allApps: List<com.kauth.domain.model.Application>,
         allResources: List<com.kauth.domain.model.ResourceServer>,
         authorizedIds: Set<Int>,
         allowedScopes: Map<Int, Set<String>> = emptyMap(),
@@ -608,7 +611,6 @@ object AdminView {
             allWorkspaces,
             loggedInAs,
             application,
-            allApps,
             allResources,
             authorizedIds,
             allowedScopes,

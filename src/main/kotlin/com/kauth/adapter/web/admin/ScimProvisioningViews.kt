@@ -32,7 +32,7 @@ internal fun scimProvisioningPageImpl(
 
     adminShell(
         pageTitle = "${EnglishStrings.SCIM_PAGE_TITLE} · ${workspace.displayName}",
-        activeRail = "directory",
+        activeRail = Rail.DIRECTORY,
         allWorkspaces = allWorkspaces,
         workspaceName = workspace.displayName,
         workspaceSlug = slug,

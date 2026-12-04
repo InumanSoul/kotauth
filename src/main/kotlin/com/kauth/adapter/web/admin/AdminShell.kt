@@ -55,41 +55,56 @@ internal fun HEAD.adminHead(
     }
 }
 
+// ─── Rail ───────────────────────────────────────────────────────────────────
+
+/** The console's top-level sections, in rail order. Overview and Logs are single pages, so they have no sidebar. */
+internal enum class Rail(
+    val label: String,
+    val iconName: String,
+    private val path: String,
+    val hasSidebar: Boolean,
+) {
+    OVERVIEW(EnglishStrings.ADMIN_RAIL_OVERVIEW, iconName = "rail-overview", path = "", hasSidebar = false),
+    APPS(EnglishStrings.ADMIN_RAIL_APPS, iconName = "rail-apps", path = "/applications", hasSidebar = true),
+    DIRECTORY(EnglishStrings.ADMIN_RAIL_DIRECTORY, iconName = "rail-directory", path = "/users", hasSidebar = true),
+    AUTHENTICATION(
+        EnglishStrings.ADMIN_RAIL_AUTHENTICATION,
+        iconName = "rail-authentication",
+        path = "/authentication/sign-in-methods",
+        hasSidebar = true,
+    ),
+    LOGS(EnglishStrings.ADMIN_RAIL_LOGS, iconName = "rail-logs", path = "/logs", hasSidebar = false),
+    SETTINGS(EnglishStrings.ADMIN_RAIL_SETTINGS, iconName = "rail-settings", path = "/settings", hasSidebar = true),
+    ;
+
+    /** Null when no workspace is selected; Overview then leads to the workspace list. */
+    fun href(workspaceSlug: String?): String? =
+        when {
+            workspaceSlug != null -> "/admin/workspaces/$workspaceSlug$path"
+            this == OVERVIEW -> "/admin"
+            else -> null
+        }
+}
+
 // ─── Shell ──────────────────────────────────────────────────────────────────
 
 /**
- * Full admin shell wrapper.
+ * Full admin shell wrapper: `<head>`, topbar, rail, the active section's sidebar, and the main area.
  *
- * Renders `<head>`, topbar, rail, context sidebar, and main content area.
- * Page views pass their content as the trailing lambda.
- *
- * @param pageTitle   Browser tab title
- * @param appInfo     Build metadata for version display
- * @param activeRail  Highlighted rail section: "apps"|"directory"|"security"|"logs"|"settings"
- * @param allWorkspaces (slug, displayName) pairs for the workspace switcher
- * @param workspaceName Display name of the current workspace
- * @param workspaceSlug Current workspace slug; null = no workspace selected (dashboard)
- * @param apps        (slug, name) pairs for the ctx panel application list
- * @param activeAppSlug Highlighted app in the ctx panel
- * @param activeAppSection Highlighted sub-section in the ctx panel
- * @param loggedInAs  Username for the profile avatar
- * @param showSidebar Whether to render the context sidebar (default true).
- *                    Set to false for single-page sections like Audit Log.
- * @param content     Page content lambda
+ * @param activeRail       The highlighted rail section; it also picks the sidebar.
+ * @param workspaceSlug    Current workspace slug; null = no workspace selected (no sidebar).
+ * @param activeAppSection The highlighted sidebar item's key.
  */
 internal fun HTML.adminShell(
     pageTitle: String,
+    activeRail: Rail,
+    loggedInAs: String,
     appInfo: AppInfo = AdminView.shellAppInfo,
-    activeRail: String = "apps",
     allWorkspaces: List<WorkspaceStub> = emptyList(),
     workspaceName: String = "KotAuth",
     workspaceSlug: String? = null,
     workspaceLogoUrl: String? = null,
-    apps: List<Pair<String, String>>? = null,
-    activeAppSlug: String? = null,
-    activeAppSection: String = "overview",
-    loggedInAs: String,
-    showSidebar: Boolean = true,
+    activeAppSection: String = "",
     toastMessage: String? = null,
     content: DIV.() -> Unit,
 ) {
@@ -109,178 +124,187 @@ internal fun HTML.adminShell(
 
         demoBanner()
         div("shell") {
-            // ── Top bar ──────────────────────────────────────────────
-            div("shell-topbar") {
-                details("ws-dropdown") {
-                    summary("ws-switcher") {
-                        workspaceAvatar(workspaceName, workspaceLogoUrl, "ws-avatar-wrap ws-avatar-wrap--sm")
-                        div("ws-meta") {
-                            span("ws-name") { +workspaceName }
-                            span("ws-label") { +"workspace" }
-                        }
-                        span("ws-chevron-icon") {}
-                    }
-                    div("ws-dropdown-menu") {
-                        if (allWorkspaces.isEmpty()) {
-                            span("ws-dropdown-empty") { +"No workspaces yet" }
-                        } else {
-                            allWorkspaces.forEach { ws ->
-                                val isActive = ws.slug == workspaceSlug
-                                a(
-                                    href = "/admin/workspaces/${ws.slug}",
-                                    classes = "ws-dropdown-item${if (isActive) " active" else ""}",
-                                ) {
-                                    workspaceAvatar(ws.name, ws.logoUrl, "ws-avatar-wrap ws-avatar-wrap--sm")
-                                    span("ws-dropdown-item-name") { +ws.name }
-                                    if (isActive) span("ws-dropdown-item-check") { +"✓" }
-                                }
-                            }
-                        }
-                        div("ws-dropdown-divider") {}
-                        a(
-                            href = "/admin/workspaces/new",
-                            classes = "ws-dropdown-item ws-dropdown-action",
-                        ) { +"Create workspace" }
-                        a(
-                            href = "/admin/workspaces",
-                            classes = "ws-dropdown-item ws-dropdown-action",
-                        ) { +"Manage workspaces" }
-                    }
-                }
-
-                div("topbar-search-wrap") {
-                    if (workspaceSlug != null) {
-                        form(
-                            action = "/admin/workspaces/$workspaceSlug/users",
-                            method = FormMethod.get,
-                            classes = "topbar-search-form",
-                        ) {
-                            input(type = InputType.search, name = "q", classes = "topbar-search") {
-                                placeholder = EnglishStrings.ADMIN_TOPBAR_SEARCH_PLACEHOLDER
-                                attributes["aria-label"] = EnglishStrings.ADMIN_TOPBAR_SEARCH_LABEL
-                                attributes["autocomplete"] = "off"
-                            }
-                        }
-                    } else {
-                        input(type = InputType.search, classes = "topbar-search") {
-                            placeholder = EnglishStrings.ADMIN_TOPBAR_SEARCH_PLACEHOLDER
-                            disabled = true
-                            attributes["title"] = "Select a workspace first"
-                        }
-                    }
-                }
-
-                div("topbar-right") {
-                    updateChip()
-                    div("topbar-avatar") {
-                        attributes["title"] = "Signed in as $loggedInAs"
-                        +(loggedInAs.firstOrNull()?.uppercaseChar()?.toString() ?: "A")
-                    }
-                    form(
-                        action = "/admin/logout",
-                        method = FormMethod.post,
-                        classes = "logout-form",
-                    ) {
-                        button(
-                            type = ButtonType.submit,
-                            classes = "btn-logout",
-                        ) {
-                            attributes["title"] = "Sign out"
-                            inlineSvgIcon("logout", "Sign out")
-                        }
-                    }
-                }
-            }
-
-            // ── Body: rail + ctx-panel + main ────────────────────────
+            shellTopbar(allWorkspaces, workspaceName, workspaceSlug, workspaceLogoUrl, loggedInAs)
             div("shell-body") {
-                div("rail") {
-                    val ws = workspaceSlug
-                    railItem(
-                        href = if (ws != null) "/admin/workspaces/$ws" else "/admin",
-                        key = "apps",
-                        activeKey = activeRail,
-                        iconKey = "apps",
-                    )
-                    railItem(
-                        href = ws?.let { "/admin/workspaces/$it/users" },
-                        key = "directory",
-                        activeKey = activeRail,
-                        iconKey = "directory",
-                    )
-                    railItem(
-                        href = ws?.let { "/admin/workspaces/$it/settings/sign-in-methods" },
-                        key = "security",
-                        activeKey = activeRail,
-                        iconKey = "security",
-                    )
-                    railItem(
-                        href = ws?.let { "/admin/workspaces/$it/logs" },
-                        key = "logs",
-                        activeKey = activeRail,
-                        iconKey = "logs",
-                    )
-                    railItem(
-                        href = ws?.let { "/admin/workspaces/$it/settings" },
-                        key = "settings",
-                        activeKey = activeRail,
-                        iconKey = "settings",
-                    )
-                    div("rail__spacer") {}
-                    a("/admin", classes = "rail__brand") {
-                        img(src = "/static/brand/kotauth-negative-icon.svg", alt = "kotauth Brand") {}
-                        val versionClass =
-                            if (UpdateBannerConfig.isUpdateAvailable()) {
-                                "rail__version rail__version--outdated"
-                            } else {
-                                "rail__version"
-                            }
-                        p(classes = versionClass) { +"v${appInfo.version}" }
-                    }
+                shellRail(activeRail, workspaceSlug, appInfo)
+                if (workspaceSlug != null && activeRail.hasSidebar) {
+                    div("sidebar") { renderSidebar(activeRail, workspaceSlug, activeAppSection) }
                 }
-
-                if (workspaceSlug != null && showSidebar) {
-                    div("sidebar") {
-                        when (activeRail) {
-                            "apps" -> renderAppsCtxPanel(workspaceSlug, apps, activeAppSlug, activeAppSection)
-                            "directory" -> renderDirectoryCtxPanel(workspaceSlug, activeAppSection)
-                            "security" -> renderSecurityCtxPanel(workspaceSlug, activeAppSection)
-                            "logs" -> renderLogsCtxPanel(workspaceSlug, activeAppSection)
-                            "settings" -> renderSettingsCtxPanel(workspaceSlug, activeAppSection)
-                        }
-                    }
-                }
-
                 div("main") {
                     div("content-outer") {
                         content()
                     }
                 }
             }
+            confirmDialog()
+        }
+    }
+}
 
-            // Shared confirmation dialog — replaces browser confirm()
-            dialog("confirm-dialog") {
-                id = "confirm-dialog"
-                div("confirm-dialog__card") {
-                    div("confirm-dialog__body") {
-                        p("confirm-dialog__title") {
-                            id = "confirm-dialog-title"
-                            +"Confirm"
-                        }
-                        p("confirm-dialog__message") {
-                            id = "confirm-dialog-message"
-                        }
+private fun DIV.shellTopbar(
+    allWorkspaces: List<WorkspaceStub>,
+    workspaceName: String,
+    workspaceSlug: String?,
+    workspaceLogoUrl: String?,
+    loggedInAs: String,
+) {
+    div("shell-topbar") {
+        workspaceSwitcher(allWorkspaces, workspaceName, workspaceSlug, workspaceLogoUrl)
+        topbarSearch(workspaceSlug)
+        div("topbar-right") {
+            updateChip()
+            div("topbar-avatar") {
+                attributes["title"] = "Signed in as $loggedInAs"
+                +(loggedInAs.firstOrNull()?.uppercaseChar()?.toString() ?: "A")
+            }
+            form(
+                action = "/admin/logout",
+                method = FormMethod.post,
+                classes = "logout-form",
+            ) {
+                button(
+                    type = ButtonType.submit,
+                    classes = "btn-logout",
+                ) {
+                    attributes["title"] = "Sign out"
+                    inlineSvgIcon("logout", "Sign out")
+                }
+            }
+        }
+    }
+}
+
+private fun DIV.workspaceSwitcher(
+    allWorkspaces: List<WorkspaceStub>,
+    workspaceName: String,
+    workspaceSlug: String?,
+    workspaceLogoUrl: String?,
+) {
+    details("ws-dropdown") {
+        summary("ws-switcher") {
+            workspaceAvatar(workspaceName, workspaceLogoUrl, "ws-avatar-wrap ws-avatar-wrap--sm")
+            div("ws-meta") {
+                span("ws-name") { +workspaceName }
+                span("ws-label") { +"workspace" }
+            }
+            span("ws-chevron-icon") {}
+        }
+        div("ws-dropdown-menu") {
+            if (allWorkspaces.isEmpty()) {
+                span("ws-dropdown-empty") { +"No workspaces yet" }
+            } else {
+                allWorkspaces.forEach { ws ->
+                    val isActive = ws.slug == workspaceSlug
+                    a(
+                        href = "/admin/workspaces/${ws.slug}",
+                        classes = "ws-dropdown-item${if (isActive) " active" else ""}",
+                    ) {
+                        workspaceAvatar(ws.name, ws.logoUrl, "ws-avatar-wrap ws-avatar-wrap--sm")
+                        span("ws-dropdown-item-name") { +ws.name }
+                        if (isActive) span("ws-dropdown-item-check") { +"✓" }
                     }
-                    div("confirm-dialog__actions") {
-                        button(classes = "btn btn--ghost") {
-                            id = "confirm-dialog-cancel"
-                            +"Cancel"
-                        }
-                        button(classes = "btn btn--danger") {
-                            id = "confirm-dialog-ok"
-                            +"Confirm"
-                        }
-                    }
+                }
+            }
+            div("ws-dropdown-divider") {}
+            a(
+                href = "/admin/workspaces/new",
+                classes = "ws-dropdown-item ws-dropdown-action",
+            ) { +"Create workspace" }
+            a(
+                href = "/admin/workspaces",
+                classes = "ws-dropdown-item ws-dropdown-action",
+            ) { +"Manage workspaces" }
+        }
+    }
+}
+
+private fun DIV.topbarSearch(workspaceSlug: String?) {
+    div("topbar-search-wrap") {
+        if (workspaceSlug != null) {
+            form(
+                action = "/admin/workspaces/$workspaceSlug/users",
+                method = FormMethod.get,
+                classes = "topbar-search-form",
+            ) {
+                input(type = InputType.search, name = "q", classes = "topbar-search") {
+                    placeholder = EnglishStrings.ADMIN_TOPBAR_SEARCH_PLACEHOLDER
+                    attributes["aria-label"] = EnglishStrings.ADMIN_TOPBAR_SEARCH_LABEL
+                    attributes["autocomplete"] = "off"
+                }
+            }
+        } else {
+            input(type = InputType.search, classes = "topbar-search") {
+                placeholder = EnglishStrings.ADMIN_TOPBAR_SEARCH_PLACEHOLDER
+                disabled = true
+                attributes["title"] = "Select a workspace first"
+            }
+        }
+    }
+}
+
+private fun DIV.shellRail(
+    activeRail: Rail,
+    workspaceSlug: String?,
+    appInfo: AppInfo,
+) {
+    div("rail") {
+        Rail.entries.forEach { railItem(it, it.href(workspaceSlug), active = it == activeRail) }
+        div("rail__spacer") {}
+        a("/admin", classes = "rail__brand") {
+            img(src = "/static/brand/kotauth-negative-icon.svg", alt = "kotauth Brand") {}
+            val versionClass =
+                if (UpdateBannerConfig.isUpdateAvailable()) {
+                    "rail__version rail__version--outdated"
+                } else {
+                    "rail__version"
+                }
+            p(classes = versionClass) { +"v${appInfo.version}" }
+        }
+    }
+}
+
+private fun DIV.railItem(
+    rail: Rail,
+    href: String?,
+    active: Boolean,
+) {
+    if (href != null) {
+        a(href, classes = "rail__item${if (active) " rail__item--active" else ""}") {
+            attributes["title"] = rail.label
+            inlineSvgIcon(rail.iconName, rail.label)
+            span("rail__label") { +rail.label }
+        }
+    } else {
+        span("rail__item rail__item--ghost") {
+            attributes["title"] = rail.label + EnglishStrings.ADMIN_RAIL_NO_WORKSPACE_SUFFIX
+            inlineSvgIcon(rail.iconName, rail.label)
+            span("rail__label") { +rail.label }
+        }
+    }
+}
+
+// Shared confirmation dialog — replaces browser confirm()
+private fun DIV.confirmDialog() {
+    dialog("confirm-dialog") {
+        id = "confirm-dialog"
+        div("confirm-dialog__card") {
+            div("confirm-dialog__body") {
+                p("confirm-dialog__title") {
+                    id = "confirm-dialog-title"
+                    +"Confirm"
+                }
+                p("confirm-dialog__message") {
+                    id = "confirm-dialog-message"
+                }
+            }
+            div("confirm-dialog__actions") {
+                button(classes = "btn btn--ghost") {
+                    id = "confirm-dialog-cancel"
+                    +"Cancel"
+                }
+                button(classes = "btn btn--danger") {
+                    id = "confirm-dialog-ok"
+                    +"Confirm"
                 }
             }
         }
@@ -303,39 +327,23 @@ internal fun FlowContent.workspaceAvatar(
     }
 }
 
-// ─── Rail Item ──────────────────────────────────────────────────────────────
+// ─── Sidebar ────────────────────────────────────────────────────────────────
 
-private fun DIV.railItem(
-    href: String?,
-    key: String,
-    activeKey: String,
-    iconKey: String,
+private fun DIV.renderSidebar(
+    rail: Rail,
+    workspaceSlug: String,
+    activeItem: String,
 ) {
-    val (iconName, label) =
-        when (iconKey) {
-            "apps" -> "rail-apps" to "Apps"
-            "directory" -> "rail-directory" to "Directory"
-            "security" -> "rail-security" to "Security"
-            "logs" -> "rail-logs" to "Logs"
-            "settings" -> "rail-settings" to "Settings"
-            else -> iconKey to iconKey
-        }
-    if (href != null) {
-        a(href, classes = "rail__item${if (key == activeKey) " rail__item--active" else ""}") {
-            attributes["title"] = label
-            inlineSvgIcon(iconName, label)
-            span("rail__label") { +label }
-        }
-    } else {
-        span("rail__item rail__item--ghost") {
-            attributes["title"] = "$label. Select a workspace first"
-            inlineSvgIcon(iconName, label)
-            span("rail__label") { +label }
-        }
+    span("sidebar__heading") { +rail.label }
+    val base = "/admin/workspaces/$workspaceSlug"
+    when (rail) {
+        Rail.APPS -> renderAppsItems(base, activeItem)
+        Rail.DIRECTORY -> renderDirectoryItems(base, activeItem)
+        Rail.AUTHENTICATION -> renderAuthenticationItems(base, activeItem)
+        Rail.SETTINGS -> renderSettingsItems(base, activeItem)
+        Rail.OVERVIEW, Rail.LOGS -> Unit
     }
 }
-
-// ─── Context Panel Sections ─────────────────────────────────────────────────
 
 private fun DIV.ctxLink(
     href: String,
@@ -359,103 +367,52 @@ private fun A.unsavedDot() {
     }
 }
 
-internal fun DIV.renderAppsCtxPanel(
-    workspaceSlug: String?,
-    apps: List<Pair<String, String>>?,
-    activeAppSlug: String?,
-    activeAppSection: String = "",
+private fun DIV.renderAppsItems(
+    base: String,
+    active: String,
 ) {
-    span("sidebar__heading") { +"Applications" }
-    if (apps == null) {
-        // This page did not load the application list, so it cannot say whether any exist.
-        a("/admin/workspaces/$workspaceSlug", classes = "sidebar__item") {
-            span { +"View applications" }
-        }
-    } else if (apps.isEmpty()) {
-        div("ctx-empty") {
-            div("ctx-empty-icon") { inlineSvgIcon("rail-apps", "Applications") }
-            p("ctx-empty-text") { +"No applications yet." }
-            a("/admin/workspaces/$workspaceSlug/applications/new", classes = "ctx-empty-action") {
-                +"+ Create one"
-            }
-        }
-    } else {
-        apps.forEach { (appSlug, appName) ->
-            a(
-                href = "/admin/workspaces/$workspaceSlug/applications/$appSlug",
-                classes = "sidebar__item${if (appSlug == activeAppSlug) " sidebar__item--active" else ""}",
-            ) {
-                span { +appName }
-                if (appSlug == activeAppSlug) unsavedDot()
-            }
-        }
-    }
-    div("sidebar__divider") {}
-    val apisHref = if (workspaceSlug != null) "/admin/workspaces/$workspaceSlug/apis" else "/admin"
-    ctxLink(apisHref, "apis", activeAppSection, com.kauth.adapter.web.EnglishStrings.API_NAV_LABEL)
+    ctxLink("$base/applications", "applications", active, EnglishStrings.ADMIN_NAV_APPLICATIONS)
+    ctxLink("$base/apis", "apis", active, EnglishStrings.API_NAV_LABEL)
 }
 
-internal fun DIV.renderDirectoryCtxPanel(
-    workspaceSlug: String?,
-    activeSection: String,
+private fun DIV.renderDirectoryItems(
+    base: String,
+    active: String,
 ) {
-    span("sidebar__heading") { +"Directory" }
-    val base = if (workspaceSlug != null) "/admin/workspaces/$workspaceSlug" else "/admin"
-    ctxLink("$base/users", "users", activeSection, "Users")
-    ctxLink("$base/groups", "groups", activeSection, "Groups")
-    ctxLink("$base/roles", "roles", activeSection, "Roles")
+    ctxLink("$base/users", "users", active, EnglishStrings.ADMIN_NAV_USERS)
+    ctxLink("$base/groups", "groups", active, EnglishStrings.ADMIN_NAV_GROUPS)
+    ctxLink("$base/roles", "roles", active, EnglishStrings.ADMIN_NAV_ROLES)
     div("sidebar__divider") {}
-    ctxLink(
-        "$base/provisioning",
-        "provisioning",
-        activeSection,
-        EnglishStrings.SCIM_NAV_LABEL,
-    )
+    ctxLink("$base/provisioning", "provisioning", active, EnglishStrings.SCIM_NAV_LABEL)
 }
 
-internal fun DIV.renderSecurityCtxPanel(
-    workspaceSlug: String?,
-    activeSection: String,
+private fun DIV.renderAuthenticationItems(
+    base: String,
+    active: String,
 ) {
-    span("sidebar__heading") { +"Security" }
-    val base = if (workspaceSlug != null) "/admin/workspaces/$workspaceSlug" else "/admin"
-    ctxLink(
-        "$base/settings/sign-in-methods",
-        "sign-in-methods",
-        activeSection,
-        com.kauth.adapter.web.EnglishStrings.ADMIN_NAV_SIGN_IN_METHODS,
-    )
-    ctxLink("$base/settings/security", "security", activeSection, "Security policy")
-    ctxLink("$base/mfa", "mfa", activeSection, "MFA")
-    ctxLink("$base/settings/passkeys", "passkeys", activeSection, "Passkeys")
-    ctxLink("$base/sessions", "sessions", activeSection, "Sessions")
+    val auth = "$base/authentication"
+    ctxLink("$auth/sign-in-methods", "sign-in-methods", active, EnglishStrings.ADMIN_NAV_SIGN_IN_METHODS)
+    ctxLink("$auth/sign-up", "sign-up", active, EnglishStrings.ADMIN_NAV_SIGN_UP)
+    ctxLink("$auth/passwords", "passwords", active, EnglishStrings.ADMIN_NAV_PASSWORDS)
+    ctxLink("$auth/mfa", "mfa", active, EnglishStrings.ADMIN_NAV_MFA)
+    div("sidebar__divider") {}
+    ctxLink("$base/sessions", "sessions", active, EnglishStrings.ADMIN_NAV_SESSIONS)
 }
 
-internal fun DIV.renderLogsCtxPanel(
-    workspaceSlug: String?,
-    activeSection: String,
+private fun DIV.renderSettingsItems(
+    base: String,
+    active: String,
 ) {
-    span("sidebar__heading") { +"Logs" }
-    val base = if (workspaceSlug != null) "/admin/workspaces/$workspaceSlug" else "/admin"
-    ctxLink("$base/logs", "audit", activeSection, "Audit log")
-}
-
-internal fun DIV.renderSettingsCtxPanel(
-    workspaceSlug: String?,
-    activeSection: String,
-) {
-    span("sidebar__heading") { +"Settings" }
-    val base = if (workspaceSlug != null) "/admin/workspaces/$workspaceSlug/settings" else "/admin/settings"
-    ctxLink(base, "general", activeSection, "General")
-    ctxLink("$base/branding", "branding", activeSection, "Branding")
-    ctxLink("$base/smtp", "smtp", activeSection, "SMTP")
+    val settings = "$base/settings"
+    ctxLink(settings, "general", active, EnglishStrings.ADMIN_NAV_GENERAL)
+    ctxLink("$settings/branding", "branding", active, EnglishStrings.ADMIN_NAV_BRANDING)
+    ctxLink("$settings/account-portal", "account-portal", active, EnglishStrings.ADMIN_NAV_ACCOUNT_PORTAL)
+    ctxLink("$settings/email", "email", active, EnglishStrings.ADMIN_NAV_EMAIL)
     div("sidebar__divider") {}
-    ctxLink("$base/signing-keys", "signing-keys", activeSection, "Signing keys")
-    ctxLink("$base/identity-providers", "identity-providers", activeSection, "Identity providers")
+    ctxLink("$settings/signing-keys", "signing-keys", active, EnglishStrings.ADMIN_NAV_SIGNING_KEYS)
+    ctxLink("$settings/api-keys", "api-keys", active, EnglishStrings.ADMIN_NAV_API_KEYS)
+    ctxLink("$settings/webhooks", "webhooks", active, EnglishStrings.ADMIN_NAV_WEBHOOKS)
+    ctxLink("$settings/claim-mappers", "claim-mappers", active, EnglishStrings.ADMIN_NAV_CLAIM_MAPPERS)
     div("sidebar__divider") {}
-    ctxLink("$base/api-keys", "api-keys", activeSection, "API keys")
-    ctxLink("$base/webhooks", "webhooks", activeSection, "Webhooks")
-    ctxLink("$base/claim-mappers", "claim-mappers", activeSection, "Claim mappers")
-    div("sidebar__divider") {}
-    ctxLink("$base/backup", "backup", activeSection, com.kauth.adapter.web.EnglishStrings.BACKUP_NAV_LABEL)
+    ctxLink("$settings/backup", "backup", active, EnglishStrings.BACKUP_NAV_LABEL)
 }

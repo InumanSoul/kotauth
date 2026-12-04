@@ -18,7 +18,7 @@ internal fun keyManagementPageImpl(
 
         adminShell(
             pageTitle = "Signing keys · ${workspace.displayName}",
-            activeRail = "settings",
+            activeRail = Rail.SETTINGS,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = slug,

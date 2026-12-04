@@ -22,8 +22,8 @@ internal fun HTML.passkeysAdminPage(
 
     adminShell(
         pageTitle = "${EnglishStrings.ADMIN_PASSKEYS_PAGE_TITLE} · ${workspace.displayName}",
-        activeRail = "security",
-        activeAppSection = "passkeys",
+        activeRail = Rail.AUTHENTICATION,
+        activeAppSection = "mfa",
         allWorkspaces = allWorkspaces,
         workspaceName = workspace.displayName,
         workspaceSlug = slug,
@@ -34,7 +34,7 @@ internal fun HTML.passkeysAdminPage(
             adminPage(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
-                "Security" to "/admin/workspaces/$slug/settings/security",
+                EnglishStrings.ADMIN_RAIL_AUTHENTICATION to "/admin/workspaces/$slug/authentication/sign-in-methods",
                 title = EnglishStrings.ADMIN_PASSKEYS_PAGE_TITLE,
                 subtitleContent = {
                     +"Passkey enrollment status for ${workspace.displayName}. Configuration: "

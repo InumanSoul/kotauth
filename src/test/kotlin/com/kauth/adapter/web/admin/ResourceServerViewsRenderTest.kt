@@ -13,10 +13,8 @@ import kotlin.test.assertTrue
 /**
  * View-layer tests for the APIs pages in [ResourceServerViews].
  *
- * The APIs nav entry lives in the Applications rail (see AdminShell.renderAppsCtxPanel),
- * not the Settings rail. These pages must render with `activeRail = "apps"` so the "Apps"
- * rail icon — and the "APIs" entry inside it — actually highlight, instead of switching to
- * a Settings rail that no longer contains an APIs link.
+ * The APIs nav entry lives in the Apps sidebar, not Settings. These pages must render with
+ * `Rail.APPS` so the "Apps" rail item — and the "APIs" entry inside it — actually highlight.
  */
 class ResourceServerViewsRenderTest {
     private fun render(page: HTML.() -> Unit): String = createHTML().html { page() }
@@ -55,7 +53,7 @@ class ResourceServerViewsRenderTest {
         assertTrue(
             Regex("<a href=\"[^\"]*apis[^\"]*\"[^>]*sidebar__item--active").containsMatchIn(html) ||
                 Regex("sidebar__item--active[^>]*>\\s*<span>\\s*APIs").containsMatchIn(html),
-            "The APIs entry in the Applications context panel must be highlighted",
+            "The APIs entry in the Apps sidebar must be highlighted",
         )
     }
 

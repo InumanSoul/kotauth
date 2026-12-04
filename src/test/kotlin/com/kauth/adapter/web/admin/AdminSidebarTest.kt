@@ -55,12 +55,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
- * Verifies the admin sidebar nav structure after the v1.20.1 Security rail restructure.
- *
- * Checks that:
- * - The Security ctx-panel contains the correct entries in the correct order.
- * - Sign-in Methods is the first Security rail entry and the rail landing URL.
- * - The Settings ctx-panel does not list Security Policy.
+ * Pins the Authentication sidebar on the pages that still live at their pre-Authentication URLs,
+ * and that those pages keep rendering until they move.
  */
 class AdminSidebarTest {
     private val tenantRepo = FakeTenantRepository()
@@ -131,60 +127,61 @@ class AdminSidebarTest {
     }
 
     @Test
-    fun `security ctx-panel lists Sign-in Methods, Security Policy, MFA, Passkeys, Sessions in order`() =
+    fun `MFA page renders the Authentication sidebar in order with MFA and passkeys active`() =
         testApplication {
             application { installTestApp() }
             val authed = createClient { install(HttpCookies) }
             login(authed)
 
-            // Use the MFA page so "MFA" in the sidebar doesn't collide with a page heading.
             val html = authed.get("/admin/workspaces/acme/mfa").bodyAsText()
+            val sidebar = html.substringAfter("<div class=\"sidebar\">").substringBefore("<div class=\"main\">")
 
-            // Anchor hrefs are unambiguous across the full document.
-            val signInIdx = html.indexOf("settings/sign-in-methods")
-            val secIdx = html.indexOf("settings/security\"")
-            val mfaIdx = html.indexOf("href=\"/admin/workspaces/acme/mfa\"")
-            val passkeysIdx = html.indexOf("settings/passkeys")
-            val sessionsIdx = html.indexOf("/sessions\"")
+            val signInIdx = sidebar.indexOf("authentication/sign-in-methods\"")
+            val signUpIdx = sidebar.indexOf("authentication/sign-up\"")
+            val passwordsIdx = sidebar.indexOf("authentication/passwords\"")
+            val mfaIdx = sidebar.indexOf("authentication/mfa\"")
+            val sessionsIdx = sidebar.indexOf("/sessions\"")
 
             assertTrue(signInIdx > 0, "Sign-in methods link not found in sidebar")
-            assertTrue(secIdx > signInIdx, "Security policy must appear after Sign-in methods")
-            assertTrue(mfaIdx > secIdx, "MFA must appear after Security policy")
-            assertTrue(passkeysIdx > mfaIdx, "Passkeys must appear after MFA")
-            assertTrue(sessionsIdx > passkeysIdx, "Sessions must appear after Passkeys")
-        }
-
-    @Test
-    fun `settings ctx-panel no longer lists Security Policy`() =
-        testApplication {
-            application { installTestApp() }
-            val authed = createClient { install(HttpCookies) }
-            login(authed)
-
-            // /settings is the General settings page; it renders the Settings ctx-panel
-            val html = authed.get("/admin/workspaces/acme/settings").bodyAsText()
-
-            // Extract the sidebar content and confirm Security Policy is absent.
-            // The Settings panel heading appears before the closing </aside> tag.
-            val panelStart = html.indexOf("sidebar__heading")
-            assertTrue(panelStart > 0, "sidebar heading not found")
-            val asideClose = html.indexOf("</aside>", panelStart)
-            val settingsPanel =
-                if (asideClose >
-                    0
-                ) {
-                    html.substring(panelStart, asideClose)
-                } else {
-                    html.substring(panelStart)
-                }
-            assertFalse(
-                settingsPanel.contains("Security policy"),
-                "Security policy must not appear in Settings sidebar",
+            assertTrue(signUpIdx > signInIdx, "Sign-up must appear after Sign-in methods")
+            assertTrue(passwordsIdx > signUpIdx, "Passwords must appear after Sign-up")
+            assertTrue(mfaIdx > passwordsIdx, "MFA and passkeys must appear after Passwords")
+            assertTrue(sessionsIdx > mfaIdx, "Sessions must appear after MFA and passkeys")
+            assertTrue(
+                Regex("sidebar__item--active\"><span>MFA and passkeys</span>").containsMatchIn(sidebar),
+                "MFA and passkeys is the active item on the MFA page",
             )
         }
 
     @Test
-    fun `security rail links to sign-in-methods as landing`() =
+    fun `passkeys page marks MFA and passkeys active in the Authentication sidebar`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val html = authed.get("/admin/workspaces/acme/settings/passkeys").bodyAsText()
+
+            assertTrue(html.contains("sidebar__item--active\"><span>MFA and passkeys</span>"))
+            assertTrue(html.contains("class=\"rail__item rail__item--active\" title=\"Authentication\""))
+        }
+
+    @Test
+    fun `settings sidebar does not list Security policy`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val html = authed.get("/admin/workspaces/acme/settings").bodyAsText()
+            val sidebar = html.substringAfter("<div class=\"sidebar\">").substringBefore("<div class=\"main\">")
+
+            assertTrue(sidebar.contains("sidebar__heading"), "sidebar heading not found")
+            assertFalse(sidebar.contains("Security policy"), "Security policy must not appear in Settings sidebar")
+        }
+
+    @Test
+    fun `authentication rail links to sign-in methods as landing`() =
         testApplication {
             application { installTestApp() }
             val authed = createClient { install(HttpCookies) }
@@ -193,8 +190,11 @@ class AdminSidebarTest {
             val html = authed.get("/admin/workspaces/acme/mfa").bodyAsText()
 
             assertTrue(
-                html.contains("href=\"/admin/workspaces/acme/settings/sign-in-methods\""),
-                "Security rail item must point to /settings/sign-in-methods",
+                html.contains(
+                    "href=\"/admin/workspaces/acme/authentication/sign-in-methods\" " +
+                        "class=\"rail__item rail__item--active\" title=\"Authentication\"",
+                ),
+                "Authentication rail item must point to /authentication/sign-in-methods and be active",
             )
         }
 

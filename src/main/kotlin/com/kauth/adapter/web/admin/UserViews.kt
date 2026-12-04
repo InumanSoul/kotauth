@@ -89,7 +89,7 @@ internal fun userDetailPageImpl(
     {
         adminShell(
             pageTitle = "${user.username} · ${workspace.displayName}",
-            activeRail = "directory",
+            activeRail = Rail.DIRECTORY,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = workspace.slug,
@@ -787,7 +787,7 @@ internal fun userListPageImpl(
     {
         adminShell(
             pageTitle = "Users · ${workspace.displayName}",
-            activeRail = "directory",
+            activeRail = Rail.DIRECTORY,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = workspace.slug,
@@ -938,7 +938,7 @@ internal fun createUserPageImpl(
     {
         adminShell(
             pageTitle = "Create user · ${workspace.displayName}",
-            activeRail = "directory",
+            activeRail = Rail.DIRECTORY,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = workspace.slug,
@@ -1238,7 +1238,7 @@ internal fun userAttributeFormPageImpl(
 
         adminShell(
             pageTitle = "${if (isEdit) "Edit attribute" else "Create attribute"} · ${user.username}",
-            activeRail = "directory",
+            activeRail = Rail.DIRECTORY,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = slug,

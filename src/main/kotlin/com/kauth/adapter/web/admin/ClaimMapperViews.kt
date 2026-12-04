@@ -21,7 +21,7 @@ internal fun claimMappersListPageImpl(
 
         adminShell(
             pageTitle = "Claim mappers · ${workspace.displayName}",
-            activeRail = "settings",
+            activeRail = Rail.SETTINGS,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = slug,
@@ -117,7 +117,7 @@ internal fun claimMapperFormPageImpl(
 
         adminShell(
             pageTitle = "${if (isEdit) "Edit mapper" else "Create mapper"} · ${workspace.displayName}",
-            activeRail = "settings",
+            activeRail = Rail.SETTINGS,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = slug,

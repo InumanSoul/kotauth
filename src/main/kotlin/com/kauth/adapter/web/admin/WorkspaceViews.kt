@@ -38,16 +38,14 @@ internal fun workspaceDetailPageImpl(
     toastMessage: String? = null,
 ): HTML.() -> Unit =
     {
-        val appPairs = apps.map { it.clientId to it.name }
         adminShell(
             pageTitle = workspace.displayName,
             toastMessage = toastMessage,
-            activeRail = "apps",
+            activeRail = Rail.OVERVIEW,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = workspace.slug,
             workspaceLogoUrl = workspace.theme.logoUrl,
-            apps = appPairs,
             loggedInAs = loggedInAs,
         ) {
             pageBody(PageKind.WIDE) {
@@ -269,7 +267,7 @@ internal fun createWorkspacePageImpl(
     {
         adminShell(
             pageTitle = "Create workspace",
-            activeRail = "apps",
+            activeRail = Rail.OVERVIEW,
             allWorkspaces = allWorkspaces,
             workspaceName = "KotAuth",
             workspaceSlug = null,
@@ -395,7 +393,7 @@ internal fun workspaceSettingsPageImpl(
         val slug = workspace.slug
         adminShell(
             pageTitle = "General settings · ${workspace.displayName}",
-            activeRail = "settings",
+            activeRail = Rail.SETTINGS,
             activeAppSection = "general",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -640,8 +638,8 @@ internal fun securityPolicyPageImpl(
 
         adminShell(
             pageTitle = "Security policy · ${workspace.displayName}",
-            activeRail = "security",
-            activeAppSection = "security",
+            activeRail = Rail.AUTHENTICATION,
+            activeAppSection = "passwords",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = slug,
@@ -653,7 +651,7 @@ internal fun securityPolicyPageImpl(
             adminPage(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
-                "Security" to "/admin/workspaces/$slug/settings/security",
+                EnglishStrings.ADMIN_RAIL_AUTHENTICATION to "/admin/workspaces/$slug/authentication/sign-in-methods",
                 title = "Security policy",
                 subtitle = "Configure password rules and MFA requirements for ${workspace.displayName}.",
                 sticky = true,
@@ -1020,7 +1018,7 @@ internal fun brandingPageImpl(
     {
         adminShell(
             pageTitle = "Branding · ${workspace.displayName}",
-            activeRail = "settings",
+            activeRail = Rail.SETTINGS,
             activeAppSection = "branding",
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,

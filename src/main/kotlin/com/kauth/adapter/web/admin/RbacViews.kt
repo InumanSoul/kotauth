@@ -19,7 +19,7 @@ internal fun rolesListPageImpl(
 
         adminShell(
             pageTitle = "Roles · ${workspace.displayName}",
-            activeRail = "directory",
+            activeRail = Rail.DIRECTORY,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = slug,
@@ -94,7 +94,7 @@ internal fun createRolePageImpl(
 
         adminShell(
             pageTitle = "Create role · ${workspace.displayName}",
-            activeRail = "directory",
+            activeRail = Rail.DIRECTORY,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = slug,
@@ -231,7 +231,7 @@ internal fun roleDetailPageImpl(
 
         adminShell(
             pageTitle = "${role.name} · Roles",
-            activeRail = "directory",
+            activeRail = Rail.DIRECTORY,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = slug,
@@ -434,7 +434,7 @@ internal fun groupsListPageImpl(
 
         adminShell(
             pageTitle = "Groups · ${workspace.displayName}",
-            activeRail = "directory",
+            activeRail = Rail.DIRECTORY,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = slug,
@@ -509,7 +509,7 @@ internal fun createGroupPageImpl(
 
         adminShell(
             pageTitle = "Create group · ${workspace.displayName}",
-            activeRail = "directory",
+            activeRail = Rail.DIRECTORY,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = slug,
@@ -617,7 +617,7 @@ internal fun groupDetailPageImpl(
 
         adminShell(
             pageTitle = "${group.name} · Groups",
-            activeRail = "directory",
+            activeRail = Rail.DIRECTORY,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = slug,

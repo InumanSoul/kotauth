@@ -22,13 +22,13 @@ internal fun smtpSettingsPageImpl(
 
         adminShell(
             pageTitle = "SMTP · ${workspace.displayName}",
-            activeRail = "settings",
+            activeRail = Rail.SETTINGS,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = slug,
             workspaceLogoUrl = workspace.theme.logoUrl,
             loggedInAs = loggedInAs,
-            activeAppSection = "smtp",
+            activeAppSection = "email",
             toastMessage = when (savedParam) {
                 "true" -> EnglishStrings.TOAST_SMTP_SAVED
                 "test_sent" -> "Test email sent successfully."

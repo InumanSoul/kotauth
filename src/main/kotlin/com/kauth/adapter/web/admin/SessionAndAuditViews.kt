@@ -23,7 +23,7 @@ internal fun activeSessionsPageImpl(
     {
         adminShell(
             pageTitle = "Sessions · ${workspace.displayName}",
-            activeRail = "security",
+            activeRail = Rail.AUTHENTICATION,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = workspace.slug,
@@ -46,7 +46,7 @@ internal fun activeSessionsPageImpl(
                 adminPage(
                     "Workspaces" to "/admin",
                     workspace.slug to "/admin/workspaces/${workspace.slug}",
-                    "Security" to "/admin/workspaces/${workspace.slug}/settings/security",
+                    EnglishStrings.ADMIN_RAIL_AUTHENTICATION to "/admin/workspaces/${workspace.slug}/authentication/sign-in-methods",
                     // Terse on purpose: the trail reads better than "Active sessions".
                     crumb = "Sessions",
                     title = "Active sessions",
@@ -140,14 +140,12 @@ internal fun auditLogPageImpl(
     {
         adminShell(
             pageTitle = "Audit log · ${workspace.displayName}",
-            activeRail = "logs",
+            activeRail = Rail.LOGS,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = workspace.slug,
             workspaceLogoUrl = workspace.theme.logoUrl,
-            activeAppSection = "audit",
             loggedInAs = loggedInAs,
-            showSidebar = false,
         ) {
             pageBody(PageKind.WIDE) {
                 adminPage(

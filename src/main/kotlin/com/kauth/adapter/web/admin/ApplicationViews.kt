@@ -77,11 +77,78 @@ private fun DIV.grantTypeCheckboxes(
     }
 }
 
+// Applications list: every client in the workspace, one row link each.
+internal fun applicationsListPageImpl(
+    workspace: Tenant,
+    allWorkspaces: List<WorkspaceStub>,
+    apps: List<Application>,
+    loggedInAs: String,
+): HTML.() -> Unit =
+    {
+        val slug = workspace.slug
+        adminShell(
+            pageTitle = "${EnglishStrings.ADMIN_NAV_APPLICATIONS} · ${workspace.displayName}",
+            activeRail = Rail.APPS,
+            allWorkspaces = allWorkspaces,
+            workspaceName = workspace.displayName,
+            workspaceSlug = slug,
+            workspaceLogoUrl = workspace.theme.logoUrl,
+            activeAppSection = "applications",
+            loggedInAs = loggedInAs,
+        ) {
+            pageBody(PageKind.WIDE) {
+                adminPage(
+                    "Workspaces" to "/admin",
+                    slug to "/admin/workspaces/$slug",
+                    title = EnglishStrings.ADMIN_NAV_APPLICATIONS,
+                    actions = {
+                        primaryLink(
+                            "/admin/workspaces/$slug/applications/new",
+                            EnglishStrings.APPLICATIONS_CREATE,
+                            "plus",
+                        )
+                    },
+                )
+
+                if (apps.isEmpty()) {
+                    emptyLine(EnglishStrings.EMPTY_APPLICATIONS)
+                } else {
+                    scrollingDataTable {
+                        thead {
+                            tr {
+                                th { +EnglishStrings.COL_NAME }
+                                th { +EnglishStrings.COL_CLIENT_ID }
+                                th { +EnglishStrings.COL_TYPE }
+                                th { +EnglishStrings.COL_STATUS }
+                                th { style = "width:32px;" }
+                            }
+                        }
+                        tbody {
+                            apps.forEach { app ->
+                                tr {
+                                    td {
+                                        a(
+                                            href = "/admin/workspaces/$slug/applications/${app.clientId}",
+                                            classes = "data-table__name",
+                                        ) { +app.name }
+                                    }
+                                    td { span("data-table__meta") { +app.clientId } }
+                                    td { accessTypeLabel(app.accessType) }
+                                    td { applicationStatus(app.enabled) }
+                                    rowChevronCell()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
 internal fun applicationDetailPageImpl(
     workspace: Tenant,
     application: Application,
     allWorkspaces: List<WorkspaceStub>,
-    allApps: List<Application>,
     loggedInAs: String,
     newSecret: String? = null,
     defaultRoles: List<Role> = emptyList(),
@@ -92,24 +159,22 @@ internal fun applicationDetailPageImpl(
     authorizedApis: List<ResourceServer>? = null,
 ): HTML.() -> Unit =
     {
-        val appPairs = allApps.map { it.clientId to it.name }
         val interactive = GrantType.AUTHORIZATION_CODE in application.grantTypes
         adminShell(
             pageTitle = "${application.name} · ${workspace.displayName}",
-            activeRail = "apps",
+            activeRail = Rail.APPS,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = workspace.slug,
             workspaceLogoUrl = workspace.theme.logoUrl,
-            apps = appPairs,
-            activeAppSlug = application.clientId,
-            activeAppSection = "overview",
+            activeAppSection = "applications",
             loggedInAs = loggedInAs,
         ) {
             pageBody(PageKind.WIDE) {
             adminPage(
                 "Workspaces" to "/admin",
                 workspace.slug to "/admin/workspaces/${workspace.slug}",
+                EnglishStrings.ADMIN_NAV_APPLICATIONS to "/admin/workspaces/${workspace.slug}/applications",
                 title = application.name,
                 crumb = application.clientId,
                 titleSuffix = {
@@ -158,148 +223,19 @@ internal fun applicationDetailPageImpl(
             }
 
             // ── Overview ────────────────────────────────────────────
-            div("ov-card") {
-                h2("ov-card__section-label") { +"Overview" }
-                ovRowMono("Client ID", application.clientId, copyable = true)
-                ovRowText("Name", application.name)
-                if (application.description.isNullOrBlank()) {
-                    ovRowMuted("Description", "No description")
-                } else {
-                    ovRowMuted("Description", application.description)
-                }
-                ovRow("Access type") {
-                    accessTypeLabel(application.accessType)
-                }
-                ovRow(EnglishStrings.GRANT_TYPES_LABEL) {
-                    if (application.grantTypes.isEmpty()) {
-                        span("ov-card__value--muted") { +"None" }
-                    } else {
-                        div("badge-row") {
-                            application.grantTypes.forEach { grant ->
-                                span("badge badge--muted") { +grant.label }
-                            }
-                        }
-                    }
-                }
-                if (!interactive) {
-                    ovRowMuted(EnglishStrings.APP_SIGN_IN_LABEL, EnglishStrings.APP_NO_INTERACTIVE_SIGN_IN)
-                }
-                if (GrantType.AUTHORIZATION_CODE in application.grantTypes &&
-                    !ConsentService.isBuiltIn(application.clientId)
-                ) {
-                    ovRowText(
-                        EnglishStrings.APPLICATION_CONSENT_ROW,
-                        if (application.consentRequired) {
-                            EnglishStrings.APPLICATION_CONSENT_ON
-                        } else {
-                            EnglishStrings.APPLICATION_CONSENT_OFF
-                        },
-                    )
-                }
-                ovRow("Workspace") {
-                    a(
-                        href = "/admin/workspaces/${workspace.slug}",
-                        classes = "badge badge--id",
-                    ) { +workspace.slug }
-                }
-                val lifetime = application.tokenExpiryOverride
-                if (lifetime != null) {
-                    ovRowText(
-                        EnglishStrings.APP_TOKEN_LIFETIME_LABEL,
-                        "$lifetime ${EnglishStrings.APP_TOKEN_LIFETIME_OVERRIDE_SUFFIX}",
-                    )
-                }
-                ovRowInherited(
-                    if (lifetime != null) EnglishStrings.APP_INHERITED_WITHOUT_TTL else EnglishStrings.APP_INHERITED_ALL,
-                    "/admin/workspaces/${workspace.slug}/settings",
-                )
-            }
+            applicationOverviewCard(workspace, application, interactive)
 
             if (interactive) {
                 // ── Redirect URIs ──────────────────────────────────────
-                div("ov-card") {
-                    div("ov-card__section-label") {
-                        h2("ov-card__heading") { +"Redirect URIs" }
-                        a(
-                            href = "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/edit",
-                            classes = "btn btn--ghost btn--sm",
-                        ) { +"+ Add redirect URI" }
-                    }
-                    if (application.redirectUris.isEmpty()) {
-                        emptyLine(EnglishStrings.EMPTY_REDIRECT_URIS)
-                    } else {
-                        application.redirectUris.forEach { uri ->
-                            div("ov-card__row") {
-                                span("ov-card__value ov-card__value--mono") { +uri }
-                            }
-                        }
-                    }
-                }
+                redirectUrisCard(workspace, application)
             }
 
             // ── Authorized APIs ──────────────────────────────────────
-            if (authorizedApis != null) {
-                val authorizedApisHref =
-                    "/admin/workspaces/${workspace.slug}/applications/" +
-                        "${application.clientId}/authorized-apis"
-                div("ov-card") {
-                    div("ov-card__section-label") {
-                        h2("ov-card__heading") { +EnglishStrings.AUTHORIZED_APIS_CARD_TITLE }
-                        a(
-                            href = authorizedApisHref,
-                            classes = "btn btn--ghost btn--sm",
-                        ) { +EnglishStrings.AUTHORIZED_APIS_CARD_ACTION }
-                    }
-                    if (authorizedApis.isEmpty()) {
-                        emptyLine(
-                            "${EnglishStrings.AUTHORIZED_APIS_CARD_EMPTY_TITLE}. ${EnglishStrings.AUTHORIZED_APIS_CARD_EMPTY}",
-                        )
-                    } else {
-                        authorizedApis.forEach { rs ->
-                            div("ov-card__row") {
-                                span("ov-card__value") { +rs.name }
-                                span("ov-card__value ov-card__value--mono") { +rs.identifier }
-                            }
-                        }
-                    }
-                }
-            }
+            if (authorizedApis != null) authorizedApisCard(workspace, application, authorizedApis)
 
             if (interactive) {
                 // ── Launcher ───────────────────────────────────────────
-                div("ov-card") {
-                    div("ov-card__section-label") {
-                        h2("ov-card__heading") { +"Launcher" }
-                        a(
-                            href = "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/edit",
-                            classes = "btn btn--ghost btn--sm",
-                        ) { +"Configure" }
-                    }
-                    if (application.launcherUrl.isNullOrBlank()) {
-                        emptyLine(EnglishStrings.EMPTY_LAUNCHER)
-                    } else {
-                        ovRowMono("Launcher URL", application.launcherUrl, copyable = true)
-                        if (!application.iconUrl.isNullOrBlank()) {
-                            ovRowMono("Icon URL", application.iconUrl, copyable = true)
-                        } else {
-                            ovRowMuted("Icon URL", "Using letter fallback")
-                        }
-                        ovRow("Visibility") {
-                            if (application.launcherVisible) {
-                                span("badge badge--active") {
-                                    span("badge__dot") {}
-                                    +"Visible"
-                                }
-                            } else {
-                                span("badge badge--inactive") {
-                                    span("badge__dot") {}
-                                    +"Hidden"
-                                }
-                            }
-                        }
-                        ovRowText("Display order", application.launcherDisplayOrder.toString())
-                    }
-                }
+                launcherCard(workspace, application)
 
                 // ── Registration Defaults ──────────────────────────────
                 div("ov-card") {
@@ -428,6 +364,164 @@ internal fun applicationDetailPageImpl(
 }
     }
 
+private fun DIV.applicationOverviewCard(
+    workspace: Tenant,
+    application: Application,
+    interactive: Boolean,
+) {
+    div("ov-card") {
+        h2("ov-card__section-label") { +"Overview" }
+        ovRowMono("Client ID", application.clientId, copyable = true)
+        ovRowText("Name", application.name)
+        if (application.description.isNullOrBlank()) {
+            ovRowMuted("Description", "No description")
+        } else {
+            ovRowMuted("Description", application.description)
+        }
+        ovRow("Access type") {
+            accessTypeLabel(application.accessType)
+        }
+        ovRow(EnglishStrings.GRANT_TYPES_LABEL) {
+            if (application.grantTypes.isEmpty()) {
+                span("ov-card__value--muted") { +"None" }
+            } else {
+                div("badge-row") {
+                    application.grantTypes.forEach { grant ->
+                        span("badge badge--muted") { +grant.label }
+                    }
+                }
+            }
+        }
+        if (!interactive) {
+            ovRowMuted(EnglishStrings.APP_SIGN_IN_LABEL, EnglishStrings.APP_NO_INTERACTIVE_SIGN_IN)
+        }
+        if (GrantType.AUTHORIZATION_CODE in application.grantTypes &&
+            !ConsentService.isBuiltIn(application.clientId)
+        ) {
+            ovRowText(
+                EnglishStrings.APPLICATION_CONSENT_ROW,
+                if (application.consentRequired) {
+                    EnglishStrings.APPLICATION_CONSENT_ON
+                } else {
+                    EnglishStrings.APPLICATION_CONSENT_OFF
+                },
+            )
+        }
+        ovRow("Workspace") {
+            a(
+                href = "/admin/workspaces/${workspace.slug}",
+                classes = "badge badge--id",
+            ) { +workspace.slug }
+        }
+        val lifetime = application.tokenExpiryOverride
+        if (lifetime != null) {
+            ovRowText(
+                EnglishStrings.APP_TOKEN_LIFETIME_LABEL,
+                "$lifetime ${EnglishStrings.APP_TOKEN_LIFETIME_OVERRIDE_SUFFIX}",
+            )
+        }
+        ovRowInherited(
+            if (lifetime != null) EnglishStrings.APP_INHERITED_WITHOUT_TTL else EnglishStrings.APP_INHERITED_ALL,
+            "/admin/workspaces/${workspace.slug}/settings",
+        )
+    }
+}
+
+private fun DIV.redirectUrisCard(
+    workspace: Tenant,
+    application: Application,
+) {
+    div("ov-card") {
+        div("ov-card__section-label") {
+            h2("ov-card__heading") { +"Redirect URIs" }
+            a(
+                href = "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/edit",
+                classes = "btn btn--ghost btn--sm",
+            ) { +"+ Add redirect URI" }
+        }
+        if (application.redirectUris.isEmpty()) {
+            emptyLine(EnglishStrings.EMPTY_REDIRECT_URIS)
+        } else {
+            application.redirectUris.forEach { uri ->
+                div("ov-card__row") {
+                    span("ov-card__value ov-card__value--mono") { +uri }
+                }
+            }
+        }
+    }
+}
+
+private fun DIV.authorizedApisCard(
+    workspace: Tenant,
+    application: Application,
+    authorizedApis: List<ResourceServer>,
+) {
+val authorizedApisHref =
+    "/admin/workspaces/${workspace.slug}/applications/" +
+        "${application.clientId}/authorized-apis"
+div("ov-card") {
+    div("ov-card__section-label") {
+        h2("ov-card__heading") { +EnglishStrings.AUTHORIZED_APIS_CARD_TITLE }
+        a(
+            href = authorizedApisHref,
+            classes = "btn btn--ghost btn--sm",
+        ) { +EnglishStrings.AUTHORIZED_APIS_CARD_ACTION }
+    }
+    if (authorizedApis.isEmpty()) {
+        emptyLine(
+            "${EnglishStrings.AUTHORIZED_APIS_CARD_EMPTY_TITLE}. ${EnglishStrings.AUTHORIZED_APIS_CARD_EMPTY}",
+        )
+    } else {
+        authorizedApis.forEach { rs ->
+            div("ov-card__row") {
+                span("ov-card__value") { +rs.name }
+                span("ov-card__value ov-card__value--mono") { +rs.identifier }
+            }
+        }
+    }
+}
+}
+
+private fun DIV.launcherCard(
+    workspace: Tenant,
+    application: Application,
+) {
+    div("ov-card") {
+        div("ov-card__section-label") {
+            h2("ov-card__heading") { +"Launcher" }
+            a(
+                href = "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/edit",
+                classes = "btn btn--ghost btn--sm",
+            ) { +"Configure" }
+        }
+        if (application.launcherUrl.isNullOrBlank()) {
+            emptyLine(EnglishStrings.EMPTY_LAUNCHER)
+        } else {
+            ovRowMono("Launcher URL", application.launcherUrl, copyable = true)
+            if (!application.iconUrl.isNullOrBlank()) {
+                ovRowMono("Icon URL", application.iconUrl, copyable = true)
+            } else {
+                ovRowMuted("Icon URL", "Using letter fallback")
+            }
+            ovRow("Visibility") {
+                if (application.launcherVisible) {
+                    span("badge badge--active") {
+                        span("badge__dot") {}
+                        +"Visible"
+                    }
+                } else {
+                    span("badge badge--inactive") {
+                        span("badge__dot") {}
+                        +"Hidden"
+                    }
+                }
+            }
+            ovRowText("Display order", application.launcherDisplayOrder.toString())
+        }
+    }
+}
+
+
 // Create application form.
 internal fun createApplicationPageImpl(
     workspace: Tenant,
@@ -439,18 +533,19 @@ internal fun createApplicationPageImpl(
     {
         adminShell(
             pageTitle = "Create application · ${workspace.displayName}",
-            activeRail = "apps",
+            activeRail = Rail.APPS,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = workspace.slug,
             workspaceLogoUrl = workspace.theme.logoUrl,
+            activeAppSection = "applications",
             loggedInAs = loggedInAs,
-            showSidebar = false,
         ) {
             pageBody(PageKind.FORM) {
             adminPage(
                 "Workspaces" to "/admin",
                 workspace.slug to "/admin/workspaces/${workspace.slug}",
+                EnglishStrings.ADMIN_NAV_APPLICATIONS to "/admin/workspaces/${workspace.slug}/applications",
                 title = "Create application",
                 subtitleContent = {
                     +"Register a new OAuth2 / OIDC application in the "
@@ -459,7 +554,7 @@ internal fun createApplicationPageImpl(
                 },
                 sticky = true,
                 actions = {
-                    a("/admin/workspaces/${workspace.slug}", classes = "btn btn--ghost") { +"Cancel" }
+                    a("/admin/workspaces/${workspace.slug}/applications", classes = "btn btn--ghost") { +"Cancel" }
                     button(type = ButtonType.submit, classes = "btn btn--primary") {
                         attributes["form"] = "create-app-form"
                         +"Create application"
@@ -618,29 +713,26 @@ internal fun editApplicationPageImpl(
     workspace: Tenant,
     application: Application,
     allWorkspaces: List<WorkspaceStub>,
-    allApps: List<Application>,
     loggedInAs: String,
     error: String? = null,
 ): HTML.() -> Unit =
     {
-        val appPairs = allApps.map { it.clientId to it.name }
         val appBase = "/admin/workspaces/${workspace.slug}/applications/${application.clientId}"
         adminShell(
             pageTitle = "Edit ${application.name}",
-            activeRail = "apps",
+            activeRail = Rail.APPS,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = workspace.slug,
             workspaceLogoUrl = workspace.theme.logoUrl,
-            apps = appPairs,
-            activeAppSlug = application.clientId,
-            activeAppSection = "overview",
+            activeAppSection = "applications",
             loggedInAs = loggedInAs,
         ) {
             pageBody(PageKind.FORM) {
             adminPage(
                 "Workspaces" to "/admin",
                 workspace.slug to "/admin/workspaces/${workspace.slug}",
+                EnglishStrings.ADMIN_NAV_APPLICATIONS to "/admin/workspaces/${workspace.slug}/applications",
                 application.clientId to "/admin/workspaces/${workspace.slug}/applications/${application.clientId}",
                 title = "Edit application",
                 subtitle = "Update settings for ${application.name}.",

@@ -66,7 +66,7 @@ project-root/
 │       │   ├── shell.css              ← .shell, .shell-body, body overflow
 │       │   ├── topbar.css             ← .shell-topbar, .ws-dropdown, .topbar-*
 │       │   ├── rail.css               ← .rail, .rail-item, .rail-brand
-│       │   ├── sidebar.css            ← .ctx-panel, .ctx-item, .ctx-empty
+│       │   ├── sidebar.css            ← .ctx-panel, .ctx-item
 │       │   └── content.css            ← .main, .content, .page-header, .breadcrumb
 │       │
 │       ├── components/                ← Admin bundle only

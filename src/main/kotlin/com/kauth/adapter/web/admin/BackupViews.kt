@@ -24,7 +24,7 @@ internal fun workspaceBackupPageImpl(
         val slug = workspace.slug
         adminShell(
             pageTitle = "${EnglishStrings.BACKUP_PAGE_TITLE} · ${workspace.displayName}",
-            activeRail = "settings",
+            activeRail = Rail.SETTINGS,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = slug,
@@ -175,7 +175,7 @@ internal fun importTenantPageImpl(
     {
         adminShell(
             pageTitle = EnglishStrings.IMPORT_PAGE_TITLE,
-            activeRail = "apps",
+            activeRail = Rail.OVERVIEW,
             allWorkspaces = allWorkspaces,
             loggedInAs = loggedInAs,
         ) {

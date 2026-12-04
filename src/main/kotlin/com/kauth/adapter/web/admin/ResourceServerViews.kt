@@ -17,7 +17,7 @@ internal fun resourceServersListPageImpl(
         val slug = workspace.slug
         adminShell(
             pageTitle = "${EnglishStrings.API_PAGE_TITLE} · ${workspace.displayName}",
-            activeRail = "apps",
+            activeRail = Rail.APPS,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = slug,
@@ -110,7 +110,6 @@ internal fun clientAuthorizedApisPageImpl(
     allWorkspaces: List<WorkspaceStub>,
     loggedInAs: String,
     application: com.kauth.domain.model.Application,
-    allApps: List<com.kauth.domain.model.Application>,
     allResources: List<ResourceServer>,
     authorizedIds: Set<Int>,
     /** Per resource-server id, the scopes this client may request. See ADR-23. */
@@ -120,16 +119,13 @@ internal fun clientAuthorizedApisPageImpl(
 ): HTML.() -> Unit =
     {
         val slug = workspace.slug
-        val appPairs = allApps.map { it.clientId to it.name }
         adminShell(
             pageTitle = "${EnglishStrings.API_AUTHORIZED_CLIENTS_HEADING} · ${application.name}",
-            activeRail = "apps",
+            activeRail = Rail.APPS,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = slug,
             workspaceLogoUrl = workspace.theme.logoUrl,
-            apps = appPairs,
-            activeAppSlug = application.clientId,
             loggedInAs = loggedInAs,
             activeAppSection = "applications",
             toastMessage = toastMessage,
@@ -139,6 +135,7 @@ internal fun clientAuthorizedApisPageImpl(
                 adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
+                    EnglishStrings.ADMIN_NAV_APPLICATIONS to "/admin/workspaces/$slug/applications",
                     application.clientId to "/admin/workspaces/$slug/applications/${application.clientId}",
                     title = EnglishStrings.API_AUTHORIZED_CLIENTS_HEADING,
                     sticky = true,
@@ -277,7 +274,7 @@ internal fun resourceServerFormPageImpl(
 
         adminShell(
             pageTitle = "$title · ${workspace.displayName}",
-            activeRail = "apps",
+            activeRail = Rail.APPS,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = slug,

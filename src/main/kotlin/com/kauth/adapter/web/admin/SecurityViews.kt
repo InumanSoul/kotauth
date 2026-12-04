@@ -41,7 +41,7 @@ internal fun mfaSettingsPageImpl(
 
         adminShell(
             pageTitle = "MFA · ${workspace.displayName}",
-            activeRail = "security",
+            activeRail = Rail.AUTHENTICATION,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = workspace.slug,
@@ -54,7 +54,7 @@ internal fun mfaSettingsPageImpl(
                 adminPage(
                     "Workspaces" to "/admin",
                     workspace.slug to "/admin/workspaces/${workspace.slug}",
-                    "Security" to "/admin/workspaces/${workspace.slug}/settings/security",
+                    EnglishStrings.ADMIN_RAIL_AUTHENTICATION to "/admin/workspaces/${workspace.slug}/authentication/sign-in-methods",
                     crumb = "MFA",
                     title = "Multi-factor authentication",
                     subtitleContent = {
@@ -207,13 +207,13 @@ internal fun identityProvidersIndexPageImpl(
 
         adminShell(
             pageTitle = "Identity providers · ${workspace.displayName}",
-            activeRail = "settings",
+            activeRail = Rail.AUTHENTICATION,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = slug,
             workspaceLogoUrl = workspace.theme.logoUrl,
             loggedInAs = loggedInAs,
-            activeAppSection = "identity-providers",
+            activeAppSection = "sign-in-methods",
             toastMessage =
                 when {
                     saved -> EnglishStrings.TOAST_IDP_SAVED
@@ -225,7 +225,8 @@ internal fun identityProvidersIndexPageImpl(
                 adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
-                    "Settings" to "/admin/workspaces/$slug/settings",
+                    EnglishStrings.ADMIN_RAIL_AUTHENTICATION to "/admin/workspaces/$slug/authentication/sign-in-methods",
+                    EnglishStrings.ADMIN_NAV_SIGN_IN_METHODS to "/admin/workspaces/$slug/authentication/sign-in-methods",
                     title = EnglishStrings.IDP_PAGE_TITLE,
                     subtitle = EnglishStrings.IDP_PAGE_SUB,
                 )
@@ -419,21 +420,21 @@ internal fun identityProviderDetailPageImpl(
 
         adminShell(
             pageTitle = "$heading · ${workspace.displayName}",
-            activeRail = "settings",
+            activeRail = Rail.AUTHENTICATION,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = slug,
             workspaceLogoUrl = workspace.theme.logoUrl,
             loggedInAs = loggedInAs,
-            activeAppSection = "identity-providers",
+            activeAppSection = "sign-in-methods",
             toastMessage = if (saved) EnglishStrings.TOAST_IDP_SAVED else null,
         ) {
             pageBody(PageKind.FORM) {
                 adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
-                    "Settings" to "/admin/workspaces/$slug/settings",
-                    EnglishStrings.IDP_PAGE_TITLE to indexUrl,
+                    EnglishStrings.ADMIN_RAIL_AUTHENTICATION to "/admin/workspaces/$slug/authentication/sign-in-methods",
+                    EnglishStrings.ADMIN_NAV_SIGN_IN_METHODS to "/admin/workspaces/$slug/authentication/sign-in-methods",
                     title = heading,
                     titleSuffix = { providerStatusBadge(existing) },
                     sticky = true,
@@ -867,7 +868,7 @@ internal fun apiKeysListPageImpl(
 
     adminShell(
         pageTitle = "API keys · ${workspace.displayName}",
-        activeRail = "settings",
+        activeRail = Rail.SETTINGS,
         allWorkspaces = allWorkspaces,
         workspaceName = workspace.displayName,
         workspaceSlug = slug,
@@ -1022,7 +1023,7 @@ internal fun createApiKeyPageImpl(
 
     adminShell(
         pageTitle = "Create API key · ${workspace.displayName}",
-        activeRail = "settings",
+        activeRail = Rail.SETTINGS,
         allWorkspaces = allWorkspaces,
         workspaceName = workspace.displayName,
         workspaceSlug = slug,

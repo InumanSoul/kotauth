@@ -25,7 +25,7 @@ internal fun webhooksListPageImpl(
 
         adminShell(
             pageTitle = "Webhooks · ${workspace.displayName}",
-            activeRail = "settings",
+            activeRail = Rail.SETTINGS,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = slug,
@@ -211,7 +211,7 @@ internal fun createWebhookPageImpl(
 
         adminShell(
             pageTitle = "Create endpoint · ${workspace.displayName}",
-            activeRail = "settings",
+            activeRail = Rail.SETTINGS,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
             workspaceSlug = slug,

@@ -63,7 +63,6 @@ class ApplicationViewsRenderTest {
                     workspace = workspace,
                     application = app(setOf(GrantType.CLIENT_CREDENTIALS)),
                     allWorkspaces = emptyList(),
-                    allApps = emptyList(),
                     loggedInAs = "admin",
                 ),
             )
@@ -81,7 +80,6 @@ class ApplicationViewsRenderTest {
                     workspace = workspace,
                     application = app(emptySet()),
                     allWorkspaces = emptyList(),
-                    allApps = emptyList(),
                     loggedInAs = "admin",
                 ),
             )
@@ -100,7 +98,6 @@ class ApplicationViewsRenderTest {
                 workspace = workspace,
                 application = app(grantTypes, tokenExpiryOverride),
                 allWorkspaces = emptyList(),
-                allApps = emptyList(),
                 loggedInAs = "admin",
                 availableDefaultRoles = availableDefaultRoles,
             ),

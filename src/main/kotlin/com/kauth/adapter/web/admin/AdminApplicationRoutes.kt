@@ -31,6 +31,17 @@ fun Route.adminApplicationRoutes(
     flash: FlashCookies,
 ) {
     route("/applications") {
+        get {
+            val session = call.sessions.get<AdminSession>()!!
+            val workspace = call.attributes[WorkspaceAttr]
+            val wsPairs = call.attributes[WsPairsAttr]
+            val apps = applicationRepository.findByTenantId(workspace.id)
+            call.respondHtml(
+                HttpStatusCode.OK,
+                AdminView.applicationsListPage(workspace, wsPairs, apps, session.username),
+            )
+        }
+
         get("/new") {
             val session = call.sessions.get<AdminSession>()!!
             val workspace = call.attributes[WorkspaceAttr]
@@ -124,7 +135,6 @@ fun Route.adminApplicationRoutes(
                     applicationRepository.findByClientId(workspace.id, clientId)
                         ?: return@get call.respond(HttpStatusCode.NotFound)
                 val wsPairs = call.attributes[WsPairsAttr]
-                val allApps = applicationRepository.findByTenantId(workspace.id)
                 val newSecret = flash.take(call, clientSecretFlash(workspace.slug, clientId), session.username)
 
                 val defaultRoles =
@@ -150,7 +160,6 @@ fun Route.adminApplicationRoutes(
                         workspace,
                         app,
                         wsPairs,
-                        allApps,
                         session.username,
                         newSecret,
                         defaultRoles,
@@ -169,10 +178,9 @@ fun Route.adminApplicationRoutes(
                     applicationRepository.findByClientId(workspace.id, clientId)
                         ?: return@get call.respond(HttpStatusCode.NotFound)
                 val wsPairs = call.attributes[WsPairsAttr]
-                val allApps = applicationRepository.findByTenantId(workspace.id)
                 call.respondHtml(
                     HttpStatusCode.OK,
-                    AdminView.editApplicationPage(workspace, app, wsPairs, allApps, session.username),
+                    AdminView.editApplicationPage(workspace, app, wsPairs, session.username),
                 )
             }
 
@@ -243,14 +251,12 @@ fun Route.adminApplicationRoutes(
                         call.respondRedirect("/admin/workspaces/$slug/applications/$clientId")
                     is AdminResult.Failure -> {
                         val wsPairs = call.attributes[WsPairsAttr]
-                        val allApps = applicationRepository.findByTenantId(workspace.id)
                         call.respondHtml(
                             HttpStatusCode.UnprocessableEntity,
                             AdminView.editApplicationPage(
                                 workspace,
                                 app,
                                 wsPairs,
-                                allApps,
                                 session.username,
                                 error = result.error.message,
                             ),
@@ -335,7 +341,6 @@ fun Route.adminApplicationRoutes(
                     val app =
                         applicationRepository.findByClientId(workspace.id, clientId)
                             ?: return@get call.respond(HttpStatusCode.NotFound)
-                    val allApps = applicationRepository.findByTenantId(workspace.id)
                     val all = resourceServerService.list(workspace.id)
                     val authorizedIds =
                         resourceServerService
@@ -355,7 +360,6 @@ fun Route.adminApplicationRoutes(
                             allWorkspaces = wsPairs,
                             loggedInAs = session.username,
                             application = app,
-                            allApps = allApps,
                             allResources = all,
                             authorizedIds = authorizedIds,
                             allowedScopes =
@@ -416,7 +420,6 @@ fun Route.adminApplicationRoutes(
                         }
                         is com.kauth.domain.service.ResourceServerResult.Failure -> {
                             val all = resourceServerService.list(workspace.id)
-                            val allApps = applicationRepository.findByTenantId(workspace.id)
                             val errorMessage =
                                 when (result.error) {
                                     com.kauth.domain.service.ResourceServerError.CrossTenant ->
@@ -432,7 +435,6 @@ fun Route.adminApplicationRoutes(
                                     allWorkspaces = wsPairs,
                                     loggedInAs = session.username,
                                     application = app,
-                                    allApps = allApps,
                                     allResources = all,
                                     authorizedIds = selectedIds.map { it.value }.toSet(),
                                     error = errorMessage,
