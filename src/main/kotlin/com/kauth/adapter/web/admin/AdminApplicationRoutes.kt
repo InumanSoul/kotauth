@@ -204,7 +204,7 @@ fun Route.adminApplicationRoutes(
                         .mapNotNull { GrantType.fromValue(it) }
                         .toSet()
                 val launcherUrl = params["launcherUrl"]?.trim().orEmpty()
-                val iconUrl = params["iconUrl"]?.trim().orEmpty()
+                val iconUrl = params.submittedImageUrl("iconUrl", app.iconUrl).orEmpty()
                 val launcherVisible = params["launcherVisible"] == "true"
                 val launcherDisplayOrder =
                     params["launcherDisplayOrder"]?.trim()?.toIntOrNull()?.coerceIn(0, 9999) ?: 0

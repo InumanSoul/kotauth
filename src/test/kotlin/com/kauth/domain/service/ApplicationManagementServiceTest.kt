@@ -4,6 +4,8 @@ import com.kauth.domain.model.AccessType
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.GrantType
+import com.kauth.domain.model.SecurityConfig
+import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.fakes.FakeApplicationRepository
 import com.kauth.fakes.FakeAuditLogPort
@@ -482,6 +484,40 @@ class ApplicationManagementServiceTest {
     }
 
     @Test
+    fun `updateApplication refuses a workspace asset path the application does not hold`() {
+        tenantRepo.add(acmeTenant())
+        val id = m2mApp()
+        val path = "/t/acme/assets/${"c".repeat(64)}.png"
+
+        val result = service.updateApplication(id, tenantId, iconUrl = path)
+
+        val error = assertIs<AdminError.Validation>(assertIs<AdminResult.Failure>(result).error)
+        assertEquals("Upload the image to this slot.", error.message)
+        assertNull(applicationRepo.findById(id)?.iconUrl)
+    }
+
+    @Test
+    fun `createApplication refuses an asset path as the icon`() {
+        tenantRepo.add(acmeTenant())
+
+        val result =
+            service.createApplication(
+                tenantId = tenantId,
+                clientId = "copycat",
+                name = "Copycat",
+                description = null,
+                accessType = "public",
+                redirectUris = listOf("https://copycat.example.com/callback"),
+                grantTypes = GrantType.defaultsFor(AccessType.PUBLIC),
+                iconUrl = "/t/acme/assets/${"c".repeat(64)}.png",
+            )
+
+        val error = assertIs<AdminError.Validation>(assertIs<AdminResult.Failure>(result).error)
+        assertEquals("Upload the image to this slot.", error.message)
+        assertNull(applicationRepo.findByClientId(tenantId, "copycat"))
+    }
+
+    @Test
     fun `updateApplication sets, keeps and clears the sign-in branding`() {
         val id = m2mApp()
 
@@ -514,5 +550,87 @@ class ApplicationManagementServiceTest {
         assertEquals("Invoices", applicationRepo.findById(id)?.loginTagline)
         assertEquals("#123456", applicationRepo.findById(id)?.brandColor)
         assertIs<AdminResult.Success<*>>(service.updateApplication(id, tenantId, loginTagline = "x".repeat(200)))
+    }
+
+    @Test
+    fun `updateApplication refuses an icon asset path from another workspace`() {
+        tenantRepo.add(acmeTenant())
+        val id = m2mApp()
+
+        val result = service.updateApplication(id, tenantId, iconUrl = "/t/other/assets/${"c".repeat(64)}.png")
+
+        val error = assertIs<AdminError.Validation>(assertIs<AdminResult.Failure>(result).error)
+        assertEquals("Use an image uploaded to this workspace.", error.message)
+        assertNull(applicationRepo.findById(id)?.iconUrl)
+    }
+
+    @Test
+    fun `updateApplication refuses a non-http icon URL and names the upload alternative`() {
+        tenantRepo.add(acmeTenant())
+        val id = m2mApp()
+
+        val result = service.updateApplication(id, tenantId, iconUrl = "ftp://cdn.example.com/icon.png")
+
+        val error = assertIs<AdminError.Validation>(assertIs<AdminResult.Failure>(result).error)
+        assertEquals("Icon URL must be an http or https URL or an uploaded image.", error.message)
+    }
+
+    private fun acmeTenant() =
+        Tenant(id = tenantId, slug = "acme", displayName = "Acme", issuerUrl = null, securityConfig = SecurityConfig())
+
+    @Test
+    fun `updateApplication treats the echoed absolute icon URL as unchanged and keeps the upload`() {
+        val assets = com.kauth.fakes.FakeAssetStore()
+        val tenant =
+            com.kauth.domain.model.Tenant(
+                id = tenantId,
+                slug = "acme",
+                displayName = "Acme",
+                issuerUrl = null,
+            )
+        tenantRepo.add(tenant)
+        val svc =
+            ApplicationManagementService(
+                applicationRepo,
+                tenantRepo,
+                passwordHasher,
+                auditLog,
+                assetStore = assets,
+                instanceBaseUrl = "https://id.example.com",
+            )
+        val app =
+            applicationRepo.create(
+                tenantId = tenantId,
+                clientId = "echo",
+                name = "Echo",
+                description = null,
+                accessType = "public",
+                redirectUris = listOf("https://x/cb"),
+                grantTypes = GrantType.defaultsFor(AccessType.PUBLIC),
+                clientSecretHash = null,
+                audience = null,
+            )
+        val hash = "c".repeat(64)
+        val path = "/t/acme/assets/$hash.png"
+        assets.replace(
+            com.kauth.domain.model.Asset(
+                tenantId = tenantId,
+                applicationId = app.id,
+                slot = com.kauth.domain.model.AssetSlot.APP_ICON,
+                format = com.kauth.domain.model.AssetFormat.PNG,
+                sha256 = hash,
+                bytes = byteArrayOf(1),
+                width = 1,
+                height = 1,
+                createdAt = java.time.Instant.now(),
+            ),
+        )
+        assertIs<AdminResult.Success<*>>(svc.updateApplication(app.id, tenantId, iconUrl = path))
+
+        val result = svc.updateApplication(app.id, tenantId, iconUrl = "https://id.example.com$path")
+
+        assertTrue(result is AdminResult.Success)
+        assertEquals(path, applicationRepo.findById(app.id)!!.iconUrl)
+        assertTrue(assets.findCurrent(tenantId, com.kauth.domain.model.AssetSlot.APP_ICON, app.id) != null)
     }
 }

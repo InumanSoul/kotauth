@@ -1,7 +1,9 @@
 package com.kauth.domain.service
 
+import com.kauth.domain.model.AssetSlot
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
+import com.kauth.domain.model.EMAIL_LOGO_ASSET_MESSAGE
 import com.kauth.domain.model.EMAIL_OTP_LOCKOUT_THRESHOLD
 import com.kauth.domain.model.MAGIC_LINK_TTL_MINUTES
 import com.kauth.domain.model.MAX_SESSIONS_PER_APP
@@ -13,6 +15,10 @@ import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantEmailBranding
 import com.kauth.domain.model.TenantTheme
 import com.kauth.domain.model.WorkspaceSettingsUpdate
+import com.kauth.domain.model.assetPath
+import com.kauth.domain.model.assetPathRefusal
+import com.kauth.domain.model.isAssetPath
+import com.kauth.domain.port.AssetStore
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.CorsPort
 import com.kauth.domain.port.PortalConfigRepository
@@ -30,6 +36,7 @@ class WorkspaceSettingsService(
     private val corsPort: CorsPort? = null,
     // Re-registers redirect URIs (the portal client's) that live on the workspace's public origin.
     private val onPublicOriginChanged: (Tenant) -> Unit = {},
+    private val assetStore: AssetStore? = null,
 ) {
     fun createWorkspace(
         slug: String,
@@ -112,7 +119,12 @@ class WorkspaceSettingsService(
 
         val sanitized = sanitizeTheme(theme)
         validateTenantTheme(sanitized)?.let { return AdminResult.Failure(AdminError.Validation(it)) }
+        WORKSPACE_IMAGE_SLOTS
+            .firstNotNullOfOrNull { slot ->
+                assetPathRefusal(sanitized.imageUrl(slot), slug, assetStore?.findCurrent(tenant.id, slot, null))
+            }?.let { return AdminResult.Failure(AdminError.Validation(it)) }
         val saved = repo.upsert(tenant.id, sanitized)
+        releaseReplacedImages(tenant, saved)
 
         auditLog.record(
             AuditEvent(
@@ -127,6 +139,28 @@ class WorkspaceSettingsService(
         )
 
         return AdminResult.Success(saved)
+    }
+
+    /** Points one theme image field at [url] (null clears it), through [updateTheme]. */
+    fun setThemeImage(
+        slug: String,
+        slot: AssetSlot,
+        url: String?,
+    ): AdminResult<TenantTheme> {
+        if (slot !in WORKSPACE_IMAGE_SLOTS) {
+            return AdminResult.Failure(AdminError.Validation(APP_ICON_NOT_WORKSPACE_IMAGE))
+        }
+        val tenant =
+            tenantRepository.findBySlug(slug)
+                ?: return AdminResult.Failure(AdminError.NotFound("Workspace '$slug' not found."))
+        val current = themeRepository?.findByTenantId(tenant.id) ?: TenantTheme.DEFAULT
+        val updated =
+            when (slot) {
+                AssetSlot.LOGO -> current.copy(logoUrl = url)
+                AssetSlot.FAVICON -> current.copy(faviconUrl = url)
+                else -> current.copy(loginBackgroundUrl = url)
+            }
+        return updateTheme(slug, updated)
     }
 
     fun updateEmailBranding(
@@ -146,13 +180,19 @@ class WorkspaceSettingsService(
         if (color != null && !color.matches(Regex("^#[0-9a-fA-F]{3,6}$"))) {
             return AdminResult.Failure(AdminError.Validation("Brand color must be a hex value like #1FBCFF."))
         }
+        val logoUrl = branding.brandLogoUrl?.trim()?.takeIf { it.isNotBlank() }
+        // Checked only on a change, so re-saving a value stored before this rule never fails.
+        val storedLogoUrl = repo.findByTenantId(tenant.id)?.brandLogoUrl
+        if (logoUrl != null && logoUrl != storedLogoUrl && isAssetPath(logoUrl)) {
+            return AdminResult.Failure(AdminError.Validation(EMAIL_LOGO_ASSET_MESSAGE))
+        }
 
         val sanitized =
             TenantEmailBranding(
                 tenantId = tenant.id,
                 brandName = branding.brandName?.trim()?.takeIf { it.isNotBlank() },
                 brandColorHex = color,
-                brandLogoUrl = branding.brandLogoUrl?.trim()?.takeIf { it.isNotBlank() },
+                brandLogoUrl = logoUrl,
                 supportEmail = supportEmail,
                 fromDisplayName = branding.fromDisplayName?.trim()?.takeIf { it.isNotBlank() },
             )
@@ -349,6 +389,26 @@ class WorkspaceSettingsService(
         }
     }
 
+    // A slot's stored image is deleted once its URL field no longer points at it.
+    private fun releaseReplacedImages(
+        tenant: Tenant,
+        theme: TenantTheme,
+    ) {
+        val store = assetStore ?: return
+        WORKSPACE_IMAGE_SLOTS.forEach { slot ->
+            val current = store.findCurrent(tenant.id, slot, null) ?: return@forEach
+            if (theme.imageUrl(slot) != assetPath(tenant.slug, current)) store.deleteCurrent(tenant.id, slot, null)
+        }
+    }
+
+    private fun TenantTheme.imageUrl(slot: AssetSlot): String? =
+        when (slot) {
+            AssetSlot.LOGO -> logoUrl
+            AssetSlot.FAVICON -> faviconUrl
+            AssetSlot.LOGIN_BACKGROUND -> loginBackgroundUrl
+            AssetSlot.APP_ICON -> null
+        }
+
     private fun sanitizeTheme(theme: TenantTheme): TenantTheme =
         TenantTheme(
             accentColor = theme.accentColor.trim().ifBlank { TenantTheme.DEFAULT.accentColor },
@@ -377,3 +437,7 @@ class WorkspaceSettingsService(
             showSignInApp = theme.showSignInApp,
         )
 }
+
+private val WORKSPACE_IMAGE_SLOTS = listOf(AssetSlot.LOGO, AssetSlot.FAVICON, AssetSlot.LOGIN_BACKGROUND)
+
+const val APP_ICON_NOT_WORKSPACE_IMAGE = "Set an application's icon on that application's page."

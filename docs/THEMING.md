@@ -111,6 +111,34 @@ border are `color-mix()`ed from the color into the surface, so they fit any card
 | `logoUrl`         | Replaces the "KotAuth" text brand with a tenant's logo image  |
 | `faviconUrl`      | Sets the browser tab icon for tenant auth pages               |
 
+### Uploaded images
+
+The logo, favicon, sign-in background and application icons can be uploaded in the console
+(**Settings → Branding**, **Applications → Edit**) instead of linked. **Use URL instead** remains
+for an image hosted elsewhere. There is no upload endpoint in the REST API.
+
+PNG, JPEG and WebP are accepted, recognised by their content rather than the file name, up to
+5 MiB, and no larger than 40 megapixels or 10 000 px on a side. SVG, GIF and HEIC are refused. The
+image is re-encoded, so no metadata survives, and a JPEG's EXIF orientation is applied. Images are
+only scaled down:
+
+| Image               | Result                                                                    |
+|---------------------|---------------------------------------------------------------------------|
+| Logo                | PNG, fitted inside 512×128                                                |
+| Favicon             | PNG, fitted inside 64×64 on a square transparent canvas                   |
+| Sign-in background  | At most 2560 px wide; JPEG (quality 0.85) when fully opaque, PNG when any pixel is transparent |
+| Application icon    | PNG, fitted inside 256×256 on a square transparent canvas                 |
+
+The image is stored in the database and served at `/t/{slug}/assets/{sha256}.png` or `.jpg`. The
+address is public, immutable and cached for a long time; the response is `nosniff` with
+`Content-Security-Policy: default-src 'none'`. The theme and the application keep the path
+relative, and emails and the REST API (`iconUrl`) return it absolute. An image field
+accepts an asset path only as the image its own slot holds, so another workspace's path, or
+another slot's, is refused; the email logo field takes no asset path, since emails already fall
+back to the uploaded logo. Setting a URL, or removing the image, deletes the stored copy.
+Backups carry the images; an import checks and re-processes each one, and clears the URL of any
+image the backup lacks, listing it in `clearedImageUrls`.
+
 ---
 
 ## Built-in Presets
@@ -231,7 +259,6 @@ Add a "Branding" tab to the admin console's tenant detail page with:
 - Color pickers for all token values
 - Live preview iframe showing the login page with the current theme applied
 - Preset selector (Dark / Light / Custom)
-- Logo and favicon upload (to a configured S3/object-storage bucket)
 - "Reset to default" button
 
 Implementation: `PUT /admin/tenants/{slug}/theme` handler, new `updateTheme()` method

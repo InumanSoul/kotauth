@@ -288,4 +288,41 @@ class SmtpEmailAdapterI18nTest {
             }
         }
     }
+
+    private val logoHash = "a".repeat(64)
+
+    private fun logoHtml(
+        logoUrl: String,
+        instanceBaseUrl: String,
+        tenant: Tenant = englishOnlyTenant,
+    ): String =
+        SmtpEmailAdapter(EnglishOnlyTranslation(), instanceBaseUrl = instanceBaseUrl)
+            .templates
+            .renderVerification(
+                "Alice",
+                "https://example.com/verify?t=x",
+                "Acme",
+                tenant.copy(theme = tenant.theme.copy(logoUrl = logoUrl)),
+            ).html
+
+    @Test
+    fun `an uploaded logo is rendered with an absolute URL in the email header`() {
+        val html = logoHtml("/t/acme/assets/$logoHash.png", "https://id.example.com")
+
+        assertTrue(html.contains("""<img src="https://id.example.com/t/acme/assets/$logoHash.png""""))
+    }
+
+    @Test
+    fun `a manual logo URL is rendered unchanged in the email header`() {
+        val html = logoHtml("https://cdn.example.com/logo.png", "https://id.example.com")
+
+        assertTrue(html.contains("""<img src="https://cdn.example.com/logo.png""""))
+    }
+
+    @Test
+    fun `an uploaded logo is omitted when there is no origin to make it absolute`() {
+        val html = logoHtml("/t/acme/assets/$logoHash.png", "")
+
+        assertFalse(html.contains("<img"))
+    }
 }

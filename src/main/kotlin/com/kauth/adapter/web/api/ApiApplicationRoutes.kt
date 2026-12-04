@@ -33,7 +33,7 @@ internal fun Route.apiApplicationRoutes(
             call.respond(
                 HttpStatusCode.OK,
                 ApiResponse(
-                    data = apps.map { it.toApiDto() },
+                    data = apps.map { it.toApiDto().copy(iconUrl = applicationManagementService.publicIconUrl(it)) },
                     meta = ApiMeta(total = apps.size),
                 ),
             )
@@ -55,7 +55,10 @@ internal fun Route.apiApplicationRoutes(
             if (app.tenantId != tenantId) {
                 return@get call.respondProblem(HttpStatusCode.NotFound, "Application not found", "")
             }
-            call.respond(HttpStatusCode.OK, app.toApiDto())
+            call.respond(
+                HttpStatusCode.OK,
+                app.toApiDto().copy(iconUrl = applicationManagementService.publicIconUrl(app)),
+            )
         }
 
         post {
@@ -92,7 +95,10 @@ internal fun Route.apiApplicationRoutes(
                     call.respond(
                         HttpStatusCode.Created,
                         CreateApplicationResponse(
-                            application = result.value.application.toApiDto(),
+                            application =
+                                result.value.application.let {
+                                    it.toApiDto().copy(iconUrl = applicationManagementService.publicIconUrl(it))
+                                },
                             clientSecret = result.value.plaintextSecret,
                         ),
                     )
@@ -132,7 +138,13 @@ internal fun Route.apiApplicationRoutes(
                         iconUrl = body.iconUrl,
                     )
             ) {
-                is AdminResult.Success -> call.respond(HttpStatusCode.OK, result.value.toApiDto())
+                is AdminResult.Success ->
+                    call.respond(
+                        HttpStatusCode.OK,
+                        result.value.toApiDto().copy(
+                            iconUrl = applicationManagementService.publicIconUrl(result.value),
+                        ),
+                    )
                 is AdminResult.Failure -> call.respondAdminError(result.error)
             }
         }

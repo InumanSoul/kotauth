@@ -1,0 +1,93 @@
+/* frontend/css/components/image-slot.css
+ *
+ * Image upload slot (ImageSlotView.kt): preview, upload and remove forms, hint, and the URL
+ * field behind "Use URL instead". Used in the stacked .edit-col (branding) and the two-column
+ * .edit-row (application edit) layouts.
+ */
+
+.image-slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.edit-col .image-slot > .edit-row__label {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--color-subtle);
+  padding-top: 0;
+}
+
+.edit-row > .image-slot {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  row-gap: var(--space-2);
+}
+.edit-row > .image-slot > * { grid-column: 2; }
+.edit-row > .image-slot > .edit-row__label { grid-column: 1; grid-row: 1 / span 2; }
+
+.image-slot__row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* Checkerboard behind the preview so transparent images read as transparent. */
+.image-slot__preview {
+  width: 96px;
+  height: 56px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 0.5px solid var(--color-border-md);
+  background: repeating-conic-gradient(rgba(255, 255, 255, 0.06) 0 25%, transparent 0 50%) 0 0 / 12px 12px;
+}
+.image-slot__preview img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.image-slot__empty {
+  font-size: var(--text-xs);
+  color: var(--color-subtle);
+}
+
+.image-slot__actions,
+.image-slot__upload {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.image-slot__upload input[type="file"] {
+  max-width: 240px;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.image-slot__error {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-red);
+}
+.image-slot__error[hidden] { display: none; }
+
+.image-slot__url > summary {
+  cursor: pointer;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+.image-slot__url[open] > summary { margin-bottom: var(--space-2); }
+.image-slot__url-label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--color-subtle);
+}
+.image-slot__url .edit-row__field { width: 100%; }

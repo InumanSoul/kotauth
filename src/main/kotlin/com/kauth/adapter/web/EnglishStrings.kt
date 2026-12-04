@@ -696,8 +696,9 @@ object EnglishStrings {
     fun toastBackupImported(
         rewrites: Int,
         newSubjects: Int,
+        clearedImages: Int = 0,
     ): String {
-        if (rewrites == 0 && newSubjects == 0) return TOAST_BACKUP_IMPORTED
+        if (rewrites == 0 && newSubjects == 0 && clearedImages == 0) return TOAST_BACKUP_IMPORTED
         val parts = mutableListOf("Workspace imported.")
         if (rewrites > 0) {
             parts += "$rewrites username${if (rewrites == 1) " was" else "s were"} rewritten to meet the " +
@@ -706,6 +707,10 @@ object EnglishStrings {
         if (newSubjects > 0) {
             parts += "The backup predates v1.31.0, so $newSubjects user${if (newSubjects == 1) "" else "s"} got a " +
                 "new sub — apps that store sub must relink them."
+        }
+        if (clearedImages > 0) {
+            parts += "$clearedImages image link${if (clearedImages == 1) " was" else "s were"} cleared because the " +
+                "backup didn't include the image — see the audit log, then upload them again."
         }
         return parts.joinToString(" ")
     }
@@ -1160,9 +1165,31 @@ object EnglishStrings {
     const val BRANDING_LOGIN_TAGLINE_FIELD = "Tagline (split layout)"
     const val BRANDING_LOGIN_TAGLINE_HINT =
         "Shown on the left panel when using the Split layout. Falls back to the workspace name if empty."
-    const val BRANDING_LOGIN_BG_FIELD = "Background image URL (split layout)"
-    const val BRANDING_LOGIN_BG_HINT =
-        "Optional image for the left panel. Must be an https URL. If empty, the panel uses the accent color."
+    const val BRANDING_LOGIN_BG_FIELD = "Background image (split layout)"
+    const val BRANDING_LOGIN_BG_HINT = "Optional image for the left panel. If empty, the panel uses the accent color."
+
+    // Admin — image upload slots (branding images, application icon)
+    const val IMAGE_LOGO_FIELD = "Logo"
+    const val IMAGE_FAVICON_FIELD = "Favicon"
+    const val IMAGE_ICON_FIELD = "Icon"
+    const val IMAGE_LOGO_HINT = "Shown up to 512×128."
+    const val IMAGE_FAVICON_HINT = "Shown at 64×64."
+    const val IMAGE_BACKGROUND_HINT = "Up to 2560 px wide; transparency is kept."
+    const val IMAGE_ICON_HINT = "Shown up to 256×256. Falls back to the first letter of the app name."
+    const val IMAGE_FORMATS_HINT = "PNG, JPEG or WebP, up to 5 MB."
+    const val IMAGE_UPLOAD = "Upload image"
+    const val IMAGE_REMOVE = "Remove"
+    const val IMAGE_USE_URL_INSTEAD = "Use URL instead"
+    const val IMAGE_URL_FIELD = "Image URL"
+    const val IMAGE_NONE = "No image"
+    const val IMAGE_TOO_LARGE = "Images can be up to 5 MB."
+    const val IMAGE_MISSING = "Choose an image to upload."
+    const val IMAGE_RATE_LIMITED = "Too many uploads. Wait a minute and try again."
+    const val IMAGE_UNSAVED_CHANGES = "Save your other changes first, or press Upload to discard them."
+    const val IMAGE_UNSUPPORTED_TYPE = com.kauth.domain.service.IMAGE_UNSUPPORTED_TYPE
+    const val IMAGE_TOO_MANY_PIXELS = com.kauth.domain.service.IMAGE_TOO_MANY_PIXELS
+    const val IMAGE_UNREADABLE = com.kauth.domain.service.IMAGE_UNREADABLE
+    const val IMAGE_FOREIGN_ASSET = com.kauth.domain.model.FOREIGN_ASSET_MESSAGE
 
     const val POST_MAGIC_LINK_TITLE = "Sign in complete"
     const val POST_MAGIC_LINK_INTRO =

@@ -707,14 +707,18 @@ fun Route.adminSettingsRoutes(
                 borderRadius = params["themeBorderRadius"]?.trim() ?: workspace.theme.borderRadius,
                 textPrimary = params["themeTextPrimary"]?.trim() ?: workspace.theme.textPrimary,
                 textMuted = params["themeTextMuted"]?.trim() ?: workspace.theme.textMuted,
-                logoUrl = params["themeLogoUrl"]?.trim()?.takeIf { it.isNotBlank() },
-                faviconUrl = params["themeFaviconUrl"]?.trim()?.takeIf { it.isNotBlank() },
+                logoUrl = params.submittedImageUrl("themeLogoUrl", workspace.theme.logoUrl)?.takeIf { it.isNotBlank() },
+                faviconUrl =
+                    params.submittedImageUrl("themeFaviconUrl", workspace.theme.faviconUrl)?.takeIf { it.isNotBlank() },
                 defaultLocale = resolvedLocale,
                 loginLayout =
                     params["themeLoginLayout"]?.let {
                         runCatching { LoginLayout.valueOf(it.uppercase()) }.getOrNull()
                     } ?: workspace.theme.loginLayout,
-                loginBackgroundUrl = params["themeLoginBackgroundUrl"]?.trim()?.takeIf { it.isNotBlank() },
+                loginBackgroundUrl =
+                    params
+                        .submittedImageUrl("themeLoginBackgroundUrl", workspace.theme.loginBackgroundUrl)
+                        ?.takeIf { it.isNotBlank() },
                 loginTagline = params["themeLoginTagline"]?.trim()?.takeIf { it.isNotBlank() },
                 errorColor = params["themeErrorColor"]?.trim() ?: workspace.theme.errorColor,
                 successColor = params["themeSuccessColor"]?.trim() ?: workspace.theme.successColor,

@@ -24,6 +24,7 @@ import com.kauth.domain.model.TenantBackup
 import com.kauth.domain.model.ThemeBackup
 import com.kauth.domain.model.UserBackup
 import com.kauth.domain.port.ApplicationRepository
+import com.kauth.domain.port.AssetStore
 import com.kauth.domain.port.AuditLogRepository
 import com.kauth.domain.port.GroupRepository
 import com.kauth.domain.port.IdentityProviderRepository
@@ -60,7 +61,10 @@ class BackupExporterService(
     // Optional for the same reason the console's APIs section is: a deployment can run without
     // resource servers wired. Null means this export carries none, not that none existed.
     private val resourceServerRepository: ResourceServerRepository? = null,
+    assetStore: AssetStore? = null,
 ) {
+    private val backupAssets = BackupAssets(assetStore)
+
     /**
      * @param slug source tenant slug
      * @param options operator-controlled opt-ins for sensitive bundles (signing keys, audit log)
@@ -104,6 +108,7 @@ class BackupExporterService(
                     with(tenant.botCheck) {
                         BotCheckBackup(enabled = enabled, provider = provider, siteKey = siteKey, failOpen = failOpen)
                     },
+                assets = backupAssets.export(tenant.id, applications),
                 tokenExpirySeconds = tenant.tokenExpirySeconds,
                 refreshTokenExpirySeconds = tenant.refreshTokenExpirySeconds,
                 registrationEnabled = tenant.registrationEnabled,

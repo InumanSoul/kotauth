@@ -32,9 +32,11 @@ import com.kauth.domain.model.UserAttribute
 import com.kauth.domain.model.UserBackup
 import com.kauth.domain.model.UserId
 import com.kauth.domain.port.ApplicationRepository
+import com.kauth.domain.port.AssetStore
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.GroupRepository
 import com.kauth.domain.port.IdentityProviderRepository
+import com.kauth.domain.port.ImageProcessor
 import com.kauth.domain.port.PortalConfigRepository
 import com.kauth.domain.port.ResourceServerRepository
 import com.kauth.domain.port.RoleRepository
@@ -100,7 +102,11 @@ class BackupImporterService(
     private val resourceServerRepository: ResourceServerRepository? = null,
     private val transactionRunner: TransactionRunner,
     private val tenantProvisioning: TenantProvisioningPort? = null,
+    assetStore: AssetStore? = null,
+    imageProcessor: ImageProcessor? = null,
 ) {
+    private val backupAssets = BackupAssets(assetStore, imageProcessor)
+
     /**
      * @param export decoded payload to import
      * @param newSlug destination tenant slug — must not already exist
@@ -205,6 +211,7 @@ class BackupImporterService(
                     } ?: BotCheckConfig(),
             )
         tenantRepository.update(fullTenant)
+        val images = backupAssets.prepareImport(tb.assets, tb.slug, createdTenant)
 
         val importedTheme =
             with(tb.theme) {
@@ -220,13 +227,13 @@ class BackupImporterService(
                     textPrimary = textPrimary,
                     textMuted = textMuted,
                     fontFamily = fontFamily,
-                    logoUrl = logoUrl,
-                    faviconUrl = faviconUrl,
+                    logoUrl = images.rewrite(logoUrl, "theme logoUrl"),
+                    faviconUrl = images.rewrite(faviconUrl, "theme faviconUrl"),
                     defaultLocale = defaultLocale,
                     loginLayout =
                         runCatching { LoginLayout.valueOf(loginLayout) }
                             .getOrDefault(LoginLayout.CENTERED),
-                    loginBackgroundUrl = loginBackgroundUrl,
+                    loginBackgroundUrl = images.rewrite(loginBackgroundUrl, "theme loginBackgroundUrl"),
                     loginTagline = loginTagline,
                     errorColor = errorColor,
                     successColor = successColor,
@@ -235,6 +242,7 @@ class BackupImporterService(
             }
         validateTenantTheme(importedTheme)?.let { error("theme: $it") }
         themeRepository.upsert(createdTenant.id, importedTheme)
+        images.storeWorkspaceImages()
 
         portalConfigRepository.upsert(
             createdTenant.id,
@@ -253,7 +261,7 @@ class BackupImporterService(
                     tenantId = createdTenant.id,
                     brandName = eb.brandName,
                     brandColorHex = eb.brandColorHex,
-                    brandLogoUrl = eb.brandLogoUrl,
+                    brandLogoUrl = images.clearAssetPath(eb.brandLogoUrl, "email brandLogoUrl"),
                     supportEmail = eb.supportEmail,
                     fromDisplayName = eb.fromDisplayName,
                 ),
@@ -343,9 +351,14 @@ class BackupImporterService(
                     saved
                 }
             appPkByClientId[finalApp.clientId] = finalApp.id
-            restoreLauncherFields(finalApp, ab)
+            restoreLauncherFields(
+                finalApp,
+                ab.copy(iconUrl = images.rewrite(ab.iconUrl, "application '${ab.clientId}' iconUrl")),
+            )
             restoreAuthorizedResources(finalApp.id, ab, resourceServerPkByIdentifier)
         }
+
+        images.storeApplicationIcons(appPkByClientId)
 
         val rolePkByName: MutableMap<RoleScopedKey, RoleId> = mutableMapOf()
         export.roles.forEach { rb ->
@@ -621,6 +634,7 @@ class BackupImporterService(
             auditEvents = export.auditLog?.size ?: 0,
             usernameRewrites = usernameRewrites,
             usersWithNewSubject = export.users.count { it.subject == null },
+            clearedImageUrls = images.clearedImageUrls,
         )
     }
 
@@ -780,6 +794,8 @@ data class ImportSummary(
      * A relying party that keys records on `sub` must relink these users.
      */
     val usersWithNewSubject: Int = 0,
+    /** Image URLs pointing at an upload the backup did not carry, cleared on restore; `field: url` each. */
+    val clearedImageUrls: List<String> = emptyList(),
 )
 
 /** One username the importer rewrote, with the email that identifies whose record it was. */

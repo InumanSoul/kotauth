@@ -673,6 +673,7 @@ internal fun editApplicationPageImpl(
 ): HTML.() -> Unit =
     {
         val appPairs = allApps.map { it.clientId to it.name }
+        val appBase = "/admin/workspaces/${workspace.slug}/applications/${application.clientId}"
         adminShell(
             pageTitle = "Edit ${application.name}",
             activeRail = "apps",
@@ -902,23 +903,15 @@ internal fun editApplicationPageImpl(
                     }
                 }
                 div("edit-row") {
-                    label("edit-row__label") {
-                        htmlFor = "iconUrl"
-                        +"Icon URL"
-                    }
-                    div {
-                        input(type = InputType.url, name = "iconUrl") {
-                            attributes["form"] = "edit-app-form"
-                            classes = setOf("edit-row__field")
-                            this.id = "iconUrl"
-                            placeholder = "https://cdn.example.com/icon.svg"
-                            value = application.iconUrl ?: ""
-                        }
-                        div("edit-row__hint") {
-                            +"Optional. May be served from a different origin (e.g. CDN). "
-                            +"Falls back to the first letter of the app name when blank or unreachable."
-                        }
-                    }
+                    imageSlot(
+                        label = EnglishStrings.IMAGE_ICON_FIELD,
+                        currentUrl = application.iconUrl,
+                        uploadAction = "$appBase/icon",
+                        removeAction = "$appBase/icon/remove",
+                        urlFieldName = "iconUrl",
+                        urlFormId = "edit-app-form",
+                        hint = EnglishStrings.IMAGE_ICON_HINT,
+                    )
                 }
                 label("check-row") {
                     input(type = InputType.checkBox, name = "launcherVisible") {

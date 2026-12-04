@@ -281,7 +281,9 @@ fun Route.adminBackupImportRoutes(
                 val summary = result.value
                 auditLogPort?.recordConsoleImport(call, summary, export.schemaVersion, currentSchemaVersion)
                 call.respondRedirect(
-                    "/admin/workspaces/${summary.newTenantSlug}?saved=imported&rewrites=${summary.usernameRewrites.size}&newsubjects=${summary.usersWithNewSubject}",
+                    "/admin/workspaces/${summary.newTenantSlug}?saved=imported" +
+                        "&rewrites=${summary.usernameRewrites.size}&newsubjects=${summary.usersWithNewSubject}" +
+                        "&clearedimages=${summary.clearedImageUrls.size}",
                 )
             }
             is BackupResult.Failure ->
@@ -362,6 +364,7 @@ private fun AuditLogPort.recordConsoleImport(
                     "usersWithNewSubject" to summary.usersWithNewSubject.toString(),
                     "usernameRewriteDetail" to
                         summary.usernameRewrites.joinToString("; ") { "${it.from} -> ${it.to}" },
+                    "clearedImageUrls" to summary.clearedImageUrls.joinToString("; "),
                 ),
         ),
     )

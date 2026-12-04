@@ -379,7 +379,8 @@ components:
           format: uri
           description: |
             The application's icon, shown on the sign-in pages while its sign-in is open and in the
-            app launcher.
+            app launcher. An icon uploaded in the console comes back as an absolute URL on this
+            workspace; sending it back unchanged keeps the icon.
 
     UpdateApplicationRequest:
       type: object
@@ -429,7 +430,9 @@ components:
           type: string
           description: |
             http(s) URL of the application's icon, shown on the sign-in pages and in the app
-            launcher. Omit to keep the current value; an empty string clears it.
+            launcher. Omit to keep the current value; an empty string clears it. An uploaded icon's
+            URL, as returned, is accepted and keeps the icon. Another workspace's asset URL is
+            refused.
 
     CreateApplicationRequest:
       type: object
@@ -488,7 +491,10 @@ components:
         iconUrl:
           type: [string, "null"]
           format: uri
-          description: http(s) URL of the application's icon, shown on the sign-in pages and in the app launcher.
+          description: |
+            http(s) URL of the application's icon, shown on the sign-in pages and in the app
+            launcher. An icon uploaded in the console is an absolute URL on this workspace; sending
+            it back unchanged keeps the icon.
 
     CreateApplicationResponse:
       type: object
@@ -1298,6 +1304,10 @@ components:
         usersWithNewSubject:
           type: integer
           description: Users the backup carried no `sub` for (taken before 1.31.0). They were given a new one.
+        clearedImageUrls:
+          type: array
+          description: Image links cleared because the backup did not include the uploaded image, as `field: url`.
+          items: { type: string }
 
     BackupCounts:
       type: object

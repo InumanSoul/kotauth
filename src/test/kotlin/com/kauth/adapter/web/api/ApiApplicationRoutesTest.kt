@@ -4,6 +4,9 @@ import com.kauth.adapter.web.badRequestsAsClientErrors
 import com.kauth.domain.model.AccessType
 import com.kauth.domain.model.ApiScope
 import com.kauth.domain.model.Application
+import com.kauth.domain.model.Asset
+import com.kauth.domain.model.AssetFormat
+import com.kauth.domain.model.AssetSlot
 import com.kauth.domain.model.GrantType
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
@@ -20,6 +23,7 @@ import com.kauth.domain.service.WebAuthnService
 import com.kauth.domain.service.WebhookService
 import com.kauth.fakes.FakeApiKeyRepository
 import com.kauth.fakes.FakeApplicationRepository
+import com.kauth.fakes.FakeAssetStore
 import com.kauth.fakes.FakeAuditLogPort
 import com.kauth.fakes.FakeAuditLogRepository
 import com.kauth.fakes.FakeEmailPort
@@ -96,6 +100,7 @@ class ApiApplicationRoutesTest {
     private val claimMapperRepo = FakeTenantClaimMapperRepository()
     private val mfaRepo = FakeMfaRepository()
     private val hasher = FakePasswordHasher()
+    private val assetStore = FakeAssetStore()
 
     private val tenant =
         Tenant(
@@ -160,6 +165,8 @@ class ApiApplicationRoutesTest {
             tenantRepository = tenantRepo,
             passwordHasher = hasher,
             auditLog = auditLogPort,
+            assetStore = assetStore,
+            instanceBaseUrl = "https://id.example.com",
         )
 
     private val roleGroupService =
@@ -198,6 +205,10 @@ class ApiApplicationRoutesTest {
         emailPort.clear()
         sessionRepo.clear()
         mfaRepo.clear()
+        assetStore
+            .listForTenant(
+                TenantId(1),
+            ).forEach { assetStore.deleteCurrent(it.tenantId, it.slot, it.applicationId) }
 
         tenantRepo.add(tenant)
 
@@ -654,6 +665,135 @@ class ApiApplicationRoutesTest {
             assertEquals(HttpStatusCode.OK, put("""{"iconUrl":"","launcherUrl":""}""").status)
             assertEquals(null, appRepo.findById(app.id)!!.iconUrl)
             assertEquals(null, appRepo.findById(app.id)!!.launcherUrl)
+        }
+
+    private val iconHash = "b".repeat(64)
+    private val iconPath = "/t/acme/assets/$iconHash.png"
+    private val iconAbsolute = "https://id.example.com$iconPath"
+
+    private fun seedAppWithUploadedIcon(): Application {
+        val app = seedApp(clientId = "icon-app")
+        assetStore.replace(
+            Asset(
+                tenantId = TenantId(1),
+                applicationId = app.id,
+                slot = AssetSlot.APP_ICON,
+                format = AssetFormat.PNG,
+                sha256 = iconHash,
+                bytes = byteArrayOf(1),
+                width = 1,
+                height = 1,
+                createdAt = java.time.Instant.now(),
+            ),
+        )
+        applicationManagementService.updateApplication(app.id, TenantId(1), iconUrl = iconPath)
+        return appRepo.findById(app.id)!!
+    }
+
+    @Test
+    fun `GET application returns an uploaded icon as an absolute URL`() =
+        testApplication {
+            application { installTestApp() }
+            val app = seedAppWithUploadedIcon()
+
+            val response =
+                client.get("/t/acme/api/v1/applications/${app.id.value}") { bearerAuth(rawApiKey) }
+
+            val json = jsonCodec.parseToJsonElement(response.bodyAsText()).jsonObject
+            assertEquals(iconAbsolute, json["iconUrl"]!!.jsonPrimitive.content)
+            assertEquals(iconPath, appRepo.findById(app.id)!!.iconUrl)
+        }
+
+    @Test
+    fun `PUT that sends the absolute icon URL back keeps the stored row and relative path`() =
+        testApplication {
+            application { installTestApp() }
+            val app = seedAppWithUploadedIcon()
+
+            val response =
+                client.put("/t/acme/api/v1/applications/${app.id.value}") {
+                    bearerAuth(rawApiKey)
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"name":"Renamed","iconUrl":"$iconAbsolute"}""")
+                }
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            val json = jsonCodec.parseToJsonElement(response.bodyAsText()).jsonObject
+            assertEquals(iconAbsolute, json["iconUrl"]!!.jsonPrimitive.content)
+            assertEquals(iconPath, appRepo.findById(app.id)!!.iconUrl)
+            assertTrue(assetStore.findCurrent(TenantId(1), AssetSlot.APP_ICON, app.id) != null)
+        }
+
+    @Test
+    fun `PUT that sends the relative icon path keeps the stored row`() =
+        testApplication {
+            application { installTestApp() }
+            val app = seedAppWithUploadedIcon()
+
+            val response =
+                client.put("/t/acme/api/v1/applications/${app.id.value}") {
+                    bearerAuth(rawApiKey)
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"iconUrl":"$iconPath"}""")
+                }
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            assertEquals(iconPath, appRepo.findById(app.id)!!.iconUrl)
+            assertTrue(assetStore.findCurrent(TenantId(1), AssetSlot.APP_ICON, app.id) != null)
+        }
+
+    @Test
+    fun `PUT with another application's icon path is refused and both rows survive`() =
+        testApplication {
+            application { installTestApp() }
+            val owner = seedAppWithUploadedIcon()
+            val other = seedApp(clientId = "other-app")
+            val otherHash = "d".repeat(64)
+            assetStore.replace(
+                Asset(
+                    tenantId = TenantId(1),
+                    applicationId = other.id,
+                    slot = AssetSlot.APP_ICON,
+                    format = AssetFormat.PNG,
+                    sha256 = otherHash,
+                    bytes = byteArrayOf(2),
+                    width = 1,
+                    height = 1,
+                    createdAt = java.time.Instant.now(),
+                ),
+            )
+            val otherPath = "/t/acme/assets/$otherHash.png"
+            applicationManagementService.updateApplication(other.id, TenantId(1), iconUrl = otherPath)
+
+            val response =
+                client.put("/t/acme/api/v1/applications/${other.id.value}") {
+                    bearerAuth(rawApiKey)
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"iconUrl":"$iconPath"}""")
+                }
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertEquals(otherPath, appRepo.findById(other.id)!!.iconUrl)
+            assertTrue(assetStore.findCurrent(TenantId(1), AssetSlot.APP_ICON, owner.id) != null)
+            assertTrue(assetStore.findCurrent(TenantId(1), AssetSlot.APP_ICON, other.id) != null)
+        }
+
+    @Test
+    fun `PUT with another https icon URL replaces the uploaded icon and deletes its row`() =
+        testApplication {
+            application { installTestApp() }
+            val app = seedAppWithUploadedIcon()
+
+            val response =
+                client.put("/t/acme/api/v1/applications/${app.id.value}") {
+                    bearerAuth(rawApiKey)
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"iconUrl":"https://cdn.example.com/icon.png"}""")
+                }
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            assertEquals("https://cdn.example.com/icon.png", appRepo.findById(app.id)!!.iconUrl)
+            assertNull(assetStore.findCurrent(TenantId(1), AssetSlot.APP_ICON, app.id))
         }
 
     @Test

@@ -46,6 +46,7 @@
 @import "./components/tooltip.css";
 @import "./components/update-chip.css";
 @import "./components/entity-picker.css";
+@import "./components/image-slot.css";
 
 /* ── Page-specific ───────────────────────────────────────────────────────── */
 @import "./pages/workspace-overview.css";

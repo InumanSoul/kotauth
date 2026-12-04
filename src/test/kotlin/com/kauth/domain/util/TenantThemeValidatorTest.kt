@@ -145,4 +145,13 @@ class TenantThemeValidatorTest {
         assertTrue(err != null && "loginTagline" in err, "Expected loginTagline error, got $err")
         assertNull(validateTenantTheme(TenantTheme.DEFAULT.copy(loginTagline = "a".repeat(200))))
     }
+
+    @Test
+    fun `an image url may be a workspace asset path but never a script`() {
+        val path = "/t/acme/assets/${"b".repeat(64)}.png"
+        assertNull(
+            validateTenantTheme(TenantTheme.LIGHT.copy(logoUrl = path, faviconUrl = path, loginBackgroundUrl = path)),
+        )
+        assertTrue(validateTenantTheme(TenantTheme.LIGHT.copy(logoUrl = "javascript:alert(1)"))!!.startsWith("logoUrl"))
+    }
 }
