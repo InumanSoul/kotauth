@@ -261,7 +261,7 @@ class BackupImporterService(
                     tenantId = createdTenant.id,
                     brandName = eb.brandName,
                     brandColorHex = eb.brandColorHex,
-                    brandLogoUrl = eb.brandLogoUrl,
+                    brandLogoUrl = images.clearAssetPath(eb.brandLogoUrl, "email brandLogoUrl"),
                     supportEmail = eb.supportEmail,
                     fromDisplayName = eb.fromDisplayName,
                 ),

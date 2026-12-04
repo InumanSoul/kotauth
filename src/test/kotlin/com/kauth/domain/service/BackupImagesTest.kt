@@ -7,6 +7,7 @@ import com.kauth.domain.model.Asset
 import com.kauth.domain.model.AssetFormat
 import com.kauth.domain.model.AssetSlot
 import com.kauth.domain.model.BackupExportV1
+import com.kauth.domain.model.EmailBrandingBackup
 import com.kauth.domain.model.IMAGE_MAX_BYTES
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
@@ -50,6 +51,7 @@ class BackupImagesTest {
     private val destApps = FakeApplicationRepository()
     private val destThemes = FakeThemeRepository()
     private val destAssets = FakeAssetStore()
+    private val destEmailBranding = FakeTenantEmailBrandingRepository()
     private val destProcessor = FakeImageProcessor().apply { transform = { it + "-reprocessed".toByteArray() } }
 
     private val logoBytes = "logo-bytes".toByteArray()
@@ -85,7 +87,7 @@ class BackupImagesTest {
             themeRepository = destThemes,
             portalConfigRepository = FakePortalConfigRepository(),
             userAttributeRepository = FakeUserAttributeRepository(),
-            emailBrandingRepository = FakeTenantEmailBrandingRepository(),
+            emailBrandingRepository = destEmailBranding,
             auditLogPort = null,
             transactionRunner = FakeTransactionRunner(destTenants, destAssets),
             assetStore = destAssets,
@@ -154,6 +156,26 @@ class BackupImagesTest {
         assertEquals("/t/acme-new/assets/${logo.sha256}.png", destThemes.findByTenantId(tenant.id)!!.logoUrl)
         assertEquals("/t/acme-new/assets/${icon.sha256}.png", app.iconUrl)
         assertTrue(summary.clearedImageUrls.isEmpty())
+    }
+
+    @Test
+    fun `an asset path in the email logo is cleared on restore and noted`() {
+        val export = exportAcme()
+        val withEmailLogo =
+            export.copy(
+                tenant =
+                    export.tenant.copy(
+                        emailBranding = EmailBrandingBackup(brandName = "Acme", brandLogoUrl = logoPath),
+                    ),
+            )
+
+        val summary = assertIs<BackupResult.Success<ImportSummary>>(import(withEmailLogo)).value
+        val tenant = destTenants.findBySlug("acme-new")!!
+
+        val branding = destEmailBranding.findByTenantId(tenant.id)!!
+        assertNull(branding.brandLogoUrl)
+        assertEquals("Acme", branding.brandName)
+        assertEquals(listOf("email brandLogoUrl: $logoPath"), summary.clearedImageUrls)
     }
 
     @Test

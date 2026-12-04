@@ -118,7 +118,7 @@ The logo, favicon, sign-in background and application icons can be uploaded in t
 for an image hosted elsewhere. There is no upload endpoint in the REST API.
 
 PNG, JPEG and WebP are accepted, recognised by their content rather than the file name, up to
-5 MB, and no larger than 40 megapixels or 10 000 px on a side. SVG, GIF and HEIC are refused. The
+5 MiB, and no larger than 40 megapixels or 10 000 px on a side. SVG, GIF and HEIC are refused. The
 image is re-encoded, so no metadata survives, and a JPEG's EXIF orientation is applied. Images are
 only scaled down:
 
@@ -132,8 +132,10 @@ only scaled down:
 The image is stored in the database and served at `/t/{slug}/assets/{sha256}.png` or `.jpg`. The
 address is public, immutable and cached for a long time; the response is `nosniff` with
 `Content-Security-Policy: default-src 'none'`. The theme and the application keep the path
-relative, and emails and the REST API (`iconUrl`) return it absolute. A workspace cannot use
-another workspace's asset path. Setting a URL, or removing the image, deletes the stored copy.
+relative, and emails and the REST API (`iconUrl`) return it absolute. An image field
+accepts an asset path only as the image its own slot holds, so another workspace's path, or
+another slot's, is refused; the email logo field takes no asset path, since emails already fall
+back to the uploaded logo. Setting a URL, or removing the image, deletes the stored copy.
 Backups carry the images; an import checks and re-processes each one, and clears the URL of any
 image the backup lacks, listing it in `clearedImageUrls`.
 

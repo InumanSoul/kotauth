@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Upload the workspace logo, favicon, sign-in background and application icons.** Settings →
-  Branding and Applications → Edit take a PNG, JPEG or WebP file, up to 5 MB, next to the existing
+  Branding and Applications → Edit take a PNG, JPEG or WebP file, up to 5 MiB, next to the existing
   URL field. The server re-encodes it to a fixed size and strips its metadata: the logo fits
   512×128, the favicon 64×64 and the application icon 256×256 (PNG, scaled down only, never
   enlarged), and the sign-in background is capped at 2560 px wide (JPEG, or PNG when it has

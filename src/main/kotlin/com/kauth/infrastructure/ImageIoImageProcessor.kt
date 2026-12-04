@@ -54,14 +54,14 @@ class ImageIoImageProcessor : ImageProcessor {
                 is ReadOutcome.Image -> read.image
             }
         val orientation = if (kind == Kind.JPEG) jpegOrientation(bytes) else 1
-        val transparent = hasTransparency(source)
+        // Only a slot that may become JPEG needs the full-image scan.
+        val jpeg = slot.opaqueAsJpeg && !hasTransparency(source)
         // Scale before orienting so the rotation only touches the small result.
         val swap = orientation >= 5
         val fitted =
             scaleDown(source, if (swap) slot.maxHeight else slot.maxWidth, if (swap) slot.maxWidth else slot.maxHeight)
         val oriented = applyOrientation(fitted, orientation)
         val canvas = if (slot.squareCanvas) onSquareCanvas(oriented) else oriented
-        val jpeg = slot.opaqueAsJpeg && !transparent
         val out = if (jpeg) encodeJpeg(canvas) else encodePng(canvas)
         return ImageProcessResult.Processed(
             out,

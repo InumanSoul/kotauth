@@ -23,6 +23,9 @@ class AssetPathsTest {
     fun `isAssetPath accepts only the exact shape`() {
         assertTrue(isAssetPath("/t/acme/assets/$hash.png"))
         assertTrue(isAssetPath("/t/a-b1/assets/$hash.jpg"))
+        // Workspace slugs may start with a hyphen, so asset paths must accept one.
+        assertTrue(isAssetPath("/t/-acme/assets/$hash.png"))
+        assertFalse(isAssetPath("/t//assets/$hash.png"))
         assertFalse(isAssetPath("/t/acme/assets/${"A".repeat(64)}.png"))
         assertFalse(isAssetPath("/t/acme/assets/${"a".repeat(63)}.png"))
         assertFalse(isAssetPath("/t/acme/assets/$hash.gif"))

@@ -139,6 +139,16 @@ class ImportedAssets(
         return rewritten
     }
 
+    /** Clears an asset path from a field that never holds one, noting it; any other URL is kept. */
+    fun clearAssetPath(
+        url: String?,
+        field: String,
+    ): String? {
+        if (url == null || !isAssetPath(url)) return url
+        cleared += "$field: $url"
+        return null
+    }
+
     fun storeWorkspaceImages() {
         val store = assetStore ?: return
         prepared.filter { it.applicationClientId == null }.forEach { store.replace(it.asset) }

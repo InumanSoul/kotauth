@@ -122,4 +122,30 @@ class AssetRoutesTest {
 
             assertEquals(HttpStatusCode.NotFound, client.get("/t/acme/assets/$hash.png").status)
         }
+
+    @Test
+    fun `serves an image of a workspace whose slug starts with a hyphen`() =
+        testApplication {
+            wire()
+            val dashed = tenants.add(Tenant(id = TenantId(0), slug = "-dash", displayName = "Dash", issuerUrl = null))
+            val dashedHash = "b".repeat(64)
+            assets.replace(
+                Asset(
+                    tenantId = dashed.id,
+                    applicationId = null,
+                    slot = AssetSlot.LOGO,
+                    format = AssetFormat.PNG,
+                    sha256 = dashedHash,
+                    bytes = pixels,
+                    width = 1,
+                    height = 1,
+                    createdAt = Instant.now(),
+                ),
+            )
+
+            val response = client.get("/t/-dash/assets/$dashedHash.png")
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            assertContentEquals(pixels, response.bodyAsBytes())
+        }
 }
