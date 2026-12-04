@@ -174,7 +174,12 @@ object AdminView {
         allWorkspaces: List<WorkspaceStub>,
         apps: List<Application>,
         loggedInAs: String,
-    ): HTML.() -> Unit = applicationsListPageImpl(workspace, allWorkspaces, apps, loggedInAs)
+        toastMessage: String? = null,
+    ): HTML.() -> Unit = applicationsListPageImpl(workspace, allWorkspaces, apps, loggedInAs, toastMessage)
+
+    fun applicationDetailPage(page: ApplicationDetailPage): HTML.() -> Unit = applicationDetailPageView(page)
+
+    fun applicationDeletePage(page: ApplicationDeletePage): HTML.() -> Unit = applicationDeletePageView(page)
 
     fun createApplicationPage(
         workspace: Tenant,

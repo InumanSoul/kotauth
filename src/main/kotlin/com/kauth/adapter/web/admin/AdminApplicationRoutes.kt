@@ -1,5 +1,7 @@
 package com.kauth.adapter.web.admin
 
+import com.kauth.adapter.web.EnglishStrings
+import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.GrantType
 import com.kauth.domain.model.RoleId
@@ -9,10 +11,13 @@ import com.kauth.domain.port.CorsPort
 import com.kauth.domain.service.AdminResult
 import com.kauth.domain.service.ApplicationManagementService
 import com.kauth.domain.service.RoleGroupService
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.call
 import io.ktor.server.html.respondHtml
 import io.ktor.server.request.receiveParameters
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.routing.Route
@@ -36,9 +41,10 @@ fun Route.adminApplicationRoutes(
             val workspace = call.attributes[WorkspaceAttr]
             val wsPairs = call.attributes[WsPairsAttr]
             val apps = applicationRepository.findByTenantId(workspace.id)
+            val toast = EnglishStrings.TOAST_APP_DELETED.takeIf { call.request.queryParameters["saved"] == "deleted" }
             call.respondHtml(
                 HttpStatusCode.OK,
-                AdminView.applicationsListPage(workspace, wsPairs, apps, session.username),
+                AdminView.applicationsListPage(workspace, wsPairs, apps, session.username, toast),
             )
         }
 
@@ -126,47 +132,87 @@ fun Route.adminApplicationRoutes(
         }
 
         route("/{clientId}") {
+            val detail =
+                ApplicationDetailResponder(applicationManagementService, roleGroupService, resourceServerService, flash)
+
             get {
-                val session = call.sessions.get<AdminSession>()!!
                 val workspace = call.attributes[WorkspaceAttr]
                 val clientId =
                     call.parameters["clientId"] ?: return@get call.respond(HttpStatusCode.BadRequest)
                 val app =
                     applicationRepository.findByClientId(workspace.id, clientId)
                         ?: return@get call.respond(HttpStatusCode.NotFound)
-                val wsPairs = call.attributes[WsPairsAttr]
-                val newSecret = flash.take(call, clientSecretFlash(workspace.slug, clientId), session.username)
+                detail.respond(call, app)
+            }
 
-                val defaultRoles =
-                    when (val r = roleGroupService.getClientDefaultRoles(workspace.id, app.id)) {
-                        is AdminResult.Success -> r.value
-                        is AdminResult.Failure -> emptyList()
-                    }
-                val defaultRoleIds = defaultRoles.mapNotNull { it.id }.toSet()
-                // Only tenant-scoped roles and this app's own client-scoped roles are
-                // eligible — see RoleGroupService.setClientDefaultRoles scope guard.
-                val availableDefaultRoles =
-                    roleGroupService
-                        .listRoles(workspace.id)
-                        .filter { role ->
-                            role.id !in defaultRoleIds &&
-                                (role.scope == RoleScope.TENANT || role.clientId == app.id)
-                        }
-                val authorizedApis = resourceServerService?.listAuthorized(app.id)
+            post("/redirect-uris") {
+                val workspace = call.attributes[WorkspaceAttr]
+                val clientId =
+                    call.parameters["clientId"] ?: return@post call.respond(HttpStatusCode.BadRequest)
+                val app =
+                    applicationRepository.findByClientId(workspace.id, clientId)
+                        ?: return@post call.respond(HttpStatusCode.NotFound)
+                val uri = call.receiveParameters()["uri"]?.trim().orEmpty()
+                when {
+                    uri.isEmpty() -> detail.refuseRedirectUri(call, app, EnglishStrings.APP_REDIRECT_URI_REQUIRED, uri)
+                    uri in app.redirectUris -> call.respondRedirect(redirectUrisAnchor(workspace.slug, clientId))
+                    else -> detail.saveRedirectUris(call, app, app.redirectUris + uri, draft = uri)
+                }
+            }
 
-                call.respondHtml(
-                    HttpStatusCode.OK,
-                    AdminView.applicationDetailPage(
-                        workspace,
+            post("/redirect-uris/remove") {
+                val workspace = call.attributes[WorkspaceAttr]
+                val clientId =
+                    call.parameters["clientId"] ?: return@post call.respond(HttpStatusCode.BadRequest)
+                val app =
+                    applicationRepository.findByClientId(workspace.id, clientId)
+                        ?: return@post call.respond(HttpStatusCode.NotFound)
+                val uri = call.receiveParameters()["uri"]?.trim().orEmpty()
+                if (uri !in app.redirectUris) {
+                    return@post call.respondRedirect(redirectUrisAnchor(workspace.slug, clientId))
+                }
+                detail.saveRedirectUris(call, app, app.redirectUris - uri, draft = null)
+            }
+
+            get("/delete") {
+                val workspace = call.attributes[WorkspaceAttr]
+                val clientId =
+                    call.parameters["clientId"] ?: return@get call.respond(HttpStatusCode.BadRequest)
+                val app =
+                    applicationRepository.findByClientId(workspace.id, clientId)
+                        ?: return@get call.respond(HttpStatusCode.NotFound)
+                detail.respondDeletePage(call, app, HttpStatusCode.OK)
+            }
+
+            post("/delete") {
+                val workspace = call.attributes[WorkspaceAttr]
+                val clientId =
+                    call.parameters["clientId"] ?: return@post call.respond(HttpStatusCode.BadRequest)
+                val app =
+                    applicationRepository.findByClientId(workspace.id, clientId)
+                        ?: return@post call.respond(HttpStatusCode.NotFound)
+                val typed = call.receiveParameters()["confirmClientId"]?.trim().orEmpty()
+                if (typed != app.clientId) {
+                    return@post detail.respondDeletePage(
+                        call,
                         app,
-                        wsPairs,
-                        session.username,
-                        newSecret,
-                        defaultRoles,
-                        availableDefaultRoles,
-                        authorizedApis,
-                    ),
-                )
+                        HttpStatusCode.UnprocessableEntity,
+                        error = EnglishStrings.APP_DELETE_MISMATCH,
+                        typed = typed,
+                    )
+                }
+                when (val result = applicationManagementService.deleteApplication(app.id, workspace.id)) {
+                    is AdminResult.Success ->
+                        call.respondRedirect("/admin/workspaces/${workspace.slug}/applications?saved=deleted")
+                    is AdminResult.Failure ->
+                        detail.respondDeletePage(
+                            call,
+                            app,
+                            HttpStatusCode.UnprocessableEntity,
+                            error = result.error.message,
+                            typed = typed,
+                        )
+                }
             }
 
             get("/edit") {
@@ -461,6 +507,114 @@ private fun updateDefaultRoles(
             is AdminResult.Failure -> return
         }
     roleGroupService.setClientDefaultRoles(tenantId, appId, transform(current).distinct())
+}
+
+private fun redirectUrisAnchor(
+    slug: String,
+    clientId: String,
+) = "/admin/workspaces/$slug/applications/$clientId#redirect-uris"
+
+/** Renders the application detail and delete pages, and saves inline redirect URI changes. */
+private class ApplicationDetailResponder(
+    private val applicationManagementService: ApplicationManagementService,
+    private val roleGroupService: RoleGroupService,
+    private val resourceServerService: com.kauth.domain.service.ResourceServerService?,
+    private val flash: FlashCookies,
+) {
+    suspend fun respond(
+        call: ApplicationCall,
+        app: Application,
+        status: HttpStatusCode = HttpStatusCode.OK,
+        redirectUriError: String? = null,
+        redirectUriDraft: String? = null,
+    ) {
+        val session = call.sessions.get<AdminSession>()!!
+        val workspace = call.attributes[WorkspaceAttr]
+        val newSecret = flash.take(call, clientSecretFlash(workspace.slug, app.clientId), session.username)
+        val defaultRoles =
+            when (val r = roleGroupService.getClientDefaultRoles(workspace.id, app.id)) {
+                is AdminResult.Success -> r.value
+                is AdminResult.Failure -> emptyList()
+            }
+        val defaultRoleIds = defaultRoles.mapNotNull { it.id }.toSet()
+        // Only tenant-scoped roles and this app's own client-scoped roles are
+        // eligible — see RoleGroupService.setClientDefaultRoles scope guard.
+        val availableDefaultRoles =
+            roleGroupService
+                .listRoles(workspace.id)
+                .filter { role ->
+                    role.id !in defaultRoleIds && (role.scope == RoleScope.TENANT || role.clientId == app.id)
+                }
+        // The one response that carries a plaintext secret must never be cached.
+        if (newSecret != null) call.response.header(HttpHeaders.CacheControl, "no-store")
+        call.respondHtml(
+            status,
+            AdminView.applicationDetailPage(
+                ApplicationDetailPage(
+                    workspace = workspace,
+                    application = app,
+                    allWorkspaces = call.attributes[WsPairsAttr],
+                    loggedInAs = session.username,
+                    newSecret = newSecret,
+                    defaultRoles = defaultRoles,
+                    availableDefaultRoles = availableDefaultRoles,
+                    authorizedApis = resourceServerService?.listAuthorized(app.id),
+                    redirectUriError = redirectUriError,
+                    redirectUriDraft = redirectUriDraft,
+                    deleteRefusal = applicationManagementService.deleteRefusal(app),
+                ),
+            ),
+        )
+    }
+
+    suspend fun refuseRedirectUri(
+        call: ApplicationCall,
+        app: Application,
+        message: String,
+        draft: String?,
+    ) = respond(call, app, HttpStatusCode.UnprocessableEntity, message, draft)
+
+    /** The edit form's path: same validation, CORS refresh and ADMIN_CLIENT_UPDATED event. */
+    suspend fun saveRedirectUris(
+        call: ApplicationCall,
+        app: Application,
+        uris: List<String>,
+        draft: String?,
+    ) {
+        val workspace = call.attributes[WorkspaceAttr]
+        when (
+            val result =
+                applicationManagementService.updateApplication(app.id, workspace.id, redirectUris = uris)
+        ) {
+            is AdminResult.Success -> call.respondRedirect(redirectUrisAnchor(workspace.slug, app.clientId))
+            is AdminResult.Failure -> refuseRedirectUri(call, app, result.error.message, draft)
+        }
+    }
+
+    suspend fun respondDeletePage(
+        call: ApplicationCall,
+        app: Application,
+        status: HttpStatusCode,
+        error: String? = null,
+        typed: String = "",
+    ) {
+        val session = call.sessions.get<AdminSession>()!!
+        val workspace = call.attributes[WorkspaceAttr]
+        call.respondHtml(
+            status,
+            AdminView.applicationDeletePage(
+                ApplicationDeletePage(
+                    workspace = workspace,
+                    application = app,
+                    allWorkspaces = call.attributes[WsPairsAttr],
+                    loggedInAs = session.username,
+                    error = error,
+                    refusal = applicationManagementService.deleteRefusal(app),
+                    typed = typed,
+                ),
+            ),
+        )
+    }
 }
 
 private fun clientSecretFlash(

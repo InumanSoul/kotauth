@@ -83,11 +83,13 @@ internal fun applicationsListPageImpl(
     allWorkspaces: List<WorkspaceStub>,
     apps: List<Application>,
     loggedInAs: String,
+    toastMessage: String? = null,
 ): HTML.() -> Unit =
     {
         val slug = workspace.slug
         adminShell(
             pageTitle = "${EnglishStrings.ADMIN_NAV_APPLICATIONS} · ${workspace.displayName}",
+            toastMessage = toastMessage,
             activeRail = Rail.APPS,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -158,368 +160,18 @@ internal fun applicationDetailPageImpl(
     // linking to a route that doesn't exist.
     authorizedApis: List<ResourceServer>? = null,
 ): HTML.() -> Unit =
-    {
-        val interactive = GrantType.AUTHORIZATION_CODE in application.grantTypes
-        adminShell(
-            pageTitle = "${application.name} · ${workspace.displayName}",
-            activeRail = Rail.APPS,
+    applicationDetailPageView(
+        ApplicationDetailPage(
+            workspace = workspace,
+            application = application,
             allWorkspaces = allWorkspaces,
-            workspaceName = workspace.displayName,
-            workspaceSlug = workspace.slug,
-            workspaceLogoUrl = workspace.theme.logoUrl,
-            activeAppSection = "applications",
             loggedInAs = loggedInAs,
-        ) {
-            pageBody(PageKind.WIDE) {
-            adminPage(
-                "Workspaces" to "/admin",
-                workspace.slug to "/admin/workspaces/${workspace.slug}",
-                EnglishStrings.ADMIN_NAV_APPLICATIONS to "/admin/workspaces/${workspace.slug}/applications",
-                title = application.name,
-                crumb = application.clientId,
-                titleSuffix = {
-                    if (application.enabled) {
-                        span("badge badge--active") {
-                            span("badge__dot") {}
-                            +"Active"
-                        }
-                    } else {
-                        span("badge badge--inactive") {
-                            span("badge__dot") {}
-                            +"Disabled"
-                        }
-                    }
-                },
-                meta = {
-                    span("badge badge--id") { +application.clientId }
-                    accessTypeLabel(application.accessType)
-                },
-                actions = {
-                    loginPreviewUrl(workspace.slug, application)?.let { ghostLinkExternal(it, "Open login") }
-                    primaryLink(
-                        "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/edit",
-                        "Edit application",
-                    )
-                },
-            )
-
-            // ── New secret banner (shown once after regeneration) ────
-            if (newSecret != null) {
-                notice(modifier = "notice--success", iconName = "check-circle") {
-                    p {
-                        +"New client secret. "
-                        +EnglishStrings.SECRET_SHOWN_ONCE
-                    }
-                    div("copy-field") {
-                        span("copy-field__value") { +newSecret }
-                        button(type = ButtonType.button) {
-                            classes = setOf("copy-field__btn")
-                            attributes["data-copy"] = newSecret
-                            title = "Copy"
-                            inlineSvgIcon("copy", "Copy")
-                        }
-                    }
-                }
-            }
-
-            // ── Overview ────────────────────────────────────────────
-            applicationOverviewCard(workspace, application, interactive)
-
-            if (interactive) {
-                // ── Redirect URIs ──────────────────────────────────────
-                redirectUrisCard(workspace, application)
-            }
-
-            // ── Authorized APIs ──────────────────────────────────────
-            if (authorizedApis != null) authorizedApisCard(workspace, application, authorizedApis)
-
-            if (interactive) {
-                // ── Launcher ───────────────────────────────────────────
-                launcherCard(workspace, application)
-
-                // ── Registration Defaults ──────────────────────────────
-                div("ov-card") {
-                    h2("ov-card__section-label") { +"Registration defaults" }
-                    if (defaultRoles.isEmpty()) {
-                        p("edit-row__hint") {
-                            style = "padding:8px 16px 12px;"
-                            +"No default roles configured. Roles added here are granted "
-                            +"automatically to users who self-register through this app."
-                        }
-                    } else {
-                        p("edit-row__hint") {
-                            style = "padding:0 16px 4px;"
-                            +"Roles granted automatically to users who self-register through this "
-                            +"application. Does not affect users created by an admin."
-                        }
-                        table("data-table") {
-                            thead {
-                                tr {
-                                    th { +"Role" }
-                                    th { style = "width:80px;" }
-                                }
-                            }
-                            tbody {
-                                defaultRoles.forEach { role ->
-                                    tr {
-                                        td { span("data-table__name") { +role.name } }
-                                        td {
-                                            form(
-                                                action =
-                                                    "/admin/workspaces/${workspace.slug}/applications/" +
-                                                        "${application.clientId}/default-roles/remove",
-                                                method = FormMethod.post,
-                                            ) {
-                                                input(type = InputType.hidden, name = "roleId") {
-                                                    value = role.id?.value.toString()
-                                                }
-                                                button(type = ButtonType.submit) {
-                                                    classes = setOf("btn", "btn--danger-text", "btn--sm")
-                                                    +"Remove"
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (availableDefaultRoles.isNotEmpty()) {
-                        div("edit-actions") {
-                            form(
-                                action =
-                                    "/admin/workspaces/${workspace.slug}/applications/" +
-                                        "${application.clientId}/default-roles",
-                                method = FormMethod.post,
-                            ) {
-                                style = "display:flex; align-items:center; gap:8px;"
-                                select {
-                                    classes = setOf("edit-row__field", "edit-row__field--select")
-                                    name = "roleId"
-                                    required = true
-                                    attributes["aria-label"] = EnglishStrings.APP_DEFAULT_ROLE_SELECT_LABEL
-                                    option {
-                                        value = ""
-                                        disabled = true
-                                        selected = true
-                                        +EnglishStrings.APP_DEFAULT_ROLE_PLACEHOLDER
-                                    }
-                                    availableDefaultRoles.forEach { role ->
-                                        option {
-                                            value = role.id?.value.toString()
-                                            +role.name
-                                        }
-                                    }
-                                }
-                                button(type = ButtonType.submit) {
-                                    classes = setOf("btn", "btn--ghost")
-                                    +"Add role"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // ── Danger zone ──────────────────────────────────────────
-            dangerZone {
-                dangerZoneCard(
-                    title =
-                        if (application.enabled) {
-                            "Disable this application"
-                        } else {
-                            "Enable this application"
-                        },
-                    description =
-                        if (application.enabled) {
-                            "All login attempts will be rejected. This can be reversed at any time."
-                        } else {
-                            "Login attempts are being rejected. Enabling accepts them again."
-                        },
-                ) {
-                    postButton(
-                        action = "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/toggle",
-                        label = if (application.enabled) "Disable" else "Enable",
-                        btnClass = enableToggleButtonClass(currentlyEnabled = application.enabled),
-                    )
-                }
-                if (application.accessType == AccessType.CONFIDENTIAL) {
-                    dangerZoneCard(
-                        title = "Regenerate client secret",
-                        description =
-                            "The current secret will be invalidated immediately. All " +
-                                "integrations using it will break.",
-                    ) {
-                        postButton(
-                            action =
-                                "/admin/workspaces/${workspace.slug}/applications/" +
-                                    "${application.clientId}/regenerate-secret",
-                            label = "Regenerate",
-                            btnClass = "btn btn--danger btn--sm",
-                        )
-                    }
-                }
-            }
-                    }
-}
-    }
-
-private fun DIV.applicationOverviewCard(
-    workspace: Tenant,
-    application: Application,
-    interactive: Boolean,
-) {
-    div("ov-card") {
-        h2("ov-card__section-label") { +"Overview" }
-        ovRowMono("Client ID", application.clientId, copyable = true)
-        ovRowText("Name", application.name)
-        if (application.description.isNullOrBlank()) {
-            ovRowMuted("Description", "No description")
-        } else {
-            ovRowMuted("Description", application.description)
-        }
-        ovRow("Access type") {
-            accessTypeLabel(application.accessType)
-        }
-        ovRow(EnglishStrings.GRANT_TYPES_LABEL) {
-            if (application.grantTypes.isEmpty()) {
-                span("ov-card__value--muted") { +"None" }
-            } else {
-                div("badge-row") {
-                    application.grantTypes.forEach { grant ->
-                        span("badge badge--muted") { +grant.label }
-                    }
-                }
-            }
-        }
-        if (!interactive) {
-            ovRowMuted(EnglishStrings.APP_SIGN_IN_LABEL, EnglishStrings.APP_NO_INTERACTIVE_SIGN_IN)
-        }
-        if (GrantType.AUTHORIZATION_CODE in application.grantTypes &&
-            !ConsentService.isBuiltIn(application.clientId)
-        ) {
-            ovRowText(
-                EnglishStrings.APPLICATION_CONSENT_ROW,
-                if (application.consentRequired) {
-                    EnglishStrings.APPLICATION_CONSENT_ON
-                } else {
-                    EnglishStrings.APPLICATION_CONSENT_OFF
-                },
-            )
-        }
-        ovRow("Workspace") {
-            a(
-                href = "/admin/workspaces/${workspace.slug}",
-                classes = "badge badge--id",
-            ) { +workspace.slug }
-        }
-        val lifetime = application.tokenExpiryOverride
-        if (lifetime != null) {
-            ovRowText(
-                EnglishStrings.APP_TOKEN_LIFETIME_LABEL,
-                "$lifetime ${EnglishStrings.APP_TOKEN_LIFETIME_OVERRIDE_SUFFIX}",
-            )
-        }
-        ovRowInherited(
-            if (lifetime != null) EnglishStrings.APP_INHERITED_WITHOUT_TTL else EnglishStrings.APP_INHERITED_ALL,
-            "/admin/workspaces/${workspace.slug}/settings",
-        )
-    }
-}
-
-private fun DIV.redirectUrisCard(
-    workspace: Tenant,
-    application: Application,
-) {
-    div("ov-card") {
-        div("ov-card__section-label") {
-            h2("ov-card__heading") { +"Redirect URIs" }
-            a(
-                href = "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/edit",
-                classes = "btn btn--ghost btn--sm",
-            ) { +"+ Add redirect URI" }
-        }
-        if (application.redirectUris.isEmpty()) {
-            emptyLine(EnglishStrings.EMPTY_REDIRECT_URIS)
-        } else {
-            application.redirectUris.forEach { uri ->
-                div("ov-card__row") {
-                    span("ov-card__value ov-card__value--mono") { +uri }
-                }
-            }
-        }
-    }
-}
-
-private fun DIV.authorizedApisCard(
-    workspace: Tenant,
-    application: Application,
-    authorizedApis: List<ResourceServer>,
-) {
-    val authorizedApisHref =
-        "/admin/workspaces/${workspace.slug}/applications/" +
-            "${application.clientId}/authorized-apis"
-    div("ov-card") {
-        div("ov-card__section-label") {
-            h2("ov-card__heading") { +EnglishStrings.AUTHORIZED_APIS_CARD_TITLE }
-            a(
-                href = authorizedApisHref,
-                classes = "btn btn--ghost btn--sm",
-            ) { +EnglishStrings.AUTHORIZED_APIS_CARD_ACTION }
-        }
-        if (authorizedApis.isEmpty()) {
-            emptyLine(
-                "${EnglishStrings.AUTHORIZED_APIS_CARD_EMPTY_TITLE}. ${EnglishStrings.AUTHORIZED_APIS_CARD_EMPTY}",
-            )
-        } else {
-            authorizedApis.forEach { rs ->
-                div("ov-card__row") {
-                    span("ov-card__value") { +rs.name }
-                    span("ov-card__value ov-card__value--mono") { +rs.identifier }
-                }
-            }
-        }
-    }
-}
-
-private fun DIV.launcherCard(
-    workspace: Tenant,
-    application: Application,
-) {
-    div("ov-card") {
-        div("ov-card__section-label") {
-            h2("ov-card__heading") { +"Launcher" }
-            a(
-                href = "/admin/workspaces/${workspace.slug}/applications/${application.clientId}/edit",
-                classes = "btn btn--ghost btn--sm",
-            ) { +"Configure" }
-        }
-        if (application.launcherUrl.isNullOrBlank()) {
-            emptyLine(EnglishStrings.EMPTY_LAUNCHER)
-        } else {
-            ovRowMono("Launcher URL", application.launcherUrl, copyable = true)
-            if (!application.iconUrl.isNullOrBlank()) {
-                ovRowMono("Icon URL", application.iconUrl, copyable = true)
-            } else {
-                ovRowMuted("Icon URL", "Using letter fallback")
-            }
-            ovRow("Visibility") {
-                if (application.launcherVisible) {
-                    span("badge badge--active") {
-                        span("badge__dot") {}
-                        +"Visible"
-                    }
-                } else {
-                    span("badge badge--inactive") {
-                        span("badge__dot") {}
-                        +"Hidden"
-                    }
-                }
-            }
-            ovRowText("Display order", application.launcherDisplayOrder.toString())
-        }
-    }
-}
+            newSecret = newSecret,
+            defaultRoles = defaultRoles,
+            availableDefaultRoles = availableDefaultRoles,
+            authorizedApis = authorizedApis,
+        ),
+    )
 
 // Create application form.
 internal fun createApplicationPageImpl(
@@ -912,6 +564,7 @@ internal fun editApplicationPageImpl(
 
             // ── Launcher card ──────────────────────────────────────
             div("ov-card") {
+                id = "launcher"
                 h2("ov-card__section-label") { +"Launcher" }
                 div("edit-row") {
                     label("edit-row__label") {
@@ -974,6 +627,7 @@ internal fun editApplicationPageImpl(
 
             // ── Sign-in page card ──────────────────────────────────
             div("ov-card") {
+                id = "sign-in-page"
                 h2("ov-card__section-label") { +"Sign-in page" }
                 div("edit-row") {
                     label("edit-row__label") {

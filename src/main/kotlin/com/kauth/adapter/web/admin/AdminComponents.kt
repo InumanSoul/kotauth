@@ -741,8 +741,15 @@ class MenuItems internal constructor(
         href: String,
         label: String,
         hint: String? = null,
+        danger: Boolean = false,
+        disabledReason: String? = null,
     ) {
-        list.a(href, classes = "menu__item") {
+        val itemClass = if (danger) "menu__item menu__item--danger" else "menu__item"
+        if (disabledReason != null) {
+            disabledItem(itemClass, label, disabledReason)
+            return
+        }
+        list.a(href, classes = itemClass) {
             itemText(label, hint)
         }
     }
@@ -757,10 +764,7 @@ class MenuItems internal constructor(
     ) {
         val itemClass = if (danger) "menu__item menu__item--danger" else "menu__item"
         if (disabledReason != null) {
-            list.button(type = ButtonType.button, classes = "$itemClass menu__item--disabled") {
-                attributes["aria-disabled"] = "true"
-                itemText(label, disabledReason)
-            }
+            disabledItem(itemClass, label, disabledReason)
             return
         }
         list.form(action = action, method = FormMethod.post, classes = "menu__form") {
@@ -773,6 +777,17 @@ class MenuItems internal constructor(
 
     fun divider() {
         list.hr("menu__divider")
+    }
+
+    private fun disabledItem(
+        itemClass: String,
+        label: String,
+        reason: String,
+    ) {
+        list.button(type = ButtonType.button, classes = "$itemClass menu__item--disabled") {
+            attributes["aria-disabled"] = "true"
+            itemText(label, reason)
+        }
     }
 
     private fun FlowOrPhrasingContent.itemText(

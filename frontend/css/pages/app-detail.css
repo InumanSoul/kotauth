@@ -5,7 +5,121 @@
  * Components:
  *   .inherited-link    — inline link to workspace settings (underlined + arrow)
  *   .color-swatch      — tiny color circle (used in branding overview)
+ *   .app-header__handle — "client-id · access type" under the title
+ *   .app-uri           — a redirect URI in its row
+ *   .secret-card       — the client secret card: masked value, new value, regenerate disclosure
+ *   .secret-regen      — the regenerate disclosure; its summary sits in the card head
+ *   .app-delete__*     — the delete-application confirmation page
  */
+
+/* ── Header ────────────────────────────────────────────────────────────── */
+
+.app-header__handle {
+  font-family: var(--font-mono);
+  color: var(--color-muted);
+}
+
+.app-lifetimes__source { color: var(--color-text); }
+.app-lifetimes__source:hover { color: var(--color-accent); }
+
+.app-uri {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ── Client secret ─────────────────────────────────────────────────────── */
+
+.secret-card { position: relative; }
+
+.secret-regen > summary { list-style: none; }
+.secret-regen > summary::-webkit-details-marker { display: none; }
+
+.secret-regen__toggle {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-4);
+  font-size: var(--text-sm);
+  color: var(--color-red);
+  cursor: pointer;
+  user-select: none;
+}
+
+.secret-regen__toggle:hover { text-decoration: underline; }
+
+.secret-regen__toggle:focus-visible {
+  outline: 1px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.secret-regen__panel {
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-red-bg);
+  border-bottom: 0.5px solid var(--color-red-border);
+}
+
+.secret-regen__warning { margin: 0; }
+
+.secret-regen__actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.secret-card__dots {
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+  color: var(--color-text);
+}
+
+.secret-card__new {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+}
+
+.secret-card__new-label {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.secret-card__warning {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-amber);
+}
+
+/* ── Delete page ───────────────────────────────────────────────────────── */
+
+.app-delete__effects {
+  margin: 0;
+  padding: var(--space-4) var(--space-4) var(--space-2) var(--space-8);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--color-muted);
+}
+
+.app-delete__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.app-delete__label {
+  font-size: var(--text-base);
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--color-text);
+}
+
+.app-delete__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
 
 /* ── Inherited link ────────────────────────────────────────────────────── */
 

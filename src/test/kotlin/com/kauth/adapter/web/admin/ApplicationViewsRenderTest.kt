@@ -107,10 +107,10 @@ class ApplicationViewsRenderTest {
     fun `a client-credentials-only app hides the sign-in cards and says why`() {
         val html = detail(setOf(GrantType.CLIENT_CREDENTIALS))
 
-        assertFalse(html.contains("Redirect URIs"))
-        assertFalse(html.contains("Open login"))
-        assertFalse(html.contains("Registration defaults"))
-        assertFalse(html.contains(">Launcher<"))
+        assertFalse(html.contains(EnglishStrings.APP_REDIRECT_URIS))
+        assertFalse(html.contains(EnglishStrings.APP_OPEN_SIGN_IN))
+        assertFalse(html.contains(EnglishStrings.APP_DEFAULT_ROLES))
+        assertFalse(html.contains(">${EnglishStrings.APP_LAUNCHER}<"))
         assertTrue(html.contains(EnglishStrings.APP_NO_INTERACTIVE_SIGN_IN))
     }
 
@@ -118,9 +118,9 @@ class ApplicationViewsRenderTest {
     fun `an authorization-code app keeps the sign-in cards`() {
         val html = detail(setOf(GrantType.AUTHORIZATION_CODE, GrantType.REFRESH_TOKEN))
 
-        assertTrue(html.contains("Redirect URIs"))
-        assertFalse(html.contains("Open login"), "no redirect URI yet, so nothing to open")
-        assertTrue(html.contains("Registration defaults"))
+        assertTrue(html.contains(EnglishStrings.APP_REDIRECT_URIS))
+        assertFalse(html.contains(EnglishStrings.APP_OPEN_SIGN_IN), "no redirect URI yet, so nothing to open")
+        assertTrue(html.contains(EnglishStrings.APP_DEFAULT_ROLES))
         assertFalse(html.contains(EnglishStrings.APP_NO_INTERACTIVE_SIGN_IN))
     }
 
@@ -136,20 +136,105 @@ class ApplicationViewsRenderTest {
     }
 
     @Test
-    fun `an app with its own token lifetime shows it instead of claiming the workspace's`() {
+    fun `an app with its own token lifetime shows it as a readable duration`() {
         val html = detail(setOf(GrantType.CLIENT_CREDENTIALS), tokenExpiryOverride = 900)
 
-        assertTrue(html.contains("900 ${EnglishStrings.APP_TOKEN_LIFETIME_OVERRIDE_SUFFIX}"))
-        assertTrue(html.contains(EnglishStrings.APP_INHERITED_WITHOUT_TTL))
-        assertFalse(html.contains(EnglishStrings.APP_INHERITED_ALL))
+        assertTrue(html.contains(EnglishStrings.APP_TOKEN_LIFETIMES_OWN))
+        assertTrue(html.contains("access 15 minutes, refresh 1 day"))
+        assertFalse(html.contains(EnglishStrings.APP_TOKEN_LIFETIMES_WORKSPACE))
     }
 
     @Test
-    fun `an app without its own token lifetime inherits it from the workspace`() {
+    fun `an app without its own token lifetime shows the workspace defaults`() {
         val html = detail(setOf(GrantType.CLIENT_CREDENTIALS))
 
-        assertTrue(html.contains(EnglishStrings.APP_INHERITED_ALL))
-        assertFalse(html.contains(EnglishStrings.APP_TOKEN_LIFETIME_LABEL))
+        assertTrue(html.contains(EnglishStrings.APP_TOKEN_LIFETIMES_WORKSPACE))
+        assertTrue(html.contains("access 1 hour, refresh 1 day"))
+    }
+
+    @Test
+    fun `durations read in the largest whole unit`() {
+        assertEquals("45 seconds", readableDuration(45))
+        assertEquals("1 minute", readableDuration(60))
+        assertEquals("90 minutes", readableDuration(5400))
+        assertEquals("2 hours", readableDuration(7200))
+        assertEquals("2 days", readableDuration(172_800))
+    }
+
+    @Test
+    fun `an application with nothing set shows an empty line on every card`() {
+        val html =
+            render(
+                applicationDetailPageImpl(
+                    workspace = workspace,
+                    application = app(setOf(GrantType.AUTHORIZATION_CODE)).copy(accessType = AccessType.PUBLIC),
+                    allWorkspaces = emptyList(),
+                    loggedInAs = "admin",
+                    authorizedApis = emptyList(),
+                ),
+            )
+
+        assertTrue(html.contains(EnglishStrings.EMPTY_REDIRECT_URIS))
+        assertTrue(html.contains(EnglishStrings.AUTHORIZED_APIS_CARD_EMPTY))
+        assertTrue(html.contains(EnglishStrings.EMPTY_LAUNCHER))
+        assertTrue(html.contains(EnglishStrings.APP_DEFAULT_ROLES_EMPTY))
+        assertTrue(html.contains(EnglishStrings.APP_SECRET_NONE_PUBLIC))
+        assertFalse(html.contains(EnglishStrings.APP_SECRET_REGENERATE))
+    }
+
+    @Test
+    fun `a confidential app's secret card is masked and regenerates behind an inline confirmation`() {
+        val html = detail(setOf(GrantType.CLIENT_CREDENTIALS))
+
+        assertTrue(html.contains("••••"))
+        assertTrue(html.contains("<details class=\"secret-regen\">"))
+        assertTrue(html.contains(EnglishStrings.APP_SECRET_REGENERATE_WARNING))
+        assertTrue(html.contains("/applications/billing-worker/regenerate-secret"))
+        assertFalse(html.contains(EnglishStrings.APP_SECRET_SHOWN_ONCE))
+    }
+
+    @Test
+    fun `disabling asks first, enabling does not`() {
+        val enabled = detail(setOf(GrantType.CLIENT_CREDENTIALS))
+        val disabled =
+            render(
+                applicationDetailPageImpl(
+                    workspace = workspace,
+                    application = app(setOf(GrantType.CLIENT_CREDENTIALS)).copy(enabled = false),
+                    allWorkspaces = emptyList(),
+                    loggedInAs = "admin",
+                ),
+            )
+
+        assertTrue(
+            enabled.contains("data-confirm=\"Disable Billing Worker? Sign-ins and token requests are refused.\""),
+        )
+        assertTrue(disabled.contains(EnglishStrings.APP_ENABLE))
+        assertFalse(disabled.contains("data-confirm=\"Disable"))
+    }
+
+    @Test
+    fun `a refused delete shows as a disabled menu item with the reason`() {
+        val html =
+            render(
+                applicationDetailPageView(
+                    ApplicationDetailPage(
+                        workspace = workspace,
+                        application = app(setOf(GrantType.AUTHORIZATION_CODE)).copy(clientId = "kotauth-portal"),
+                        allWorkspaces = emptyList(),
+                        loggedInAs = "admin",
+                        deleteRefusal = "Built in.",
+                    ),
+                ),
+            )
+
+        assertFalse(html.contains("href=\"/admin/workspaces/acme/applications/kotauth-portal/delete\""))
+        assertTrue(
+            Regex(
+                """aria-disabled="true"[^>]*>\s*<span class="menu__label">${EnglishStrings.APP_DELETE_MENU}""",
+            ).containsMatchIn(html),
+        )
+        assertTrue(html.contains("Built in."))
     }
 
     private val spa =

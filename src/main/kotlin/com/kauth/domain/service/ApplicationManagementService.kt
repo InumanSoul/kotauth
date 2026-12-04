@@ -20,6 +20,7 @@ import com.kauth.domain.port.CorsPort
 import com.kauth.domain.port.PasswordHasher
 import com.kauth.domain.port.TenantRepository
 import com.kauth.domain.util.SecureTokens
+import com.kauth.domain.util.redirectUriProblem
 import com.kauth.domain.util.validateSignInBranding
 
 /** A newly created application plus its one-time plaintext secret, if one was issued. */
@@ -36,6 +37,8 @@ private const val CREATE_REDIRECT_URI_REQUIRED =
 private const val UPDATE_REDIRECT_URI_REQUIRED =
     "At least one redirect URI is required. The authorization code flow " +
         "(including email-OTP back-channel exchange) needs a registered URI to bind to."
+
+private const val BUILT_IN_DELETE_REFUSAL = "Built in. Kotauth's own pages sign in with this application."
 
 class ApplicationManagementService(
     private val applicationRepository: ApplicationRepository,
@@ -99,6 +102,7 @@ class ApplicationManagementService(
         val resolvedAccessType = AccessType.fromValue(accessType)
 
         grantFailure(resolvedAccessType, grantTypes, redirectUris, CREATE_REDIRECT_URI_REQUIRED)?.let { return it }
+        redirectUriFailure(redirectUris)?.let { return it }
         val trimmedAudience = audience?.trim()?.takeIf { it.isNotBlank() }
         if (trimmedAudience != null && trimmedAudience.length > 200) {
             return AdminResult.Failure(AdminError.Validation("Token audience must be 200 characters or fewer."))
@@ -205,6 +209,8 @@ class ApplicationManagementService(
 
         grantFailure(resolvedAccessTypeEnum, resolvedGrantTypes, resolvedRedirectUris, UPDATE_REDIRECT_URI_REQUIRED)
             ?.let { return it }
+        // Only URIs this update adds: one registered before the rule existed must not block every later save.
+        redirectUriFailure(resolvedRedirectUris - app.redirectUris.toSet())?.let { return it }
         if (resolvedAudience != null && resolvedAudience.length > 200) {
             return AdminResult.Failure(AdminError.Validation("Token audience must be 200 characters or fewer."))
         }
@@ -330,6 +336,9 @@ class ApplicationManagementService(
         if (app.tenantId != tenantId) {
             return AdminResult.Failure(AdminError.NotFound("Application not found in this workspace."))
         }
+        deleteRefusal(
+            app,
+        )?.let { return AdminResult.Failure(AdminError.Conflict(it, ConflictKind.DEPENDENT_RESOURCES)) }
 
         val deleted = applicationRepository.softDelete(appId)
         if (!deleted) {
@@ -356,6 +365,13 @@ class ApplicationManagementService(
 
         return AdminResult.Success(Unit)
     }
+
+    /** Why [app] can't be deleted, or null when it can. */
+    fun deleteRefusal(app: Application): String? =
+        BUILT_IN_DELETE_REFUSAL.takeIf { ConsentService.isBuiltIn(app.clientId) }
+
+    private fun redirectUriFailure(uris: List<String>): AdminResult.Failure? =
+        uris.firstNotNullOfOrNull(::redirectUriProblem)?.let { AdminResult.Failure(AdminError.Validation(it)) }
 
     /** The grant rules both create and update enforce; null when [grantTypes] fit [accessType]. */
     private fun grantFailure(

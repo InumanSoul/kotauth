@@ -633,4 +633,73 @@ class ApplicationManagementServiceTest {
         assertEquals(path, applicationRepo.findById(app.id)!!.iconUrl)
         assertTrue(assets.findCurrent(tenantId, com.kauth.domain.model.AssetSlot.APP_ICON, app.id) != null)
     }
+
+    @Test
+    fun `createApplication refuses a plain http redirect URI to a non-loopback host`() {
+        val result =
+            service.createApplication(
+                tenantId = tenantId,
+                clientId = "web",
+                name = "Web",
+                description = null,
+                accessType = "public",
+                redirectUris = listOf("http://app.example.com/cb"),
+                grantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+            )
+
+        assertIs<AdminResult.Failure>(result)
+        assertTrue(result.error.message.contains(com.kauth.domain.util.REDIRECT_URI_SCHEME_RULE))
+        assertNull(applicationRepo.findByClientId(tenantId, "web"))
+    }
+
+    @Test
+    fun `updateApplication checks only the redirect URIs it adds`() {
+        val app =
+            applicationRepo.create(
+                tenantId = tenantId,
+                clientId = "legacy",
+                name = "Legacy",
+                description = null,
+                accessType = "public",
+                redirectUris = listOf("http://legacy.example.com/cb"),
+                grantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+                clientSecretHash = null,
+                audience = null,
+            )
+
+        val kept = service.updateApplication(app.id, tenantId, name = "Legacy app")
+        val added =
+            service.updateApplication(
+                app.id,
+                tenantId,
+                redirectUris = listOf("http://legacy.example.com/cb", "http://other.example.com/cb"),
+            )
+
+        assertIs<AdminResult.Success<*>>(kept)
+        assertIs<AdminResult.Failure>(added)
+        assertEquals(1, auditLog.countOf(AuditEventType.ADMIN_CLIENT_UPDATED))
+    }
+
+    @Test
+    fun `deleteApplication refuses a built-in application`() {
+        val portal =
+            applicationRepo.create(
+                tenantId = tenantId,
+                clientId = "kotauth-portal",
+                name = "Portal",
+                description = null,
+                accessType = "public",
+                redirectUris = listOf("https://auth.example.com/t/acme/account/callback"),
+                grantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+                clientSecretHash = null,
+                audience = null,
+            )
+
+        val result = service.deleteApplication(portal.id, tenantId)
+
+        assertIs<AdminResult.Failure>(result)
+        assertIs<AdminError.Conflict>(result.error)
+        assertNotNull(applicationRepo.findById(portal.id))
+        assertEquals(0, auditLog.countOf(AuditEventType.ADMIN_CLIENT_DELETED))
+    }
 }
