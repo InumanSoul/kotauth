@@ -908,7 +908,7 @@ KotAuth uses htmx for targeted, in-page interactions — not for navigation. The
 
 | Anti-pattern | Why it doesn't fit |
 |---|---|
-| **Page-to-page navigation** (e.g. General → SMTP → Security) | You're building a SPA router. Every route needs two render paths (full page + fragment). URL management, active nav state, breadcrumb, and `<title>` all need updating. Complexity cost far exceeds the marginal speed gain on low-frequency settings pages. |
+| **Page-to-page navigation** (e.g. General → Email delivery → Account portal) | You're building a SPA router. Every route needs two render paths (full page + fragment). URL management, active nav state, breadcrumb, and `<title>` all need updating. Complexity cost far exceeds the marginal speed gain on low-frequency settings pages. |
 | **Full form submissions that redirect** | Standard POST → redirect → GET is simple, reliable, and works with browser back/forward. Only htmx-ify if the redirect is unnecessary (user stays on the same page). |
 
 ### Implementation pattern

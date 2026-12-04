@@ -32,7 +32,7 @@ like an email is not blocked by native browser validation.
 ## Identifier first, password second
 
 A workspace can split the hosted sign-in page in two steps, the way large
-consumer sign-ins work: **Security → Sign-In Flow → Identifier first**, or
+consumer sign-ins work: **Authentication → Sign-in methods → Sign-in flow → Identifier first**, or
 `"signInFlow": "IDENTIFIER_FIRST"` with `PATCH /workspace`. The default is
 `SINGLE_PAGE`, so every existing workspace keeps the single page.
 
@@ -120,7 +120,7 @@ edits to the same user, such as updating their email or name.
 ### Users renaming themselves
 
 A workspace can let users change their own username in the account portal:
-**Security → Sign-In Identifier → Users can change their own username**, or
+**Settings → Account portal → What users can change themselves → Username**, or
 `usernameChangeEnabled` with `PATCH /workspace`. It is off by default, so
 usernames stay with administrators until an operator turns it on.
 

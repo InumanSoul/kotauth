@@ -53,7 +53,7 @@ Passkey authentication inherently satisfies MFA per FIDO2 (device possession + u
 
 ## Admin management
 
-Operators can view and revoke individual credentials from the per-user detail page (reachable via **Security → Passkeys** in the admin sidebar, then the user row):
+Operators can view and revoke individual credentials from the per-user detail page (reachable via **Authentication → MFA and passkeys**, then the user row):
 
 - List enrolled passkeys with device (via AAGUID lookup) and last-used date.
 - Revoke a single credential.
