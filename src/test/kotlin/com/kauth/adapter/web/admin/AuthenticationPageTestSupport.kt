@@ -256,6 +256,7 @@ abstract class AuthenticationPageTestSupport {
                         themeRepository = FakeThemeRepository(),
                         portalConfigRepository = FakePortalConfigRepository(),
                         emailBrandingRepository = FakeTenantEmailBrandingRepository(),
+                        identityProviderRepository = idpRepo,
                     ),
                 adminUserService =
                     AdminUserService(
@@ -299,7 +300,7 @@ abstract class AuthenticationPageTestSupport {
                 mfaRepository = mfaRepo,
                 identityProviderRepository = idpRepo,
                 webAuthnCredentialRepository = passkeyRepo,
-                securityMethodsService = SecurityMethodsService(tenantRepo, idpRepo),
+                securityMethodsService = SecurityMethodsService(idpRepo),
             )
         }
     }

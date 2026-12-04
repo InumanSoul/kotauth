@@ -343,11 +343,19 @@ class AdminSignUpPasswordsTest {
     @Test
     fun `a layout the portal store refuses re-renders the page instead of reading Saved`() =
         adminTest(portalConfigured = false) { client ->
-            val response = client.post("$ws/settings/account-portal") { append("portalLayout", "CENTERED") }
+            val response =
+                client.post("$ws/settings/account-portal") {
+                    append("usernameChangeEnabled", "true")
+                    append("portalLayout", "CENTERED")
+                }
 
             assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
             val html = response.bodyAsText()
-            assertContains(html, "Portal config repository not configured.")
+            assertContains(
+                html,
+                "Your other changes were saved, but this one was not: Portal config repository not configured.",
+            )
+            assertTrue(stored().securityConfig.usernameChangeEnabled, "the username setting was saved")
             assertContains(html, """id="$ACCOUNT_PORTAL_FORM_ID"""")
         }
 

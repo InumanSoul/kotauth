@@ -52,6 +52,7 @@ object EnglishStrings {
 
     // Toast messages — success feedback after form saves
     const val TOAST_SETTINGS_SAVED = "Settings saved."
+    const val SETTINGS_PARTLY_SAVED = "Your other changes were saved, but this one was not: {reason}"
     const val TOAST_SIGN_IN_METHODS_SAVED = "Sign-in methods updated."
     const val TOAST_BRANDING_SAVED = "Branding saved."
     const val TOAST_SMTP_SAVED = "SMTP settings saved."

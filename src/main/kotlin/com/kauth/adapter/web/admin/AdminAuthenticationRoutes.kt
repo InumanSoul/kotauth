@@ -1,7 +1,6 @@
 package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.EnglishStrings
-import com.kauth.domain.model.AuthMethodRow
 import com.kauth.domain.model.EMAIL_OTP_LOCKOUT_THRESHOLD
 import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.MAGIC_LINK_TTL_MINUTES
@@ -43,7 +42,8 @@ internal fun Parameters.switch(name: String): Boolean = this[name] == "true"
  * Saves [values] (every field the page owns, copied onto the stored settings) and redirects to
  * [savedUrl], or answers 422 with the page [page] renders for the error. A [refusal] fails the
  * save before it reaches the service, for input the page could not parse. [afterSave] is a second
- * write the page makes once the settings are saved; its failure is reported the same way.
+ * write the page makes once the settings are saved; its failure is reported the same way, saying
+ * the settings themselves were saved.
  */
 internal suspend fun ApplicationCall.saveWorkspaceSettings(
     service: WorkspaceSettingsService,
@@ -66,8 +66,12 @@ internal suspend fun ApplicationCall.saveWorkspaceSettings(
     }
 }
 
-private fun AdminResult<*>.andThen(next: () -> AdminResult<*>?): AdminResult<*> =
-    if (this is AdminResult.Success) next() ?: this else this
+private fun AdminResult<*>.andThen(next: () -> AdminResult<*>?): AdminResult<*> {
+    if (this !is AdminResult.Success) return this
+    val after = next() as? AdminResult.Failure ?: return this
+    val message = EnglishStrings.SETTINGS_PARTLY_SAVED.replace("{reason}", after.error.message)
+    return AdminResult.Failure(AdminError.Validation(message))
+}
 
 /**
  * Authentication → Sign-up and Passwords, and the session limit on the Sessions page. Sign-in
@@ -226,42 +230,22 @@ internal fun Route.signInMethodsRoutes(
 
     get("/sign-in-methods") { call.respondPage() }
 
-    // The settings fields are checked first and the methods saved next, so a refusal from either
-    // leaves everything as it was; the settings are saved last, on top of the methods just written.
-    // Should that last save be refused, the methods are put back, so nothing is half saved.
+    // One write: the service checks the methods together with everything else on the page, so a
+    // refusal leaves the workspace exactly as it was.
     post("/sign-in-methods") {
         val workspace = call.attributes[WorkspaceAttr]
-        val stored = securityMethodsService?.list(workspace).orEmpty()
-        val form = SignInMethodsForm.parse(call.receiveParameters(), workspace, stored)
-        form.refusal?.let { return@post call.respondPage(HttpStatusCode.UnprocessableEntity, form, it) }
-
-        val methods = securityMethodsService?.updateSecurityMethods(workspace.id, form.methods)
-        if (methods is AdminResult.Failure) {
-            return@post call.respondPage(HttpStatusCode.UnprocessableEntity, form, methods.error.message)
-        }
-        val current = (methods as? AdminResult.Success)?.value ?: workspace
-        val values =
-            WorkspaceSettingsUpdate.from(current).copy(
-                loginIdentifierMode = form.values.loginIdentifierMode,
-                signInFlow = form.values.signInFlow,
-                magicLinkTokenTtlMinutes = form.values.magicLinkTokenTtlMinutes,
-                emailOtpLockoutThreshold = form.values.emailOtpLockoutThreshold,
-            )
-        when (val saved = workspaceSettingsService.updateWorkspaceSettings(workspace.slug, values)) {
+        val form = SignInMethodsForm.parse(call.receiveParameters(), workspace)
+        val result =
+            form.refusal?.let { AdminResult.Failure(AdminError.Validation(it)) }
+                ?: workspaceSettingsService.updateWorkspaceSettings(workspace.slug, form.values)
+        when (result) {
             is AdminResult.Success ->
                 call.respondRedirect("/admin/workspaces/${workspace.slug}/authentication/sign-in-methods?saved=true")
-            is AdminResult.Failure -> {
-                if (methods != null) {
-                    val before = form.methods.mapValues { it.key.storedIn(stored) }
-                    securityMethodsService.updateSecurityMethods(workspace.id, before)
-                }
-                call.respondPage(HttpStatusCode.UnprocessableEntity, form, saved.error.message)
-            }
+            is AdminResult.Failure ->
+                call.respondPage(HttpStatusCode.UnprocessableEntity, form, result.error.message)
         }
     }
 }
-
-private fun MethodKey.storedIn(rows: List<AuthMethodRow>) = rows.first { it.key == this }.enabled
 
 /** The page's own save, or a provider's switch or delete that came back to it. */
 private fun signInMethodsToast(query: Parameters): String? =
@@ -273,8 +257,8 @@ private fun signInMethodsToast(query: Parameters): String? =
     }
 
 /**
- * One post of the sign-in methods form: the settings it carries ([values]), the methods it asks
- * for, and why it cannot be saved, if it cannot.
+ * One post of the sign-in methods form: every field the page owns, copied onto the stored
+ * settings ([values]), the methods as switched ([methods]), and why it cannot be saved, if it cannot.
  */
 internal class SignInMethodsForm private constructor(
     val values: WorkspaceSettingsUpdate,
@@ -285,13 +269,14 @@ internal class SignInMethodsForm private constructor(
         fun parse(
             params: Parameters,
             workspace: Tenant,
-            rows: List<AuthMethodRow>,
         ): SignInMethodsForm {
             val s = workspace.securityConfig
             val identifierRaw = params["loginIdentifierMode"]
             val identifier = LoginIdentifierMode.parseOrNull(identifierRaw)
             val flowRaw = params["signInFlow"]
             val flow = SignInFlow.parseOrNull(flowRaw)
+            // No value attribute on the switches: the browser posts "on" for a checked one.
+            val methods = GRID_METHODS.associateWith { params["enabled_${it.name.lowercase()}"] == "on" }
 
             // An unparseable number is passed on as out of range so it is refused, not ignored.
             fun number(name: String) = params[name]?.trim()?.let { it.toIntOrNull() ?: -1 }
@@ -299,6 +284,10 @@ internal class SignInMethodsForm private constructor(
                 WorkspaceSettingsUpdate.from(workspace).copy(
                     loginIdentifierMode = identifier ?: s.loginIdentifierMode,
                     signInFlow = flow ?: s.signInFlow,
+                    passwordLoginEnabled = methods.getValue(MethodKey.PASSWORD),
+                    passkeysEnabled = methods.getValue(MethodKey.PASSKEY),
+                    magicLinkEnabled = methods.getValue(MethodKey.MAGIC_LINK),
+                    emailOtpLoginEnabled = methods.getValue(MethodKey.EMAIL_OTP),
                     magicLinkTokenTtlMinutes = number("magicLinkTokenTtlMinutes") ?: s.magicLinkTokenTtlMinutes,
                     emailOtpLockoutThreshold = number("emailOtpLockoutThreshold") ?: s.emailOtpLockoutThreshold,
                 )
@@ -312,19 +301,8 @@ internal class SignInMethodsForm private constructor(
                         EnglishStrings.SIGN_IN_METHODS_CODE_LOCKOUT_INVALID.withRange(EMAIL_OTP_LOCKOUT_THRESHOLD)
                     else -> null
                 }
-            return SignInMethodsForm(values, requestedMethods(params, rows), refusal)
+            return SignInMethodsForm(values, methods, refusal)
         }
-
-        // Only rows that can be switched; the grid's methods as posted, and a provider as its own
-        // switch left it, so the service's "at least one method" rule still counts providers.
-        private fun requestedMethods(
-            params: Parameters,
-            rows: List<AuthMethodRow>,
-        ): Map<MethodKey, Boolean> =
-            rows.filter { it.toggleable }.associate { row ->
-                row.key to
-                    if (row.key in GRID_METHODS) params["enabled_${row.key.name.lowercase()}"] == "on" else row.enabled
-            }
 
         private fun String.withRange(range: IntRange) =
             replace("{min}", range.first.toString()).replace("{max}", range.last.toString())

@@ -103,7 +103,7 @@ class AdminSignInMethodsPageTest : AuthenticationPageTestSupport() {
             assertTrue(identifier.contains("checked"), "the entered choice stays")
             assertFalse(inputTag(html, "enabled_password").contains("checked"), "the entered switches stay off")
             assertContains(inputTag(html, "magicLinkTokenTtlMinutes"), """value="45"""")
-            assertEquals(before, stored(), "the identifier, flow and numbers are not saved either")
+            assertEquals(before, stored(), "nothing is written: not the methods, identifier, flow or numbers")
             assertEquals(0, auditLogPort.countOf(AuditEventType.ADMIN_TENANT_UPDATED))
         }
 
@@ -166,18 +166,61 @@ class AdminSignInMethodsPageTest : AuthenticationPageTestSupport() {
         }
 
     @Test
-    fun `a save the settings refuse after the methods are written puts the methods back`() =
+    fun `a provider that is switched on is enough to turn every built-in method off`() =
         adminTest { client ->
-            // A provider counts for the methods rule but not for the settings rule, so this
-            // passes the first write and is refused by the second.
             idpRepo.seed(workspaceId, provider = "google")
             val before = seedEverythingOn()
 
             val response = client.post(page) { append("loginIdentifierMode", "USERNAME") }
 
-            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
-            assertContains(response.bodyAsText(), AdminError.NoMethodsEnabled.message)
-            assertEquals(before, stored(), "the methods are back as they were")
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertEquals(
+                before.copy(
+                    passkeysEnabled = false,
+                    securityConfig =
+                        before.securityConfig.copy(
+                            loginIdentifierMode = LoginIdentifierMode.USERNAME,
+                            passwordLoginEnabled = false,
+                            magicLinkEnabled = false,
+                            emailOtpLoginEnabled = false,
+                        ),
+                ),
+                stored(),
+            )
+            assertEquals(1, auditLogPort.countOf(AuditEventType.ADMIN_TENANT_UPDATED))
+        }
+
+    @Test
+    fun `a workspace that signs in only through a provider can still save its other pages`() =
+        adminTest { client ->
+            idpRepo.seed(workspaceId, provider = "google")
+            tenantRepo.update(
+                stored().copy(
+                    passkeysEnabled = false,
+                    securityConfig =
+                        stored().securityConfig.copy(
+                            passwordLoginEnabled = false,
+                            magicLinkEnabled = false,
+                            emailOtpLoginEnabled = false,
+                        ),
+                ),
+            )
+
+            val general =
+                client.post("$ws/settings") {
+                    append("displayName", "Acme Renamed")
+                    append("tokenExpirySeconds", "600")
+                    append("refreshTokenExpirySeconds", "7200")
+                }
+            val signUp = client.post("$ws/authentication/sign-up") { append("nameFormat", "FULL_NAME") }
+            val passwords =
+                client.post("$ws/authentication/passwords") { append("passwordPolicyMinLength", "12") }
+
+            assertEquals(HttpStatusCode.Found, general.status)
+            assertEquals(HttpStatusCode.Found, signUp.status)
+            assertEquals(HttpStatusCode.Found, passwords.status)
+            assertEquals("Acme Renamed", stored().displayName)
+            assertEquals(12, stored().securityConfig.passwordMinLength)
         }
 
     @Test

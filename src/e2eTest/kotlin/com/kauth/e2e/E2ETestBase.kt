@@ -267,7 +267,6 @@ abstract class E2ETestBase {
                                 ),
                             securityMethodsService =
                                 com.kauth.domain.service.SecurityMethodsService(
-                                    tenantRepository = tenantRepo,
                                     identityProviderRepository = com.kauth.fakes.FakeIdentityProviderRepository(),
                                 ),
                         )

@@ -5,15 +5,11 @@ import com.kauth.domain.model.MethodKey
 import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.model.Requirement
 import com.kauth.domain.model.Tenant
-import com.kauth.domain.model.TenantId
 import com.kauth.domain.port.IdentityProviderRepository
-import com.kauth.domain.port.TenantRepository
 
-// WorkspaceSettingsService is intentionally NOT injected: updateSecurityMethods writes via
-// tenantRepository directly to avoid duplicating audit-log and CORS-invalidation side effects
-// that WorkspaceSettingsService.applyWorkspaceSettings owns for the general settings flow.
+// Lists the methods and what each needs. Turning them on and off is a workspace settings save
+// (WorkspaceSettingsService), which validates them with the rest of the page.
 class SecurityMethodsService(
-    private val tenantRepository: TenantRepository,
     private val identityProviderRepository: IdentityProviderRepository,
 ) {
     fun list(tenant: Tenant): List<AuthMethodRow> {
@@ -105,39 +101,5 @@ class SecurityMethodsService(
         }
 
         return rows
-    }
-
-    fun updateSecurityMethods(
-        tenantId: TenantId,
-        requested: Map<MethodKey, Boolean>,
-    ): AdminResult<Tenant> {
-        val tenant =
-            tenantRepository.findById(tenantId)
-                ?: return AdminResult.Failure(AdminError.NotFound("Tenant $tenantId not found."))
-
-        if (requested.values.none { it }) {
-            return AdminResult.Failure(AdminError.NoMethodsEnabled)
-        }
-
-        val passwordEnabled = requested[MethodKey.PASSWORD] ?: tenant.securityConfig.passwordLoginEnabled
-        if (!passwordEnabled && !tenant.isSmtpReady) {
-            return AdminResult.Failure(AdminError.SmtpRequired)
-        }
-
-        val updated =
-            tenant.copy(
-                securityConfig =
-                    tenant.securityConfig.copy(
-                        passwordLoginEnabled =
-                            requested[MethodKey.PASSWORD] ?: tenant.securityConfig.passwordLoginEnabled,
-                        magicLinkEnabled = requested[MethodKey.MAGIC_LINK] ?: tenant.securityConfig.magicLinkEnabled,
-                        emailOtpLoginEnabled =
-                            requested[MethodKey.EMAIL_OTP] ?: tenant.securityConfig.emailOtpLoginEnabled,
-                    ),
-                passkeysEnabled = requested[MethodKey.PASSKEY] ?: tenant.passkeysEnabled,
-            )
-
-        tenantRepository.update(updated)
-        return AdminResult.Success(updated)
     }
 }

@@ -189,7 +189,6 @@ class AuthMethodsGridTest {
 
     private fun buildSecurityMethodsService() =
         SecurityMethodsService(
-            tenantRepository = tenantRepo,
             identityProviderRepository = idpRepo,
         )
 
