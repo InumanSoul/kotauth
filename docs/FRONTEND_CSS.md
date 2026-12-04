@@ -17,6 +17,7 @@ in-page state transitions. No Node.js in the final Docker image.
 6. [BEM Convention](#bem-convention)
 7. [File Responsibilities](#file-responsibilities)
 8. [Component Reference](#component-reference)
+   - [Console layout rules](#console-layout-rules)
 9. [Writing New Components](#writing-new-components)
 10. [Kotlin Integration](#kotlin-integration)
 11. [Build Pipeline](#build-pipeline)
@@ -193,9 +194,9 @@ All tokens are defined in `frontend/css/base/tokens.css` and are used **exclusiv
   --color-border-em:    rgba(255, 255, 255, 0.18);
 
   /* Text */
-  --color-text:         #ededef;
-  --color-muted:        #6b6b75;
-  --color-subtle:       #3d3d45;
+  --color-text:         #f1f1f2;
+  --color-muted:        #a2a2a9;
+  --color-subtle:       #72727a;
 
   /* Accent — brand blue */
   --color-accent:         #1fbcff;
@@ -206,11 +207,14 @@ All tokens are defined in `frontend/css/base/tokens.css` and are used **exclusiv
   /* Semantic colors (green / red / amber) each have -bg and -border variants */
 
   /* Typography */
-  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'Inconsolata', 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
 
   /* Spacing: --space-1 (4px) through --space-10 (40px) */
-  /* Radius:  --radius-sm (4px) through --radius-full (9999px) */
+  /* Page width */
+  --page-width-wide: 1200px;  /* lists, detail and status pages */
+  --page-width-form: 720px;   /* settings, create and edit forms */
+  /* Radius:  --radius-none through --radius-xl are all 0 (square corners); --radius-full (9999px) for dots and avatars */
   /* Border shorthands: --border, --border-md, --border-em */
 }
 ```
@@ -222,9 +226,9 @@ All tokens are defined in `frontend/css/base/tokens.css` and are used **exclusiv
 | `--color-bg` | `#0c0c0e` | Page background |
 | `--color-surface` | `#131316` | Topbar, rail, sidebar |
 | `--color-card` | `#18181c` | Cards, panels |
-| `--color-text` | `#ededef` | Primary text |
-| `--color-muted` | `#6b6b75` | Labels, secondary |
-| `--color-subtle` | `#3d3d45` | Hints, empty, disabled |
+| `--color-text` | `#f1f1f2` | Primary text |
+| `--color-muted` | `#a2a2a9` | Labels, secondary |
+| `--color-subtle` | `#72727a` | Hints, empty, disabled |
 | `--color-accent` | `#1fbcff` | Brand blue, links, focus |
 | `--color-green` | `#4ade80` | Active, success |
 | `--color-red` | `#f87171` | Danger, error |
@@ -468,6 +472,18 @@ column one and carries the link, as `__name`. Technical identifiers sit beside i
 as inert `__meta`. `AdminTableIdentityTest` guards this; `.data-table__id`, which
 styled the reverse, was retired in v1.25.2.
 
+**The row is the link.** An `a.data-table__name` in the first cell stretches over the
+whole row (`::after`), so a click anywhere opens the item and keyboard users get one
+tab stop per row. There are no "View" buttons. `.data-table__meta` and
+`.data-table__email` sit above the stretched link so their text can still be selected
+and copied. The only buttons in a row are destructive ones, styled
+`btn btn--danger-text` (red text) and lifted above the link so pressing them never
+follows it. `rowChevronCell()` adds the trailing chevron for linked rows.
+
+`scrollingDataTable { … }` puts a table straight into the page inside `.table-scroll`,
+which scrolls sideways when the table is wider than the viewport instead of widening
+the page.
+
 ### `key-table` — compact sub-table for detail pages
 
 Used for child resources inside a detail page (composite roles, assigned users, webhook history).
@@ -488,6 +504,11 @@ Used for child resources inside a detail page (composite roles, assigned users, 
 .empty-state__desc       /* body text, max 260px */
 .empty-state__cta        /* optional accent action button */
 ```
+
+`emptyState()` is only for a whole page's first run, before anything exists. An empty
+list, table or card uses `emptyLine(text) { … }`: one muted `.empty-line` paragraph with
+an optional inline `a.empty-line__action`. It never repeats the header's primary button.
+Put the whole sentence, punctuation included, in the string constant.
 
 ### `chip-grid` — multi-select chips
 
@@ -519,11 +540,103 @@ Small icon button using `btn btn--ghost btn--icon copy-btn`. Uses `data-copy` at
 .copy-btn[data-copied]   /* green check feedback state */
 ```
 
+### Page width — `PageKind` and `pageBody`
+
+Every admin page renders its content column through `pageBody(kind) { … }`:
+
+| `PageKind` | Class | Max width | Use |
+|---|---|---|---|
+| `WIDE` | `.content-inner--wide` | `--page-width-wide` (1200px) | Lists, detail and status pages |
+| `FORM` | `.content-inner--form` | `--page-width-form` (720px) | Settings, create and edit forms |
+
+Never set a width on a page with a literal; pick the kind.
+
+### Page header — `adminPage` / `pageHeader`
+
+`adminPage(ancestors…, title = …, actions = { … })` renders the breadcrumb and header
+from one source of truth (the trailing crumb defaults to the title). `pageHeader(…)` is
+the same header without a breadcrumb, for top-level pages. Actions sit on the right.
+
+Pass `sticky = true` on any page with a Save or Create action. `.page-header--sticky`
+pins the header to the top of the content scroller (its negative `top` and
+`margin-top` equal `--content-pad-top`, so it sits flush with the scroller's edge) and
+becomes static below 900px.
+
+### Save bar and unsaved changes — `saveBarActions` + `dirty-form.js`
+
+Settings pages put `saveBarActions(formId, saved)` in their sticky header's `actions`.
+The form carries `id` and `data-dirty-form`; the header's buttons join it with `form=`.
+
+- **Status** (`.save-bar__status`, `aria-live="polite"`): "No unsaved changes" (muted),
+  "N unsaved change(s)" (amber), "Fix the highlighted fields" when the form is invalid,
+  "Saved" (green) straight after a save.
+- **Discard** is hidden until the form has edits. It restores the snapshot taken at
+  load, fires `input` and `change` on each restored control, then `kotauth:discard` on
+  the form so dependent UI (branding preview, conditional sections) can follow.
+- **Save** is `aria-disabled` while the form is invalid; pressing it runs
+  `reportValidity()` instead of submitting. `settings.js` turns it into "Saving…" on
+  submit, including Save buttons joined by `form=`.
+- **Sidebar dot**: the current page's sidebar item shows `sidebar__dot--unsaved` (amber,
+  `aria-label="Unsaved changes"`) while there are edits.
+- The snapshot is compared, never `defaultValue`, so colour inputs and pre-filled selects
+  read clean on load. On `pageshow` from the back/forward cache everything resets.
+
+Without JS, the form still submits, and Discard and the dot stay hidden.
+
+### Switch — `switchControl` / `switchRow`
+
+A switch turns one feature on or off. It is a real checkbox with `role="switch"` inside
+`label.toggle` (`.toggle__track`, `.toggle__thumb`), so the form posts the same field
+without JS. `switchRow(name, checked, label, description)` lays out title and
+description on the left and the switch on the right (`.toggle-row`).
+
+Use a radio list to pick one of several options, and plain checkboxes for a list of
+requirements (password rules, roles).
+
+### Danger zone — `dangerZone` / `dangerZoneCard`
+
+`dangerZone { dangerZoneCard(…) }` renders a red-bordered `.danger-zone` with a plain
+heading; each `.danger-zone__card` has its title and hint on the left and a red outline
+action on the right. Destructive actions are never in the primary position.
+`enableToggleButtonClass(currentlyEnabled)` gives Disable the red outline and Enable a
+ghost button. Confirmations use the in-page confirm dialog (see
+`FRONTEND_COMPONENTS.md`); workspace delete keeps its typed confirmation.
+
+### Dates — `timestamp`
+
+Every point in time goes through `timestamp(instant)` (or `timestampOr(instant, "—")` when
+it may be missing):
+
+```html
+<time datetime="2026-12-03T21:48:05Z" title="2026-12-03T21:48:05Z" data-local-time="">Dec 3, 2026 21:48 UTC</time>
+```
+
+`local-time.js` rewrites the text into the viewer's time zone as `Dec 3, 2026 21:48`
+(24-hour) and sets `title` to the full local timestamp with seconds and the zone name. It
+runs on load and after every htmx swap. `timestamp(instant, dateOnly = true)` renders
+`Dec 3, 2026` for date-only values (`data-local-time="date"`). Without JS the UTC text
+stays.
+
+### Console layout rules
+
+| Area | Rule |
+|---|---|
+| Widths | Lists, detail and status pages max 1200px (`PageKind.WIDE`); forms max 720px (`PageKind.FORM`). Tokens only. |
+| Page header | Breadcrumb, title, actions on the right. Sticky on any page with a Save or Create action. |
+| Saving | Sticky header shows the unsaved-changes status, Discard only when dirty, and "Save changes". Save is held while the form is invalid, with the reason in the status. |
+| Sidebar dot | Means "unsaved changes on this page" (amber). It does not mark the active item. |
+| Rows | A table row is one link to the item. No "View" buttons. Inline row buttons only for destructive actions, as red text. |
+| Empty states | One muted line with an inline action (`emptyLine`). Never a second copy of the header's primary button. `emptyState` only for a whole page's first run. |
+| Booleans | Switch to turn a feature on or off; radio list to pick one; checkboxes for a list of requirements. |
+| Danger | Red text or red outline, never the primary position. Confirm with the in-page dialog. |
+| Text | Sentence case for every button, heading, section label, form label, page title, breadcrumb and sidebar item. Proper nouns and acronyms keep their case (SMTP, API, SCIM, OAuth, OIDC, MFA, JWT, Google, GitHub). |
+| Dates | One format, `Dec 3, 2026 21:48`, in the viewer's time zone, exact timestamp on hover (`timestamp`). Without JS: the same format in UTC, suffixed " UTC". |
+
 ### Other BEM components
 
 | Component | File | Purpose |
 |---|---|---|
-| `.toggle` | `toggle.css` | On/off switch (label + track + thumb) |
+| `.toggle` | `toggle.css` | On/off switch (label + track + thumb); render with `switchControl` / `switchRow` |
 | `.check-row` | `check-row.css` | Labeled checkbox with description |
 | `.radio-row` | `radio-row.css` | Labeled radio button with description |
 | `.notice` | `notice.css` | Alert banner (`--success`, `--error`) |
@@ -743,7 +856,7 @@ All client-side interactions use a single CSP-safe script: `src/main/resources/s
 | Attribute | Element | Behavior |
 |---|---|---|
 | `data-copy="text"` | `<button>` | Copies `text` to clipboard. Shows a checkmark SVG for 1.5s feedback. Sets `[data-copied]` for CSS styling. |
-| `data-confirm="message"` | `<button>` | Shows `window.confirm(message)` before the action. Prevents default on cancel. |
+| `data-confirm="message"` | `<button>` | Opens the in-page confirm `<dialog>` (`confirm-dialog.js`) before the action. Prevents default on cancel. |
 | `data-chips-all="gridId"` | `<button>` | Checks all checkboxes in the `#gridId` chip-grid. Updates the count. |
 | `data-chips-none="gridId"` | `<button>` | Unchecks all checkboxes in the `#gridId` chip-grid. Updates the count. |
 | `data-scope-toggle="targetId"` | `<select>` | Shows `#targetId` when value is `"application"`, hides it otherwise. |

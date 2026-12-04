@@ -23,6 +23,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   workspace's slug and clears, with a note in the result (`clearedImageUrls`), any image the
   backup did not include.
 
+### Changed
+
+- **The admin console follows one set of layout rules.** Lists, detail and status pages run up
+  to 1200 px wide and forms up to 720 px. Every page with a Save or Create action keeps its header,
+  and that action, pinned to the top while you scroll. Settings pages show how many changes are
+  unsaved, offer **Discard**, hold **Save changes** until invalid fields are fixed, and mark the
+  page in the sidebar with an amber dot while there is anything to lose.
+- **Table rows open their item.** Click anywhere on a row; the separate view buttons are gone.
+  Only destructive actions stay in a row, as red text. Empty lists show one line with a link
+  instead of a second create button.
+- **On/off settings are switches**, and danger zones use red outline buttons that are never the
+  main action. Deleting, revoking and disabling still ask for confirmation in the page.
+- **Dates read the same everywhere and in your time zone:** `Dec 3, 2026 21:48`, with the exact
+  time on hover. Without JavaScript they show the same format in UTC.
+- **Console text uses sentence case** ("Save changes", "Create user", "Active sessions"), and the
+  top search box reads "Search users, apps, settings…". It still searches users.
+
 ### Fixed
 
 - Signing in to an application with an existing sign-in now checks the account again. A user disabled since gets the sign-in page (or `login_required` for `prompt=none`) instead of a code the application could not exchange, and a deleted one no longer causes a server error. Their sign-in cookie is cleared. No authorization code is issued to a missing or disabled user on any path.
