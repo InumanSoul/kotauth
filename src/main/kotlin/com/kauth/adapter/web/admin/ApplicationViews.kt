@@ -456,30 +456,30 @@ private fun DIV.authorizedApisCard(
     application: Application,
     authorizedApis: List<ResourceServer>,
 ) {
-val authorizedApisHref =
-    "/admin/workspaces/${workspace.slug}/applications/" +
-        "${application.clientId}/authorized-apis"
-div("ov-card") {
-    div("ov-card__section-label") {
-        h2("ov-card__heading") { +EnglishStrings.AUTHORIZED_APIS_CARD_TITLE }
-        a(
-            href = authorizedApisHref,
-            classes = "btn btn--ghost btn--sm",
-        ) { +EnglishStrings.AUTHORIZED_APIS_CARD_ACTION }
-    }
-    if (authorizedApis.isEmpty()) {
-        emptyLine(
-            "${EnglishStrings.AUTHORIZED_APIS_CARD_EMPTY_TITLE}. ${EnglishStrings.AUTHORIZED_APIS_CARD_EMPTY}",
-        )
-    } else {
-        authorizedApis.forEach { rs ->
-            div("ov-card__row") {
-                span("ov-card__value") { +rs.name }
-                span("ov-card__value ov-card__value--mono") { +rs.identifier }
+    val authorizedApisHref =
+        "/admin/workspaces/${workspace.slug}/applications/" +
+            "${application.clientId}/authorized-apis"
+    div("ov-card") {
+        div("ov-card__section-label") {
+            h2("ov-card__heading") { +EnglishStrings.AUTHORIZED_APIS_CARD_TITLE }
+            a(
+                href = authorizedApisHref,
+                classes = "btn btn--ghost btn--sm",
+            ) { +EnglishStrings.AUTHORIZED_APIS_CARD_ACTION }
+        }
+        if (authorizedApis.isEmpty()) {
+            emptyLine(
+                "${EnglishStrings.AUTHORIZED_APIS_CARD_EMPTY_TITLE}. ${EnglishStrings.AUTHORIZED_APIS_CARD_EMPTY}",
+            )
+        } else {
+            authorizedApis.forEach { rs ->
+                div("ov-card__row") {
+                    span("ov-card__value") { +rs.name }
+                    span("ov-card__value ov-card__value--mono") { +rs.identifier }
+                }
             }
         }
     }
-}
 }
 
 private fun DIV.launcherCard(
@@ -520,7 +520,6 @@ private fun DIV.launcherCard(
         }
     }
 }
-
 
 // Create application form.
 internal fun createApplicationPageImpl(

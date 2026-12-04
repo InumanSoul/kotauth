@@ -62,19 +62,24 @@ class AdminSettingsE2ETest : E2ETestBase() {
     }
 
     @Test
-    fun `smtp settings page does not leak value class toString`() {
+    fun `email delivery page does not leak value class toString`() {
         loginAsAdmin()
-        navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings/smtp")
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings/email")
 
         val content = page.content()
         assertFalse(
             content.contains("TenantId(value="),
-            "SMTP page must not render TenantId value class toString",
+            "Email delivery page must not render TenantId value class toString",
         )
-        assertTrue(
-            content.contains("SMTP") || content.contains("smtp") || content.contains("Email"),
-            "SMTP page must contain SMTP-related content",
-        )
+        assertTrue(content.contains("Email delivery"), "Email delivery page must carry its heading")
+    }
+
+    @Test
+    fun `an old console address lands on its new page with its query`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings/security?ref=bookmark")
+
+        assertTrue(page.url().endsWith("/settings-ws/authentication/passwords?ref=bookmark"), page.url())
     }
 
     @Test
@@ -284,7 +289,7 @@ class AdminSettingsE2ETest : E2ETestBase() {
     @Test
     fun `the header Save of a form shows Saving and guards against a double submit`() {
         loginAsAdmin()
-        navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings/smtp")
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings/email")
         // Keep the page here so the button's state can be read after the submit event.
         page.evaluate("document.addEventListener('submit', (e) => e.preventDefault(), true)")
 

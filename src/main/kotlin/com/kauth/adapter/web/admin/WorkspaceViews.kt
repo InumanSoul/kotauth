@@ -75,14 +75,13 @@ internal fun workspaceDetailPageImpl(
                 },
             )
 
-            // ── Notice banner (conditional: SMTP not configured) ─────
+            // ── Notice banner (conditional: email delivery not set up) ─────
             if (!workspace.isSmtpReady) {
                 notice(
-                    title = "SMTP not configured",
-                    description = "Email delivery is disabled. " +
-                        "Users cannot receive verification or password reset emails.",
-                    linkHref = "/admin/workspaces/${workspace.slug}/settings/smtp",
-                    linkText = "Configure SMTP",
+                    title = EnglishStrings.EMAIL_DELIVERY_NOT_SET_UP,
+                    description = EnglishStrings.EMAIL_DELIVERY_NOT_SET_UP_HINT,
+                    linkHref = "/admin/workspaces/${workspace.slug}/settings/email",
+                    linkText = EnglishStrings.EMAIL_DELIVERY_SET_UP,
                 )
             }
 

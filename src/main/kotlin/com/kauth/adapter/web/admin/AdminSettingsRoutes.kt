@@ -233,10 +233,10 @@ fun Route.adminSettingsRoutes(
     }
 
     // -------------------------------------------------------------------
-    // SMTP settings
+    // Email delivery (SMTP)
     // -------------------------------------------------------------------
 
-    get("/settings/smtp") {
+    get("/settings/email") {
         val session = call.sessions.get<AdminSession>()!!
         val workspace = call.attributes[WorkspaceAttr]
         val wsPairs = call.attributes[WsPairsAttr]
@@ -247,7 +247,7 @@ fun Route.adminSettingsRoutes(
         )
     }
 
-    post("/settings/smtp") {
+    post("/settings/email") {
         val session = call.sessions.get<AdminSession>()!!
         val workspace = call.attributes[WorkspaceAttr]
         val slug = workspace.slug
@@ -267,7 +267,7 @@ fun Route.adminSettingsRoutes(
                 )
         ) {
             is AdminResult.Success ->
-                call.respondRedirect("/admin/workspaces/$slug/settings/smtp?saved=true")
+                call.respondRedirect("/admin/workspaces/$slug/settings/email?saved=true")
             is AdminResult.Failure -> {
                 val wsPairs = call.attributes[WsPairsAttr]
                 call.respondHtml(
@@ -283,7 +283,7 @@ fun Route.adminSettingsRoutes(
         }
     }
 
-    post("/settings/smtp/test") {
+    post("/settings/email/test") {
         val session = call.sessions.get<AdminSession>()!!
         val workspace = call.attributes[WorkspaceAttr]
         val slug = workspace.slug
@@ -297,7 +297,7 @@ fun Route.adminSettingsRoutes(
         val recipientEmail = adminUser?.email ?: "${session.username}@localhost"
         when (val result = adminUserService.sendTestEmail(workspace.id, recipientEmail)) {
             is AdminResult.Success ->
-                call.respondRedirect("/admin/workspaces/$slug/settings/smtp?saved=test_sent")
+                call.respondRedirect("/admin/workspaces/$slug/settings/email?saved=test_sent")
             is AdminResult.Failure -> {
                 val wsPairs = call.attributes[WsPairsAttr]
                 call.respondHtml(

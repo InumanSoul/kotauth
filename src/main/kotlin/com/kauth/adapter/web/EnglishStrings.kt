@@ -55,7 +55,8 @@ object EnglishStrings {
     const val SETTINGS_PARTLY_SAVED = "Your other changes were saved, but this one was not: {reason}"
     const val TOAST_SIGN_IN_METHODS_SAVED = "Sign-in methods updated."
     const val TOAST_BRANDING_SAVED = "Branding saved."
-    const val TOAST_SMTP_SAVED = "SMTP settings saved."
+    const val TOAST_EMAIL_DELIVERY_SAVED = "Email delivery settings saved."
+    const val TOAST_EMAIL_TEST_SENT = "Test email sent."
     const val TOAST_IDP_SAVED = "Identity provider settings saved."
     const val TOAST_IDP_DELETED = "Identity provider deleted."
     const val TOAST_PROFILE_UPDATED = "Profile updated successfully."
@@ -254,7 +255,7 @@ object EnglishStrings {
     const val IMPERSONATION_DISABLED_TOOLTIP = "Unavailable during impersonation"
 
     // Admin user-detail page — Impersonate action
-    const val ADMIN_RESET_EMAIL_NEEDS_SMTP = "Configure SMTP to enable password reset emails"
+    const val ADMIN_RESET_EMAIL_NEEDS_SMTP = "Set up email delivery to enable password reset emails"
     const val APP_DEFAULT_ROLE_SELECT_LABEL = "Default role"
     const val APP_DEFAULT_ROLE_PLACEHOLDER = "Select a role…"
     const val APP_SIGN_IN_LABEL = "Sign-in"
@@ -343,7 +344,7 @@ object EnglishStrings {
     const val INVITE_RADIO_SEND_HINT = "An email will be sent with a link to set their password."
     const val INVITE_RADIO_PASSWORD = "Set password now"
     const val INVITE_RADIO_SMTP_HINT =
-        "SMTP is not configured for this workspace. Configure it in Settings \u203a SMTP to enable invite emails."
+        "SMTP is not configured for this workspace. Set it up in Settings \u203a Email delivery to enable invite emails."
     const val TOAST_INVITE_SENT = "Invite email sent."
     const val TOAST_INVITE_RESENT = "Invite resent."
     const val TOAST_INVITE_SEND_FAILED =
@@ -476,9 +477,9 @@ object EnglishStrings {
     const val IMPORT_RECOVERY_OAUTH_SECRETS =
         "OAuth client secrets: regenerate per application after import."
     const val IMPORT_RECOVERY_SOCIAL_SECRETS =
-        "Social provider client secrets: re-enter in Settings › Identity providers."
+        "Social provider client secrets: re-enter in Authentication › Sign-in methods."
     const val IMPORT_RECOVERY_SMTP_PASSWORD =
-        "SMTP password: reconfigure in Settings › SMTP."
+        "SMTP password: re-enter in Settings › Email delivery."
     const val IMPORT_RECOVERY_MFA_SEEDS =
         "MFA TOTP seeds and recovery codes: users must re-enroll after import."
     const val IMPORT_RECOVERY_SESSIONS =
@@ -577,7 +578,7 @@ object EnglishStrings {
     const val AUTH_METHODS_PASSWORD_OFF_WARNING =
         "Disabling passwords requires ≥1 other method and configured SMTP for magic-link recovery."
 
-    // Passkeys card (workspace security settings — v1.20)
+    // Passkeys card (Authentication → MFA and passkeys — v1.20)
     const val ADMIN_PASSKEYS_HEADING = "Passkeys"
     const val ADMIN_PASSKEYS_ENABLED_LABEL = "Passkey sign-in enabled"
     const val ADMIN_PASSKEYS_RESET_ALL_BUTTON = "Reset all passkeys"
@@ -610,6 +611,30 @@ object EnglishStrings {
     const val ADMIN_NAV_API_KEYS = "API keys"
     const val ADMIN_NAV_WEBHOOKS = "Webhooks"
     const val ADMIN_NAV_CLAIM_MAPPERS = "Claim mappers"
+
+    // Settings → Email delivery
+    const val EMAIL_DELIVERY_TITLE = "Email delivery"
+    const val EMAIL_DELIVERY_SUBTITLE = "The mail server that sends verification, password reset and sign-in emails."
+    const val EMAIL_DELIVERY_SEND_TEST = "Send test email"
+    const val EMAIL_DELIVERY_ENABLE = "Enable email delivery"
+    const val EMAIL_DELIVERY_ENABLE_HINT = "When off, verification and reset emails will not be sent."
+    const val EMAIL_DELIVERY_SERVER = "Server"
+    const val EMAIL_DELIVERY_HOST = "Host"
+    const val EMAIL_DELIVERY_PORT = "Port"
+    const val EMAIL_DELIVERY_PORT_HINT = "Common: 25 (SMTP), 465 (SMTPS), 587 (STARTTLS)."
+    const val EMAIL_DELIVERY_TLS = "Enable TLS / STARTTLS"
+    const val EMAIL_DELIVERY_AUTH = "Authentication"
+    const val EMAIL_DELIVERY_USERNAME = "Username"
+    const val EMAIL_DELIVERY_PASSWORD = "Password"
+    const val EMAIL_DELIVERY_PASSWORD_STORED = "Stored encrypted. Leave blank to keep existing password."
+    const val EMAIL_DELIVERY_PASSWORD_NEW = "Enter the SMTP password. It is stored encrypted."
+    const val EMAIL_DELIVERY_SENDER = "Sender"
+    const val EMAIL_DELIVERY_FROM_ADDRESS = "From address"
+    const val EMAIL_DELIVERY_FROM_NAME = "From name"
+    const val EMAIL_DELIVERY_NOT_SET_UP = "Email delivery is not set up"
+    const val EMAIL_DELIVERY_NOT_SET_UP_HINT =
+        "Users cannot receive verification or password reset emails."
+    const val EMAIL_DELIVERY_SET_UP = "Set up email delivery"
 
     // Applications list page
     const val APPLICATIONS_CREATE = "Create application"

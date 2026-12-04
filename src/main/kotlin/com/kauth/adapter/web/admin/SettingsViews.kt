@@ -5,7 +5,7 @@ import com.kauth.domain.model.Tenant
 import kotlinx.html.*
 
 /**
- * Per-workspace SMTP configuration page.
+ * Settings → Email delivery: the workspace's SMTP server.
  *
  * Password field behaviour: when blank, the existing encrypted password is preserved.
  * The hint communicates this to the operator so they don't accidentally clear it.
@@ -21,7 +21,7 @@ internal fun smtpSettingsPageImpl(
         val slug = workspace.slug
 
         adminShell(
-            pageTitle = "SMTP · ${workspace.displayName}",
+            pageTitle = "${EnglishStrings.EMAIL_DELIVERY_TITLE} · ${workspace.displayName}",
             activeRail = Rail.SETTINGS,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -30,8 +30,8 @@ internal fun smtpSettingsPageImpl(
             loggedInAs = loggedInAs,
             activeAppSection = "email",
             toastMessage = when (savedParam) {
-                "true" -> EnglishStrings.TOAST_SMTP_SAVED
-                "test_sent" -> "Test email sent successfully."
+                "true" -> EnglishStrings.TOAST_EMAIL_DELIVERY_SAVED
+                "test_sent" -> EnglishStrings.TOAST_EMAIL_TEST_SENT
                 else -> null
             },
         ) {
@@ -40,14 +40,14 @@ internal fun smtpSettingsPageImpl(
                 "Workspaces" to "/admin",
                 slug to "/admin/workspaces/$slug",
                 "Settings" to "/admin/workspaces/$slug/settings",
-                title = "SMTP",
-                subtitle = "Configure outbound email for verification and password reset flows.",
+                title = EnglishStrings.EMAIL_DELIVERY_TITLE,
+                subtitle = EnglishStrings.EMAIL_DELIVERY_SUBTITLE,
                 sticky = true,
                 actions = {
                     if (workspace.isSmtpReady) {
                         postButton(
-                            action = "/admin/workspaces/$slug/settings/smtp/test",
-                            label = "Send test email",
+                            action = "/admin/workspaces/$slug/settings/email/test",
+                            label = EnglishStrings.EMAIL_DELIVERY_SEND_TEST,
                             btnClass = "btn btn--ghost",
                         )
                     }
@@ -60,7 +60,7 @@ internal fun smtpSettingsPageImpl(
 
             // ── Form (wraps all cards) ───────────────────────────────
             form(
-                action = "/admin/workspaces/$slug/settings/smtp",
+                action = "/admin/workspaces/$slug/settings/email",
                 encType = FormEncType.applicationXWwwFormUrlEncoded,
                 method = FormMethod.post,
             ) {
@@ -72,18 +72,18 @@ internal fun smtpSettingsPageImpl(
                     switchRow(
                         name = "smtpEnabled",
                         checked = workspace.smtpEnabled,
-                        label = "Enable email delivery",
-                        description = "When off, verification and reset emails will not be sent.",
+                        label = EnglishStrings.EMAIL_DELIVERY_ENABLE,
+                        description = EnglishStrings.EMAIL_DELIVERY_ENABLE_HINT,
                     )
                 }
 
                 // ── Server ───────────────────────────────────────────
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Server" }
+                    h2("ov-card__section-label") { +EnglishStrings.EMAIL_DELIVERY_SERVER }
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-smtpHost"
-                            +"Host"
+                            +EnglishStrings.EMAIL_DELIVERY_HOST
                         }
                         input(type = InputType.text, name = "smtpHost") {
                             this.id = "field-smtpHost"
@@ -95,7 +95,7 @@ internal fun smtpSettingsPageImpl(
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-smtpPort"
-                            +"Port"
+                            +EnglishStrings.EMAIL_DELIVERY_PORT
                         }
                         div {
                             input(type = InputType.number, name = "smtpPort") {
@@ -106,23 +106,23 @@ internal fun smtpSettingsPageImpl(
                                 attributes["max"] = "65535"
                                 value = workspace.smtpPort.toString()
                             }
-                            div("edit-row__hint") { +"Common: 25 (SMTP), 465 (SMTPS), 587 (STARTTLS)." }
+                            div("edit-row__hint") { +EnglishStrings.EMAIL_DELIVERY_PORT_HINT }
                         }
                     }
                     switchRow(
                         name = "smtpTlsEnabled",
                         checked = workspace.smtpTlsEnabled,
-                        label = "Enable TLS / STARTTLS",
+                        label = EnglishStrings.EMAIL_DELIVERY_TLS,
                     )
                 }
 
                 // ── Authentication ───────────────────────────────────
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Authentication" }
+                    h2("ov-card__section-label") { +EnglishStrings.EMAIL_DELIVERY_AUTH }
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-smtpUsername"
-                            +"Username"
+                            +EnglishStrings.EMAIL_DELIVERY_USERNAME
                         }
                         input(type = InputType.text, name = "smtpUsername") {
                             this.id = "field-smtpUsername"
@@ -135,7 +135,7 @@ internal fun smtpSettingsPageImpl(
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-smtpPassword"
-                            +"Password"
+                            +EnglishStrings.EMAIL_DELIVERY_PASSWORD
                         }
                         div {
                             input(type = InputType.password, name = "smtpPassword") {
@@ -146,9 +146,9 @@ internal fun smtpSettingsPageImpl(
                             }
                             div("edit-row__hint") {
                                 if (workspace.smtpPassword != null) {
-                                    +"Stored encrypted. Leave blank to keep existing password."
+                                    +EnglishStrings.EMAIL_DELIVERY_PASSWORD_STORED
                                 } else {
-                                    +"Enter the SMTP password. It is stored encrypted."
+                                    +EnglishStrings.EMAIL_DELIVERY_PASSWORD_NEW
                                 }
                             }
                         }
@@ -157,11 +157,11 @@ internal fun smtpSettingsPageImpl(
 
                 // ── Sender ───────────────────────────────────────────
                 div("ov-card") {
-                    h2("ov-card__section-label") { +"Sender" }
+                    h2("ov-card__section-label") { +EnglishStrings.EMAIL_DELIVERY_SENDER }
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-smtpFromAddress"
-                            +"From address"
+                            +EnglishStrings.EMAIL_DELIVERY_FROM_ADDRESS
                         }
                         input(type = InputType.email, name = "smtpFromAddress") {
                             this.id = "field-smtpFromAddress"
@@ -173,7 +173,7 @@ internal fun smtpSettingsPageImpl(
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-smtpFromName"
-                            +"From name"
+                            +EnglishStrings.EMAIL_DELIVERY_FROM_NAME
                         }
                         input(type = InputType.text, name = "smtpFromName") {
                             this.id = "field-smtpFromName"

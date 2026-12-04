@@ -81,6 +81,7 @@ abstract class AuthenticationPageTestSupport {
     protected val mfaRepo = FakeMfaRepository()
     protected val passkeyRepo = FakeWebAuthnCredentialRepository()
     protected val auditLogPort = FakeAuditLogPort()
+    protected val emailPort = FakeEmailPort()
     private val appRepo = FakeApplicationRepository()
     private val sessionRepo = FakeSessionRepository()
     private val roleRepo = FakeRoleRepository()
@@ -268,6 +269,7 @@ abstract class AuthenticationPageTestSupport {
                         credentialFlowService = credentialFlow,
                         collisionCheck = IdentifierCollisionCheck(userRepo),
                         usernameGenerator = UsernameGenerator(userRepo),
+                        emailPort = emailPort,
                     ),
                 applicationManagementService =
                     ApplicationManagementService(

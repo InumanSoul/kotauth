@@ -199,14 +199,27 @@ class AdminSidebarTest {
         }
 
     @Test
-    fun `the old MFA, passkeys and sign-in methods pages are gone`() =
+    fun `the old MFA, passkeys, sign-in methods and security addresses redirect to their new pages`() =
         testApplication {
             application { installTestApp() }
-            val authed = createClient { install(HttpCookies) }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
             login(authed)
 
-            for (old in listOf("mfa", "settings/passkeys", "settings/sign-in-methods", "settings/security")) {
-                assertEquals(HttpStatusCode.NotFound, authed.get("/admin/workspaces/acme/$old").status, old)
+            val moved =
+                mapOf(
+                    "mfa" to "authentication/mfa",
+                    "settings/passkeys" to "authentication/mfa",
+                    "settings/sign-in-methods" to "authentication/sign-in-methods",
+                    "settings/security" to "authentication/passwords",
+                )
+            for ((old, new) in moved) {
+                val response = authed.get("/admin/workspaces/acme/$old")
+                assertEquals(HttpStatusCode.Found, response.status, old)
+                assertEquals("/admin/workspaces/acme/$new", response.headers["Location"], old)
             }
         }
 

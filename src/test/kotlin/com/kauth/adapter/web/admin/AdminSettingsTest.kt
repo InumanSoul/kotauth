@@ -382,27 +382,27 @@ class AdminSettingsTest {
     // =========================================================================
 
     @Test
-    fun `GET smtp settings returns 200 for authenticated admin`() =
+    fun `GET email delivery returns 200 for authenticated admin`() =
         testApplication {
             application { installTestApp() }
             val authed = createClient { install(HttpCookies) }
             login(authed)
 
-            val response = authed.get("/admin/workspaces/acme/settings/smtp")
+            val response = authed.get("/admin/workspaces/acme/settings/email")
 
             assertEquals(HttpStatusCode.OK, response.status)
         }
 
     @Test
-    fun `smtp settings is a form-width page whose header stays in reach with its Save button`() =
+    fun `email delivery is a form-width page whose header stays in reach with its Save button`() =
         testApplication {
             application { installTestApp() }
             val authed = createClient { install(HttpCookies) }
             login(authed)
 
-            val body = authed.get("/admin/workspaces/acme/settings/smtp").bodyAsText()
+            val body = authed.get("/admin/workspaces/acme/settings/email").bodyAsText()
 
-            assertTrue(body.contains("content-inner content-inner--form"), "SMTP settings must render at form width")
+            assertTrue(body.contains("content-inner content-inner--form"), "Email delivery must render at form width")
             assertTrue(body.contains("page-header page-header--sticky"), "A page with Save must have a sticky header")
             assertTrue(
                 Regex("""page-header__actions.*?<button[^>]*form="smtp-form"""", RegexOption.DOT_MATCHES_ALL)
@@ -412,7 +412,7 @@ class AdminSettingsTest {
         }
 
     @Test
-    fun `POST smtp settings saves and redirects with saved flag`() =
+    fun `POST email delivery saves and redirects to email delivery with saved flag`() =
         testApplication {
             application { installTestApp() }
             val authed =
@@ -424,7 +424,7 @@ class AdminSettingsTest {
 
             val response =
                 authed.submitForm(
-                    url = "/admin/workspaces/acme/settings/smtp",
+                    url = "/admin/workspaces/acme/settings/email",
                     formParameters =
                         Parameters.build {
                             append("smtpHost", "smtp.example.com")
@@ -436,7 +436,7 @@ class AdminSettingsTest {
                 )
 
             assertEquals(HttpStatusCode.Found, response.status)
-            assertTrue(response.headers["Location"]?.contains("saved=true") == true)
+            assertEquals("/admin/workspaces/acme/settings/email?saved=true", response.headers["Location"])
         }
 
     // =========================================================================
@@ -488,18 +488,18 @@ class AdminSettingsTest {
     }
 
     @Test
-    fun `smtp and general settings render a clean save bar and a hidden unsaved dot`() =
+    fun `email delivery and general settings render a clean save bar and a hidden unsaved dot`() =
         testApplication {
             application { installTestApp() }
             val authed = createClient { install(HttpCookies) }
             login(authed)
 
-            assertCleanSaveBar(authed.get("/admin/workspaces/acme/settings/smtp").bodyAsText(), "smtp-form")
+            assertCleanSaveBar(authed.get("/admin/workspaces/acme/settings/email").bodyAsText(), "smtp-form")
             assertCleanSaveBar(authed.get("/admin/workspaces/acme/settings").bodyAsText(), "general-form")
         }
 
     @Test
-    fun `smtp and general settings read Saved straight after a save`() =
+    fun `email delivery and general settings read Saved straight after a save`() =
         testApplication {
             application { installTestApp() }
             val authed = createClient { install(HttpCookies) }
@@ -507,7 +507,7 @@ class AdminSettingsTest {
 
             val pages =
                 listOf(
-                    "/admin/workspaces/acme/settings/smtp" to "smtp-form",
+                    "/admin/workspaces/acme/settings/email" to "smtp-form",
                     "/admin/workspaces/acme/settings" to "general-form",
                 )
             for ((url, formId) in pages) {
@@ -516,7 +516,7 @@ class AdminSettingsTest {
                 assertContains(status, """data-state="saved"""")
                 assertTrue(body.contains("""$status${EnglishStrings.SAVE_BAR_SAVED}</span>"""), "$url must read Saved")
             }
-            val testSent = authed.get("/admin/workspaces/acme/settings/smtp?saved=test_sent").bodyAsText()
+            val testSent = authed.get("/admin/workspaces/acme/settings/email?saved=test_sent").bodyAsText()
             val testSentStatus = tagWith(testSent, """data-save-status="smtp-form"""")
             assertContains(testSentStatus, """data-state="clean"""")
             assertFalse(
