@@ -242,6 +242,45 @@ class SilentAuthTest {
         }
 
     @Test
+    fun `a disabled user's SSO cookie gets the sign-in page, no code, and the cookie cleared`() =
+        testApplication {
+            application(appBlock())
+            userRepo.update(alice.copy(enabled = false))
+            val noFollow = createClient { followRedirects = false }
+            val response =
+                noFollow.get("$authorizeUrl&state=xyz") {
+                    header("Cookie", "KOTAUTH_SSO=${ssoCookie(mfaCompleted = true)}")
+                }
+
+            assertEquals(HttpStatusCode.OK, response.status, "the sign-in page renders")
+            assertTrue(authCodeRepo.all().isEmpty(), "no code for a disabled user")
+            assertSsoCookieCleared(response.headers.getAll("Set-Cookie").orEmpty())
+        }
+
+    @Test
+    fun `prompt=none with a deleted user's SSO cookie returns login_required`() =
+        testApplication {
+            application(appBlock())
+            userRepo.clear()
+            val noFollow = createClient { followRedirects = false }
+            val response =
+                noFollow.get("$authorizeUrl&prompt=none&state=xyz") {
+                    header("Cookie", "KOTAUTH_SSO=${ssoCookie(mfaCompleted = true)}")
+                }
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertTrue(response.headers["Location"]!!.contains("error=login_required"))
+            assertTrue(authCodeRepo.all().isEmpty())
+            assertSsoCookieCleared(response.headers.getAll("Set-Cookie").orEmpty())
+        }
+
+    private fun assertSsoCookieCleared(setCookie: List<String>) {
+        val clear = setCookie.firstOrNull { it.startsWith("KOTAUTH_SSO=") }
+        assertNotNull(clear, "KOTAUTH_SSO must be cleared, was: $setCookie")
+        assertTrue(clear.contains("Max-Age=0", ignoreCase = true) || clear.startsWith("KOTAUTH_SSO=;"), clear)
+    }
+
+    @Test
     fun `prompt=none without SSO cookie returns login_required`() =
         testApplication {
             application(appBlock())

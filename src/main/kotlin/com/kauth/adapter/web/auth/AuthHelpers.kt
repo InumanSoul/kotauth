@@ -391,6 +391,7 @@ internal fun OAuthError.toErrorCode(): String =
         is OAuthError.InvalidTarget -> "invalid_target"
         is OAuthError.InvalidScope -> "invalid_scope"
         is OAuthError.ConsentRequired -> "consent_required"
+        is OAuthError.UserInactive -> "access_denied"
     }
 
 internal fun OAuthError.toDescription(): String =
@@ -406,6 +407,7 @@ internal fun OAuthError.toDescription(): String =
         is OAuthError.InvalidTarget -> this.reason
         is OAuthError.InvalidScope -> "scopes ${this.rejected} are not declared by the targeted APIs"
         is OAuthError.ConsentRequired -> "The user has not approved this application"
+        is OAuthError.UserInactive -> "The user cannot sign in"
     }
 
 internal fun AuthError.toMessage(): String =
@@ -566,7 +568,7 @@ internal suspend fun ApplicationCall.buildAuthorizationCodeRedirectUrl(
     // The user id comes from whichever login leg completed and the tenant from the URL. Refusing
     // the pair here is what keeps a code row and an SSO witness from being written for a tenant
     // the user is not in — the exchange only refuses it afterwards.
-    if (!oauthService.userBelongsToTenant(userId, tenantId)) {
+    if (!oauthService.userCanSignIn(userId, tenantId)) {
         renderError(EnglishStrings.SIGN_IN_WRONG_WORKSPACE)
         return null
     }
