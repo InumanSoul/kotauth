@@ -93,6 +93,7 @@
   --save-bar-height: 30px;    /* Discard and Save buttons                  */
   --save-bar-gap:    10px;    /* status text, Discard, Save                */
   --save-bar-text:   12px;    /* status text                               */
+  --sticky-header-clearance: 160px; /* scroll padding under the pinned header */
 
   /* ── Radius scale ────────────────────────────────────────────────────── */
   --radius-none: 0;

@@ -560,7 +560,10 @@ the same header without a breadcrumb, for top-level pages. Actions sit on the ri
 Pass `sticky = true` on any page with a Save or Create action. `.page-header--sticky`
 pins the header to the top of the content scroller (its negative `top` and
 `margin-top` equal `--content-pad-top`, so it sits flush with the scroller's edge) and
-becomes static below 900px.
+becomes static below 900px. From 900px up, a scroller holding a sticky header gets
+`scroll-padding-top: var(--sticky-header-clearance)`, so a focused field, a
+`reportValidity()` jump or an anchor target (`#bot-check`) lands below the band, not
+under it (WCAG 2.4.11). Raise the token if a header grows taller.
 
 ### Save bar and unsaved changes — `saveBarActions` + `dirty-form.js`
 

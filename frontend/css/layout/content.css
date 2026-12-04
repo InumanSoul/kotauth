@@ -86,6 +86,11 @@
   .page-header--sticky { position: static; }
 }
 
+/* Keep a focused field or an anchor target from landing under the pinned header (WCAG 2.4.11). */
+@media (min-width: 900px) {
+  .content-outer:has(.page-header--sticky) { scroll-padding-top: var(--sticky-header-clearance); }
+}
+
 .page-header__left {
   display: flex;
   align-items: flex-start;
