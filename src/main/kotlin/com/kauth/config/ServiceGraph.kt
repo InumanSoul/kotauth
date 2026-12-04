@@ -521,7 +521,7 @@ data class ServiceGraph(
                     transactionRunner = ExposedTransactionRunner(),
                     auditLog = auditLogAdapter,
                 )
-            val resourceServerService = ResourceServerService(resourceServerRepository)
+            val resourceServerService = ResourceServerService(resourceServerRepository, auditLogAdapter)
             val roleGroupService =
                 RoleGroupService(
                     roleRepository = roleRepository,

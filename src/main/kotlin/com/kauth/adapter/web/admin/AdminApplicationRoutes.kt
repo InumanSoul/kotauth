@@ -392,7 +392,7 @@ fun Route.adminApplicationRoutes(
                                 com.kauth.domain.model
                                     .ResourceServerId(it)
                             }
-                    when (val result = resourceServerService.setAuthorized(app.id, selectedIds)) {
+                    when (val result = resourceServerService.setAuthorized(app, selectedIds)) {
                         is com.kauth.domain.service.ResourceServerResult.Success -> {
                             // Authorizing an API seeds every scope it declares; the operator's
                             // per-scope choices are applied on top. Only for APIs that are actually
@@ -401,7 +401,7 @@ fun Route.adminApplicationRoutes(
                             var scopeError: String? = null
                             for (rsId in selectedIds) {
                                 val chosen = params.getAll("scope:${rsId.value}").orEmpty().toSet()
-                                when (val r = resourceServerService.setAllowedScopes(app.id, rsId, chosen)) {
+                                when (val r = resourceServerService.setAllowedScopes(app, rsId, chosen)) {
                                     is com.kauth.domain.service.ResourceServerResult.Success -> Unit
                                     is com.kauth.domain.service.ResourceServerResult.Failure -> {
                                         scopeError = r.error.toString()

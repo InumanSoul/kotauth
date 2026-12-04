@@ -1,6 +1,7 @@
 package com.kauth.adapter.web.api
 
 import com.kauth.domain.model.ApiScope
+import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.ResourceServerId
 import com.kauth.domain.port.ApplicationRepository
@@ -161,7 +162,7 @@ internal fun Route.apiResourceServerRoutes(
             val body = call.receive<SetAuthorizedResourceServersRequest>()
             when (
                 val result =
-                    resourceServerService.setAuthorized(appId, body.resourceServerIds.map { ResourceServerId(it) })
+                    resourceServerService.setAuthorized(app, body.resourceServerIds.map { ResourceServerId(it) })
             ) {
                 is ResourceServerResult.Success -> call.respond(HttpStatusCode.NoContent, "")
                 is ResourceServerResult.Failure -> call.respondResourceServerError(result.error)
@@ -174,9 +175,9 @@ internal fun Route.apiResourceServerRoutes(
         route("/{rsId}/scopes") {
             get {
                 requireScope(call, ApiScope.RESOURCE_SERVERS_READ) ?: return@get
-                val (appId, rsId) = call.authorizedPairInTenant(applicationRepository) ?: return@get
+                val (app, rsId) = call.authorizedPairInTenant(applicationRepository) ?: return@get
                 val allowed =
-                    resourceServerService.allowedScopesFor(appId)[rsId]
+                    resourceServerService.allowedScopesFor(app.id)[rsId]
                         ?: return@get call.respondProblem(
                             HttpStatusCode.NotFound,
                             "Not Found",
@@ -187,9 +188,9 @@ internal fun Route.apiResourceServerRoutes(
 
             put {
                 requireScope(call, ApiScope.RESOURCE_SERVERS_WRITE) ?: return@put
-                val (appId, rsId) = call.authorizedPairInTenant(applicationRepository) ?: return@put
+                val (app, rsId) = call.authorizedPairInTenant(applicationRepository) ?: return@put
                 val body = call.receive<SetAllowedScopesRequest>()
-                when (val result = resourceServerService.setAllowedScopes(appId, rsId, body.scopes.toSet())) {
+                when (val result = resourceServerService.setAllowedScopes(app, rsId, body.scopes.toSet())) {
                     is ResourceServerResult.Success -> call.respond(HttpStatusCode.NoContent, "")
                     is ResourceServerResult.Failure -> call.respondResourceServerError(result.error)
                 }
@@ -204,7 +205,7 @@ internal fun Route.apiResourceServerRoutes(
  */
 private suspend fun ApplicationCall.authorizedPairInTenant(
     applicationRepository: ApplicationRepository,
-): Pair<ApplicationId, ResourceServerId>? {
+): Pair<Application, ResourceServerId>? {
     val tenantId = attributes[TenantIdAttr]
     val appId = parameters["appId"]?.toIntOrNull()?.let { ApplicationId(it) }
     val rsId = parameters["rsId"]?.toIntOrNull()?.let { ResourceServerId(it) }
@@ -217,5 +218,5 @@ private suspend fun ApplicationCall.authorizedPairInTenant(
         respondProblem(HttpStatusCode.NotFound, "Not Found", "Application not found in this workspace.")
         return null
     }
-    return appId to rsId
+    return app to rsId
 }

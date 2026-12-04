@@ -4,6 +4,7 @@ import com.kauth.domain.model.AccessType
 import com.kauth.domain.model.ApiScope
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
+import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.ResourceServer
 import com.kauth.domain.model.SecurityConfig
 import com.kauth.domain.model.Tenant
@@ -204,7 +205,7 @@ class ApiResourceServerRoutesTest {
             scope = CoroutineScope(Dispatchers.Unconfined),
         )
 
-    private val resourceServerService = ResourceServerService(resourceServerRepo)
+    private val resourceServerService = ResourceServerService(resourceServerRepo, auditLogPort)
 
     private val jsonCodec = Json { ignoreUnknownKeys = true }
 
@@ -332,6 +333,9 @@ class ApiResourceServerRoutesTest {
             assertEquals("https://api.acme.dev", body["identifier"]!!.jsonPrimitive.content)
             assertEquals("Acme API", body["name"]!!.jsonPrimitive.content)
             assertEquals(1, resourceServerRepo.findByTenantId(TenantId(1)).size)
+            val event = auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_API_CREATED }
+            assertEquals(TenantId(1), event.tenantId)
+            assertEquals("https://api.acme.dev", event.details["identifier"])
         }
 
     @Test
@@ -625,6 +629,9 @@ class ApiResourceServerRoutesTest {
             assertEquals(HttpStatusCode.NoContent, response.status)
             val authorized = resourceServerRepo.listAuthorizedFor(app.id)
             assertEquals(listOf(rs2.id!!.value), authorized.map { it.id!!.value })
+            val event = auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_CLIENT_APIS_UPDATED }
+            assertEquals(app.id, event.clientId)
+            assertEquals("acme-app", event.details["clientId"])
         }
 
     @Test
@@ -714,6 +721,7 @@ class ApiResourceServerRoutesTest {
 
             assertEquals(HttpStatusCode.NoContent, response.status)
             assertEquals(setOf("orders.read"), resourceServerRepo.findAllowedScopes(app.id)[rs.id!!])
+            assertEquals(1, auditLogPort.countOf(AuditEventType.ADMIN_CLIENT_APIS_UPDATED))
         }
 
     @Test

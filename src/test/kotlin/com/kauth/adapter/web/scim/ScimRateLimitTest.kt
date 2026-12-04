@@ -305,7 +305,7 @@ class ScimRateLimitTest {
                 apiWriteRateLimiter = apiWriteRateLimiter,
                 apiReadRateLimiter = AlwaysAllowLimiter(),
                 webhookService = webhookService,
-                resourceServerService = ResourceServerService(FakeResourceServerRepository()),
+                resourceServerService = ResourceServerService(FakeResourceServerRepository(), auditLogPort),
                 webAuthnService =
                     WebAuthnService(
                         credentialRepository = FakeWebAuthnCredentialRepository(),

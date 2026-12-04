@@ -1,6 +1,7 @@
 package com.kauth.domain.port
 
 import com.kauth.domain.model.ApplicationId
+import com.kauth.domain.model.AuthorizedApplication
 import com.kauth.domain.model.ResourceServer
 import com.kauth.domain.model.ResourceServerId
 import com.kauth.domain.model.TenantId
@@ -53,6 +54,13 @@ interface ResourceServerRepository {
     )
 
     fun listAuthorizedFor(clientPk: ApplicationId): List<ResourceServer>
+
+    /**
+     * Every resource server in the workspace that some live application is authorized for, mapped
+     * to those applications ordered by name. One query for the whole workspace; deleted
+     * applications are left out, and so is a resource server nobody is authorized for.
+     */
+    fun findAuthorizedApplications(tenantId: TenantId): Map<ResourceServerId, List<AuthorizedApplication>>
 
     fun setAuthorizedResources(
         clientPk: ApplicationId,

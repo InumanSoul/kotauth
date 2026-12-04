@@ -1,6 +1,7 @@
 package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.AppInfo
+import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.ResourceServer
 import com.kauth.domain.model.ResourceServerId
 import com.kauth.domain.model.Role
@@ -207,6 +208,8 @@ class AdminResourceServerRoutesTest {
             assertEquals(HttpStatusCode.Found, response.status)
             val stored = fakeResourceServerRepo.findByIdentifier(tenantId, "https://api.example.com")
             assertEquals(listOf("read:invoices", "write:invoices"), stored?.scopes)
+            val event = auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_API_CREATED }
+            assertEquals(mapOf("identifier" to "https://api.example.com", "scopes" to "2"), event.details)
         }
 
     @Test
@@ -266,6 +269,7 @@ class AdminResourceServerRoutesTest {
             assertEquals(HttpStatusCode.Found, response.status)
             val stored = fakeResourceServerRepo.findByIdentifier(tenantId, "https://api.example.com")
             assertEquals(listOf("read:invoices", "write:invoices"), stored?.scopes)
+            assertEquals(1, auditLogPort.countOf(AuditEventType.ADMIN_API_UPDATED))
         }
 
     // =========================================================================
@@ -354,7 +358,7 @@ class AdminResourceServerRoutesTest {
                     com.kauth.infrastructure.CachingClaimMapperService(
                         mapperRepository = com.kauth.fakes.FakeTenantClaimMapperRepository(),
                     ),
-                resourceServerService = ResourceServerService(fakeResourceServerRepo),
+                resourceServerService = ResourceServerService(fakeResourceServerRepo, auditLogPort),
             )
         }
     }

@@ -1,6 +1,7 @@
 package com.kauth.adapter.persistence
 
 import com.kauth.domain.model.ApplicationId
+import com.kauth.domain.model.AuthorizedApplication
 import com.kauth.domain.model.ResourceServer
 import com.kauth.domain.model.ResourceServerId
 import com.kauth.domain.model.TenantId
@@ -152,6 +153,37 @@ class PostgresResourceServerRepository : ResourceServerRepository {
                 .where { ClientAuthorizedResourcesTable.clientId eq clientPk.value }
                 .orderBy(ResourceServersTable.id)
                 .map { it.toResourceServer() }
+        }
+
+    override fun findAuthorizedApplications(tenantId: TenantId): Map<ResourceServerId, List<AuthorizedApplication>> =
+        transaction {
+            ClientAuthorizedResourcesTable
+                .join(ClientsTable, JoinType.INNER, ClientAuthorizedResourcesTable.clientId, ClientsTable.id)
+                .join(
+                    ResourceServersTable,
+                    JoinType.INNER,
+                    ClientAuthorizedResourcesTable.resourceServerId,
+                    ResourceServersTable.id,
+                ).select(
+                    ClientAuthorizedResourcesTable.resourceServerId,
+                    ClientsTable.id,
+                    ClientsTable.clientId,
+                    ClientsTable.name,
+                ).where {
+                    (ClientsTable.tenantId eq tenantId.value) and
+                        (ResourceServersTable.tenantId eq tenantId.value) and
+                        (ClientsTable.isDeleted eq false)
+                }.orderBy(ClientsTable.name to SortOrder.ASC, ClientsTable.id to SortOrder.ASC)
+                .groupBy(
+                    { ResourceServerId(it[ClientAuthorizedResourcesTable.resourceServerId]) },
+                    {
+                        AuthorizedApplication(
+                            id = ApplicationId(it[ClientsTable.id]),
+                            clientId = it[ClientsTable.clientId],
+                            name = it[ClientsTable.name],
+                        )
+                    },
+                )
         }
 
     override fun setAuthorizedResources(

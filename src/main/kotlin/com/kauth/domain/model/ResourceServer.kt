@@ -19,3 +19,10 @@ data class ResourceServer(
     val scopeDescriptions: Map<String, String> = emptyMap(),
     val createdAt: Instant = Instant.now(),
 )
+
+/** An application authorized for a resource server, as the API's "Used by" list shows it. */
+data class AuthorizedApplication(
+    val id: ApplicationId,
+    val clientId: String,
+    val name: String,
+)

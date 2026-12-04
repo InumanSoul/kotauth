@@ -702,7 +702,7 @@ class AdminApplicationRoutesTest {
                     com.kauth.infrastructure.CachingClaimMapperService(
                         mapperRepository = com.kauth.fakes.FakeTenantClaimMapperRepository(),
                     ),
-                resourceServerService = ResourceServerService(fakeResourceServerRepo),
+                resourceServerService = ResourceServerService(fakeResourceServerRepo, auditLogPort),
             )
         }
     }

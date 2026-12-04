@@ -162,7 +162,7 @@ class OpenApiContractTest {
                         sender = FakeWebhookSender(),
                         scope = CoroutineScope(Dispatchers.Unconfined),
                     ),
-                resourceServerService = ResourceServerService(resourceServers),
+                resourceServerService = ResourceServerService(resourceServers, auditLogPort),
                 webAuthnService =
                     WebAuthnService(
                         credentialRepository = FakeWebAuthnCredentialRepository(),

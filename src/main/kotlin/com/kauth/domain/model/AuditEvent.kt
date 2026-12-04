@@ -57,6 +57,14 @@ enum class AuditEventType {
     ADMIN_CLIENT_ENABLED,
     ADMIN_CLIENT_DISABLED,
     ADMIN_CLIENT_DELETED,
+
+    /** The APIs an application is authorized for, or the scopes it may request on one, changed. */
+    ADMIN_CLIENT_APIS_UPDATED,
+    ADMIN_API_CREATED,
+    ADMIN_API_UPDATED,
+    ADMIN_API_ENABLED,
+    ADMIN_API_DISABLED,
+    ADMIN_API_DELETED,
     ADMIN_USER_CREATED,
 
     /** An image uploaded to a workspace or application branding slot; `slot` names it. */

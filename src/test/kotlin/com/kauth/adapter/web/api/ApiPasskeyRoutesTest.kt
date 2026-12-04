@@ -467,7 +467,7 @@ class ApiPasskeyRoutesTest {
                 apiWriteRateLimiter = AlwaysAllowLimiter(),
                 apiReadRateLimiter = AlwaysAllowLimiter(),
                 webhookService = webhookService,
-                resourceServerService = ResourceServerService(FakeResourceServerRepository()),
+                resourceServerService = ResourceServerService(FakeResourceServerRepository(), auditLogPort),
                 webAuthnService = webAuthnService,
                 webAuthnCredentialRepository = credentialRepo,
                 userRepository = userRepo,

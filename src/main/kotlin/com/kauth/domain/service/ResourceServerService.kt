@@ -1,9 +1,14 @@
 package com.kauth.domain.service
 
+import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
+import com.kauth.domain.model.AuditEvent
+import com.kauth.domain.model.AuditEventType
+import com.kauth.domain.model.AuthorizedApplication
 import com.kauth.domain.model.ResourceServer
 import com.kauth.domain.model.ResourceServerId
 import com.kauth.domain.model.TenantId
+import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.ResourceAuthorizationError
 import com.kauth.domain.port.ResourceServerRepository
 import com.kauth.domain.util.validateResourceIdentifier
@@ -13,8 +18,13 @@ const val MAX_SCOPE_DESCRIPTION = 200
 
 class ResourceServerService(
     private val repo: ResourceServerRepository,
+    private val auditLog: AuditLogPort,
 ) {
     fun list(tenantId: TenantId): List<ResourceServer> = repo.findByTenantId(tenantId)
+
+    /** Per API, the live applications authorized for it. APIs no application uses are absent. */
+    fun usedBy(tenantId: TenantId): Map<ResourceServerId, List<AuthorizedApplication>> =
+        repo.findAuthorizedApplications(tenantId)
 
     fun get(
         tenantId: TenantId,
@@ -38,7 +48,7 @@ class ResourceServerService(
         if (repo.findByIdentifier(tenantId, trimmedIdentifier) != null) {
             return ResourceServerResult.Failure(ResourceServerError.IdentifierAlreadyExists)
         }
-        return ResourceServerResult.Success(
+        val created =
             repo.create(
                 tenantId,
                 trimmedIdentifier,
@@ -46,8 +56,9 @@ class ResourceServerService(
                 description?.trim()?.ifBlank { null },
                 scopes,
                 describedScopes(scopes, scopeDescriptions),
-            ),
-        )
+            )
+        recordApiEvent(AuditEventType.ADMIN_API_CREATED, created)
+        return ResourceServerResult.Success(created)
     }
 
     fun update(
@@ -64,7 +75,7 @@ class ResourceServerService(
         val existing =
             repo.findById(tenantId, id)
                 ?: return ResourceServerResult.Failure(ResourceServerError.NotFound)
-        return ResourceServerResult.Success(
+        val updated =
             repo.update(
                 tenantId,
                 id,
@@ -72,8 +83,11 @@ class ResourceServerService(
                 description?.trim()?.ifBlank { null },
                 scopes,
                 describedScopes(scopes, scopeDescriptions ?: existing.scopeDescriptions),
-            ),
-        )
+            )
+        if (updated.copy(createdAt = existing.createdAt) != existing) {
+            recordApiEvent(AuditEventType.ADMIN_API_UPDATED, updated)
+        }
+        return ResourceServerResult.Success(updated)
     }
 
     // Only declared scopes keep a description, so removing a scope drops its text too.
@@ -91,10 +105,15 @@ class ResourceServerService(
         id: ResourceServerId,
         enabled: Boolean,
     ): ResourceServerResult<Unit> {
-        if (repo.findById(tenantId, id) == null) {
-            return ResourceServerResult.Failure(ResourceServerError.NotFound)
-        }
+        val existing =
+            repo.findById(tenantId, id)
+                ?: return ResourceServerResult.Failure(ResourceServerError.NotFound)
+        if (existing.enabled == enabled) return ResourceServerResult.Success(Unit)
         repo.setEnabled(tenantId, id, enabled)
+        recordApiEvent(
+            if (enabled) AuditEventType.ADMIN_API_ENABLED else AuditEventType.ADMIN_API_DISABLED,
+            existing,
+        )
         return ResourceServerResult.Success(Unit)
     }
 
@@ -102,36 +121,84 @@ class ResourceServerService(
         tenantId: TenantId,
         id: ResourceServerId,
     ): ResourceServerResult<Unit> {
-        if (repo.findById(tenantId, id) == null) {
-            return ResourceServerResult.Failure(ResourceServerError.NotFound)
-        }
+        val existing =
+            repo.findById(tenantId, id)
+                ?: return ResourceServerResult.Failure(ResourceServerError.NotFound)
         repo.delete(tenantId, id)
+        recordApiEvent(AuditEventType.ADMIN_API_DELETED, existing)
         return ResourceServerResult.Success(Unit)
     }
 
     fun listAuthorized(clientPk: ApplicationId): List<ResourceServer> = repo.listAuthorizedFor(clientPk)
 
     fun setAuthorized(
-        clientPk: ApplicationId,
+        app: Application,
         resourceServerIds: List<ResourceServerId>,
-    ): ResourceServerResult<Unit> = repo.setAuthorizedResources(clientPk, resourceServerIds).toResult()
+    ): ResourceServerResult<Unit> {
+        val before = repo.listAuthorizedFor(app.id).mapNotNull { it.id }.toSet()
+        repo.setAuthorizedResources(app.id, resourceServerIds)?.let { return it.toResult() }
+        val after = resourceServerIds.toSet()
+        if (after != before) {
+            recordClientApisEvent(app, mapOf("apis" to after.size.toString()))
+        }
+        return ResourceServerResult.Success(Unit)
+    }
 
     /**
      * Replaces the scopes a client may request on one resource server it is already authorized for.
      * See ADR-23 — authorizing a client against an API does not grant every scope that API declares.
      */
     fun setAllowedScopes(
-        clientPk: ApplicationId,
+        app: Application,
         resourceServerId: ResourceServerId,
         scopes: Set<String>,
-    ): ResourceServerResult<Unit> = repo.setAllowedScopes(clientPk, resourceServerId, scopes).toResult()
+    ): ResourceServerResult<Unit> {
+        val api =
+            repo.findById(app.tenantId, resourceServerId)
+                ?: return ResourceServerResult.Failure(ResourceServerError.NotFound)
+        val before = repo.findAllowedScopes(app.id)[resourceServerId]
+        repo.setAllowedScopes(app.id, resourceServerId, scopes)?.let { return it.toResult() }
+        if (before != scopes) {
+            recordClientApisEvent(app, mapOf("identifier" to api.identifier, "scopes" to scopes.size.toString()))
+        }
+        return ResourceServerResult.Success(Unit)
+    }
 
     /** The scopes a client may request, per resource server it is authorized for. */
     fun allowedScopesFor(clientPk: ApplicationId): Map<ResourceServerId, Set<String>> = repo.findAllowedScopes(clientPk)
 
-    private fun ResourceAuthorizationError?.toResult(): ResourceServerResult<Unit> =
+    private fun recordApiEvent(
+        type: AuditEventType,
+        api: ResourceServer,
+    ) = auditLog.record(
+        AuditEvent(
+            tenantId = api.tenantId,
+            userId = null,
+            clientId = null,
+            eventType = type,
+            ipAddress = null,
+            userAgent = null,
+            details = mapOf("identifier" to api.identifier, "scopes" to api.scopes.size.toString()),
+        ),
+    )
+
+    private fun recordClientApisEvent(
+        app: Application,
+        details: Map<String, String>,
+    ) = auditLog.record(
+        AuditEvent(
+            tenantId = app.tenantId,
+            userId = null,
+            clientId = app.id,
+            eventType = AuditEventType.ADMIN_CLIENT_APIS_UPDATED,
+            ipAddress = null,
+            userAgent = null,
+            details = mapOf("clientId" to app.clientId) + details,
+        ),
+    )
+
+    private fun ResourceAuthorizationError.toResult(): ResourceServerResult<Unit> =
         when (this) {
-            null -> ResourceServerResult.Success(Unit)
             is ResourceAuthorizationError.CrossTenant ->
                 ResourceServerResult.Failure(ResourceServerError.CrossTenant)
             is ResourceAuthorizationError.UnknownClient ->

@@ -1,6 +1,7 @@
 package com.kauth.fakes
 
 import com.kauth.domain.model.ApplicationId
+import com.kauth.domain.model.AuthorizedApplication
 import com.kauth.domain.model.ResourceServer
 import com.kauth.domain.model.ResourceServerId
 import com.kauth.domain.model.TenantId
@@ -153,6 +154,19 @@ class FakeResourceServerRepository(
         val ids = authorizations[clientPk.value].orEmpty()
         return ids.mapNotNull { byId[it] }.sortedBy { it.id!!.value }
     }
+
+    /** Needs [applications] for names; clients seeded only through [registerClient] have none and are skipped. */
+    override fun findAuthorizedApplications(tenantId: TenantId): Map<ResourceServerId, List<AuthorizedApplication>> =
+        authorizations
+            .flatMap { (clientPk, rsIds) ->
+                val app =
+                    applications?.findById(ApplicationId(clientPk))?.takeIf { it.tenantId == tenantId }
+                        ?: return@flatMap emptyList()
+                rsIds
+                    .filter { byId[it]?.tenantId == tenantId }
+                    .map { ResourceServerId(it) to AuthorizedApplication(app.id, app.clientId, app.name) }
+            }.sortedWith(compareBy({ it.second.name }, { it.second.id.value }))
+            .groupBy({ it.first }, { it.second })
 
     override fun setAuthorizedResources(
         clientPk: ApplicationId,
