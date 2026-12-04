@@ -35,6 +35,9 @@ data class Asset(
         listOf(id, tenantId, applicationId, slot, format, sha256, bytes.contentHashCode()).hashCode()
 }
 
+/** Largest image accepted, whether uploaded or restored from a backup. */
+const val IMAGE_MAX_BYTES = 5L * 1024 * 1024
+
 private val ASSET_PATH_PATTERN = Regex("/t/[a-z0-9][a-z0-9-]*/assets/[0-9a-f]{64}\\.(png|jpg)")
 
 /** The stored, relative path an asset is served from. */

@@ -7,6 +7,7 @@ import com.kauth.domain.model.Asset
 import com.kauth.domain.model.AssetFormat
 import com.kauth.domain.model.AssetSlot
 import com.kauth.domain.model.BackupExportV1
+import com.kauth.domain.model.IMAGE_MAX_BYTES
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
@@ -86,7 +87,7 @@ class BackupImagesTest {
             userAttributeRepository = FakeUserAttributeRepository(),
             emailBrandingRepository = FakeTenantEmailBrandingRepository(),
             auditLogPort = null,
-            transactionRunner = FakeTransactionRunner(),
+            transactionRunner = FakeTransactionRunner(destTenants, destAssets),
             assetStore = destAssets,
             imageProcessor = destProcessor,
         )
@@ -199,16 +200,60 @@ class BackupImagesTest {
                     ),
             )
 
-        val failure = assertIs<BackupResult.Failure>(import(tampered))
-        assertTrue(failure.error.message.contains("LOGO"), failure.error.message)
+        assertRefusedAndRolledBack(tampered, "LOGO")
+    }
+
+    @Test
+    fun `an image over the upload size limit refuses the import before decoding`() {
+        val export = exportAcme()
+        val oversized = "A".repeat(((IMAGE_MAX_BYTES + 2) / 3 * 4 + 4).toInt())
+        val huge =
+            export.copy(
+                tenant =
+                    export.tenant.copy(
+                        assets =
+                            export.tenant.assets.map {
+                                if (it.slot == AssetSlot.LOGO) it.copy(dataBase64 = oversized) else it
+                            },
+                    ),
+            )
+
+        assertRefusedAndRolledBack(huge, "LOGO", "larger than")
+    }
+
+    @Test
+    fun `a backup with two images for one workspace slot is refused`() {
+        val export = exportAcme()
+        val logo = export.tenant.assets.single { it.slot == AssetSlot.LOGO }
+        val doubled = export.copy(tenant = export.tenant.copy(assets = export.tenant.assets + logo))
+
+        assertRefusedAndRolledBack(doubled, "LOGO", "more than one")
+    }
+
+    @Test
+    fun `a backup with two icons for one application is refused, naming the application`() {
+        val export = exportAcme()
+        val icon = export.tenant.assets.single { it.slot == AssetSlot.APP_ICON }
+        val doubled = export.copy(tenant = export.tenant.copy(assets = export.tenant.assets + icon))
+
+        assertRefusedAndRolledBack(doubled, "APP_ICON", "acme-web")
+    }
+
+    private fun assertRefusedAndRolledBack(
+        export: BackupExportV1,
+        vararg mentions: String,
+    ) {
+        val failure = assertIs<BackupResult.Failure>(import(export))
+        mentions.forEach { assertTrue(failure.error.message.contains(it), failure.error.message) }
+        assertNull(destTenants.findBySlug("acme-new"), "the refused import must not leave a workspace")
+        assertTrue(destAssets.all().isEmpty(), "the refused import must not leave stored images")
     }
 
     @Test
     fun `an image that fails processing refuses the import`() {
         destProcessor.refusal = ImageRefusal.UNREADABLE
 
-        val failure = assertIs<BackupResult.Failure>(import(exportAcme()))
-        assertTrue(failure.error.message.contains("LOGO"), failure.error.message)
+        assertRefusedAndRolledBack(exportAcme(), "LOGO")
     }
 
     @Test

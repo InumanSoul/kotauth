@@ -4,6 +4,7 @@ import com.kauth.adapter.web.EnglishStrings
 import com.kauth.adapter.web.plugin.MaxRequestBodyBytesAttr
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.AssetSlot
+import com.kauth.domain.model.IMAGE_MAX_BYTES
 import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.RateLimiterPort
 import com.kauth.domain.service.AdminError
@@ -38,7 +39,6 @@ import io.ktor.utils.io.toByteArray
 import kotlinx.coroutines.coroutineScope
 import kotlinx.io.IOException
 
-internal const val IMAGE_MAX_BYTES = 5L * 1024 * 1024
 internal const val IMAGE_FIELD = "image"
 
 private const val MAX_DRAINED_BYTES = 4 * IMAGE_MAX_BYTES

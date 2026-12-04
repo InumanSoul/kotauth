@@ -1,6 +1,7 @@
 package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.EnglishStrings
+import com.kauth.domain.model.IMAGE_MAX_BYTES
 import com.kauth.domain.model.isAssetPath
 import kotlinx.html.ButtonType
 import kotlinx.html.FlowContent

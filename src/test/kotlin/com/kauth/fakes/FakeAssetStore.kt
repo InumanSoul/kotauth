@@ -45,6 +45,9 @@ class FakeAssetStore :
 
     override fun listForTenant(tenantId: TenantId): List<Asset> = store.values.filter { it.tenantId == tenantId }
 
+    /** Every stored asset across all tenants, for asserting nothing was written. */
+    fun all(): List<Asset> = store.values.toList()
+
     override fun snapshot(): FakeRestore {
         val copy = LinkedHashMap(store)
         val idCopy = nextId

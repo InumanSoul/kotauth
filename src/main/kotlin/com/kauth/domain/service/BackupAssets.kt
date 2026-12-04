@@ -4,6 +4,8 @@ import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.Asset
 import com.kauth.domain.model.AssetBackup
+import com.kauth.domain.model.AssetSlot
+import com.kauth.domain.model.IMAGE_MAX_BYTES
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.assetPath
@@ -48,6 +50,14 @@ class BackupAssets(
         sourceSlug: String,
         tenant: Tenant,
     ): ImportedAssets {
+        backups
+            .groupBy { it.slot to it.applicationClientId }
+            .filterValues { it.size > 1 }
+            .keys
+            .firstOrNull()
+            ?.let { (slot, clientId) ->
+                error("Backup import rejected: it carries more than one ${label(slot, clientId)}.")
+            }
         val store = assetStore
         val processor = imageProcessor
         if (store == null || processor == null) return ImportedAssets(sourceSlug, emptyList(), null)
@@ -59,8 +69,10 @@ class BackupAssets(
         tenant: Tenant,
         processor: ImageProcessor,
     ): PreparedAsset {
-        val label =
-            backup.applicationClientId?.let { "${backup.slot} image of application '$it'" } ?: "${backup.slot} image"
+        val label = label(backup.slot, backup.applicationClientId)
+        if (backup.dataBase64.length > MAX_ENCODED_LENGTH) {
+            error("Backup import rejected: the $label is larger than $IMAGE_MAX_BYTES bytes.")
+        }
         val bytes =
             runCatching { Base64.getDecoder().decode(backup.dataBase64) }
                 .getOrElse { error("Backup import rejected: the $label is not valid base64.") }
@@ -87,7 +99,15 @@ class BackupAssets(
             )
         return PreparedAsset(backup.sha256, backup.applicationClientId, asset, assetPath(tenant.slug, asset))
     }
+
+    private fun label(
+        slot: AssetSlot,
+        clientId: String?,
+    ): String = clientId?.let { "$slot image of application '$it'" } ?: "$slot image"
 }
+
+// Base64 length of an image of exactly IMAGE_MAX_BYTES, so the size is checked before decoding.
+private const val MAX_ENCODED_LENGTH = (IMAGE_MAX_BYTES + 2) / 3 * 4
 
 class PreparedAsset(
     val sourceSha256: String,
