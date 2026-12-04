@@ -46,6 +46,14 @@ fun assetPath(
 /** True only for the exact shape [assetPath] produces. */
 fun isAssetPath(url: String): Boolean = ASSET_PATH_PATTERN.matches(url)
 
+const val FOREIGN_ASSET_MESSAGE = "Use an image uploaded to this workspace."
+
+/** True for an asset path that belongs to a workspace other than [slug]. */
+fun isForeignAssetPath(
+    url: String?,
+    slug: String,
+): Boolean = url != null && isAssetPath(url) && !url.startsWith("/t/$slug/assets/")
+
 /** Makes an asset path absolute for emails and API responses; null when there is no origin to prefix it with. */
 fun absoluteAssetUrl(
     url: String,

@@ -1,8 +1,10 @@
 package com.kauth.domain.service
 
+import com.kauth.domain.model.AssetSlot
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.EMAIL_OTP_LOCKOUT_THRESHOLD
+import com.kauth.domain.model.FOREIGN_ASSET_MESSAGE
 import com.kauth.domain.model.MAGIC_LINK_TTL_MINUTES
 import com.kauth.domain.model.MAX_SESSIONS_PER_APP
 import com.kauth.domain.model.PASSWORD_MIN_LENGTH_RANGE
@@ -13,6 +15,9 @@ import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantEmailBranding
 import com.kauth.domain.model.TenantTheme
 import com.kauth.domain.model.WorkspaceSettingsUpdate
+import com.kauth.domain.model.assetPath
+import com.kauth.domain.model.isForeignAssetPath
+import com.kauth.domain.port.AssetStore
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.CorsPort
 import com.kauth.domain.port.PortalConfigRepository
@@ -30,6 +35,7 @@ class WorkspaceSettingsService(
     private val corsPort: CorsPort? = null,
     // Re-registers redirect URIs (the portal client's) that live on the workspace's public origin.
     private val onPublicOriginChanged: (Tenant) -> Unit = {},
+    private val assetStore: AssetStore? = null,
 ) {
     fun createWorkspace(
         slug: String,
@@ -112,7 +118,11 @@ class WorkspaceSettingsService(
 
         val sanitized = sanitizeTheme(theme)
         validateTenantTheme(sanitized)?.let { return AdminResult.Failure(AdminError.Validation(it)) }
+        if (WORKSPACE_IMAGE_SLOTS.any { isForeignAssetPath(sanitized.imageUrl(it), slug) }) {
+            return AdminResult.Failure(AdminError.Validation(FOREIGN_ASSET_MESSAGE))
+        }
         val saved = repo.upsert(tenant.id, sanitized)
+        releaseReplacedImages(tenant, saved)
 
         auditLog.record(
             AuditEvent(
@@ -127,6 +137,28 @@ class WorkspaceSettingsService(
         )
 
         return AdminResult.Success(saved)
+    }
+
+    /** Points one theme image field at [url] (null clears it), through [updateTheme]. */
+    fun setThemeImage(
+        slug: String,
+        slot: AssetSlot,
+        url: String?,
+    ): AdminResult<TenantTheme> {
+        if (slot !in WORKSPACE_IMAGE_SLOTS) {
+            return AdminResult.Failure(AdminError.Validation(APP_ICON_NOT_WORKSPACE_IMAGE))
+        }
+        val tenant =
+            tenantRepository.findBySlug(slug)
+                ?: return AdminResult.Failure(AdminError.NotFound("Workspace '$slug' not found."))
+        val current = themeRepository?.findByTenantId(tenant.id) ?: TenantTheme.DEFAULT
+        val updated =
+            when (slot) {
+                AssetSlot.LOGO -> current.copy(logoUrl = url)
+                AssetSlot.FAVICON -> current.copy(faviconUrl = url)
+                else -> current.copy(loginBackgroundUrl = url)
+            }
+        return updateTheme(slug, updated)
     }
 
     fun updateEmailBranding(
@@ -349,6 +381,26 @@ class WorkspaceSettingsService(
         }
     }
 
+    // A slot's stored image is deleted once its URL field no longer points at it.
+    private fun releaseReplacedImages(
+        tenant: Tenant,
+        theme: TenantTheme,
+    ) {
+        val store = assetStore ?: return
+        WORKSPACE_IMAGE_SLOTS.forEach { slot ->
+            val current = store.findCurrent(tenant.id, slot, null) ?: return@forEach
+            if (theme.imageUrl(slot) != assetPath(tenant.slug, current)) store.deleteCurrent(tenant.id, slot, null)
+        }
+    }
+
+    private fun TenantTheme.imageUrl(slot: AssetSlot): String? =
+        when (slot) {
+            AssetSlot.LOGO -> logoUrl
+            AssetSlot.FAVICON -> faviconUrl
+            AssetSlot.LOGIN_BACKGROUND -> loginBackgroundUrl
+            AssetSlot.APP_ICON -> null
+        }
+
     private fun sanitizeTheme(theme: TenantTheme): TenantTheme =
         TenantTheme(
             accentColor = theme.accentColor.trim().ifBlank { TenantTheme.DEFAULT.accentColor },
@@ -377,3 +429,7 @@ class WorkspaceSettingsService(
             showSignInApp = theme.showSignInApp,
         )
 }
+
+private val WORKSPACE_IMAGE_SLOTS = listOf(AssetSlot.LOGO, AssetSlot.FAVICON, AssetSlot.LOGIN_BACKGROUND)
+
+const val APP_ICON_NOT_WORKSPACE_IMAGE = "Set an application's icon on that application's page."

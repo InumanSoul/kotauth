@@ -59,6 +59,10 @@ enum class AuditEventType {
     ADMIN_CLIENT_DELETED,
     ADMIN_USER_CREATED,
 
+    /** An image uploaded to a workspace or application branding slot; `slot` names it. */
+    BRANDING_IMAGE_UPLOADED,
+    BRANDING_IMAGE_REMOVED,
+
     /** A user account created by the broker on a first sign-in, with no admin action behind it. */
     JIT_USER_PROVISIONED,
 

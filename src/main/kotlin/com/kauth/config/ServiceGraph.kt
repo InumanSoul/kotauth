@@ -4,6 +4,7 @@ import com.kauth.adapter.botcheck.TurnstileBotVerifier
 import com.kauth.adapter.email.SmtpEmailAdapter
 import com.kauth.adapter.persistence.PostgresApiKeyRepository
 import com.kauth.adapter.persistence.PostgresApplicationRepository
+import com.kauth.adapter.persistence.PostgresAssetStore
 import com.kauth.adapter.persistence.PostgresAuditLogAdapter
 import com.kauth.adapter.persistence.PostgresAuditLogRepository
 import com.kauth.adapter.persistence.PostgresAuthorizationCodeRepository
@@ -48,6 +49,7 @@ import com.kauth.adapter.webhook.WebhookAddressPolicy
 import com.kauth.domain.model.BrokeredReferenceHasher
 import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.port.ApplicationRepository
+import com.kauth.domain.port.AssetStore
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.AuditLogRepository
 import com.kauth.domain.port.BackupEncryptionPort
@@ -79,6 +81,7 @@ import com.kauth.domain.service.BackupExporterService
 import com.kauth.domain.service.BackupImporterService
 import com.kauth.domain.service.BotCheckService
 import com.kauth.domain.service.BotCheckSettingsService
+import com.kauth.domain.service.BrandingAssetService
 import com.kauth.domain.service.CorsService
 import com.kauth.domain.service.CredentialFlowService
 import com.kauth.domain.service.EmailConfirmationService
@@ -116,6 +119,7 @@ import com.kauth.infrastructure.EncryptionService
 import com.kauth.infrastructure.EnglishOnlyTranslation
 import com.kauth.infrastructure.ExposedTransactionRunner
 import com.kauth.infrastructure.FlywaySchemaHead
+import com.kauth.infrastructure.ImageIoImageProcessor
 import com.kauth.infrastructure.InMemoryRateLimiter
 import com.kauth.infrastructure.KeyEncryptionMigration
 import com.kauth.infrastructure.KeyProvisioningService
@@ -222,6 +226,8 @@ data class ServiceGraph(
     /** Flyway head V-number captured at startup; embedded in backup exports. */
     val flywaySchemaVersion: Int,
     val transactionRunner: TransactionRunner,
+    val assetStore: AssetStore,
+    val brandingAssetService: BrandingAssetService,
 ) {
     companion object {
         fun create(config: EnvironmentConfig): ServiceGraph {
@@ -270,6 +276,7 @@ data class ServiceGraph(
             val socialAccountRepository = PostgresSocialAccountRepository()
             val portalConfigRepository = PostgresPortalConfigRepository()
             val themeRepository = PostgresThemeRepository()
+            val assetStore = PostgresAssetStore()
             val emailBrandingRepository = PostgresTenantEmailBrandingRepository()
             val emailOtpChallengeRepository = PostgresEmailOtpChallengeRepository()
             val apiKeyRepository = PostgresApiKeyRepository()
@@ -470,6 +477,7 @@ data class ServiceGraph(
                     passwordHasher = passwordHasher,
                     auditLog = auditLogAdapter,
                     corsPort = corsOriginCache,
+                    assetStore = assetStore,
                 )
             val usernameGenerator = UsernameGenerator(userRepository)
             val adminUserService =
@@ -498,6 +506,18 @@ data class ServiceGraph(
                         portalClientProvisioning.provisionForTenant(it)
                         workspaceHostCache.invalidate()
                     },
+                    assetStore = assetStore,
+                )
+            val brandingAssetService =
+                BrandingAssetService(
+                    assetStore = assetStore,
+                    imageProcessor = ImageIoImageProcessor(),
+                    tenantRepository = tenantRepository,
+                    applicationRepository = applicationRepository,
+                    workspaceSettingsService = workspaceSettingsService,
+                    applicationManagementService = applicationManagementService,
+                    transactionRunner = ExposedTransactionRunner(),
+                    auditLog = auditLogAdapter,
                 )
             val resourceServerService = ResourceServerService(resourceServerRepository)
             val roleGroupService =
@@ -890,6 +910,8 @@ data class ServiceGraph(
                 socialRateLimiter = socialLoginLimiter,
                 flywaySchemaVersion = flywaySchemaVersion,
                 transactionRunner = backupTransactionRunner,
+                assetStore = assetStore,
+                brandingAssetService = brandingAssetService,
             )
         }
     }

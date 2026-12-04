@@ -80,4 +80,24 @@ class WorkspaceSettingsServiceThemeTest {
         assertIs<AdminResult.Success<TenantTheme>>(result)
         assertEquals("#0A6EBD", result.value.accentColor)
     }
+
+    @Test
+    fun `updateTheme refuses an asset path from another workspace in any image field`() {
+        val foreign = "/t/other/assets/${"a".repeat(64)}.png"
+        listOf(
+            TenantTheme.DEFAULT.copy(logoUrl = foreign),
+            TenantTheme.DEFAULT.copy(faviconUrl = foreign),
+            TenantTheme.DEFAULT.copy(loginBackgroundUrl = foreign),
+        ).forEach { theme ->
+            val result = svc.updateTheme("acme", theme)
+            val error = assertIs<AdminError.Validation>(assertIs<AdminResult.Failure>(result).error)
+            assertEquals("Use an image uploaded to this workspace.", error.message)
+        }
+    }
+
+    @Test
+    fun `updateTheme accepts an asset path from this workspace`() {
+        val own = "/t/acme/assets/${"a".repeat(64)}.png"
+        assertIs<AdminResult.Success<TenantTheme>>(svc.updateTheme("acme", TenantTheme.DEFAULT.copy(logoUrl = own)))
+    }
 }

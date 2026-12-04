@@ -4,6 +4,8 @@ import com.kauth.domain.model.AccessType
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.GrantType
+import com.kauth.domain.model.SecurityConfig
+import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.fakes.FakeApplicationRepository
 import com.kauth.fakes.FakeAuditLogPort
@@ -483,6 +485,7 @@ class ApplicationManagementServiceTest {
 
     @Test
     fun `updateApplication accepts a workspace asset path as the icon`() {
+        tenantRepo.add(acmeTenant())
         val id = m2mApp()
         val path = "/t/acme/assets/${"c".repeat(64)}.png"
 
@@ -524,4 +527,19 @@ class ApplicationManagementServiceTest {
         assertEquals("#123456", applicationRepo.findById(id)?.brandColor)
         assertIs<AdminResult.Success<*>>(service.updateApplication(id, tenantId, loginTagline = "x".repeat(200)))
     }
+
+    @Test
+    fun `updateApplication refuses an icon asset path from another workspace`() {
+        tenantRepo.add(acmeTenant())
+        val id = m2mApp()
+
+        val result = service.updateApplication(id, tenantId, iconUrl = "/t/other/assets/${"c".repeat(64)}.png")
+
+        val error = assertIs<AdminError.Validation>(assertIs<AdminResult.Failure>(result).error)
+        assertEquals("Use an image uploaded to this workspace.", error.message)
+        assertNull(applicationRepo.findById(id)?.iconUrl)
+    }
+
+    private fun acmeTenant() =
+        Tenant(id = tenantId, slug = "acme", displayName = "Acme", issuerUrl = null, securityConfig = SecurityConfig())
 }

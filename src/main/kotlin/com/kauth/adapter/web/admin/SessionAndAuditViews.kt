@@ -419,5 +419,7 @@ private fun AuditEventType.badgeModifier(): String =
         AuditEventType.ADMIN_TENANT_IMPORTED,
         AuditEventType.ADMIN_SECURITY_CONFIG_UPDATED,
         AuditEventType.ADMIN_IMPERSONATION_ENDED,
+        AuditEventType.BRANDING_IMAGE_UPLOADED,
+        AuditEventType.BRANDING_IMAGE_REMOVED,
         -> "badge--inactive"
     }
