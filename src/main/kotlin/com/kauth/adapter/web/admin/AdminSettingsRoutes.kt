@@ -388,23 +388,33 @@ fun Route.adminSettingsRoutes(
                 ?: return@post call.respond(HttpStatusCode.NotFound)
         val params = call.receiveParameters()
         val enabled = params["enabled"] == "true"
-        service.save(
-            tenantId = workspace.id,
-            key = provider,
-            clientId = stored.clientId,
-            clientSecret = null,
-            kind = stored.kind,
-            enabled = enabled,
-            displayName = stored.displayName,
-            issuer = stored.issuer,
-            authorizationEndpoint = stored.authorizationEndpoint,
-            tokenEndpoint = stored.tokenEndpoint,
-            jwksUri = stored.jwksUri,
-            scopes = stored.scopes,
-            jitEnabled = stored.jitEnabled,
-            trustEmailClaim = stored.trustEmailClaim,
-            jitAllowedDomains = stored.jitAllowedDomains,
-        )
+        val result =
+            service.save(
+                tenantId = workspace.id,
+                key = provider,
+                clientId = stored.clientId,
+                clientSecret = null,
+                kind = stored.kind,
+                enabled = enabled,
+                displayName = stored.displayName,
+                issuer = stored.issuer,
+                authorizationEndpoint = stored.authorizationEndpoint,
+                tokenEndpoint = stored.tokenEndpoint,
+                jwksUri = stored.jwksUri,
+                scopes = stored.scopes,
+                jitEnabled = stored.jitEnabled,
+                trustEmailClaim = stored.trustEmailClaim,
+                jitAllowedDomains = stored.jitAllowedDomains,
+            )
+        if (result is AdminResult.Failure) {
+            return@post call.respondIdentityProviderError(
+                service,
+                provider,
+                result.error.message,
+                auditLogRepository,
+                baseUrl,
+            )
+        }
         // The sign-in methods list has the same switch; a press there comes back there.
         val returnTo =
             if (params["from"] == "sign-in-methods") {
