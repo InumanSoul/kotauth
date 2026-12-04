@@ -70,7 +70,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   opens the Authentication pages, which keep that name in the sidebar and in their addresses.
 - **Directory pages are redesigned.**
   - **Users:** the list shows each user's second factor (authenticator, passkey or both), last
-    sign-in and status, with an All, Active, Disabled and Locked filter next to the search box.
+    sign-in and status, with an All, Active and Disabled filter next to the search box. Locked
+    accounts are badged and count as active.
   - **Create user** asks who the person is and how they get in the first time: email them an
     invitation, or set a password now. The username is suggested from the email until you edit
     it, and the new user's page offers **Create another**.
@@ -109,9 +110,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A refused role or group change in the console now says why. A rename to a name already in use,
-  making a role grant one that already grants it, or deleting a group that still has subgroups
-  answers `422` with the reason on the page, and a refused rename keeps what was typed. Before,
-  the console redirected back as if the change had worked.
+  or making a role grant one that already grants it, answers `422` with the reason on the page,
+  and a refused rename keeps what was typed. Before, the console redirected back as if the change
+  had worked.
 - Adding a role or group a user already has no longer fails, in the console and the REST API, and
   removing one they do not have no longer records an audit event. The same holds for a role
   already on a group and a role already included in another.
