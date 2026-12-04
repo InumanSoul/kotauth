@@ -1,6 +1,7 @@
 package com.kauth.domain.util
 
 import com.kauth.domain.model.TenantTheme
+import com.kauth.domain.model.isAssetPath
 
 private val COLOR_PATTERN = Regex("^#([0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
 private val FONT_FAMILY_PATTERN = Regex("^[A-Za-z0-9 .,'_-]+$")
@@ -25,14 +26,14 @@ fun validateTenantTheme(theme: TenantTheme): String? {
     if (!BORDER_RADIUS_PATTERN.matches(theme.borderRadius)) {
         return "borderRadius must be a number followed by px, rem, em, or % (e.g. \"8px\")"
     }
-    if (theme.logoUrl != null && !isHttpUrl(theme.logoUrl)) {
-        return "logoUrl must be an http or https URL"
+    if (theme.logoUrl != null && !isImageUrl(theme.logoUrl)) {
+        return "logoUrl must be an http or https URL or an uploaded image"
     }
-    if (theme.faviconUrl != null && !isHttpUrl(theme.faviconUrl)) {
-        return "faviconUrl must be an http or https URL"
+    if (theme.faviconUrl != null && !isImageUrl(theme.faviconUrl)) {
+        return "faviconUrl must be an http or https URL or an uploaded image"
     }
-    if (theme.loginBackgroundUrl != null && !isHttpUrl(theme.loginBackgroundUrl)) {
-        return "loginBackgroundUrl must be an http or https URL"
+    if (theme.loginBackgroundUrl != null && !isImageUrl(theme.loginBackgroundUrl)) {
+        return "loginBackgroundUrl must be an http or https URL or an uploaded image"
     }
     if (theme.loginTagline != null && theme.loginTagline.length > 200) {
         return "loginTagline must be 200 characters or fewer"
@@ -60,3 +61,6 @@ fun isHttpUrl(url: String): Boolean =
     } catch (_: Exception) {
         false
     }
+
+/** An image may be an absolute http(s) URL or a workspace's own uploaded asset path. */
+fun isImageUrl(url: String): Boolean = isHttpUrl(url) || isAssetPath(url)

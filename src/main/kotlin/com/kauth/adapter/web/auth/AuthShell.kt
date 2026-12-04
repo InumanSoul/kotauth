@@ -3,7 +3,7 @@ package com.kauth.adapter.web.auth
 import com.kauth.adapter.web.SignInApp
 import com.kauth.domain.model.LoginLayout
 import com.kauth.domain.model.TenantTheme
-import com.kauth.domain.util.isHttpUrl
+import com.kauth.domain.util.isImageUrl
 import kotlinx.html.BODY
 import kotlinx.html.FlowContent
 import kotlinx.html.HTMLTag
@@ -109,7 +109,7 @@ internal fun FlowContent.brandBlock(
 /** The application's icon (or its first letter) and name, under the workspace's logo. */
 internal fun FlowContent.appBadge(app: SignInApp) {
     div("brand-app") {
-        val iconUrl = app.iconUrl?.takeIf(::isHttpUrl)
+        val iconUrl = app.iconUrl?.takeIf(::isImageUrl)
         if (iconUrl != null) {
             img(src = iconUrl, classes = "brand-app__icon", alt = "") {
                 width = "28"

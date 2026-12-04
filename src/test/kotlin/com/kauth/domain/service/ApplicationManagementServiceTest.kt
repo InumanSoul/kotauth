@@ -482,6 +482,15 @@ class ApplicationManagementServiceTest {
     }
 
     @Test
+    fun `updateApplication accepts a workspace asset path as the icon`() {
+        val id = m2mApp()
+        val path = "/t/acme/assets/${"c".repeat(64)}.png"
+
+        assertIs<AdminResult.Success<*>>(service.updateApplication(id, tenantId, iconUrl = path))
+        assertEquals(path, applicationRepo.findById(id)?.iconUrl)
+    }
+
+    @Test
     fun `updateApplication sets, keeps and clears the sign-in branding`() {
         val id = m2mApp()
 

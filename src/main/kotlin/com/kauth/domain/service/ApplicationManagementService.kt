@@ -7,6 +7,7 @@ import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.GrantType
 import com.kauth.domain.model.TenantId
+import com.kauth.domain.model.isAssetPath
 import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.CorsPort
@@ -375,7 +376,7 @@ class ApplicationManagementService(
     }
 
     private fun iconFailure(iconUrl: String?): AdminResult.Failure? =
-        if (iconUrl != null && extractHttpOrigin(iconUrl) == null) {
+        if (iconUrl != null && !isAssetPath(iconUrl) && extractHttpOrigin(iconUrl) == null) {
             AdminResult.Failure(AdminError.Validation("Icon URL must be a valid http or https URL."))
         } else {
             null
