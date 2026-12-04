@@ -3,8 +3,10 @@
  *
  * Each form[data-dirty-form] is compared against a snapshot taken when this script runs, never
  * against defaultValue: a colour input's value is sanitized and no longer matches its default.
- * The header status counts the changed controls, Discard puts the snapshot back, and the
- * current page's sidebar item shows a dot while there is anything to lose.
+ * The status counts the changed controls, Discard puts the snapshot back, and the current page's
+ * sidebar item shows a dot while any tracked form on the page has anything to lose. A page may track
+ * more than one form: each has its own status, Discard and Save, in the sticky header or in its card.
+ * The server leaves the status empty unless it is "Saved"; this script fills in the clean text.
  *
  * Expected markup:
  *   form[data-dirty-form][id]                         — the tracked form
@@ -110,6 +112,7 @@
   };
 
   const renderAll = () => tracked.forEach(render);
+  renderAll();
 
   // Every entry, not just the event's form: a control outside the form can set a tracked one
   // without an event of its own (branding's hex fields set the colour input). Document listeners

@@ -154,6 +154,29 @@ class AdminSettingsE2ETest : E2ETestBase() {
     }
 
     @Test
+    fun `a bot check edit marks its own card and leaves the General header clean`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings")
+        val general = page.locator("[data-save-status=general-form]")
+        val botCheck = page.locator("[data-save-status=bot-check-form]")
+        val discard = page.locator("[data-discard][form=bot-check-form]")
+        val dot = page.locator("[data-unsaved-dot]")
+
+        assertEquals("No unsaved changes", botCheck.textContent())
+        page.locator("input[name=siteKey]").fill("site-key-123")
+        assertEquals("1 unsaved change", botCheck.textContent())
+        assertEquals("No unsaved changes", general.textContent())
+        assertTrue(isHidden(page.locator("[data-discard][form=general-form]")))
+        assertFalse(isHidden(discard))
+        assertFalse(isHidden(dot), "the sidebar dot covers every tracked form on the page")
+
+        discard.click()
+        assertEquals("", page.locator("input[name=siteKey]").inputValue())
+        assertEquals("No unsaved changes", botCheck.textContent())
+        assertTrue(isHidden(dot))
+    }
+
+    @Test
     fun `branding with colour inputs reads clean on load`() {
         loginAsAdmin()
         navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings/branding")

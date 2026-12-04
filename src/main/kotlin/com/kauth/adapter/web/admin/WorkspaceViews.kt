@@ -389,6 +389,7 @@ internal fun workspaceSettingsPageImpl(
     loggedInAs: String,
     error: String? = null,
     saved: Boolean = false,
+    botCheckSaved: Boolean = false,
 ): HTML.() -> Unit =
     {
         val slug = workspace.slug
@@ -401,7 +402,7 @@ internal fun workspaceSettingsPageImpl(
             workspaceSlug = slug,
             workspaceLogoUrl = workspace.theme.logoUrl,
             loggedInAs = loggedInAs,
-            toastMessage = if (saved) EnglishStrings.TOAST_SETTINGS_SAVED else null,
+            toastMessage = if (saved || botCheckSaved) EnglishStrings.TOAST_SETTINGS_SAVED else null,
         ) {
             pageBody(PageKind.FORM) {
             adminPage(
@@ -587,7 +588,7 @@ internal fun workspaceSettingsPageImpl(
             }
 
             // Its own form, so a blank secret field means "keep", not "clear".
-            botCheckCard(workspace)
+            botCheckCard(workspace, saved = botCheckSaved)
 
             // ── Danger zone (outside the settings form: forms can't nest) ──
             if (!workspace.isMaster) {

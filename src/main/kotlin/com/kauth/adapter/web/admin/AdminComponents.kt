@@ -146,9 +146,11 @@ private fun DIV.renderPageHeader(
 }
 
 /**
- * The status, Discard and Save for a settings form, in its page's sticky header. The form itself
- * carries `data-dirty-form`; dirty-form.js counts its edits and shows Discard while there are any.
- * [saved] is true when the page was reached straight after a successful save.
+ * The status, Discard and Save for a settings form, in its page's sticky header or, for a second
+ * form on the page, in its own card. The form itself carries `data-dirty-form`; dirty-form.js
+ * counts its edits and shows Discard while there are any. [saved] is true when the page was
+ * reached straight after a successful save of this form. Without JS the status is empty unless
+ * saved: the script fills in "No unsaved changes", which only it can know.
  */
 fun DIV.saveBarActions(
     formId: String,
@@ -165,7 +167,7 @@ fun DIV.saveBarActions(
             attributes["data-one"] = EnglishStrings.SAVE_BAR_ONE_CHANGE
             attributes["data-many"] = EnglishStrings.SAVE_BAR_MANY_CHANGES
             attributes["data-invalid"] = EnglishStrings.SAVE_BAR_INVALID
-            +(if (saved) EnglishStrings.SAVE_BAR_SAVED else EnglishStrings.SAVE_BAR_CLEAN)
+            if (saved) +EnglishStrings.SAVE_BAR_SAVED
         }
         button(type = ButtonType.button, classes = "btn btn--ghost") {
             attributes["form"] = formId

@@ -83,7 +83,8 @@ object AdminView {
         loggedInAs: String,
         error: String? = null,
         saved: Boolean = false,
-    ): HTML.() -> Unit = workspaceSettingsPageImpl(workspace, allWorkspaces, loggedInAs, error, saved)
+        botCheckSaved: Boolean = false,
+    ): HTML.() -> Unit = workspaceSettingsPageImpl(workspace, allWorkspaces, loggedInAs, error, saved, botCheckSaved)
 
     fun securityPolicyPage(
         workspace: Tenant,

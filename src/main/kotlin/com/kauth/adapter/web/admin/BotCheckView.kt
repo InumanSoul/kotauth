@@ -5,8 +5,16 @@ import com.kauth.domain.model.BotCheckProvider
 import com.kauth.domain.model.Tenant
 import kotlinx.html.*
 
-/** General settings → the register page's bot check. Its own form: the secret key is write-only. */
-internal fun FlowContent.botCheckCard(workspace: Tenant) {
+internal const val BOT_CHECK_FORM_ID = "bot-check-form"
+
+/**
+ * General settings → the register page's bot check. Its own form, tracked on its own with its status
+ * in the card: the secret key is write-only. [saved] is true straight after a bot check save.
+ */
+internal fun FlowContent.botCheckCard(
+    workspace: Tenant,
+    saved: Boolean = false,
+) {
     val slug = workspace.slug
     val config = workspace.botCheck
     div("ov-card") {
@@ -18,6 +26,8 @@ internal fun FlowContent.botCheckCard(workspace: Tenant) {
             encType = FormEncType.applicationXWwwFormUrlEncoded,
             method = FormMethod.post,
         ) {
+            id = BOT_CHECK_FORM_ID
+            attributes["data-dirty-form"] = ""
             switchRow(
                 name = "enabled",
                 checked = config.enabled,
@@ -84,9 +94,7 @@ internal fun FlowContent.botCheckCard(workspace: Tenant) {
                 description = EnglishStrings.ADMIN_BOT_CHECK_FAIL_OPEN_DESC,
             )
             div("ov-card__actions") {
-                button(type = ButtonType.submit, classes = "btn btn--primary") {
-                    +EnglishStrings.ADMIN_BOT_CHECK_SAVE
-                }
+                saveBarActions(BOT_CHECK_FORM_ID, saved = saved, saveLabel = EnglishStrings.ADMIN_BOT_CHECK_SAVE)
             }
         }
     }

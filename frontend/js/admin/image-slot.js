@@ -16,8 +16,10 @@
 ;(function () {
   'use strict';
 
-  // Shared with dirty-form.js, which runs first in the bundle.
-  const { snapshot, hasUnsavedChanges } = window.KotauthFormState;
+  // Shared with dirty-form.js, which runs first in the bundle. Without it, uploads don't wait.
+  const formState = window.KotauthFormState;
+  const snapshot = formState ? formState.snapshot : () => null;
+  const hasUnsavedChanges = formState ? formState.hasUnsavedChanges : () => false;
 
   document.querySelectorAll('[data-image-slot]').forEach((slot) => {
     const input = slot.querySelector('input[type="file"]');

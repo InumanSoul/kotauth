@@ -349,7 +349,7 @@ private fun DIV.ctxLink(
     }
 }
 
-// The current page's item carries it hidden; dirty-form.js shows it while the page's form has edits.
+// The current page's item carries it hidden; dirty-form.js shows it while any tracked form has edits.
 private fun A.unsavedDot() {
     span("sidebar__dot sidebar__dot--unsaved") {
         role = "img"

@@ -570,9 +570,17 @@ under it (WCAG 2.4.11). Raise the token if a header grows taller.
 Settings pages put `saveBarActions(formId, saved)` in their sticky header's `actions`.
 The form carries `id` and `data-dirty-form`; the header's buttons join it with `form=`.
 
+A second form on the page that saves on its own (General settings' bot check,
+`bot-check-form`) is tracked the same way: it carries its own `id` and `data-dirty-form`
+and calls `saveBarActions` in its card's `.ov-card__actions`, so its status, Discard and
+Save sit in the card and the header keeps speaking for the main form only. Its save
+redirects with its own flag (`?botCheckSaved=true#bot-check`), so only the card reads
+"Saved".
+
 - **Status** (`.save-bar__status`, `aria-live="polite"`): "No unsaved changes" (muted),
   "N unsaved change(s)" (amber), "Fix the highlighted fields" when the form is invalid,
-  "Saved" (green) straight after a save.
+  "Saved" (green) straight after a save. The server renders it empty unless it is
+  "Saved"; `dirty-form.js` fills in "No unsaved changes" when it starts.
 - **Discard** is hidden until the form has edits. It restores the snapshot taken at
   load, fires `input` and `change` on each restored control, then `kotauth:discard` on
   the form so dependent UI (branding preview, conditional sections) can follow.
@@ -580,11 +588,14 @@ The form carries `id` and `data-dirty-form`; the header's buttons join it with `
   `reportValidity()` instead of submitting. `settings.js` turns it into "Saving…" on
   submit, including Save buttons joined by `form=`.
 - **Sidebar dot**: the current page's sidebar item shows `sidebar__dot--unsaved` (amber,
-  `aria-label="Unsaved changes"`) while there are edits.
+  `aria-label="Unsaved changes"`) while any tracked form on the page has edits.
 - The snapshot is compared, never `defaultValue`, so colour inputs and pre-filled selects
   read clean on load. On `pageshow` from the back/forward cache everything resets.
 
-Without JS, the form still submits, and Discard and the dot stay hidden.
+Without JS, the form still submits, Discard and the dot stay hidden, and the status
+says nothing rather than claim "No unsaved changes" after edits. `image-slot.js` reads
+`window.KotauthFormState` from this script; without it, uploads simply don't wait for
+unsaved edits.
 
 ### Switch — `switchControl` / `switchRow`
 
