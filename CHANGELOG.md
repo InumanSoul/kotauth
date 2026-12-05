@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **API key changes are audited.** Creating, revoking and deleting an API key, and changing its SCIM
+  dialect, now record `ADMIN_API_KEY_CREATED`, `ADMIN_API_KEY_REVOKED`, `ADMIN_API_KEY_DELETED` and
+  `ADMIN_API_KEY_UPDATED` with the administrator or key behind them. Keys provisioned from
+  `KAUTH_BOOTSTRAP_API_KEYS` record `source=bootstrap`. Events carry the key name and prefix, never
+  the key or its hash.
 - **Upload the workspace logo, favicon, sign-in background and application icons.** Settings →
   Branding and Applications → Edit take a PNG, JPEG or WebP file, up to 5 MiB, next to the existing
   URL field. The server re-encodes it to a fixed size and strips its metadata: the logo fits

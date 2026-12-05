@@ -5,6 +5,7 @@ import com.kauth.domain.model.ApiScope
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.fakes.FakeApiKeyRepository
+import com.kauth.fakes.FakeAuditLogPort
 import com.kauth.fakes.FakeTenantRepository
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -14,7 +15,8 @@ import kotlin.test.assertTrue
 class ApiKeyBootstrapServiceTest {
     private val apiKeys = FakeApiKeyRepository()
     private val tenants = FakeTenantRepository()
-    private val service = ApiKeyBootstrapService(apiKeys, tenants)
+    private val audit = FakeAuditLogPort()
+    private val service = ApiKeyBootstrapService(apiKeys, tenants, audit)
 
     // Named from the registry rather than spelled out: the vendor ids live in one package.
     private val nonDefaultDialect =
@@ -399,5 +401,35 @@ class ApiKeyBootstrapServiceTest {
 
         assertTrue(result is ApiKeyBootstrapService.Result.Failure)
         assertTrue(apiKeys.findByTenantAndName(tenant.id, "tmp-provisioner")!!.enabled)
+    }
+
+    @Test
+    fun `boot-time create, rotate and removal are audited as bootstrap with no actor and no hash`() {
+        val entry =
+            ApiKeyBootstrapService.Entry(
+                tenantSlug = "zion",
+                name = "zion-bff",
+                scopes = listOf(ApiScope.AUTH_SEND_OTP),
+                keyHash = "hash-v1",
+            )
+        service.ensureBootstrapped(listOf(entry))
+        service.ensureBootstrapped(listOf(entry))
+        service.ensureBootstrapped(listOf(entry.copy(keyHash = "hash-v2")))
+        service.ensureBootstrapped(emptyList())
+
+        assertEquals(
+            listOf(
+                com.kauth.domain.model.AuditEventType.ADMIN_API_KEY_CREATED,
+                com.kauth.domain.model.AuditEventType.ADMIN_API_KEY_UPDATED,
+                com.kauth.domain.model.AuditEventType.ADMIN_API_KEY_REVOKED,
+            ),
+            audit.events.map { it.eventType },
+        )
+        audit.events.forEach {
+            assertEquals("bootstrap", it.details["source"])
+            assertEquals("zion-bff", it.details["apiKeyName"])
+            assertTrue(it.details["apiKeyId"] == null && it.userId == null)
+            assertTrue(it.details.values.none { v -> v.contains("hash-v") })
+        }
     }
 }

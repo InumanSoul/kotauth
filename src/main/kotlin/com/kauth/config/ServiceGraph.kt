@@ -472,7 +472,7 @@ data class ServiceGraph(
                     consentService = consentService,
                 )
             val apiKeyBootstrapService =
-                ApiKeyBootstrapService(apiKeyRepository, tenantRepository)
+                ApiKeyBootstrapService(apiKeyRepository, tenantRepository, auditLogAdapter)
             val accountService =
                 AdminAccountService(
                     tenantRepository = tenantRepository,
@@ -603,6 +603,7 @@ data class ServiceGraph(
                 ApiKeyService(
                     apiKeyRepository = apiKeyRepository,
                     tenantRepository = tenantRepository,
+                    auditLog = auditLogAdapter,
                 )
             // One discovery cache and one JWKS cache for every tenant's OIDC provider; the
             // adapters the resolver builds per request share them.
