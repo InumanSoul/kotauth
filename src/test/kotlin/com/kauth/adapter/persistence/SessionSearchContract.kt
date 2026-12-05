@@ -245,4 +245,22 @@ abstract class SessionSearchContract {
         assertNotNull(assertNotNull(sessions.findById(adminSession.id!!)).revokedAt)
         assertNotNull(assertNotNull(sessions.findById(impersonation.id!!)).revokedAt)
     }
+
+    @Test
+    fun `revoking an admin's sessions also ends every impersonation they started, and nobody else's`() {
+        val master = newTenant("master-${unique()}")
+        val workspace = newTenant("ws-${unique()}")
+        val admin = user(master, "admin-${unique()}")
+        val other = user(master, "other-${unique()}")
+        val target = user(workspace, "target-${unique()}")
+        val first = session(workspace, target, null, impersonatorSessionId = session(master, admin, null).id)
+        val second = session(workspace, target, null, impersonatorSessionId = session(master, admin, null).id)
+        val unrelated = session(workspace, target, null, impersonatorSessionId = session(master, other, null).id)
+
+        sessions.revokeAllForUser(master, admin, Instant.now())
+
+        assertNotNull(assertNotNull(sessions.findById(first.id!!)).revokedAt)
+        assertNotNull(assertNotNull(sessions.findById(second.id!!)).revokedAt)
+        assertNull(assertNotNull(sessions.findById(unrelated.id!!)).revokedAt)
+    }
 }

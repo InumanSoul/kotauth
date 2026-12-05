@@ -116,7 +116,7 @@ class RedisSessionRepository(
             .filter { it != exceptSessionId?.value }
             .count {
                 val id = SessionId(it)
-                (revokeAndReport(id, revokedAt, skipExpired = true)).also { revoked ->
+                revokeAndReport(id, revokedAt, skipExpired = true).also { revoked ->
                     if (revoked) revokeAllByImpersonator(id, revokedAt)
                 }
             }
