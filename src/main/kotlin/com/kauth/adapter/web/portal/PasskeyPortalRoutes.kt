@@ -6,6 +6,7 @@ import com.kauth.domain.model.UserId
 import com.kauth.domain.port.SessionRepository
 import com.kauth.domain.port.TenantRepository
 import com.kauth.domain.port.UserRepository
+import com.kauth.domain.service.MfaService
 import com.kauth.domain.service.RegistrationFinishRequest
 import com.kauth.domain.service.WebAuthnError
 import com.kauth.domain.service.WebAuthnResult
@@ -66,74 +67,6 @@ fun Route.passkeyPortalRoutes(
                         ),
                     )
                     call.respondText(optionsJson, ContentType.Application.Json)
-                }
-                is WebAuthnResult.Failure ->
-                    call.respond(
-                        HttpStatusCode.BadRequest,
-                        mapOf("error" to result.error::class.simpleName),
-                    )
-            }
-        }
-
-        post("/register/finish") {
-            val slug = call.parameters["slug"] ?: return@post call.respond(HttpStatusCode.BadRequest)
-            val session =
-                call.resolvePortalSession(slug, sessionRepository)
-                    ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "not_authenticated"))
-
-            val tenant =
-                tenantRepository.findBySlug(slug)
-                    ?: return@post call.respond(HttpStatusCode.NotFound)
-            val user =
-                userRepository.findById(UserId(session.userId), TenantId(session.tenantId))
-                    ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "not_authenticated"))
-
-            val signedCookie =
-                call.request.cookies[REG_COOKIE]
-                    ?: return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "InvalidChallenge"))
-            val encoded =
-                encryptionService.verifyCookie(signedCookie)
-                    ?: return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "InvalidChallenge"))
-            val creationOptionsJson =
-                String(
-                    Base64.getUrlDecoder().decode(encoded),
-                    Charsets.UTF_8,
-                )
-
-            val body = call.receive<JsonObject>()
-            val credentialJson =
-                body["credential"]?.toString()
-                    ?: return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "MissingCredential"))
-            val name =
-                body["name"]
-                    ?.jsonPrimitive
-                    ?.contentOrNull
-                    ?.trim()
-                    ?.ifBlank { null }
-                    ?.take(64) ?: "Passkey"
-
-            when (
-                val result =
-                    webAuthnService.finishRegistration(
-                        user,
-                        tenant,
-                        creationOptionsJson,
-                        RegistrationFinishRequest(credentialJson, name),
-                    )
-            ) {
-                is WebAuthnResult.Success -> {
-                    call.response.cookies.append(
-                        name = REG_COOKIE,
-                        value = "",
-                        maxAge = 0L,
-                        path = "/t/$slug",
-                        httpOnly = true,
-                        secure = secure,
-                    )
-                    call.respond(
-                        HttpStatusCode.Created,
-                        mapOf("id" to result.value.id.toString(), "name" to result.value.name),
-                    )
                 }
                 is WebAuthnResult.Failure ->
                     call.respond(
@@ -230,6 +163,96 @@ fun Route.passkeyPortalRoutes(
                             mapOf("error" to "CredentialNotFound"),
                         )
                     }
+            }
+        }
+    }
+}
+
+/**
+ * Finishes a passkey registration started by [passkeyPortalRoutes]. A user's first passkey, when
+ * they hold no unused recovery code, also answers with 8 new codes, shown this once.
+ */
+fun Route.passkeyRegistrationFinishRoute(
+    webAuthnService: WebAuthnService,
+    mfaService: MfaService,
+    encryptionService: EncryptionService,
+    tenantRepository: TenantRepository,
+    userRepository: UserRepository,
+    sessionRepository: SessionRepository? = null,
+    secure: Boolean = false,
+) {
+    route("/t/{slug}/passkeys") {
+        post("/register/finish") {
+            val slug = call.parameters["slug"] ?: return@post call.respond(HttpStatusCode.BadRequest)
+            val session =
+                call.resolvePortalSession(slug, sessionRepository)
+                    ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "not_authenticated"))
+
+            val tenant =
+                tenantRepository.findBySlug(slug)
+                    ?: return@post call.respond(HttpStatusCode.NotFound)
+            val user =
+                userRepository.findById(UserId(session.userId), TenantId(session.tenantId))
+                    ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "not_authenticated"))
+
+            val signedCookie =
+                call.request.cookies[REG_COOKIE]
+                    ?: return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "InvalidChallenge"))
+            val encoded =
+                encryptionService.verifyCookie(signedCookie)
+                    ?: return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "InvalidChallenge"))
+            val creationOptionsJson =
+                String(
+                    Base64.getUrlDecoder().decode(encoded),
+                    Charsets.UTF_8,
+                )
+
+            val body = call.receive<JsonObject>()
+            val credentialJson =
+                body["credential"]?.toString()
+                    ?: return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "MissingCredential"))
+            val name =
+                body["name"]
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+                    ?.trim()
+                    ?.ifBlank { null }
+                    ?.take(64) ?: "Passkey"
+
+            when (
+                val result =
+                    webAuthnService.finishRegistration(
+                        user,
+                        tenant,
+                        creationOptionsJson,
+                        RegistrationFinishRequest(credentialJson, name),
+                    )
+            ) {
+                is WebAuthnResult.Success -> {
+                    call.response.cookies.append(
+                        name = REG_COOKIE,
+                        value = "",
+                        maxAge = 0L,
+                        path = "/t/$slug",
+                        httpOnly = true,
+                        secure = secure,
+                    )
+                    // Shown once, here: the first passkey of a user without unused codes.
+                    val codes = mfaService.ensureRecoveryCodes(UserId(session.userId), TenantId(session.tenantId))
+                    call.respond(
+                        HttpStatusCode.Created,
+                        buildJsonObject {
+                            put("id", result.value.id.toString())
+                            put("name", result.value.name)
+                            if (codes != null) putJsonArray("recovery_codes") { codes.forEach { add(it) } }
+                        },
+                    )
+                }
+                is WebAuthnResult.Failure ->
+                    call.respond(
+                        HttpStatusCode.BadRequest,
+                        mapOf("error" to result.error::class.simpleName),
+                    )
             }
         }
     }

@@ -51,6 +51,16 @@ class PasskeyPortalRoutesTest {
     private val relyingParty = FakeRelyingPartyAdapter()
     private val auditLog = FakeAuditLogPort()
     private val hasher = FakePasswordHasher()
+    private val mfaRepo = com.kauth.fakes.FakeMfaRepository()
+    private val mfaService =
+        com.kauth.domain.service.MfaService(
+            mfaRepository = mfaRepo,
+            userRepository = userRepo,
+            tenantRepository = tenantRepo,
+            passwordHasher = hasher,
+            auditLog = auditLog,
+            passkeys = credentialRepo,
+        )
 
     private val tenant =
         Tenant(
@@ -92,6 +102,7 @@ class PasskeyPortalRoutesTest {
         userRepo.clear()
         credentialRepo.clear()
         auditLog.clear()
+        mfaRepo.clear()
         relyingParty.queueRegistration()
         tenantRepo.add(tenant)
         userRepo.add(user)
@@ -184,6 +195,39 @@ class PasskeyPortalRoutesTest {
             assertEquals(HttpStatusCode.Created, finishResponse.status)
             val body = Json.parseToJsonElement(finishResponse.bodyAsText()).jsonObject
             assertEquals("My Passkey", body["name"]?.jsonPrimitive?.content)
+        }
+
+    @Test
+    fun `the first passkey issues 8 codes and the second issues none`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            loginAs(authed)
+            relyingParty.queueRegistration(
+                FakeRelyingPartyAdapter.DEFAULT_REGISTERED_CREDENTIAL.copy(credentialId = "c2Vjb25kLWNyZWRlbnRpYWw"),
+            )
+
+            suspend fun register(): kotlinx.serialization.json.JsonObject {
+                authed.post("/t/acme/passkeys/register/start")
+                val finish =
+                    authed.post("/t/acme/passkeys/register/finish") {
+                        contentType(ContentType.Application.Json)
+                        setBody("""{"credential":{"type":"public-key"},"name":"Key"}""")
+                    }
+                assertEquals(HttpStatusCode.Created, finish.status)
+                return Json.parseToJsonElement(finish.bodyAsText()).jsonObject
+            }
+
+            val first = register()
+            val second = register()
+
+            assertEquals(8, first["recovery_codes"]?.jsonArray?.size)
+            assertTrue(second["recovery_codes"] == null, "Only the first passkey shows codes")
+            assertEquals(8, mfaService.recoveryCodesLeft(user.id!!, tenant.id))
         }
 
     @Test
@@ -499,8 +543,16 @@ class PasskeyPortalRoutesTest {
                 )
                 call.respond(HttpStatusCode.OK, "session set")
             }
+            val webAuthn = buildWebAuthnService()
             passkeyPortalRoutes(
-                webAuthnService = buildWebAuthnService(),
+                webAuthnService = webAuthn,
+                encryptionService = encryptionService,
+                tenantRepository = tenantRepo,
+                userRepository = userRepo,
+            )
+            passkeyRegistrationFinishRoute(
+                webAuthnService = webAuthn,
+                mfaService = mfaService,
                 encryptionService = encryptionService,
                 tenantRepository = tenantRepo,
                 userRepository = userRepo,

@@ -21,6 +21,13 @@ import com.kauth.domain.model.TenantTheme
 import com.kauth.domain.model.WebAuthnCredential
 import kotlinx.html.*
 
+/** What the MFA page's recovery codes card shows: codes [left], and which factor can confirm a new set. */
+data class RecoveryCodesCard(
+    val left: Int,
+    val byCode: Boolean,
+    val byPasskey: Boolean,
+)
+
 sealed class PortalNavItem {
     data class Leaf(
         val activeKey: String,
@@ -566,6 +573,7 @@ object PortalView {
         ctx: ViewContext,
         layout: PortalLayout = PortalLayout.SIDEBAR,
         mfaEnabled: Boolean,
+        recoveryCodes: RecoveryCodesCard? = null,
         successMsg: String? = null,
         errorMsg: String? = null,
         noticeMsg: String? = null,
@@ -612,10 +620,6 @@ object PortalView {
                             p {
                                 style = "margin-top:6px"
                                 +ctx.t("PORTAL_MFA_SIGNIN_HINT")
-                            }
-                            p(classes = "form-hint") {
-                                style = "margin-top:8px"
-                                +ctx.t("PORTAL_MFA_RECOVERY_HINT")
                             }
 
                             div(classes = "divider") {}
@@ -705,6 +709,8 @@ object PortalView {
 
                                 div(classes = "divider") {}
 
+                                div {
+                                id = "mfa-codes-step"
                                 p(classes = "mfa-step-heading") { +"2. Save your recovery codes" }
                                 p {
                                     +ctx.t("PORTAL_MFA_RECOVERY_CODES_INTRO")
@@ -726,6 +732,7 @@ object PortalView {
                                         attributes["data-action"] = "codes-saved-toggle"
                                     }
                                     +" I've saved my recovery codes in a safe place"
+                                }
                                 }
 
                                 div {
@@ -766,7 +773,127 @@ object PortalView {
                     }
                 }
 
+                if (recoveryCodes != null) {
+                    recoveryCodesSection(slug, ctx, recoveryCodes)
+                    if (recoveryCodes.byPasskey) passkeysScript()
+                }
             }
+        }
+    }
+
+    /** How many recovery codes are left, and a new set once the user confirms it's them again. */
+    private fun FlowContent.recoveryCodesSection(
+        slug: String,
+        ctx: ViewContext,
+        card: RecoveryCodesCard,
+    ) {
+        div(classes = "portal-section") {
+            id = "recovery-codes-card"
+            attributes["data-tenant-slug"] = slug
+            attributes["data-error"] = ctx.t("PORTAL_RECOVERY_CODES_ERROR")
+            attributes["data-rate-limited"] = ctx.t("MFA_ENROLL_TOO_MANY_ATTEMPTS")
+            div(classes = "portal-section__header") {
+                div(classes = "portal-section__title") { +ctx.t("PORTAL_RECOVERY_CODES_TITLE") }
+            }
+            div(classes = "portal-section__body") {
+                div {
+                    attributes["data-step"] = "summary"
+                    p { +ctx.t("PORTAL_RECOVERY_CODES_LEFT", card.left) }
+                    button(classes = "btn") {
+                        type = ButtonType.button
+                        attributes["data-recovery-action"] = "show"
+                        +ctx.t("PORTAL_RECOVERY_CODES_GENERATE")
+                    }
+                }
+                div {
+                    attributes["data-step"] = "confirm"
+                    hidden = true
+                    div(classes = "alert-warning") { +ctx.t("PORTAL_RECOVERY_CODES_CONFIRM") }
+                    if (card.byCode) {
+                        div(classes = "edit-field") {
+                            label(classes = "edit-field__label") {
+                                htmlFor = "regen-code"
+                                +ctx.t("PORTAL_MFA_VERIFICATION_CODE")
+                            }
+                            input(type = InputType.text, name = "code") {
+                                classes = setOf("edit-field__input", "edit-field__input--mono")
+                                id = "regen-code"
+                                placeholder = "000000"
+                                attributes["inputmode"] = "numeric"
+                                attributes["pattern"] = "[0-9]*"
+                                maxLength = "6"
+                                attributes["autocomplete"] = "one-time-code"
+                            }
+                        }
+                    }
+                    div(classes = "alert alert-error") {
+                        attributes["data-regen-error"] = ""
+                        attributes["role"] = "alert"
+                        hidden = true
+                    }
+                    div(classes = "mfa-action-row") {
+                        if (card.byCode) {
+                            button(classes = "btn btn--primary") {
+                                type = ButtonType.button
+                                attributes["data-recovery-action"] = "code"
+                                +ctx.t("PORTAL_RECOVERY_CODES_GENERATE")
+                            }
+                        }
+                        if (card.byPasskey) {
+                            button(classes = if (card.byCode) "btn btn--ghost" else "btn btn--primary") {
+                                type = ButtonType.button
+                                attributes["data-recovery-action"] = "passkey"
+                                +ctx.t("MFA_PASSKEY_BUTTON")
+                            }
+                        }
+                        button(classes = "btn btn--ghost") {
+                            type = ButtonType.button
+                            attributes["data-recovery-action"] = "cancel"
+                            +ctx.t("PORTAL_MFA_CANCEL")
+                        }
+                    }
+                }
+                newRecoveryCodesPanel(ctx) {
+                    attributes["data-step"] = "codes"
+                }
+            }
+        }
+    }
+
+    /** The one-time codes view of authenticator setup, filled by script and shown once. */
+    private fun FlowContent.newRecoveryCodesPanel(
+        ctx: ViewContext,
+        intro: String? = null,
+        identify: DIV.() -> Unit,
+    ) {
+        div {
+            identify()
+            hidden = true
+            if (intro != null) p { +intro }
+            div(classes = "alert-warning") { +ctx.t("PORTAL_MFA_SAVE_CODES") }
+            div(classes = "recovery-codes-grid") { attributes["data-codes-list"] = "" }
+            div(classes = "mfa-action-row") {
+                button(classes = "btn btn--ghost") {
+                    type = ButtonType.button
+                    attributes["data-copy-codes"] = ""
+                    attributes["data-copied-label"] = ctx.t("MFA_ENROLL_COPIED")
+                    +ctx.t("PORTAL_MFA_COPY_CODES")
+                }
+                button(classes = "btn btn--primary") {
+                    type = ButtonType.button
+                    attributes["data-codes-done"] = ""
+                    +ctx.t("PORTAL_RECOVERY_CODES_DONE")
+                }
+            }
+        }
+    }
+
+    /** The passkey script with no page mode: its helpers only, for the recovery codes card. */
+    private fun FlowContent.passkeysScript() {
+        script(src = "/static/js/kotauth-passkeys.min.js?v=${AppInfo.assetVersion}") {
+            attributes["defer"] = "true"
+            JsIntegrity.passkeys?.let { attributes["integrity"] = it }
+            attributes["crossorigin"] = "anonymous"
         }
     }
 
@@ -845,6 +972,19 @@ object PortalView {
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+
+                div(classes = "portal-section") {
+                    id = "passkey-codes-panel"
+                    hidden = true
+                    div(classes = "portal-section__header") {
+                        div(classes = "portal-section__title") { +ctx.t("PORTAL_RECOVERY_CODES_TITLE") }
+                    }
+                    div(classes = "portal-section__body") {
+                        newRecoveryCodesPanel(ctx, intro = ctx.t("PASSKEY_RECOVERY_CODES_INTRO")) {
+                            attributes["data-step"] = "codes"
                         }
                     }
                 }

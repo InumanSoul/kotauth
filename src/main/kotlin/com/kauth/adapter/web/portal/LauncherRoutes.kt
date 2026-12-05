@@ -79,7 +79,7 @@ fun Route.launcherRoutes(
  * Mirrors the helper inside [portalRoutes] so launcher routes can live
  * outside the /account prefix.
  */
-private fun ApplicationCall.activePortalSession(
+internal fun ApplicationCall.activePortalSession(
     slug: String,
     sessionRepository: SessionRepository?,
 ): PortalSession? {

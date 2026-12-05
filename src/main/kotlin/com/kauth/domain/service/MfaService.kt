@@ -106,7 +106,6 @@ class MfaService(
         // Replace any unverified enrollment
         if (existing != null) {
             mfaRepository.deleteEnrollmentsByUser(userId)
-            mfaRepository.deleteRecoveryCodesByUser(userId)
         }
 
         // Generate TOTP secret
@@ -129,18 +128,15 @@ class MfaService(
                 ),
             )
 
-        val plaintextCodes = if (withRecoveryCodes) saveNewRecoveryCodes(userId, tenantId) else emptyList()
+        // A passkey holder's codes already cover this account, so they stay and none are shown.
+        val plaintextCodes =
+            when {
+                !withRecoveryCodes -> emptyList()
+                hasPasskey(userId, tenantId) -> ensureRecoveryCodes(userId, tenantId).orEmpty()
+                else -> replaceRecoveryCodes(userId, tenantId)
+            }
 
-        auditLog.record(
-            AuditEvent(
-                tenantId = tenantId,
-                userId = userId,
-                clientId = null,
-                eventType = AuditEventType.MFA_ENROLLMENT_STARTED,
-                ipAddress = ipAddress,
-                userAgent = userAgent,
-            ),
-        )
+        record(tenantId, userId, AuditEventType.MFA_ENROLLMENT_STARTED, ipAddress, userAgent)
 
         return MfaResult.Success(
             EnrollmentResponse(
@@ -192,16 +188,7 @@ class MfaService(
             userRepository.update(user.copy(mfaEnabled = true))
         }
 
-        auditLog.record(
-            AuditEvent(
-                tenantId = enrollment.tenantId,
-                userId = userId,
-                clientId = null,
-                eventType = AuditEventType.MFA_ENROLLMENT_VERIFIED,
-                ipAddress = ipAddress,
-                userAgent = userAgent,
-            ),
-        )
+        record(enrollment.tenantId, userId, AuditEventType.MFA_ENROLLMENT_VERIFIED, ipAddress, userAgent)
         factorChangeNotifier?.notify(userId, enrollment.tenantId, FactorChange.TOTP_ADDED)
 
         return MfaResult.Success(verified)
@@ -226,18 +213,60 @@ class MfaService(
         return TotpUtil.generateUri(secret = enrollment.secret, accountName = user.email, issuer = issuer)
     }
 
-    /** Replaces the recovery codes of a verified enrollment and returns the new plaintext codes. */
+    /**
+     * Replaces the recovery codes of a user with a verified authenticator app or at least one
+     * passkey in [tenantId], and returns the new plaintext codes.
+     */
     fun issueRecoveryCodes(
         userId: UserId,
         tenantId: TenantId,
     ): MfaResult<List<String>> {
         val enrollment = mfaRepository.findEnrollmentByUserId(userId)
-        if (enrollment == null || !enrollment.verified || enrollment.tenantId != tenantId) {
+        val authenticator = enrollment != null && enrollment.verified && enrollment.tenantId == tenantId
+        if (!authenticator && !hasPasskey(userId, tenantId)) {
             return MfaResult.Failure(MfaError.NotEnrolled)
         }
-        mfaRepository.deleteRecoveryCodesByUser(userId)
-        return MfaResult.Success(saveNewRecoveryCodes(userId, tenantId))
+        return MfaResult.Success(replaceRecoveryCodes(userId, tenantId))
     }
+
+    /**
+     * [issueRecoveryCodes] at the user's own request, once they have proved a second factor again.
+     * The event carries how many codes there are, never a code.
+     */
+    fun regenerateRecoveryCodes(
+        userId: UserId,
+        tenantId: TenantId,
+        ipAddress: String?,
+        userAgent: String?,
+    ): MfaResult<List<String>> {
+        val result = issueRecoveryCodes(userId, tenantId)
+        if (result is MfaResult.Success) {
+            record(
+                tenantId,
+                userId,
+                AuditEventType.MFA_RECOVERY_CODES_REGENERATED,
+                ipAddress,
+                userAgent,
+                mapOf("remaining" to result.value.size.toString()),
+            )
+        }
+        return result
+    }
+
+    /**
+     * New plaintext codes when the user has no unused recovery code in [tenantId], as on their
+     * first passkey; null when they still hold some, which stay as they are.
+     */
+    fun ensureRecoveryCodes(
+        userId: UserId,
+        tenantId: TenantId,
+    ): List<String>? = if (recoveryCodesLeft(userId, tenantId) > 0) null else replaceRecoveryCodes(userId, tenantId)
+
+    /** How many of the user's recovery codes in [tenantId] are still unused. */
+    fun recoveryCodesLeft(
+        userId: UserId,
+        tenantId: TenantId,
+    ): Int = mfaRepository.countUnusedRecoveryCodes(tenantId, userId)
 
     // -----------------------------------------------------------------------
     // Login verification
@@ -265,16 +294,13 @@ class MfaService(
 
         val now = Instant.now(clock)
         if (enrollment.mfaLockedUntil != null && enrollment.mfaLockedUntil.isAfter(now)) {
-            auditLog.record(
-                AuditEvent(
-                    tenantId = enrollment.tenantId,
-                    userId = userId,
-                    clientId = null,
-                    eventType = AuditEventType.MFA_CHALLENGE_FAILED,
-                    ipAddress = ipAddress,
-                    userAgent = userAgent,
-                    details = mapOf("reason" to "locked"),
-                ),
+            record(
+                enrollment.tenantId,
+                userId,
+                AuditEventType.MFA_CHALLENGE_FAILED,
+                ipAddress,
+                userAgent,
+                mapOf("reason" to "locked"),
             )
             return MfaResult.Failure(MfaError.TotpLocked)
         }
@@ -297,16 +323,7 @@ class MfaService(
             ),
         )
 
-        auditLog.record(
-            AuditEvent(
-                tenantId = enrollment.tenantId,
-                userId = userId,
-                clientId = null,
-                eventType = AuditEventType.MFA_CHALLENGE_SUCCESS,
-                ipAddress = ipAddress,
-                userAgent = userAgent,
-            ),
-        )
+        record(enrollment.tenantId, userId, AuditEventType.MFA_CHALLENGE_SUCCESS, ipAddress, userAgent)
         return MfaResult.Success(true)
     }
 
@@ -331,29 +348,23 @@ class MfaService(
             ),
         )
 
-        auditLog.record(
-            AuditEvent(
-                tenantId = enrollment.tenantId,
-                userId = userId,
-                clientId = null,
-                eventType = AuditEventType.MFA_CHALLENGE_FAILED,
-                ipAddress = ipAddress,
-                userAgent = userAgent,
-                details = mapOf("reason" to if (replay) "replay" else "invalid"),
-            ),
+        record(
+            enrollment.tenantId,
+            userId,
+            AuditEventType.MFA_CHALLENGE_FAILED,
+            ipAddress,
+            userAgent,
+            mapOf("reason" to if (replay) "replay" else "invalid"),
         )
 
         if (shouldLock) {
-            auditLog.record(
-                AuditEvent(
-                    tenantId = enrollment.tenantId,
-                    userId = userId,
-                    clientId = null,
-                    eventType = AuditEventType.MFA_TOTP_LOCKOUT,
-                    ipAddress = ipAddress,
-                    userAgent = userAgent,
-                    details = mapOf("lockout_minutes" to lockMinutes.toString()),
-                ),
+            record(
+                enrollment.tenantId,
+                userId,
+                AuditEventType.MFA_TOTP_LOCKOUT,
+                ipAddress,
+                userAgent,
+                mapOf("lockout_minutes" to lockMinutes.toString()),
             )
             return MfaResult.Failure(MfaError.TotpLocked)
         }
@@ -382,16 +393,13 @@ class MfaService(
             if (passwordHasher.verify(code, stored.codeHash)) {
                 mfaRepository.markRecoveryCodeUsed(stored.id!!)
 
-                auditLog.record(
-                    AuditEvent(
-                        tenantId = stored.tenantId,
-                        userId = userId,
-                        clientId = null,
-                        eventType = AuditEventType.MFA_RECOVERY_CODE_USED,
-                        ipAddress = ipAddress,
-                        userAgent = userAgent,
-                        details = mapOf("remaining" to (unusedCodes.size - 1).toString()),
-                    ),
+                record(
+                    stored.tenantId,
+                    userId,
+                    AuditEventType.MFA_RECOVERY_CODE_USED,
+                    ipAddress,
+                    userAgent,
+                    mapOf("remaining" to (unusedCodes.size - 1).toString()),
                 )
                 factorChangeNotifier?.notify(
                     userId,
@@ -404,16 +412,7 @@ class MfaService(
             }
         }
 
-        auditLog.record(
-            AuditEvent(
-                tenantId = enrollment?.tenantId,
-                userId = userId,
-                clientId = null,
-                eventType = AuditEventType.MFA_CHALLENGE_FAILED,
-                ipAddress = ipAddress,
-                userAgent = userAgent,
-            ),
-        )
+        record(enrollment?.tenantId, userId, AuditEventType.MFA_CHALLENGE_FAILED, ipAddress, userAgent)
 
         return MfaResult.Failure(MfaError.InvalidCode)
     }
@@ -423,8 +422,9 @@ class MfaService(
     // -----------------------------------------------------------------------
 
     /**
-     * Disables MFA for a user — removes all enrollments and recovery codes. [byAdmin] marks a
-     * reset by an administrator, which the user is told about as such.
+     * Disables MFA for a user — removes the authenticator app, and the recovery codes unless a
+     * passkey still uses them. [byAdmin] marks a reset by an administrator, which the user is told
+     * about as such.
      */
     fun disableMfa(
         userId: UserId,
@@ -440,19 +440,10 @@ class MfaService(
         val hadActiveFactor = shouldChallengeMfa(userId)
 
         mfaRepository.deleteEnrollmentsByUser(userId)
-        mfaRepository.deleteRecoveryCodesByUser(userId)
+        if (!hasPasskey(userId, tenantId)) mfaRepository.deleteRecoveryCodesByUser(userId)
         userRepository.update(user.copy(mfaEnabled = false))
 
-        auditLog.record(
-            AuditEvent(
-                tenantId = tenantId,
-                userId = userId,
-                clientId = null,
-                eventType = AuditEventType.MFA_DISABLED,
-                ipAddress = ipAddress,
-                userAgent = userAgent,
-            ),
-        )
+        record(tenantId, userId, AuditEventType.MFA_DISABLED, ipAddress, userAgent)
         if (actor != null && hadActiveFactor) {
             auditLog.record(
                 AuditEvent(
@@ -543,10 +534,35 @@ class MfaService(
     // Helpers
     // -----------------------------------------------------------------------
 
-    private fun saveNewRecoveryCodes(
+    private fun record(
+        tenantId: TenantId?,
+        userId: UserId,
+        type: AuditEventType,
+        ipAddress: String?,
+        userAgent: String?,
+        details: Map<String, String> = emptyMap(),
+    ) = auditLog.record(
+        AuditEvent(
+            tenantId = tenantId,
+            userId = userId,
+            clientId = null,
+            eventType = type,
+            ipAddress = ipAddress,
+            userAgent = userAgent,
+            details = details,
+        ),
+    )
+
+    private fun hasPasskey(
+        userId: UserId,
+        tenantId: TenantId,
+    ): Boolean = passkeys?.findByUserId(userId, tenantId)?.isNotEmpty() == true
+
+    private fun replaceRecoveryCodes(
         userId: UserId,
         tenantId: TenantId,
     ): List<String> {
+        mfaRepository.deleteRecoveryCodesByUser(userId)
         val plaintextCodes = (1..RECOVERY_CODE_COUNT).map { SecureTokens.randomHex(RECOVERY_CODE_BYTES) }
         mfaRepository.saveRecoveryCodes(
             plaintextCodes.map {

@@ -245,6 +245,7 @@ private fun AuditEventType.badgeModifier(): String =
         AuditEventType.USER_SESSION_REVOKED_SELF,
         AuditEventType.MFA_DISABLED,
         AuditEventType.MFA_RECOVERY_CODE_USED,
+        AuditEventType.MFA_RECOVERY_CODES_REGENERATED,
         AuditEventType.ADMIN_CLIENT_SECRET_REGENERATED,
         AuditEventType.PASSKEY_REVOKED,
         AuditEventType.PASSKEY_ADMIN_REVOKED,

@@ -138,6 +138,12 @@
         document.getElementById('setup-key').textContent = secretMatch[1];
       }
 
+      // A passkey holder keeps the codes they have, so setup shows none.
+      if (data.recovery_codes.length === 0) {
+        hideElement('mfa-codes-step');
+        showElement('mfa-step-2b');
+      }
+
       savedRecoveryCodes = data.recovery_codes;
       const codesGrid = document.getElementById('recovery-codes');
       codesGrid.innerHTML = '';

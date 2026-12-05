@@ -48,8 +48,6 @@ class FakeMfaRepository : MfaRepository {
             .associate { it.userId to (it.verifiedAt ?: it.createdAt) }
     }
 
-    override fun findEnrollmentById(id: Int) = enrollments.values.find { it.id == id }
-
     override fun saveEnrollment(enrollment: MfaEnrollment): MfaEnrollment {
         val saved = enrollment.copy(id = nextEnrollmentId++)
         enrollments[saved.userId.value] = saved
@@ -67,6 +65,11 @@ class FakeMfaRepository : MfaRepository {
 
     override fun findUnusedRecoveryCodes(userId: UserId) =
         recoveryCodes.filter { it.userId == userId && it.usedAt == null }
+
+    override fun countUnusedRecoveryCodes(
+        tenantId: TenantId,
+        userId: UserId,
+    ) = recoveryCodes.count { it.tenantId == tenantId && it.userId == userId && it.usedAt == null }
 
     override fun saveRecoveryCodes(codes: List<MfaRecoveryCode>) {
         codes.forEach { recoveryCodes.add(it.copy(id = nextCodeId++)) }

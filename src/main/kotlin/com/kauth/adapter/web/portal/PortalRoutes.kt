@@ -710,6 +710,15 @@ fun Route.portalRoutes(
             val session = call.portalSession(slug) ?: return@get call.respondRedirect("/t/$slug/account/login")
             val tenant = tenantRepository.findBySlug(slug) ?: return@get call.respond(HttpStatusCode.NotFound)
             val mfaEnabled = mfaService?.shouldChallengeMfa(UserId(session.userId)) ?: false
+            val recoveryCodes =
+                mfaService?.let { mfa ->
+                    val factor = mfa.secondFactorFor(UserId(session.userId), tenant)
+                    RecoveryCodesCard(
+                        left = mfa.recoveryCodesLeft(UserId(session.userId), tenant.id),
+                        byCode = factor.acceptsCode,
+                        byPasskey = factor.acceptsPasskey,
+                    ).takeIf { factor.isEnrolled }
+                }
             val successMsg = call.request.queryParameters["success"]
             val errorMsg = call.request.queryParameters["error"]
             // notice = shown when the user was redirected here because MFA setup is required
@@ -723,6 +732,7 @@ fun Route.portalRoutes(
                     ctx = call.portalViewContext(tenant),
                     layout = tenant.portalConfig.layout,
                     mfaEnabled = mfaEnabled,
+                    recoveryCodes = recoveryCodes,
                     successMsg = successMsg,
                     errorMsg = errorMsg,
                     noticeMsg = noticeMsg,

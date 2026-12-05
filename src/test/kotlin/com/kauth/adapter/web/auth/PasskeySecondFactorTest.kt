@@ -333,7 +333,7 @@ class PasskeySecondFactorTest {
 
             val page = browser.get("/t/acme/mfa-challenge").bodyAsText()
             assertTrue(page.contains("Confirm with your passkey"), page)
-            assertFalse(page.contains("name=\"code\""), "No code form for a user without an authenticator app")
+            assertFalse(page.contains("id=\"code\""), "No code form for a user without an authenticator app")
             assertTrue(page.contains("data-passkey-mode=\"second-factor\""))
 
             val options = browser.startPasskey()
@@ -628,5 +628,26 @@ class PasskeySecondFactorTest {
 
             assertTrue(response.headers["Location"].orEmpty().startsWith("https://app.example.com/callback?code="))
             assertEquals(listOf("pwd", "otp", "mfa"), issuedAmr())
+        }
+
+    @Test
+    fun `a passkey-only user signs in with a recovery code at the challenge`() =
+        testApplication {
+            setUp()
+            passkeyFor(alice.id!!)
+            val mfa = MfaService(mfaRepository, users, tenants, hasher, auditLog, passkeys = passkeys)
+            val codes = mfa.ensureRecoveryCodes(alice.id!!, acme.id)!!
+            val browser = browser()
+            browser.signInWithPassword()
+
+            val page = browser.get("/t/acme/mfa-challenge").bodyAsText()
+            assertTrue(page.contains("Use a recovery code instead"), page)
+            assertTrue(page.contains("id=\"recovery-code\""))
+
+            val response = browser.post("/t/acme/mfa-challenge", mapOf("code" to codes.first()))
+
+            assertTrue(response.headers["Location"].orEmpty().startsWith("https://app.example.com/callback?code="))
+            assertEquals(listOf("pwd", "otp", "mfa"), issuedAmr())
+            assertEquals(MfaService.RECOVERY_CODE_COUNT - 1, mfa.recoveryCodesLeft(alice.id!!, acme.id))
         }
 }

@@ -38,10 +38,25 @@ fun postMagicLinkPage(
                     }
 
                     div("footer-link") {
+                        id = "passkey-skip"
                         a(href = "/t/$tenantSlug/launcher", classes = "link") {
                             +ctx.t("POST_MAGIC_LINK_SKIP_CTA")
                         }
                     }
+                }
+                // Filled by the passkey script when the new passkey comes with recovery codes.
+                div("card") {
+                    id = "passkey-codes-panel"
+                    hidden = true
+                    p("card-subtitle") { +ctx.t("PASSKEY_RECOVERY_CODES_INTRO") }
+                    p("card-subtitle") { +ctx.t("PORTAL_MFA_SAVE_CODES") }
+                    ul("mfa-recovery-codes") { attributes["data-codes-list"] = "" }
+                    button(type = ButtonType.button, classes = "btn btn--ghost mfa-copy-codes") {
+                        attributes["data-copy-codes"] = ""
+                        attributes["data-copied-label"] = ctx.t("MFA_ENROLL_COPIED")
+                        +ctx.t("MFA_ENROLL_COPY_CODES")
+                    }
+                    a(href = "/t/$tenantSlug/launcher", classes = "btn") { +ctx.t("MFA_ENROLL_CONTINUE") }
                 }
             }
 

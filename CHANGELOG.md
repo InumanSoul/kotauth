@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Recovery codes for passkey users.** A user's first passkey now comes with 8 recovery codes,
+  shown once in the account portal, whatever the MFA policy, unless they already hold unused codes.
+  A passkey-only user can sign in with one through **Use a recovery code instead** on the
+  challenge page. The portal's two-factor page shows how many codes are left, and **Generate new
+  codes** replaces them after a fresh check with the user's authenticator app or passkey, recorded
+  as `MFA_RECOVERY_CODES_REGENERATED`. Removing the authenticator app no longer deletes the codes of
+  a user who still has a passkey.
 - **API key changes are audited.** Creating, revoking and deleting an API key, and changing its SCIM
   dialect, now record `ADMIN_API_KEY_CREATED`, `ADMIN_API_KEY_REVOKED`, `ADMIN_API_KEY_DELETED` and
   `ADMIN_API_KEY_UPDATED` with the administrator or key behind them. Keys provisioned from

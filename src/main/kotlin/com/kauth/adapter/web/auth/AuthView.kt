@@ -1680,6 +1680,10 @@ object AuthView {
                         if (factor.acceptsPasskey) {
                             mfaPasskeyStep(ctx, alternative = factor.acceptsCode)
                         }
+                        // The code form already takes a recovery code; a passkey-only page needs its own.
+                        if (!factor.acceptsCode) {
+                            mfaRecoveryCodeForm(tenantSlug, ctx)
+                        }
 
                         div("footer-link") {
                             a(href = signInHref(tenantSlug)) { +ctx.t("AUTH_BACK_TO_SIGN_IN") }
@@ -1710,6 +1714,30 @@ object AuthView {
                 }
             }
         }
+
+    /** A recovery code in place of a lost passkey, folded away until asked for. */
+    private fun FlowContent.mfaRecoveryCodeForm(
+        tenantSlug: String,
+        ctx: ViewContext,
+    ) {
+        details("mfa-recovery") {
+            summary { +ctx.t("MFA_RECOVERY_CODE_INSTEAD") }
+            form(action = "/t/$tenantSlug/mfa-challenge", method = FormMethod.post) {
+                div("field") {
+                    label {
+                        htmlFor = "recovery-code"
+                        +ctx.t("MFA_RECOVERY_CODE_LABEL")
+                    }
+                    input(type = InputType.text, name = "code") {
+                        id = "recovery-code"
+                        autoComplete = "off"
+                        required = true
+                    }
+                }
+                button(type = ButtonType.submit, classes = "btn btn--ghost") { +ctx.t("MFA_VERIFY_BUTTON") }
+            }
+        }
+    }
 
     /** The passkey answer to the challenge: the only one, or [alternative] to the code form. */
     private fun FlowContent.mfaPasskeyStep(

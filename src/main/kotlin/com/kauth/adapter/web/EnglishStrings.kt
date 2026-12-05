@@ -348,9 +348,6 @@ object EnglishStrings {
     const val PORTAL_MFA_PROTECTING = "Two-factor authentication is protecting your account."
     const val PORTAL_MFA_SIGNIN_HINT =
         "When you sign in you'll be asked for a 6-digit code from your authenticator app."
-    const val PORTAL_MFA_RECOVERY_HINT =
-        "Recovery codes were displayed once when you set up two-factor authentication. " +
-            "To generate new codes, remove and re-enable two-factor authentication."
     const val PORTAL_MFA_REMOVE = "Remove authenticator"
     const val PORTAL_MFA_REMOVE_WARNING =
         "This will remove your authenticator app and disable two-factor authentication. " +
@@ -376,6 +373,17 @@ object EnglishStrings {
         "Enter the 6-digit code shown in your authenticator app to confirm everything is working."
     const val PORTAL_MFA_VERIFICATION_CODE = "Verification code"
     const val PORTAL_MFA_CONFIRM_SETUP = "Confirm setup"
+
+    // Portal — recovery codes card (MFA page) and the codes a first passkey comes with
+    const val PORTAL_RECOVERY_CODES_TITLE = "Recovery codes"
+    const val PORTAL_RECOVERY_CODES_LEFT =
+        "{0} of 8 left. Each one signs you in once if you lose your passkey or authenticator app."
+    const val PORTAL_RECOVERY_CODES_GENERATE = "Generate new codes"
+    const val PORTAL_RECOVERY_CODES_CONFIRM = "Your old codes stop working."
+    const val PORTAL_RECOVERY_CODES_ERROR = "We couldn't confirm it's you. Try again."
+    const val PORTAL_RECOVERY_CODES_DONE = "Done"
+    const val PASSKEY_RECOVERY_CODES_INTRO =
+        "Your passkey comes with recovery codes. Each one signs you in once if you lose your passkey."
 
     // Portal — passkeys page
     const val PORTAL_NAV_PASSKEYS = "Passkeys"
@@ -1626,6 +1634,8 @@ object EnglishStrings {
     const val MFA_PASSKEY_SUBTITLE = "Confirm it's you with one of your passkeys."
     const val MFA_PASSKEY_BUTTON = "Confirm with your passkey"
     const val MFA_USE_PASSKEY_INSTEAD = "Use a passkey instead"
+    const val MFA_RECOVERY_CODE_INSTEAD = "Use a recovery code instead"
+    const val MFA_RECOVERY_CODE_LABEL = "Recovery code"
 
     // Second-factor setup during sign-in. {0} = workspace name.
     const val MFA_ENROLL_TITLE = "Set up two-factor authentication"

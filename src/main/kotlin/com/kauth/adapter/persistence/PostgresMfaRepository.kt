@@ -42,15 +42,6 @@ class PostgresMfaRepository(
                 .singleOrNull()
         }
 
-    override fun findEnrollmentById(id: Int): MfaEnrollment? =
-        transaction {
-            MfaEnrollmentsTable
-                .selectAll()
-                .where { MfaEnrollmentsTable.id eq id }
-                .map { it.toEnrollment() }
-                .singleOrNull()
-        }
-
     override fun findActiveEnrollments(tenantId: TenantId): Map<UserId, Instant> =
         transaction {
             MfaEnrollmentsTable
@@ -136,6 +127,21 @@ class PostgresMfaRepository(
                     (MfaRecoveryCodesTable.userId eq userId.value) and
                         (MfaRecoveryCodesTable.usedAt.isNull())
                 }.map { it.toRecoveryCode() }
+        }
+
+    override fun countUnusedRecoveryCodes(
+        tenantId: TenantId,
+        userId: UserId,
+    ): Int =
+        transaction {
+            MfaRecoveryCodesTable
+                .selectAll()
+                .where {
+                    (MfaRecoveryCodesTable.tenantId eq tenantId.value) and
+                        (MfaRecoveryCodesTable.userId eq userId.value) and
+                        (MfaRecoveryCodesTable.usedAt.isNull())
+                }.count()
+                .toInt()
         }
 
     override fun saveRecoveryCodes(codes: List<MfaRecoveryCode>): Unit =

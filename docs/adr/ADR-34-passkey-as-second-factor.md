@@ -130,10 +130,21 @@ with `method: passkey` and, on failure, a reason. A sign counter that went backw
   passkey where they used to be sent to set up an authenticator app. Under `optional`, nothing
   changes for them unless a client asks for multi-factor through `acr_values`. Enrolling a passkey
   never makes later sign-ins stricter, unlike enrolling an authenticator app.
-- A user who loses every passkey has no recovery codes for this step. An administrator removes
-  their passkeys (**Reset all** on the user's page, or `reset-admin-passkeys`), and their next
-  sign-in follows the policy as for any user without a second factor. This bites only where a
-  second factor is required.
+- A user's first passkey issues 8 recovery codes, shown once, whatever the MFA policy, when the
+  user holds no unused code, as Auth0 and GitHub issue codes with the first second factor. Codes
+  belong to the account, not to one factor: a user with codes from an authenticator app keeps them
+  when adding a passkey, starting an authenticator app keeps a passkey user's codes, and removing
+  the authenticator app keeps them while a passkey remains. A passkey-only challenge offers
+  **Use a recovery code instead**; the code form already took one.
+- The account portal shows how many codes are left. A new set needs fresh proof of the user's own
+  factor in the same request: an authenticator code, through the usual replay and lockout checks,
+  or a passkey assertion to a `SECOND_FACTOR` challenge bound to `portal:{portalSessionId}`, so a
+  challenge started in one portal session answers nothing in another. Answers share the
+  `mfa:{ip}:{slug}` budget. Without proof nothing changes. `MFA_RECOVERY_CODES_REGENERATED`
+  records how many codes there are, never a code.
+- A user who loses every passkey and every recovery code still depends on an administrator, who
+  removes their passkeys (**Reset all** on the user's page, or `reset-admin-passkeys`); their next
+  sign-in then follows the policy as for any user without a second factor.
 - A recovery code left from an abandoned authenticator-app enrollment is still accepted on the
   challenge. It is the user's own secret, so this is not a bypass.
 - A passkey that cannot do user verification (an old U2F-only key) can't answer the step.

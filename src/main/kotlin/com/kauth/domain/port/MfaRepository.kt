@@ -21,8 +21,6 @@ interface MfaRepository {
         method: String = "totp",
     ): MfaEnrollment?
 
-    fun findEnrollmentById(id: Int): MfaEnrollment?
-
     /** Everyone in [tenantId] with a verified, enabled authenticator app, and when they set it up. One query. */
     fun findActiveEnrollments(tenantId: TenantId): Map<UserId, Instant>
 
@@ -35,6 +33,11 @@ interface MfaRepository {
     // ---- Recovery Codes ----
 
     fun findUnusedRecoveryCodes(userId: UserId): List<MfaRecoveryCode>
+
+    fun countUnusedRecoveryCodes(
+        tenantId: TenantId,
+        userId: UserId,
+    ): Int
 
     fun saveRecoveryCodes(codes: List<MfaRecoveryCode>)
 

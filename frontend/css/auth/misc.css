@@ -112,3 +112,10 @@
   height: 1px;
   overflow: hidden;
 }
+
+/* "Use a recovery code instead" on a passkey-only MFA challenge: a disclosure, no script */
+.mfa-recovery            { margin-top: 1.25rem; font-size: 0.85rem; }
+.mfa-recovery > summary  { text-align: center; color: var(--color-accent); cursor: pointer; list-style: none; }
+.mfa-recovery > summary::-webkit-details-marker { display: none; }
+.mfa-recovery > summary:hover { text-decoration: underline; }
+.mfa-recovery form       { margin-top: 0.75rem; }
