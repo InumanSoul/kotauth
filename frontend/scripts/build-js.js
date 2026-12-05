@@ -29,6 +29,7 @@ const bundles = [
       src('admin/scope-rows.js'),
       src('admin/sign-in-methods.js'),
       src('admin/show-when.js'),
+      src('admin/live-text.js'),
       src('admin/dirty-form.js'),
       src('admin/local-time.js'),
       src('admin/image-slot.js'),

@@ -8,7 +8,9 @@
  * .danger-zone__body    — title + hint column
  * .danger-zone__title   — item title
  * .danger-zone__desc    — item hint
- * .danger-zone__confirm — typed confirmation beside a destructive button (e.g. delete a workspace)
+ * .danger-zone__confirm — typed confirmation beside a destructive button
+ * .workspace-delete      — a <details> whose summary is a danger item and whose body is the typed
+ *                          delete card (workspace delete); works without JS
  *
  * Its buttons are red outline (.btn--danger) or amber outline (.btn--warning); never primary.
  */
@@ -46,4 +48,16 @@
   align-items: center;
   gap: var(--space-2);
   flex-shrink: 0;
+}
+
+.workspace-delete > summary { list-style: none; cursor: pointer; }
+.workspace-delete > summary::-webkit-details-marker { display: none; }
+.workspace-delete > summary:focus-visible { outline: 1px solid var(--color-accent); outline-offset: -1px; }
+.workspace-delete[open] > summary .btn { opacity: 0.6; }
+
+/* The typed card sits inside the zone's own card: no second frame. */
+.danger-zone .ov-card.danger-zone {
+  margin: 0;
+  border: 0;
+  border-top: 0.5px solid var(--color-border);
 }

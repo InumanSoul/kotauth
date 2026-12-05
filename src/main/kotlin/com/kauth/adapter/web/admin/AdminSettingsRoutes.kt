@@ -79,21 +79,35 @@ fun Route.adminSettingsRoutes(
         val session = call.sessions.get<AdminSession>()!!
         val workspace = call.attributes[WorkspaceAttr]
         val params = call.receiveParameters()
+        val rawAccess = params["tokenExpirySeconds"]?.trim().orEmpty()
+        val rawRefresh = params["refreshTokenExpirySeconds"]?.trim().orEmpty()
+        val access = rawAccess.toLongOrNull()
+        val refresh = rawRefresh.toLongOrNull()
         val values =
             WorkspaceSettingsUpdate.from(workspace).copy(
                 displayName = params["displayName"]?.trim() ?: "",
                 issuerUrl = params["issuerUrl"]?.trim()?.takeIf { it.isNotBlank() },
                 publicBaseUrl = params["publicBaseUrl"]?.trim()?.takeIf { it.isNotBlank() },
-                tokenExpirySeconds = params["tokenExpirySeconds"]?.toLongOrNull() ?: 3600L,
-                refreshTokenExpirySeconds = params["refreshTokenExpirySeconds"]?.toLongOrNull() ?: 86400L,
+                tokenExpirySeconds = access ?: workspace.tokenExpirySeconds,
+                refreshTokenExpirySeconds = refresh ?: workspace.refreshTokenExpirySeconds,
                 corsAllowCredentials = params.switch("corsAllowCredentials"),
             )
+        // A lifetime the form could not parse is refused, never swapped for a default.
+        val unparsed = access == null || refresh == null
         call.saveWorkspaceSettings(
             workspaceSettingsService,
             values,
             savedUrl = "/admin/workspaces/${workspace.slug}/settings?saved=true",
+            refusal = EnglishStrings.GENERAL_LIFETIME_INVALID.takeIf { unparsed },
         ) { error ->
-            AdminView.workspaceSettingsPage(workspace, call.attributes[WsPairsAttr], session.username, values, error)
+            AdminView.workspaceSettingsPage(
+                workspace,
+                call.attributes[WsPairsAttr],
+                session.username,
+                values,
+                error,
+                typedLifetimes = (rawAccess to rawRefresh).takeIf { unparsed },
+            )
         }
     }
 
@@ -226,6 +240,7 @@ fun Route.adminSettingsRoutes(
                             call.attributes[WsPairsAttr],
                             session.username,
                             error = result.error.message,
+                            deleteTyped = params["confirmSlug"].orEmpty(),
                         ),
                     )
             }

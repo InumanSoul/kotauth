@@ -86,7 +86,19 @@ object AdminView {
         values: WorkspaceSettingsUpdate = WorkspaceSettingsUpdate.from(workspace),
         error: String? = null,
         saved: Boolean = false,
-    ): HTML.() -> Unit = workspaceSettingsPageImpl(workspace, allWorkspaces, loggedInAs, values, error, saved)
+        typedLifetimes: Pair<String, String>? = null,
+        deleteTyped: String? = null,
+    ): HTML.() -> Unit =
+        workspaceSettingsPageImpl(
+            workspace,
+            allWorkspaces,
+            loggedInAs,
+            values,
+            error,
+            saved,
+            typedLifetimes,
+            deleteTyped,
+        )
 
     fun signUpPage(
         workspace: Tenant,

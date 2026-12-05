@@ -226,6 +226,13 @@ class AdminServicesTest {
     }
 
     @Test
+    fun `updateWorkspaceSettings - refresh expiry equal to access expiry is refused`() {
+        val result = callUpdateSettings(tokenExpirySeconds = 3600, refreshTokenExpirySeconds = 3600)
+        assertIs<AdminResult.Failure>(result)
+        assertEquals("Refresh token expiry must be longer than the access token expiry.", result.error.message)
+    }
+
+    @Test
     fun `updateWorkspaceSettings - password minLength out of range`() {
         val result = callUpdateSettings(passwordPolicyMinLength = 3)
         assertIs<AdminResult.Failure>(result)

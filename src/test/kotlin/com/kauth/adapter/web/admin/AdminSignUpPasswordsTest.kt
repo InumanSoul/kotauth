@@ -2,6 +2,8 @@ package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.AppInfo
 import com.kauth.adapter.web.EnglishStrings
+import com.kauth.adapter.web.ViewContext
+import com.kauth.adapter.web.auth.passwordHintText
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.BotCheckConfig
 import com.kauth.domain.model.LoginIdentifierMode
@@ -45,6 +47,7 @@ import com.kauth.fakes.FakeUserAttributeRepository
 import com.kauth.fakes.FakeUserRepository
 import com.kauth.infrastructure.CachingClaimMapperService
 import com.kauth.infrastructure.EncryptionService
+import com.kauth.infrastructure.EnglishOnlyTranslation
 import com.kauth.infrastructure.KeyProvisioningService
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.cookies.HttpCookies
@@ -461,6 +464,50 @@ class AdminSignUpPasswordsTest {
             assertContains(inputTag(html, "lockoutDurationMinutes"), """value="0"""")
         }
 
+    @Test
+    fun `the sentence users are told starts as the hosted pages show it and carries its fragments`() =
+        adminTest { client ->
+            val config = seedEverythingOn().securityConfig
+            val ctx = ViewContext.englishOnly(TenantTheme.DEFAULT, "Acme Corp", EnglishOnlyTranslation())
+            val html = client.get("$ws/authentication/passwords").bodyAsText()
+
+            assertEquals(passwordHintText(ctx, config), elementText(html, "data-pw-sentence"))
+            val holder = Regex("""<[^>]*data-pw-summary[^>]*>""").find(html)!!.value
+            assertContains(holder, "data-length=\"${EnglishStrings.PASSWORD_HINT_LENGTH}\"")
+            assertContains(holder, "data-length-including=\"${EnglishStrings.PASSWORD_HINT_LENGTH_INCLUDING}\"")
+            assertContains(holder, "data-upper=\"${EnglishStrings.PASSWORD_HINT_UPPERCASE}\"")
+            assertContains(holder, "data-number=\"${EnglishStrings.PASSWORD_HINT_NUMBER}\"")
+            assertContains(holder, "data-special=\"${EnglishStrings.PASSWORD_HINT_SPECIAL}\"")
+            assertContains(holder, "data-and=\"${EnglishStrings.PASSWORD_HINT_AND}\"")
+        }
+
+    @Test
+    fun `a refused passwords save shows the sentence for what was entered`() =
+        adminTest { client ->
+            seedEverythingOn()
+
+            val response =
+                client.post("$ws/authentication/passwords") {
+                    append("passwordPolicyMinLength", "3")
+                    append("passwordPolicyRequireNumber", "true")
+                }
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            val html = response.bodyAsText()
+            assertEquals("At least 3 characters, including a number.", elementText(html, "data-pw-sentence"))
+        }
+
+    @Test
+    fun `the zero notes and the length advice are rendered`() =
+        adminTest { client ->
+            val html = client.get("$ws/authentication/passwords").bodyAsText()
+
+            assertContains(html, EnglishStrings.PASSWORDS_NOTE_REUSE)
+            assertContains(html, EnglishStrings.PASSWORDS_NOTE_NEVER_EXPIRES)
+            assertContains(html, "12 or more is a good default")
+            assertContains(html, EnglishStrings.PASSWORDS_HIBP_DESC)
+        }
+
     // ─── Account portal ─────────────────────────────────────────────────────
 
     @Test
@@ -660,6 +707,68 @@ class AdminSignUpPasswordsTest {
             assertEquals("Acme Corp", stored().displayName)
         }
 
+    @Test
+    fun `equal lifetimes are refused with the message and the typed values`() =
+        adminTest { client ->
+            val before = stored()
+
+            val response =
+                client.post("$ws/settings") {
+                    append("displayName", "Acme Corp")
+                    append("tokenExpirySeconds", "3600")
+                    append("refreshTokenExpirySeconds", "3600")
+                }
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            val html = response.bodyAsText()
+            assertContains(html, "Refresh token expiry must be longer than the access token expiry.")
+            assertContains(inputTag(html, "refreshTokenExpirySeconds"), """value="3600"""")
+            assertEquals(before, stored())
+        }
+
+    @Test
+    fun `an unparseable or missing lifetime is refused instead of defaulted`() =
+        adminTest { client ->
+            val before = stored()
+
+            val typo =
+                client.post("$ws/settings") {
+                    append("displayName", "Acme Corp")
+                    append("tokenExpirySeconds", "1h")
+                    append("refreshTokenExpirySeconds", "7200")
+                }
+            assertEquals(HttpStatusCode.UnprocessableEntity, typo.status)
+            val typoHtml = typo.bodyAsText()
+            assertContains(typoHtml, EnglishStrings.GENERAL_LIFETIME_INVALID)
+            assertContains(inputTag(typoHtml, "tokenExpirySeconds"), """value="1h"""")
+            assertContains(inputTag(typoHtml, "refreshTokenExpirySeconds"), """value="7200"""")
+
+            val missing =
+                client.post("$ws/settings") {
+                    append("displayName", "Acme Corp")
+                    append("tokenExpirySeconds", "600")
+                }
+            assertEquals(HttpStatusCode.UnprocessableEntity, missing.status)
+            assertContains(inputTag(missing.bodyAsText(), "tokenExpirySeconds"), """value="600"""")
+            assertEquals(before, stored())
+            assertEquals(0, auditLogPort.countOf(AuditEventType.ADMIN_TENANT_UPDATED))
+        }
+
+    @Test
+    fun `general shows a readable duration, the slug and a delete reveal`() =
+        adminTest { client ->
+            val html = client.get("$ws/settings").bodyAsText()
+
+            assertContains(html, "= 1 hour")
+            assertContains(html, "= 1 day")
+            assertContains(html, EnglishStrings.GENERAL_SLUG_FIXED)
+            assertContains(html, EnglishStrings.GENERAL_TOKENS_INTRO)
+            assertContains(html, EnglishStrings.WORKSPACE_DELETE_BUTTON)
+            assertTrue(Regex("""<details[^>]*workspace-delete""").containsMatchIn(html), "a disclosure, no JS needed")
+            assertContains(html, """name="confirmSlug"""")
+            assertFalse("confirmSlug" in formFieldNames(html, "general-form"), "delete stays outside the settings form")
+        }
+
     // ─── Saved state ────────────────────────────────────────────────────────
 
     @Test
@@ -714,6 +823,16 @@ class AdminSignUpPasswordsTest {
         check(start >= 0) { "no dependent section" }
         return html.substring(start, html.indexOf("</form>", start))
     }
+
+    private fun elementText(
+        html: String,
+        attribute: String,
+    ): String =
+        Regex("""<[^>]*$attribute[^>]*>([^<]*)<""")
+            .find(html)
+            ?.groupValues
+            ?.get(1)
+            ?.trim() ?: error("no $attribute")
 
     private fun stored(): Tenant = tenantRepo.findBySlug("acme")!!
 

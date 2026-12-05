@@ -181,6 +181,40 @@ class AdminSettingsE2ETest : E2ETestBase() {
     }
 
     @Test
+    fun `an access lifetime the refresh lifetime does not exceed holds Save and says why`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings")
+        val status = page.locator("[data-save-status=general-form]")
+        val error = page.locator("[data-error-for=refreshTokenExpirySeconds]")
+
+        assertTrue(isHidden(error))
+        assertEquals("= 1 hour", page.locator("[data-duration-for=tokenExpirySeconds]").textContent())
+
+        page.locator("input[name=tokenExpirySeconds]").fill("86400")
+        assertEquals("= 1 day", page.locator("[data-duration-for=tokenExpirySeconds]").textContent())
+        assertEquals("Must be longer than the access token.", error.textContent())
+        assertEquals("Fix the highlighted fields", status.textContent())
+
+        page.locator("[data-discard][form=general-form]").click()
+        assertTrue(isHidden(error))
+        assertEquals("No unsaved changes", status.textContent())
+    }
+
+    @Test
+    fun `the sentence users are told follows the password form`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/authentication/passwords")
+        val sentence = page.locator("[data-pw-sentence]")
+
+        page.fill("input[name=passwordPolicyMinLength]", "14")
+        page.locator("input[name=passwordPolicyRequireNumber]").check()
+        assertEquals("At least 14 characters, including a number.", sentence.textContent())
+
+        page.fill("input[name=passwordPolicyMinLength]", "3")
+        assertEquals("\u2026", sentence.textContent())
+    }
+
+    @Test
     fun `a switch toggled by its label counts as a change and Discard turns it back`() {
         loginAsAdmin()
         navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings")

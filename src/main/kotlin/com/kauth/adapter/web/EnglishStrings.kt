@@ -888,9 +888,12 @@ object EnglishStrings {
     // Workspace delete (Settings → General danger zone).
     const val WORKSPACE_DELETE_TITLE = "Delete this workspace"
     const val WORKSPACE_DELETE_DESC =
-        "Its sign-in pages, tokens, discovery document and admin API stop answering, and every " +
-            "session is signed out. Its data and audit log are kept, and its slug can't be used again. " +
-            "Export it first if you need a copy."
+        "Signs everyone out and stops its sign-in pages, tokens and admin API. Export a backup first."
+    const val WORKSPACE_DELETE_EFFECT_STOPS =
+        "Its sign-in pages, tokens, discovery document and admin API stop answering."
+    const val WORKSPACE_DELETE_EFFECT_SESSIONS = "Every session is signed out."
+    const val WORKSPACE_DELETE_EFFECT_KEPT = "Its data and audit log are kept, and its slug can't be used again."
+    const val WORKSPACE_DELETE_REVEAL = "Delete workspace\u2026"
     const val WORKSPACE_DELETE_CONFIRM_LABEL = "Type the workspace slug to confirm the delete"
     const val WORKSPACE_DELETE_BUTTON = "Delete workspace"
     const val TOAST_WORKSPACE_DELETED = "Workspace deleted."
@@ -1138,6 +1141,33 @@ object EnglishStrings {
         "Off by default. Turn on only if a single-page app sends cookies cross-origin to Kotauth " +
             "(the backend-for-frontend pattern). Public clients using PKCE and bearer tokens don't need it."
     const val GENERAL_SUBTITLE = "The workspace's name, addresses and token lifetimes."
+    const val GENERAL_TITLE = "General"
+    const val GENERAL_WORKSPACE_SECTION = "Workspace"
+    const val GENERAL_WORKSPACE_DESC = "How this workspace is named and where its sign-in pages live."
+    const val GENERAL_NAME_LABEL = "Display name"
+    const val GENERAL_SLUG_LABEL = "Slug"
+    const val GENERAL_SLUG_FIXED = "Cannot be changed"
+    const val GENERAL_PUBLIC_DOMAIN_PLACEHOLDER = "https://auth.example.com"
+    const val GENERAL_ISSUER_LABEL = "Issuer URL"
+    const val GENERAL_ISSUER_HINT =
+        "The iss claim in tokens. Blank uses the public domain and the slug. " +
+            "Changing it invalidates every token already issued."
+    const val GENERAL_TOKENS_SECTION = "Token lifetimes"
+    const val GENERAL_TOKENS_INTRO = "Defaults for every application. An application can set its own."
+    const val GENERAL_ACCESS_LABEL = "Access token"
+    const val GENERAL_ACCESS_HINT = "In seconds, at least 60. Typical: 3600 (1 hour)."
+    const val GENERAL_REFRESH_LABEL = "Refresh token"
+    const val GENERAL_REFRESH_HINT = "In seconds, longer than the access token. Typical: 86400 (1 day)."
+    const val GENERAL_LIFETIME_MIN = "Must be at least 60 seconds."
+    const val GENERAL_LIFETIME_ORDER = "Must be longer than the access token."
+    const val GENERAL_LIFETIME_INVALID = "Token lifetimes must be whole numbers of seconds."
+
+    // A readable duration beside a field: "= 2 hours" (readableDuration, mirrored in live-text.js).
+    const val DURATION_NOTE = "= {text}"
+
+    const val PASSWORDS_NOTE_REUSE = "= reuse allowed"
+    const val PASSWORDS_NOTE_NEVER_EXPIRES = "= never expires"
+    const val PASSWORDS_SUMMARY_PENDING = "\u2026"
 
     const val ADMIN_NAME_FORMAT_SECTION = "Name fields"
     const val ADMIN_NAME_FORMAT_FULL_LABEL = "Full name"

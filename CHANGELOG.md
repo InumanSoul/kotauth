@@ -60,6 +60,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   setting under it, saved by the page's own Save; a blank secret key still keeps the stored one, and
   `ADMIN_BOT_CHECK_UPDATED` is still recorded. **What the form asks for** follows the name fields as
   you pick them and leaves out Username when sign-in is by email.
+- **Passwords and General are redesigned.** On Passwords, **What users are told** follows the form
+  as you edit it, shows "…" while the minimum length is out of range, and keeps the same wording as
+  the sign-up and password-change pages. A history of 0 reads "= reuse allowed" and an expiry of 0
+  "= never expires". The breached-password check is its own switch and says it asks an outside
+  service. On General, the workspace's slug is shown (it cannot be changed), each token lifetime
+  shows a readable duration ("= 2 hours") and its error beside the field, and **Delete
+  workspace...** opens the typed confirmation in place. The minimum password length is still 8.
+- **A refresh token must outlive its access token.** Saving General now refuses a refresh lifetime
+  that is equal to or shorter than the access lifetime ("Must be longer than the access token."). A
+  workspace that stored equal lifetimes is refused the next time its General page is saved, until
+  the refresh lifetime is raised. A lifetime that is empty or not a whole number is refused too,
+  and what you typed stays in the form; before, it was replaced with 3600 or 86400 seconds.
 - **Sign-in methods is redesigned.** Each method is a switch row under an "N of 4 on" counter, with
   the email link expiry and the email code lockout under their switches. When every method and
   every identity provider is off, the page says so in red and holds Save; the server still refuses

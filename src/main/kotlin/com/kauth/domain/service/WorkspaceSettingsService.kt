@@ -252,8 +252,8 @@ class WorkspaceSettingsService(
         if (update.tokenExpirySeconds < 60) {
             return AdminError.Validation("Token expiry must be at least 60 seconds.")
         }
-        if (update.refreshTokenExpirySeconds < update.tokenExpirySeconds) {
-            return AdminError.Validation("Refresh token expiry must be ≥ access token expiry.")
+        if (update.refreshTokenExpirySeconds <= update.tokenExpirySeconds) {
+            return AdminError.Validation("Refresh token expiry must be longer than the access token expiry.")
         }
         // NIST SP 800-63B's floor. Checked only on a change, so a workspace saved lower before keeps saving.
         val minLengthChanged = update.passwordPolicyMinLength != tenant.securityConfig.passwordMinLength

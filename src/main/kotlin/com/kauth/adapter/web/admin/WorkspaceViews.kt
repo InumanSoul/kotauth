@@ -380,11 +380,13 @@ internal fun workspaceSettingsPageImpl(
     values: WorkspaceSettingsUpdate = WorkspaceSettingsUpdate.from(workspace),
     error: String? = null,
     saved: Boolean = false,
+    typedLifetimes: Pair<String, String>? = null,
+    deleteTyped: String? = null,
 ): HTML.() -> Unit =
     {
         val slug = workspace.slug
         adminShell(
-            pageTitle = "General settings · ${workspace.displayName}",
+            pageTitle = "${EnglishStrings.GENERAL_TITLE} · ${workspace.displayName}",
             activeRail = Rail.SETTINGS,
             activeAppSection = "general",
             allWorkspaces = allWorkspaces,
@@ -395,167 +397,208 @@ internal fun workspaceSettingsPageImpl(
             toastMessage = if (saved) EnglishStrings.TOAST_SETTINGS_SAVED else null,
         ) {
             pageBody(PageKind.FORM) {
-            adminPage(
-                "Workspaces" to "/admin",
-                slug to "/admin/workspaces/$slug",
-                "Settings" to "/admin/workspaces/$slug/settings",
-                title = "General settings",
-                crumb = "General",
-                subtitle = EnglishStrings.GENERAL_SUBTITLE,
-                sticky = true,
-                actions = {
-                    saveBarActions("general-form", saved = saved)
-                },
-            )
-            if (error != null) {
-                errorNotice(error)
+                adminPage(
+                    "Workspaces" to "/admin",
+                    slug to "/admin/workspaces/$slug",
+                    "Settings" to "/admin/workspaces/$slug/settings",
+                    title = EnglishStrings.GENERAL_TITLE,
+                    subtitle = EnglishStrings.GENERAL_SUBTITLE,
+                    sticky = true,
+                    actions = { saveBarActions(GENERAL_FORM_ID, saved = saved) },
+                )
+                if (error != null) errorNotice(error)
+
+                form(
+                    action = "/admin/workspaces/$slug/settings",
+                    encType = FormEncType.applicationXWwwFormUrlEncoded,
+                    method = FormMethod.post,
+                ) {
+                    id = GENERAL_FORM_ID
+                    attributes["data-dirty-form"] = ""
+                    workspaceCard(slug, values)
+                    tokenLifetimesCard(values, typedLifetimes)
+                    div("ov-card") {
+                        h2("ov-card__section-label") { +EnglishStrings.GENERAL_ADVANCED_SECTION }
+                        switchRow(
+                            name = "corsAllowCredentials",
+                            checked = values.corsAllowCredentials,
+                            label = EnglishStrings.GENERAL_CORS_CREDENTIALS_LABEL,
+                            description = EnglishStrings.GENERAL_CORS_CREDENTIALS_DESC,
+                        )
+                    }
+                }
+
+                // Outside the settings form: forms can't nest, and a delete must never ride along with a save.
+                if (!workspace.isMaster) workspaceDeleteZone(slug, deleteTyped)
             }
-
-            form(
-                action = "/admin/workspaces/$slug/settings",
-                encType = FormEncType.applicationXWwwFormUrlEncoded,
-                method = FormMethod.post,
-            ) {
-                id = "general-form"
-                attributes["data-dirty-form"] = ""
-
-                // ── Identity ───────────────────────────────────────
-                div("ov-card") {
-                    h2("ov-card__section-label") { +"Identity" }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-displayName"
-                            +"Display name"
-                        }
-                        input(type = InputType.text, name = "displayName") {
-                            this.id = "field-displayName"
-                            classes = setOf("edit-row__field")
-                            required = true
-                            value = values.displayName
-                        }
-                    }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-publicBaseUrl"
-                            +EnglishStrings.WORKSPACE_PUBLIC_DOMAIN_LABEL
-                        }
-                        div {
-                            input(type = InputType.url, name = "publicBaseUrl") {
-                                this.id = "field-publicBaseUrl"
-                                classes = setOf("edit-row__field")
-                                placeholder = "https://auth.example.com"
-                                value = values.publicBaseUrl.orEmpty()
-                            }
-                            div("edit-row__hint") { +EnglishStrings.WORKSPACE_PUBLIC_DOMAIN_HINT }
-                        }
-                    }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-issuerUrl"
-                            +"Issuer URL"
-                        }
-                        div {
-                            input(type = InputType.url, name = "issuerUrl") {
-                                this.id = "field-issuerUrl"
-                                classes = setOf("edit-row__field")
-                                placeholder = "https://auth.example.com"
-                                value = values.issuerUrl.orEmpty()
-                            }
-                            div("edit-row__hint") {
-                                +"The "
-                                code { +"iss" }
-                                +" claim in tokens. Defaults to "
-                                code { +"/t/$slug" }
-                                +" if blank."
-                            }
-                        }
-                    }
-                }
-
-                // ── Token Lifetimes ────────────────────────────────
-                div("ov-card") {
-                    h2("ov-card__section-label") { +"Token lifetimes" }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-tokenExpirySeconds"
-                            +"Access token TTL"
-                        }
-                        div {
-                            input(type = InputType.number, name = "tokenExpirySeconds") {
-                                this.id = "field-tokenExpirySeconds"
-                                classes = setOf("edit-row__field", "edit-row__field--mono")
-                                required = true
-                                attributes["min"] = "60"
-                                value = values.tokenExpirySeconds.toString()
-                            }
-                            div("edit-row__hint") { +"Seconds. Minimum 60. Typical: 3600 (1h)." }
-                        }
-                    }
-                    div("edit-row") {
-                        label("edit-row__label") {
-                            htmlFor = "field-refreshTokenExpirySeconds"
-                            +"Refresh token TTL"
-                        }
-                        div {
-                            input(type = InputType.number, name = "refreshTokenExpirySeconds") {
-                                this.id = "field-refreshTokenExpirySeconds"
-                                classes = setOf("edit-row__field", "edit-row__field--mono")
-                                required = true
-                                attributes["min"] = "60"
-                                value = values.refreshTokenExpirySeconds.toString()
-                            }
-                            div("edit-row__hint") { +"Seconds. Must be ≥ access token TTL. Typical: 86400 (24h)." }
-                        }
-                    }
-                }
-
-                div("ov-card") {
-                    h2("ov-card__section-label") { +EnglishStrings.GENERAL_ADVANCED_SECTION }
-                    switchRow(
-                        name = "corsAllowCredentials",
-                        checked = values.corsAllowCredentials,
-                        label = EnglishStrings.GENERAL_CORS_CREDENTIALS_LABEL,
-                        description = EnglishStrings.GENERAL_CORS_CREDENTIALS_DESC,
-                    )
-                }
-            }
-
-            // ── Danger zone (outside the settings form: forms can't nest) ──
-            if (!workspace.isMaster) {
-                dangerZone {
-                    dangerZoneCard(
-                        title = EnglishStrings.WORKSPACE_DELETE_TITLE,
-                        description = EnglishStrings.WORKSPACE_DELETE_DESC,
-                    ) {
-                        form(
-                            action = "/admin/workspaces/$slug/settings/delete",
-                            encType = FormEncType.applicationXWwwFormUrlEncoded,
-                            method = FormMethod.post,
-                            classes = "danger-zone__confirm",
-                        ) {
-                            id = "workspace-delete-form"
-                            input(type = InputType.text, name = "confirmSlug") {
-                                this.id = "field-deleteConfirmSlug"
-                                classes = setOf("edit-row__field", "edit-row__field--mono")
-                                attributes["aria-label"] = EnglishStrings.WORKSPACE_DELETE_CONFIRM_LABEL
-                                attributes["pattern"] = escapeForHtmlPattern(slug)
-                                attributes["required"] = "required"
-                                attributes["autocomplete"] = "off"
-                                attributes["data-confirm-slug"] = slug
-                                attributes["data-confirm-target"] = "#workspace-delete-button"
-                                placeholder = slug
-                            }
-                            button(type = ButtonType.submit, classes = "btn btn--danger btn--sm") {
-                                this.id = "workspace-delete-button"
-                                +EnglishStrings.WORKSPACE_DELETE_BUTTON
-                            }
-                        }
-                    }
-                }
-            }
-                    }
-}
+        }
     }
+
+internal const val GENERAL_FORM_ID = "general-form"
+
+private fun FlowContent.workspaceCard(
+    slug: String,
+    values: WorkspaceSettingsUpdate,
+) {
+    div("ov-card") {
+        h2("ov-card__section-label") { +EnglishStrings.GENERAL_WORKSPACE_SECTION }
+        p("edit-row__hint") { +EnglishStrings.GENERAL_WORKSPACE_DESC }
+        div("edit-row") {
+            label("edit-row__label") {
+                htmlFor = "field-displayName"
+                +EnglishStrings.GENERAL_NAME_LABEL
+            }
+            input(type = InputType.text, name = "displayName") {
+                this.id = "field-displayName"
+                classes = setOf("edit-row__field")
+                required = true
+                value = values.displayName
+            }
+        }
+        div("edit-row") {
+            span("edit-row__label") { +EnglishStrings.GENERAL_SLUG_LABEL }
+            div {
+                code("edit-row__static") { +slug }
+                div("edit-row__hint") { +EnglishStrings.GENERAL_SLUG_FIXED }
+            }
+        }
+        div("edit-row") {
+            label("edit-row__label") {
+                htmlFor = "field-publicBaseUrl"
+                +EnglishStrings.WORKSPACE_PUBLIC_DOMAIN_LABEL
+            }
+            div {
+                input(type = InputType.url, name = "publicBaseUrl") {
+                    this.id = "field-publicBaseUrl"
+                    classes = setOf("edit-row__field")
+                    placeholder = EnglishStrings.GENERAL_PUBLIC_DOMAIN_PLACEHOLDER
+                    value = values.publicBaseUrl.orEmpty()
+                }
+                div("edit-row__hint") { +EnglishStrings.WORKSPACE_PUBLIC_DOMAIN_HINT }
+            }
+        }
+        div("edit-row") {
+            label("edit-row__label") {
+                htmlFor = "field-issuerUrl"
+                +EnglishStrings.GENERAL_ISSUER_LABEL
+            }
+            div {
+                input(type = InputType.url, name = "issuerUrl") {
+                    this.id = "field-issuerUrl"
+                    classes = setOf("edit-row__field")
+                    placeholder = EnglishStrings.GENERAL_PUBLIC_DOMAIN_PLACEHOLDER + "/t/$slug"
+                    value = values.issuerUrl.orEmpty()
+                }
+                div("edit-row__hint") { +EnglishStrings.GENERAL_ISSUER_HINT }
+            }
+        }
+    }
+}
+
+private fun FlowContent.tokenLifetimesCard(
+    values: WorkspaceSettingsUpdate,
+    typed: Pair<String, String>?,
+) {
+    div("ov-card") {
+        h2("ov-card__section-label") { +EnglishStrings.GENERAL_TOKENS_SECTION }
+        p("edit-row__hint") { +EnglishStrings.GENERAL_TOKENS_INTRO }
+        lifetimeRow(
+            name = "tokenExpirySeconds",
+            label = EnglishStrings.GENERAL_ACCESS_LABEL,
+            hint = EnglishStrings.GENERAL_ACCESS_HINT,
+            seconds = values.tokenExpirySeconds,
+            typed = typed?.first,
+            messages = mapOf("data-min-message" to EnglishStrings.GENERAL_LIFETIME_MIN),
+        )
+        lifetimeRow(
+            name = "refreshTokenExpirySeconds",
+            label = EnglishStrings.GENERAL_REFRESH_LABEL,
+            hint = EnglishStrings.GENERAL_REFRESH_HINT,
+            seconds = values.refreshTokenExpirySeconds,
+            typed = typed?.second,
+            messages =
+                mapOf(
+                    "data-min-message" to EnglishStrings.GENERAL_LIFETIME_MIN,
+                    "data-gt-field" to "tokenExpirySeconds",
+                    "data-gt-message" to EnglishStrings.GENERAL_LIFETIME_ORDER,
+                ),
+        )
+    }
+}
+
+/** A lifetime in seconds with its readable duration and inline error; live-text.js keeps both current. */
+private fun FlowContent.lifetimeRow(
+    name: String,
+    label: String,
+    hint: String,
+    seconds: Long,
+    typed: String?,
+    messages: Map<String, String>,
+) {
+    numberRowText(
+        name = name,
+        label = label,
+        text = typed ?: seconds.toString(),
+        min = 60,
+        max = null,
+        hint = hint,
+        required = true,
+        inputAttributes = messages,
+        after = {
+            span("edit-row__note") {
+                attributes["data-duration-for"] = name
+                attributes["data-note"] = EnglishStrings.DURATION_NOTE
+                attributes["data-units"] = DURATION_UNIT_FORMS
+                +(if (typed == null) durationNote(seconds) else "")
+            }
+            p("edit-row__error") {
+                attributes["data-error-for"] = name
+                attributes["role"] = "alert"
+                hidden = true
+            }
+        },
+    )
+}
+
+/** "Delete workspace…" reveals the shared typed confirmation; a disclosure, so it works without JS. */
+private fun FlowContent.workspaceDeleteZone(
+    slug: String,
+    typed: String?,
+) {
+    div("ov-card danger-zone") {
+        h2("ov-card__section-label") { +EnglishStrings.DANGER_ZONE_HEADING }
+        details("workspace-delete") {
+            if (typed != null) open = true
+            summary("danger-zone__card") {
+                div("danger-zone__body") {
+                    p("danger-zone__title") { +EnglishStrings.WORKSPACE_DELETE_TITLE }
+                    p("danger-zone__desc") { +EnglishStrings.WORKSPACE_DELETE_DESC }
+                }
+                span("btn btn--danger btn--sm") { +EnglishStrings.WORKSPACE_DELETE_REVEAL }
+            }
+            typedDeleteCard(
+                effects =
+                    listOf(
+                        EnglishStrings.WORKSPACE_DELETE_EFFECT_STOPS,
+                        EnglishStrings.WORKSPACE_DELETE_EFFECT_SESSIONS,
+                        EnglishStrings.WORKSPACE_DELETE_EFFECT_KEPT,
+                    ),
+                action = "/admin/workspaces/$slug/settings/delete",
+                cancelHref = "/admin/workspaces/$slug/settings",
+                deleteLabel = EnglishStrings.WORKSPACE_DELETE_BUTTON,
+                field =
+                    TypedDeleteField(
+                        name = "confirmSlug",
+                        confirmValue = slug,
+                        label = EnglishStrings.WORKSPACE_DELETE_CONFIRM_LABEL,
+                        buttonId = "workspace-delete-button",
+                        typed = typed.orEmpty(),
+                        invalid = typed != null,
+                    ),
+            )
+        }
+    }
+}
 
 // Branding page.
 internal fun brandingPageImpl(

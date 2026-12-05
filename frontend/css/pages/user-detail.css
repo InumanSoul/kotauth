@@ -13,6 +13,9 @@
  *   .edit-row__label       — left label column
  *   .edit-row__field       — editable input field
  *   .edit-row__hint        — helper text below field
+ *   .edit-row__note        — short derived text beside a value ("= 2 hours"), set by live-text.js
+ *   .edit-row__error       — inline message under a field
+ *   .edit-row__static      — a read-only value in a field's place
  *   .edit-actions          — save/cancel action bar
  */
 
@@ -294,6 +297,29 @@
   font-size: var(--text-sm);
   color: var(--color-subtle);
   margin-top: var(--space-1);
+}
+
+.edit-row__note {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.edit-row__note:empty { display: none; }
+
+.edit-row__error {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-red);
+}
+
+.edit-row__static {
+  display: inline-block;
+  padding: var(--space-2) 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-base);
+  color: var(--color-text);
 }
 
 /* ── Edit actions bar ──────────────────────────────────────────────────── */

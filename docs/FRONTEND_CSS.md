@@ -637,6 +637,12 @@ from the server whenever the stored value is on, so the page works without JS. `
 `switchRow` carries `data-hint-for`, `data-hint-on` and `data-hint-off` for a hint that follows its
 switch.
 
+`live-text.js` keeps text derived from a form current. The server renders every one of these first,
+so a page without JS reads right: `data-pw-summary` joins the password fragments (carried as data
+attributes from the same keys as `passwordHintText`), `data-zero-note` shows a note while a number
+field reads 0, `data-duration-for` writes "= 2 hours" for a seconds field, and `data-min-message`
+and `data-gt-field` set a field's custom validity so the save bar holds while a lifetime is wrong.
+
 A card whose header holds a `dropdownMenu` takes `.ov-card--menu` so the list is not clipped; the
 header is `div.ov-card__section-label` with an `h2.ov-card__title` and the menu or an
 `.ov-card__count`.
