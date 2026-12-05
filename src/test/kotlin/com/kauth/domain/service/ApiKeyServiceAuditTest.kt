@@ -65,13 +65,16 @@ class ApiKeyServiceAuditTest {
         )
         val (c, u, r, d) = audit.events
         assertEquals("root", c.details["adminUsername"])
-        assertEquals("Pipeline", c.details["apiKeyName"])
+        assertEquals("Pipeline", c.details["keyName"])
+        assertEquals(id.toString(), c.details["keyId"])
         assertEquals(created.apiKey.keyPrefix, c.details["keyPrefix"])
         assertEquals(ApiScope.USERS_READ + "," + ApiScope.USERS_WRITE, c.details["scopes"])
         assertEquals("10.0.0.1", c.ipAddress)
         assertNull(c.userId)
         assertEquals("okta", u.details["scimDialect"])
         assertEquals("9", u.details["apiKeyId"])
+        assertEquals("ci", u.details["apiKeyName"])
+        assertEquals("Pipeline", u.details["keyName"])
         assertEquals("root", r.details["adminUsername"])
         assertEquals("curl", d.userAgent)
         audit.events.forEach { assertEquals(acme.id, it.tenantId) }

@@ -210,7 +210,11 @@ class ApiKeyService(
         return ApiKeyResult.Success(Unit)
     }
 
+    // The subject key goes under key*, apart from the calling key's apiKey* actor details.
     // Never put the raw key or its hash in details; the prefix is already shown in the console.
+    private fun subjectDetails(key: ApiKey): Map<String, String> =
+        mapOf("keyId" to key.id.toString(), "keyName" to key.name, "keyPrefix" to key.keyPrefix)
+
     private fun record(
         type: AuditEventType,
         key: ApiKey,
@@ -225,7 +229,7 @@ class ApiKeyService(
                 eventType = type,
                 ipAddress = null,
                 userAgent = null,
-                details = mapOf("apiKeyName" to key.name, "keyPrefix" to key.keyPrefix) + extra,
+                details = subjectDetails(key) + extra,
             ).by(actor),
         )
     }

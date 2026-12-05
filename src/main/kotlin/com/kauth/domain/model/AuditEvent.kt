@@ -66,7 +66,7 @@ enum class AuditEventType {
     ADMIN_API_DISABLED,
     ADMIN_API_DELETED,
 
-    /** A management API key created, revoked, deleted or given a new SCIM dialect; `apiKeyName` names it. */
+    /** A management API key created, revoked, deleted or given a new SCIM dialect; `keyName` names it. */
     ADMIN_API_KEY_CREATED,
     ADMIN_API_KEY_REVOKED,
     ADMIN_API_KEY_DELETED,

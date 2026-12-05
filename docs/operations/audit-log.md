@@ -37,6 +37,10 @@ Every `ADMIN_*` event records the actor in its own columns and details:
 The raw key and its hash are never recorded; match `apiKeyId` against the key list. The user the
 change was made to, when there is one, stays in `user_id`.
 
+The `ADMIN_API_KEY_*` events name the key that was changed under `keyId`, `keyName` and `keyPrefix`,
+apart from the `apiKeyId` and `apiKeyName` of the key that made the call. Keys provisioned at boot
+from `KAUTH_BOOTSTRAP_API_KEYS` carry `source=bootstrap` and no actor.
+
 ## Recommended Postgres Role Separation
 
 Restrict the application user to `INSERT` and `SELECT` only on `audit_log`. A separate

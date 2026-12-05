@@ -425,10 +425,12 @@ class ApiKeyBootstrapServiceTest {
             ),
             audit.events.map { it.eventType },
         )
+        val keyId = apiKeys.findByTenantAndName(tenant.id, "zion-bff")!!.id.toString()
         audit.events.forEach {
             assertEquals("bootstrap", it.details["source"])
-            assertEquals("zion-bff", it.details["apiKeyName"])
-            assertTrue(it.details["apiKeyId"] == null && it.userId == null)
+            assertEquals("zion-bff", it.details["keyName"])
+            assertEquals(keyId, it.details["keyId"], "${it.eventType}")
+            assertTrue(it.details["apiKeyId"] == null && it.details["apiKeyName"] == null && it.userId == null)
             assertTrue(it.details.values.none { v -> v.contains("hash-v") })
         }
     }

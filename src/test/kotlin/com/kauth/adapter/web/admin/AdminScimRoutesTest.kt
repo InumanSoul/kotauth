@@ -4,6 +4,7 @@ import com.kauth.adapter.web.AppInfo
 import com.kauth.adapter.web.EnglishStrings
 import com.kauth.domain.model.ApiKey
 import com.kauth.domain.model.ApiScope
+import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
@@ -80,6 +81,7 @@ class AdminScimRoutesTest {
         ApiKeyService(
             apiKeyRepository = apiKeyRepo,
             tenantRepository = tenantRepo,
+            auditLog = auditLogPort,
         )
 
     private val masterTenant =
@@ -589,6 +591,12 @@ class AdminScimRoutesTest {
             assertEquals(HttpStatusCode.Found, response.status)
             assertTrue(response.headers["Location"]?.contains("/provisioning") == true)
             assertEquals(target, apiKeyRepo.findById(key.id!!, TenantId(2))!!.scimDialect)
+            val event = auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_API_KEY_UPDATED }
+            assertEquals("Directory sync", event.details["keyName"])
+            assertEquals(key.id.toString(), event.details["keyId"])
+            assertEquals(adminUser.username, event.details["adminUsername"])
+            assertEquals(adminUser.id!!.value.toString(), event.details["adminUserId"])
+            assertFalse(event.details.containsKey("apiKeyName"))
 
             val body = authed.get("/admin/workspaces/acme/provisioning").bodyAsText()
             assertTrue(

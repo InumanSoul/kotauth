@@ -297,10 +297,14 @@ class ApiKeyManagementRoutesTest {
 
             val event =
                 auditLogPort.events.single {
-                    it.eventType == AuditEventType.ADMIN_API_KEY_CREATED && it.details["apiKeyName"] == "CI pipeline"
+                    it.eventType == AuditEventType.ADMIN_API_KEY_CREATED && it.details["keyName"] == "CI pipeline"
                 }
-            assertEquals("CI pipeline", event.details["apiKeyName"])
-            assertTrue(event.details.containsKey("apiKeyId"))
+            val caller = apiKeyRepo.all().single { it.name == "Test Key" }
+            val subject = apiKeyRepo.all().single { it.name == "CI pipeline" }
+            assertEquals(caller.id.toString(), event.details["apiKeyId"])
+            assertEquals("Test Key", event.details["apiKeyName"])
+            assertEquals(subject.id.toString(), event.details["keyId"])
+            assertEquals("CI pipeline", event.details["keyName"])
             assertFalse(event.details.values.any { newRawKey in it })
         }
 
@@ -422,8 +426,11 @@ class ApiKeyManagementRoutesTest {
             val stored = apiKeyRepo.findById(created.id!!, TenantId(1))
             assertFalse(stored!!.enabled)
             val event = auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_API_KEY_REVOKED }
-            assertEquals("To revoke", event.details["apiKeyName"])
-            assertTrue(event.details.containsKey("apiKeyId"))
+            val caller = apiKeyRepo.all().single { it.name == "Test Key" }
+            assertEquals(caller.id.toString(), event.details["apiKeyId"])
+            assertEquals("Test Key", event.details["apiKeyName"])
+            assertEquals(created.id.toString(), event.details["keyId"])
+            assertEquals("To revoke", event.details["keyName"])
         }
 
     @Test

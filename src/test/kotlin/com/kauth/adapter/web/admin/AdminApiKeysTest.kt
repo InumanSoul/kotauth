@@ -227,7 +227,7 @@ class AdminApiKeysTest {
             val body = response.bodyAsText()
             assertTrue(body.contains("kauth_"), "Response must show the raw API key")
             val event = auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_API_KEY_CREATED }
-            assertEquals("Test Key", event.details["apiKeyName"])
+            assertEquals("Test Key", event.details["keyName"])
             assertEquals(adminUser.username, event.details["adminUsername"])
         }
 
