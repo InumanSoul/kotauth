@@ -373,6 +373,10 @@ object EnglishStrings {
         "Enter the 6-digit code shown in your authenticator app to confirm everything is working."
     const val PORTAL_MFA_VERIFICATION_CODE = "Verification code"
     const val PORTAL_MFA_CONFIRM_SETUP = "Confirm setup"
+    const val PORTAL_MFA_STEP_SCAN = "Scan this QR code"
+    const val PORTAL_MFA_STEP_SAVE_CODES = "Save your recovery codes"
+    const val PORTAL_MFA_STEP_VERIFY = "Verify your setup"
+    const val PORTAL_MFA_CODES_SAVED = "I've saved my recovery codes in a safe place"
 
     // Portal — recovery codes card (MFA page) and the codes a first passkey comes with
     const val PORTAL_RECOVERY_CODES_TITLE = "Recovery codes"

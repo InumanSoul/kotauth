@@ -152,13 +152,26 @@ class PostgresSecondFactorQueriesIntegrationTest {
         val ws = tenants.create("codes-ws", "Codes").id
         val alice = user(ws, "alice")
         val bob = user(ws, "bob")
-        mfa.saveRecoveryCodes((1..3).map { MfaRecoveryCode(userId = alice, tenantId = ws, codeHash = "h$it") })
-        mfa.saveRecoveryCodes(listOf(MfaRecoveryCode(userId = bob, tenantId = ws, codeHash = "b")))
+        mfa.replaceRecoveryCodes(
+            alice,
+            (1..3).map { MfaRecoveryCode(userId = alice, tenantId = ws, codeHash = "h$it") },
+        )
+        mfa.replaceRecoveryCodes(bob, listOf(MfaRecoveryCode(userId = bob, tenantId = ws, codeHash = "b")))
         mfa.markRecoveryCodeUsed(mfa.findUnusedRecoveryCodes(alice).first().id!!)
 
         assertEquals(2, mfa.countUnusedRecoveryCodes(ws, alice))
         assertEquals(1, mfa.countUnusedRecoveryCodes(ws, bob))
         assertEquals(0, mfa.countUnusedRecoveryCodes(tenants.create("codes-other", "Other").id, alice))
+
+        mfa.replaceRecoveryCodes(alice, listOf(MfaRecoveryCode(userId = alice, tenantId = ws, codeHash = "new")))
+        assertEquals(
+            listOf("new"),
+            mfa.findUnusedRecoveryCodes(alice).map {
+                it.codeHash
+            },
+            "A replacement leaves only the new set",
+        )
+        assertEquals(1, mfa.countUnusedRecoveryCodes(ws, bob))
     }
 
     private fun user(

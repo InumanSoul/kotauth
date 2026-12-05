@@ -312,7 +312,8 @@ class MfaServiceTest {
     @Test
     fun `verifyRecoveryCode returns InvalidCode for wrong code`() {
         // Seed one recovery code
-        mfaRepo.saveRecoveryCodes(
+        mfaRepo.replaceRecoveryCodes(
+            UserId(10),
             listOf(
                 MfaRecoveryCode(userId = UserId(10), tenantId = TenantId(1), codeHash = hasher.hash("CORRECT1")),
             ),
@@ -326,7 +327,8 @@ class MfaServiceTest {
 
     @Test
     fun `verifyRecoveryCode succeeds and consumes the code — second use must fail`() {
-        mfaRepo.saveRecoveryCodes(
+        mfaRepo.replaceRecoveryCodes(
+            UserId(10),
             listOf(
                 MfaRecoveryCode(userId = UserId(10), tenantId = TenantId(1), codeHash = hasher.hash("CORRECT1")),
             ),
@@ -415,7 +417,8 @@ class MfaServiceTest {
     fun `disableMfa - clears recovery codes so they cannot be used afterward`() {
         svc.beginEnrollment(userId = UserId(10), tenantId = TenantId(1), issuer = "Acme")
         // Seed a known recovery code
-        mfaRepo.saveRecoveryCodes(
+        mfaRepo.replaceRecoveryCodes(
+            UserId(10),
             listOf(MfaRecoveryCode(userId = UserId(10), tenantId = TenantId(1), codeHash = hasher.hash("RECOVERY1"))),
         )
 

@@ -14,9 +14,12 @@ class PortalRecoveryCodesCardTest {
     private val ctx = ViewContext.englishOnly(TenantTheme.DEFAULT, "Acme", EnglishOnlyTranslation())
     private val session = PortalSession(userId = 10, tenantId = 1, tenantSlug = "acme", username = "alice")
 
-    private fun render(card: RecoveryCodesCard?): String {
+    private fun render(
+        card: RecoveryCodesCard?,
+        as_: PortalSession = session,
+    ): String {
         val page: HTML.() -> Unit =
-            PortalView.mfaPage(slug = "acme", session = session, ctx = ctx, mfaEnabled = false, recoveryCodes = card)
+            PortalView.mfaPage(slug = "acme", session = as_, ctx = ctx, mfaEnabled = false, recoveryCodes = card)
         return createHTML().html { page() }
     }
 
@@ -45,5 +48,19 @@ class PortalRecoveryCodesCardTest {
     @Test
     fun `a user without a second factor sees no card`() {
         assertFalse(render(null).contains("recovery-codes-card"))
+    }
+
+    @Test
+    fun `an impersonating admin sees no card`() {
+        val impersonated =
+            session.copy(
+                impersonatorAdminUserId = 1,
+                impersonatorAdminUsername = "admin",
+                impersonatorAdminSessionId = 99,
+            )
+
+        assertFalse(
+            render(RecoveryCodesCard(8, byCode = true, byPasskey = true), impersonated).contains("recovery-codes-card"),
+        )
     }
 }

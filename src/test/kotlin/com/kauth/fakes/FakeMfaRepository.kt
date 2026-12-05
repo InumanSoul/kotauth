@@ -71,7 +71,11 @@ class FakeMfaRepository : MfaRepository {
         userId: UserId,
     ) = recoveryCodes.count { it.tenantId == tenantId && it.userId == userId && it.usedAt == null }
 
-    override fun saveRecoveryCodes(codes: List<MfaRecoveryCode>) {
+    override fun replaceRecoveryCodes(
+        userId: UserId,
+        codes: List<MfaRecoveryCode>,
+    ) {
+        recoveryCodes.removeAll { it.userId == userId }
         codes.forEach { recoveryCodes.add(it.copy(id = nextCodeId++)) }
     }
 

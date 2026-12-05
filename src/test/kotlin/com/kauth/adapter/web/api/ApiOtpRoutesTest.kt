@@ -466,7 +466,8 @@ class ApiOtpRoutesTest {
     fun `verify-mfa accepts a recovery code`() =
         testApplication {
             val alice = aliceWithTotp()
-            mfaRepository.saveRecoveryCodes(
+            mfaRepository.replaceRecoveryCodes(
+                alice.id!!,
                 listOf(
                     com.kauth.domain.model.MfaRecoveryCode(
                         userId = alice.id!!,

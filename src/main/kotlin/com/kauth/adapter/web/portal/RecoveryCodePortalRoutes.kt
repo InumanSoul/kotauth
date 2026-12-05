@@ -46,9 +46,8 @@ fun Route.recoveryCodePortalRoutes(
 ) {
     route("/t/{slug}/account/recovery-codes") {
         post("/passkey/start") {
-            val portal =
-                call.reauthContext(tenantRepository, sessionRepository)
-                    ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to NOT_AUTHENTICATED))
+            val portal = call.reauthContext(tenantRepository, sessionRepository) ?: return@post call.notSignedIn()
+            if (portal.impersonation) return@post call.impersonating()
             when (val result = webAuthnService.startSecondFactor(portal.userId, portal.tenant, portal.binding)) {
                 is WebAuthnResult.Success ->
                     call.respondText(result.value.publicKeyOptionsJson, ContentType.Application.Json)
@@ -63,9 +62,13 @@ fun Route.recoveryCodePortalRoutes(
                 call.response.headers.append("Retry-After", "60")
                 return@post call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "RateLimited"))
             }
-            val portal =
-                call.reauthContext(tenantRepository, sessionRepository)
-                    ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to NOT_AUTHENTICATED))
+            val portal = call.reauthContext(tenantRepository, sessionRepository) ?: return@post call.notSignedIn()
+            if (portal.impersonation) return@post call.impersonating()
+            // Per user too, so switching IP doesn't buy more guesses at this user's factor.
+            if (!mfaRateLimiter.isAllowed("mfa-regen:${portal.tenant.slug}:${portal.userId.value}")) {
+                call.response.headers.append("Retry-After", "60")
+                return@post call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "RateLimited"))
+            }
             val body = runCatching { call.receive<JsonObject>() }.getOrNull() ?: JsonObject(emptyMap())
             if (!proven(body, portal, mfaService, webAuthnService, ipAddress, call.request.userAgent())) {
                 return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "ReauthenticationFailed"))
@@ -90,13 +93,27 @@ fun Route.recoveryCodePortalRoutes(
 }
 
 private const val NOT_AUTHENTICATED = "not_authenticated"
+private const val PROOF_PURPOSE = "recovery_codes"
 
 /** The signed-in user, their workspace, and the binding that ties a challenge to this portal session. */
 private class ReauthContext(
     val userId: UserId,
     val tenant: Tenant,
     val binding: String,
+    val impersonation: Boolean,
 )
+
+private suspend fun ApplicationCall.notSignedIn() =
+    respond(
+        HttpStatusCode.Unauthorized,
+        mapOf(
+            "error" to NOT_AUTHENTICATED,
+        ),
+    )
+
+/** An impersonating admin may not see or replace the user's recovery codes. */
+private suspend fun ApplicationCall.impersonating() =
+    respond(HttpStatusCode.Forbidden, mapOf("error" to "Impersonation"))
 
 private fun ApplicationCall.reauthContext(
     tenantRepository: TenantRepository,
@@ -107,7 +124,7 @@ private fun ApplicationCall.reauthContext(
     // Without the server-side session there is nothing to bind a challenge to.
     val portalSessionId = session.portalSessionId ?: return null
     val tenant = tenantRepository.findBySlug(slug)?.takeIf { it.id == TenantId(session.tenantId) } ?: return null
-    return ReauthContext(UserId(session.userId), tenant, "portal:$portalSessionId")
+    return ReauthContext(UserId(session.userId), tenant, "portal:$portalSessionId", session.isImpersonation)
 }
 
 /** True once [body] carries a fresh authenticator code or passkey assertion of the user's own. */
@@ -122,7 +139,14 @@ private fun proven(
     val code = (body["code"] as? JsonPrimitive)?.contentOrNull?.trim()
     val credential = body["credential"]
     return when {
-        !code.isNullOrEmpty() -> mfaService.verifyTotp(portal.userId, code, ipAddress, userAgent) is MfaResult.Success
+        !code.isNullOrEmpty() ->
+            mfaService.verifyTotp(
+                portal.userId,
+                code,
+                ipAddress,
+                userAgent,
+                PROOF_PURPOSE,
+            ) is MfaResult.Success
         credential != null -> {
             val challenge = signedChallengeOf(credential) ?: return false
             webAuthnService.finishSecondFactor(
@@ -131,6 +155,7 @@ private fun proven(
                 pendingSignIn = portal.binding,
                 challenge = challenge,
                 request = AuthenticationFinishRequest(credential.toString()),
+                purpose = PROOF_PURPOSE,
             ) is WebAuthnResult.Success
         }
         else -> false

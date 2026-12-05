@@ -38,6 +38,7 @@ class WebAuthnService(
     private val tenantRepository: TenantRepository? = null,
     private val clock: Clock = Clock.systemUTC(),
     private val factorChangeNotifier: FactorChangeNotifier? = null,
+    private val mfaService: MfaService? = null,
 ) {
     /**
      * Derives a stable 32-byte user handle for WebAuthn from the tenant + user + secret key.
@@ -243,6 +244,7 @@ class WebAuthnService(
         pendingSignIn: String,
         challenge: String,
         request: AuthenticationFinishRequest,
+        purpose: String? = null,
     ): WebAuthnResult<AuthenticationOutcome> {
         if (!tenant.passkeysEnabled) return WebAuthnResult.Failure(WebAuthnError.PasskeysDisabledForTenant)
         val failed = { error: WebAuthnError, reason: String ->
@@ -277,7 +279,9 @@ class WebAuthnService(
                 eventType = AuditEventType.MFA_CHALLENGE_SUCCESS,
                 ipAddress = null,
                 userAgent = null,
-                details = mapOf("method" to "passkey", "credentialId" to stored.id.toString()),
+                details =
+                    mapOf("method" to "passkey", "credentialId" to stored.id.toString()) +
+                        listOfNotNull(purpose?.let { "purpose" to it }),
             ),
         )
         return WebAuthnResult.Success(AuthenticationOutcome(userId, stored, assertion.userVerified))
@@ -345,6 +349,7 @@ class WebAuthnService(
     ): WebAuthnResult.Failure? {
         if (newSignCounter > stored.signCounter || stored.signCounter == 0L) return null
         credentialRepository.delete(stored.id!!, stored.userId)
+        mfaService?.dropRecoveryCodesIfUnprotected(stored.userId, tenantId)
         auditLog.record(
             AuditEvent(
                 tenantId = tenantId,
@@ -397,6 +402,7 @@ class WebAuthnService(
             }
         }
         return if (credentialRepository.delete(credentialPk, userId)) {
+            mfaService?.dropRecoveryCodesIfUnprotected(userId, tenantId)
             auditLog.record(
                 AuditEvent(
                     tenantId = tenantId,
@@ -439,6 +445,7 @@ class WebAuthnService(
         actorId: UserId,
     ): WebAuthnResult<Int> {
         val count = credentialRepository.deleteAllByUserId(userId, tenantId)
+        mfaService?.dropRecoveryCodesIfUnprotected(userId, tenantId)
         auditLog.record(
             AuditEvent(
                 tenantId = tenantId,

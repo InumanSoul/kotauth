@@ -142,6 +142,8 @@
       if (data.recovery_codes.length === 0) {
         hideElement('mfa-codes-step');
         showElement('mfa-step-2b');
+        // Two steps left, so no numbers: never "3." after "1.".
+        document.querySelectorAll('.mfa-step-number').forEach((number) => { number.hidden = true; });
       }
 
       savedRecoveryCodes = data.recovery_codes;

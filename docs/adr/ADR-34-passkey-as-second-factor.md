@@ -130,18 +130,30 @@ with `method: passkey` and, on failure, a reason. A sign counter that went backw
   passkey where they used to be sent to set up an authenticator app. Under `optional`, nothing
   changes for them unless a client asks for multi-factor through `acr_values`. Enrolling a passkey
   never makes later sign-ins stricter, unlike enrolling an authenticator app.
-- A user's first passkey issues 8 recovery codes, shown once, whatever the MFA policy, when the
-  user holds no unused code, as Auth0 and GitHub issue codes with the first second factor. Codes
-  belong to the account, not to one factor: a user with codes from an authenticator app keeps them
-  when adding a passkey, starting an authenticator app keeps a passkey user's codes, and removing
-  the authenticator app keeps them while a passkey remains. A passkey-only challenge offers
-  **Use a recovery code instead**; the code form already took one.
+- A passkey that is the user's first second factor (their only passkey, and no verified
+  authenticator app) issues 8 recovery codes, shown once, whatever the MFA policy, as Auth0 and
+  GitHub issue codes with the first second factor. They replace any codes left from before. The
+  decision is taken after the passkey is saved, so of two concurrent registrations at most one
+  issues codes, and the replacement deletes and inserts in one transaction under the user's row
+  lock. A passkey added while an administrator impersonates the user issues none.
+- Codes live exactly as long as a second factor does. They are deleted when the last one goes:
+  the last passkey revoked by the user, an administrator or the API, **Reset all** or
+  `reset-admin-passkeys`, a passkey removed as cloned, or the authenticator app removed with no
+  passkey left. So codes issued to someone who briefly held the account never survive into the
+  owner's next passkey.
+- A user with codes from an authenticator app keeps them when adding a passkey. Starting an
+  authenticator app in the portal keeps a passkey user's codes and shows none. The authenticator
+  setup inside a sign-in replaces them once it is verified, and shows the new set once. A
+  passkey-only challenge offers **Use a recovery code instead**; the code form already took one.
 - The account portal shows how many codes are left. A new set needs fresh proof of the user's own
   factor in the same request: an authenticator code, through the usual replay and lockout checks,
   or a passkey assertion to a `SECOND_FACTOR` challenge bound to `portal:{portalSessionId}`, so a
   challenge started in one portal session answers nothing in another. Answers share the
-  `mfa:{ip}:{slug}` budget. Without proof nothing changes. `MFA_RECOVERY_CODES_REGENERATED`
-  records how many codes there are, never a code.
+  `mfa:{ip}:{slug}` budget and count against a per-user `mfa-regen:{slug}:{userId}` budget, so a
+  new IP buys no more guesses. Without proof nothing changes. The proof's
+  `MFA_CHALLENGE_SUCCESS` carries `purpose: recovery_codes`, and `MFA_RECOVERY_CODES_REGENERATED`
+  records how many codes there are, never a code. An impersonating administrator gets `403` and
+  sees no card.
 - A user who loses every passkey and every recovery code still depends on an administrator, who
   removes their passkeys (**Reset all** on the user's page, or `reset-admin-passkeys`); their next
   sign-in then follows the policy as for any user without a second factor.

@@ -144,8 +144,18 @@ class PostgresMfaRepository(
                 .toInt()
         }
 
-    override fun saveRecoveryCodes(codes: List<MfaRecoveryCode>): Unit =
+    override fun replaceRecoveryCodes(
+        userId: UserId,
+        codes: List<MfaRecoveryCode>,
+    ): Unit =
         transaction {
+            // The user's row lock queues concurrent replacements, so one set survives whole.
+            UsersTable
+                .select(UsersTable.id)
+                .where { UsersTable.id eq userId.value }
+                .forUpdate()
+                .toList()
+            MfaRecoveryCodesTable.deleteWhere { MfaRecoveryCodesTable.userId eq userId.value }
             val now = OffsetDateTime.now(ZoneOffset.UTC)
             MfaRecoveryCodesTable.batchInsert(codes) { code ->
                 this[MfaRecoveryCodesTable.userId] = code.userId.value

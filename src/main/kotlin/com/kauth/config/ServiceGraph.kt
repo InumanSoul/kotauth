@@ -696,6 +696,7 @@ data class ServiceGraph(
                     secretKey = config.secretKey,
                     auditLog = auditLogAdapter,
                     factorChangeNotifier = factorChangeNotifier,
+                    mfaService = mfaService,
                 )
             val linkedIdentityService =
                 com.kauth.domain.service.LinkedIdentityService(

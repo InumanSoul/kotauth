@@ -169,8 +169,8 @@ fun Route.passkeyPortalRoutes(
 }
 
 /**
- * Finishes a passkey registration started by [passkeyPortalRoutes]. A user's first passkey, when
- * they hold no unused recovery code, also answers with 8 new codes, shown this once.
+ * Finishes a passkey registration started by [passkeyPortalRoutes]. A passkey that is the user's
+ * first second factor also answers with 8 new recovery codes, replacing any, shown this once.
  */
 fun Route.passkeyRegistrationFinishRoute(
     webAuthnService: WebAuthnService,
@@ -237,8 +237,13 @@ fun Route.passkeyRegistrationFinishRoute(
                         httpOnly = true,
                         secure = secure,
                     )
-                    // Shown once, here: the first passkey of a user without unused codes.
-                    val codes = mfaService.ensureRecoveryCodes(UserId(session.userId), TenantId(session.tenantId))
+                    // Shown once, here: the user's first second factor. An impersonating admin gets none.
+                    val codes =
+                        if (session.isImpersonation) {
+                            null
+                        } else {
+                            mfaService.recoveryCodesForFirstPasskey(UserId(session.userId), TenantId(session.tenantId))
+                        }
                     call.respond(
                         HttpStatusCode.Created,
                         buildJsonObject {
@@ -267,7 +272,7 @@ private fun ApplicationCall.resolvePortalSession(
     val dbSessionId = session.portalSessionId
     if (dbSessionId != null && sessionRepository != null) {
         val dbSession = sessionRepository.findById(SessionId(dbSessionId))
-        if (dbSession == null || dbSession.revokedAt != null) {
+        if (dbSession == null || dbSession.endsPortal()) {
             sessions.clear<PortalSession>()
             return null
         }

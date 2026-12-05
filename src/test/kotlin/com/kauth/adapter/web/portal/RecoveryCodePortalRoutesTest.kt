@@ -22,6 +22,7 @@ import com.kauth.infrastructure.InMemoryRateLimiter
 import com.kauth.infrastructure.TotpUtil
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.cookies.HttpCookies
+import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -52,7 +53,6 @@ import java.util.Base64
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /** New recovery codes from the account portal, only after a fresh check with the user's own factor. */
@@ -107,6 +107,7 @@ class RecoveryCodePortalRoutesTest {
 
     private fun Application.installTestApp(mfaLimiter: InMemoryRateLimiter) {
         install(ContentNegotiation) { json() }
+        install(io.ktor.server.plugins.forwardedheaders.XForwardedHeaders)
         install(Sessions) {
             cookie<PortalSession>("KOTAUTH_PORTAL") {
                 transform(SessionTransportTransformerMessageAuthentication(ByteArray(32)))
@@ -115,6 +116,7 @@ class RecoveryCodePortalRoutesTest {
         routing {
             post("/test-login/{sessionId}") {
                 val sessionId = call.parameters["sessionId"]!!.toInt()
+                val impersonating = call.request.queryParameters["impersonating"] != null
                 call.sessions.set(
                     PortalSession(
                         userId = alice.value,
@@ -122,6 +124,9 @@ class RecoveryCodePortalRoutesTest {
                         tenantSlug = "acme",
                         username = "alice",
                         portalSessionId = sessionId.takeIf { it > 0 },
+                        impersonatorAdminUserId = if (impersonating) 1 else null,
+                        impersonatorAdminUsername = if (impersonating) "admin" else null,
+                        impersonatorAdminSessionId = if (impersonating) 99 else null,
                     ),
                 )
                 call.respond(HttpStatusCode.OK)
@@ -146,13 +151,16 @@ class RecoveryCodePortalRoutesTest {
         }
     }
 
-    private suspend fun ApplicationTestBuilder.signedIn(portalSessionId: Int = 1): HttpClient {
+    private suspend fun ApplicationTestBuilder.signedIn(
+        portalSessionId: Int = 1,
+        impersonating: Boolean = false,
+    ): HttpClient {
         val client =
             createClient {
                 install(HttpCookies)
                 followRedirects = false
             }
-        client.post("/test-login/$portalSessionId")
+        client.post("/test-login/$portalSessionId" + if (impersonating) "?impersonating" else "")
         return client
     }
 
@@ -190,8 +198,12 @@ class RecoveryCodePortalRoutesTest {
         return """{"credential":{"id":"$id","response":{"clientDataJSON":"$clientData"}}}"""
     }
 
-    private suspend fun HttpClient.regenerate(body: String): HttpResponse =
+    private suspend fun HttpClient.regenerate(
+        body: String,
+        fromIp: String = "203.0.113.1",
+    ): HttpResponse =
         post("/t/acme/account/recovery-codes/regenerate") {
+            header("X-Forwarded-For", fromIp)
             contentType(ContentType.Application.Json)
             setBody(body)
         }
@@ -214,7 +226,13 @@ class RecoveryCodePortalRoutesTest {
             setUp()
             val secret = enrollAuthenticator()
             addPasskey()
-            val old = assertNotNull(mfaService.ensureRecoveryCodes(alice, tenant.id))
+            val old =
+                (
+                    mfaService.issueRecoveryCodes(
+                        alice,
+                        tenant.id,
+                    ) as com.kauth.domain.service.MfaResult.Success
+                ).value
             val client = signedIn()
 
             assertEquals(HttpStatusCode.Unauthorized, client.regenerate("{}").status)
@@ -278,7 +296,7 @@ class RecoveryCodePortalRoutesTest {
         testApplication {
             setUp()
             addPasskey()
-            mfaService.ensureRecoveryCodes(alice, tenant.id)
+            mfaService.recoveryCodesForFirstPasskey(alice, tenant.id)
             val before = mfaRepo.findUnusedRecoveryCodes(alice)
             val first = signedIn(portalSessionId = 1)
             val second = signedIn(portalSessionId = 2)
@@ -322,5 +340,49 @@ class RecoveryCodePortalRoutesTest {
 
             assertEquals(HttpStatusCode.TooManyRequests, limited.status)
             assertEquals(0, mfaService.recoveryCodesLeft(alice, tenant.id))
+        }
+
+    @Test
+    fun `a fresh IP is still limited for the same user`() =
+        testApplication {
+            setUp(mfaLimiter = InMemoryRateLimiter(maxRequests = 2, windowSeconds = 60))
+            val secret = enrollAuthenticator()
+            val client = signedIn()
+
+            client.regenerate("""{"code":"000000"}""", fromIp = "203.0.113.1")
+            client.regenerate("""{"code":"000001"}""", fromIp = "203.0.113.2")
+            val limited = client.regenerate("""{"code":"${TotpUtil.generateCode(secret)}"}""", fromIp = "203.0.113.3")
+
+            assertEquals(HttpStatusCode.TooManyRequests, limited.status)
+            assertEquals(0, mfaService.recoveryCodesLeft(alice, tenant.id))
+        }
+
+    @Test
+    fun `an impersonating admin can neither start a passkey check nor regenerate`() =
+        testApplication {
+            setUp()
+            val secret = enrollAuthenticator()
+            addPasskey()
+            val admin = signedIn(impersonating = true)
+
+            assertEquals(HttpStatusCode.Forbidden, admin.post("/t/acme/account/recovery-codes/passkey/start").status)
+            val response = admin.regenerate("""{"code":"${TotpUtil.generateCode(secret)}"}""")
+
+            assertEquals(HttpStatusCode.Forbidden, response.status)
+            assertEquals(0, mfaService.recoveryCodesLeft(alice, tenant.id))
+            assertTrue(challenges.all.isEmpty())
+        }
+
+    @Test
+    fun `the proof's success event says it was for recovery codes`() =
+        testApplication {
+            setUp()
+            val secret = enrollAuthenticator()
+            val client = signedIn()
+
+            client.regenerate("""{"code":"${TotpUtil.generateCode(secret)}"}""")
+
+            val proof = auditLog.events.single { it.eventType == AuditEventType.MFA_CHALLENGE_SUCCESS }
+            assertEquals("recovery_codes", proof.details["purpose"])
         }
 }

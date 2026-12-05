@@ -1,6 +1,7 @@
 package com.kauth.domain.service
 
 import com.kauth.domain.model.AuditEventType
+import com.kauth.domain.model.MfaRecoveryCode
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.User
@@ -99,9 +100,9 @@ class MfaRecoveryCodesTest {
     @Test
     fun `the first passkey issues 8 codes and the second issues none`() {
         addPasskey("cred-1")
-        val first = svc.ensureRecoveryCodes(alice, workspace)
+        val first = svc.recoveryCodesForFirstPasskey(alice, workspace)
         addPasskey("cred-2")
-        val second = svc.ensureRecoveryCodes(alice, workspace)
+        val second = svc.recoveryCodesForFirstPasskey(alice, workspace)
 
         assertEquals(MfaService.RECOVERY_CODE_COUNT, assertNotNull(first).size)
         assertNull(second)
@@ -114,28 +115,50 @@ class MfaRecoveryCodesTest {
         val fromAuthenticator = enrollAuthenticator()
         addPasskey()
 
-        assertNull(svc.ensureRecoveryCodes(alice, workspace))
+        assertNull(svc.recoveryCodesForFirstPasskey(alice, workspace))
         assertEquals(MfaService.RECOVERY_CODE_COUNT, svc.recoveryCodesLeft(alice, workspace))
         assertTrue(stillWork(fromAuthenticator))
     }
 
     @Test
-    fun `a passkey user who spent every code gets a fresh set from the next passkey`() {
-        addPasskey("cred-1")
-        val first = assertNotNull(svc.ensureRecoveryCodes(alice, workspace))
-        first.forEach { svc.verifyRecoveryCode(alice, it) }
-        addPasskey("cred-2")
+    fun `a first passkey replaces codes left from before and the old ones stop working`() {
+        mfaRepo.replaceRecoveryCodes(
+            alice,
+            listOf(MfaRecoveryCode(userId = alice, tenantId = workspace, codeHash = hasher.hash("leftover"))),
+        )
+        addPasskey()
 
-        val second = assertNotNull(svc.ensureRecoveryCodes(alice, workspace))
+        val fresh = assertNotNull(svc.recoveryCodesForFirstPasskey(alice, workspace))
 
         assertEquals(MfaService.RECOVERY_CODE_COUNT, svc.recoveryCodesLeft(alice, workspace))
-        assertTrue(stillWork(second))
+        assertTrue(stillWork(fresh))
+        assertIs<MfaResult.Failure>(svc.verifyRecoveryCode(alice, "leftover"))
+    }
+
+    @Test
+    fun `codes go when the last second factor goes, and stay while one remains`() {
+        addPasskey("cred-1")
+        addPasskey("cred-2")
+        svc.issueRecoveryCodes(alice, workspace)
+
+        passkeys.deleteAllByUserId(alice, workspace)
+        enrollAuthenticator()
+        svc.dropRecoveryCodesIfUnprotected(alice, workspace)
+        assertEquals(
+            MfaService.RECOVERY_CODE_COUNT,
+            svc.recoveryCodesLeft(alice, workspace),
+            "The authenticator remains",
+        )
+
+        mfaRepo.deleteEnrollmentsByUser(alice)
+        svc.dropRecoveryCodesIfUnprotected(alice, workspace)
+        assertEquals(0, svc.recoveryCodesLeft(alice, workspace))
     }
 
     @Test
     fun `issueRecoveryCodes accepts a passkey holder and replaces the old codes`() {
         addPasskey()
-        val old = assertNotNull(svc.ensureRecoveryCodes(alice, workspace))
+        val old = assertNotNull(svc.recoveryCodesForFirstPasskey(alice, workspace))
 
         val issued = svc.issueRecoveryCodes(alice, workspace) as MfaResult.Success<List<String>>
 
@@ -184,7 +207,7 @@ class MfaRecoveryCodesTest {
     @Test
     fun `starting an authenticator keeps a passkey user's codes and shows none`() {
         addPasskey()
-        val codes = assertNotNull(svc.ensureRecoveryCodes(alice, workspace))
+        val codes = assertNotNull(svc.recoveryCodesForFirstPasskey(alice, workspace))
 
         val begun = svc.beginEnrollment(alice, workspace, "Acme") as MfaResult.Success<EnrollmentResponse>
         val again = svc.beginEnrollment(alice, workspace, "Acme") as MfaResult.Success<EnrollmentResponse>
@@ -198,7 +221,7 @@ class MfaRecoveryCodesTest {
     @Test
     fun `a passkey-only user signs in with a recovery code`() {
         addPasskey()
-        val codes = assertNotNull(svc.ensureRecoveryCodes(alice, workspace))
+        val codes = assertNotNull(svc.recoveryCodesForFirstPasskey(alice, workspace))
 
         assertIs<MfaResult.Success<Boolean>>(svc.verifyRecoveryCode(alice, codes.first()))
         assertIs<MfaResult.Failure>(svc.verifyRecoveryCode(alice, codes.first()), "A code works once")

@@ -39,7 +39,11 @@ interface MfaRepository {
         userId: UserId,
     ): Int
 
-    fun saveRecoveryCodes(codes: List<MfaRecoveryCode>)
+    /** Deletes [userId]'s codes and saves [codes] in one transaction, one replacement per user at a time. */
+    fun replaceRecoveryCodes(
+        userId: UserId,
+        codes: List<MfaRecoveryCode>,
+    )
 
     fun markRecoveryCodeUsed(codeId: Int)
 

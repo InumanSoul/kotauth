@@ -697,7 +697,7 @@ object PortalView {
                                 id = "mfa-step-2"
                                 style = "display:none"
 
-                                p(classes = "mfa-step-heading") { +"1. Scan this QR code" }
+                                mfaStepHeading("1. ", ctx.t("PORTAL_MFA_STEP_SCAN"))
                                 p(classes = "form-hint") {
                                     +ctx.t("PORTAL_MFA_SCAN_INSTRUCTION")
                                 }
@@ -710,36 +710,36 @@ object PortalView {
                                 div(classes = "divider") {}
 
                                 div {
-                                id = "mfa-codes-step"
-                                p(classes = "mfa-step-heading") { +"2. Save your recovery codes" }
-                                p {
-                                    +ctx.t("PORTAL_MFA_RECOVERY_CODES_INTRO")
-                                }
-                                div(classes = "alert-warning") {
-                                    +ctx.t("PORTAL_MFA_SAVE_CODES")
-                                }
-                                div(classes = "recovery-codes-grid") { id = "recovery-codes" }
-                                button(classes = "btn btn--ghost") {
-                                    id = "copy-codes-btn"
-                                    style = "margin-bottom: 4px;"
-                                    attributes["data-action"] = "copy-codes"
-                                    +ctx.t("PORTAL_MFA_COPY_CODES")
-                                }
-
-                                label(classes = "mfa-confirm-label") {
-                                    input(type = InputType.checkBox) {
-                                        id = "codes-saved"
-                                        attributes["data-action"] = "codes-saved-toggle"
+                                    id = "mfa-codes-step"
+                                    mfaStepHeading("2. ", ctx.t("PORTAL_MFA_STEP_SAVE_CODES"))
+                                    p {
+                                        +ctx.t("PORTAL_MFA_RECOVERY_CODES_INTRO")
                                     }
-                                    +" I've saved my recovery codes in a safe place"
-                                }
+                                    div(classes = "alert-warning") {
+                                        +ctx.t("PORTAL_MFA_SAVE_CODES")
+                                    }
+                                    div(classes = "recovery-codes-grid") { id = "recovery-codes" }
+                                    button(classes = "btn btn--ghost") {
+                                        id = "copy-codes-btn"
+                                        style = "margin-bottom: 4px;"
+                                        attributes["data-action"] = "copy-codes"
+                                        +ctx.t("PORTAL_MFA_COPY_CODES")
+                                    }
+
+                                    label(classes = "mfa-confirm-label") {
+                                        input(type = InputType.checkBox) {
+                                            id = "codes-saved"
+                                            attributes["data-action"] = "codes-saved-toggle"
+                                        }
+                                        +" ${ctx.t("PORTAL_MFA_CODES_SAVED")}"
+                                    }
                                 }
 
                                 div {
                                     id = "mfa-step-2b"
                                     style = "display:none"
                                     div(classes = "divider") {}
-                                    p(classes = "mfa-step-heading") { +"3. Verify your setup" }
+                                    mfaStepHeading("3. ", ctx.t("PORTAL_MFA_STEP_VERIFY"))
                                     p {
                                         +ctx.t("PORTAL_MFA_VERIFY_INSTRUCTION")
                                     }
@@ -773,11 +773,23 @@ object PortalView {
                     }
                 }
 
-                if (recoveryCodes != null) {
+                // An impersonating admin never sees or replaces the user's codes.
+                if (recoveryCodes != null && !session.isImpersonation) {
                     recoveryCodesSection(slug, ctx, recoveryCodes)
                     if (recoveryCodes.byPasskey) passkeysScript()
                 }
             }
+        }
+    }
+
+    /** A setup step's heading. Its number is hidden when setup skips the recovery codes step. */
+    private fun FlowContent.mfaStepHeading(
+        number: String,
+        title: String,
+    ) {
+        p(classes = "mfa-step-heading") {
+            span(classes = "mfa-step-number") { +number }
+            +title
         }
     }
 

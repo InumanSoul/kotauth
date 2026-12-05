@@ -130,10 +130,12 @@ class MfaService(
 
         // A passkey holder's codes already cover this account, so they stay and none are shown.
         val plaintextCodes =
-            when {
-                !withRecoveryCodes -> emptyList()
-                hasPasskey(userId, tenantId) -> ensureRecoveryCodes(userId, tenantId).orEmpty()
-                else -> replaceRecoveryCodes(userId, tenantId)
+            if (withRecoveryCodes &&
+                !hasPasskey(userId, tenantId)
+            ) {
+                replaceRecoveryCodes(userId, tenantId)
+            } else {
+                emptyList()
             }
 
         record(tenantId, userId, AuditEventType.MFA_ENROLLMENT_STARTED, ipAddress, userAgent)
@@ -221,9 +223,7 @@ class MfaService(
         userId: UserId,
         tenantId: TenantId,
     ): MfaResult<List<String>> {
-        val enrollment = mfaRepository.findEnrollmentByUserId(userId)
-        val authenticator = enrollment != null && enrollment.verified && enrollment.tenantId == tenantId
-        if (!authenticator && !hasPasskey(userId, tenantId)) {
+        if (!hasAuthenticator(userId, tenantId) && !hasPasskey(userId, tenantId)) {
             return MfaResult.Failure(MfaError.NotEnrolled)
         }
         return MfaResult.Success(replaceRecoveryCodes(userId, tenantId))
@@ -254,13 +254,28 @@ class MfaService(
     }
 
     /**
-     * New plaintext codes when the user has no unused recovery code in [tenantId], as on their
-     * first passkey; null when they still hold some, which stay as they are.
+     * A replacing set of plaintext codes when the passkey just added is the user's first second
+     * factor in [tenantId]: their only passkey and no verified authenticator app. Null otherwise.
+     * Called after the passkey is saved, so of two concurrent registrations at most one sees itself
+     * alone and issues codes.
      */
-    fun ensureRecoveryCodes(
+    fun recoveryCodesForFirstPasskey(
         userId: UserId,
         tenantId: TenantId,
-    ): List<String>? = if (recoveryCodesLeft(userId, tenantId) > 0) null else replaceRecoveryCodes(userId, tenantId)
+    ): List<String>? {
+        val first = !hasAuthenticator(userId, tenantId) && passkeys?.findByUserId(userId, tenantId)?.size == 1
+        return if (first) replaceRecoveryCodes(userId, tenantId) else null
+    }
+
+    /** Deletes the user's recovery codes once no second factor is left for them to stand in for. */
+    fun dropRecoveryCodesIfUnprotected(
+        userId: UserId,
+        tenantId: TenantId,
+    ) {
+        if (!hasAuthenticator(userId, tenantId) && !hasPasskey(userId, tenantId)) {
+            mfaRepository.deleteRecoveryCodesByUser(userId)
+        }
+    }
 
     /** How many of the user's recovery codes in [tenantId] are still unused. */
     fun recoveryCodesLeft(
@@ -283,6 +298,7 @@ class MfaService(
         code: String,
         ipAddress: String? = null,
         userAgent: String? = null,
+        purpose: String? = null,
     ): MfaResult<Boolean> {
         val enrollment =
             mfaRepository.findEnrollmentByUserId(userId)
@@ -323,7 +339,8 @@ class MfaService(
             ),
         )
 
-        record(enrollment.tenantId, userId, AuditEventType.MFA_CHALLENGE_SUCCESS, ipAddress, userAgent)
+        val details = purpose?.let { mapOf("purpose" to it) }.orEmpty()
+        record(enrollment.tenantId, userId, AuditEventType.MFA_CHALLENGE_SUCCESS, ipAddress, userAgent, details)
         return MfaResult.Success(true)
     }
 
@@ -440,7 +457,7 @@ class MfaService(
         val hadActiveFactor = shouldChallengeMfa(userId)
 
         mfaRepository.deleteEnrollmentsByUser(userId)
-        if (!hasPasskey(userId, tenantId)) mfaRepository.deleteRecoveryCodesByUser(userId)
+        dropRecoveryCodesIfUnprotected(userId, tenantId)
         userRepository.update(user.copy(mfaEnabled = false))
 
         record(tenantId, userId, AuditEventType.MFA_DISABLED, ipAddress, userAgent)
@@ -553,6 +570,12 @@ class MfaService(
         ),
     )
 
+    private fun hasAuthenticator(
+        userId: UserId,
+        tenantId: TenantId,
+    ): Boolean =
+        mfaRepository.findEnrollmentByUserId(userId).let { it != null && it.verified && it.tenantId == tenantId }
+
     private fun hasPasskey(
         userId: UserId,
         tenantId: TenantId,
@@ -562,9 +585,9 @@ class MfaService(
         userId: UserId,
         tenantId: TenantId,
     ): List<String> {
-        mfaRepository.deleteRecoveryCodesByUser(userId)
         val plaintextCodes = (1..RECOVERY_CODE_COUNT).map { SecureTokens.randomHex(RECOVERY_CODE_BYTES) }
-        mfaRepository.saveRecoveryCodes(
+        mfaRepository.replaceRecoveryCodes(
+            userId,
             plaintextCodes.map {
                 MfaRecoveryCode(
                     userId = userId,
