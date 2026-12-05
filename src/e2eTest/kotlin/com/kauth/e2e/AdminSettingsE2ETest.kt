@@ -115,6 +115,28 @@ class AdminSettingsE2ETest : E2ETestBase() {
         assertEquals("20", page.locator("input[name=magicLinkTokenTtlMinutes]").inputValue())
     }
 
+    @Test
+    fun `turning every method off holds Save with the reason and turning one on clears it`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/authentication/sign-in-methods")
+        val status = page.locator("[data-save-status=sign-in-methods-form]")
+        val save = page.locator("button[type=submit][form=sign-in-methods-form]")
+        val switches = page.locator("input[data-method-switch]")
+        val force = Locator.SetCheckedOptions().setForce(true)
+
+        for (i in 0 until switches.count()) switches.nth(i).setChecked(false, force)
+
+        val reason = "Turn on at least one method, or nobody will be able to sign in."
+        assertEquals(reason, status.textContent())
+        assertEquals("invalid", status.getAttribute("data-state"))
+        assertEquals("true", save.getAttribute("aria-disabled"))
+        assertEquals("0 of 4 on", page.locator("[data-method-count]").textContent())
+
+        switches.first().setChecked(true, force)
+        assertEquals(null, save.getAttribute("aria-disabled"))
+        assertEquals("1 of 4 on", page.locator("[data-method-count]").textContent())
+    }
+
     // Stylesheets are not served here, so read the attribute rather than the layout.
     private fun isHidden(locator: Locator) = locator.getAttribute("hidden") != null
 

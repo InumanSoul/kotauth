@@ -7,10 +7,12 @@
  * refuses the same save; this only explains it before the request.
  *
  * Expected markup (AuthMethodsGridView.kt):
- *   [data-method-guard][data-providers-on][data-message][data-count-template] — the Methods card
+ *   [data-method-guard][data-providers-on][data-method-total][data-message][data-count-template] — the Methods card
  *     input[data-method-switch]  — a method's switch
  *     [data-method-fixed-on]     — a method that cannot be switched here and is on
  *     [data-method-count]        — "N of M on", rewritten from data-count-template
+ *
+ * Also holds a provider switch (it saves by navigating) while this form has unsaved edits.
  *
  * Listens on the form, so it runs before dirty-form.js's document listeners.
  */
@@ -34,13 +36,24 @@
     if (counter) {
       counter.textContent = card.dataset.countTemplate
         .replace('{count}', on)
-        .replace('{total}', switches.length + fixedOn);
+        .replace('{total}', Number(card.dataset.methodTotal) || switches.length + fixedOn);
     }
     if (switches.length) switches[0].setCustomValidity(none ? card.dataset.message : '');
     if (status) status.dataset.invalid = none ? card.dataset.message : genericInvalid;
   };
 
+  // A provider's switch saves by navigating, which would drop edits in this form without a word:
+  // hold it while the form has any. Capture phase, so settings.js's auto-submit never sees it.
+  const held = document.querySelector('[data-provider-held]');
+  document.addEventListener('change', (e) => {
+    const sw = e.target.closest && e.target.closest('input[data-autosubmit]');
+    if (!sw || !status || (status.dataset.state !== 'dirty' && status.dataset.state !== 'invalid')) return;
+    e.stopImmediatePropagation();
+    sw.checked = !sw.checked;
+    if (held) held.hidden = false;
+  }, true);
+
   form.addEventListener('change', update);
-  form.addEventListener('kotauth:discard', update);
+  form.addEventListener('kotauth:discard', () => { if (held) held.hidden = true; update(); });
   update();
 })();

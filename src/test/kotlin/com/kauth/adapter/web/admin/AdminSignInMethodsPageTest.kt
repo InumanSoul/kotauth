@@ -47,8 +47,22 @@ class AdminSignInMethodsPageTest : AuthenticationPageTestSupport() {
             assertContains(html, """data-providers-on="1"""")
             assertContains(html, """data-message="${EnglishStrings.SIGN_IN_METHODS_NONE_ON}"""")
             assertContains(html, """data-method-count="">4 of 4 on</span>""")
+            assertContains(html, """data-method-total="4"""")
             assertContains(html, EnglishStrings.SIGN_IN_METHODS_HINT)
+            assertContains(html, "data-provider-held")
             assertTrue(inputTag(html, "enabled_password").contains("data-method-switch"))
+        }
+
+    @Test
+    fun `the total counts every method row, including one that needs SMTP`() =
+        adminTest { client ->
+            tenantRepo.update(stored().copy(smtpEnabled = false))
+
+            val html = client.get(page).bodyAsText()
+
+            val rows = Regex("""data-method-key="""").findAll(html).count()
+            assertContains(html, """data-method-total="$rows"""")
+            assertContains(html, "of $rows on")
         }
 
     @Test

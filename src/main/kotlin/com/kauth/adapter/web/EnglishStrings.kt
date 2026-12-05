@@ -899,7 +899,10 @@ object EnglishStrings {
     const val SIGN_IN_METHODS_PAGE_SUB = "How people sign in to this workspace's applications."
     const val SIGN_IN_FLOW_HINT = "Whether the sign-in page asks for the identifier on its own first."
     const val SIGN_IN_METHODS_SECTION = "Methods"
-    const val SIGN_IN_METHODS_HINT = "Anyone enrolled in MFA is still challenged, whichever method they use."
+    const val SIGN_IN_METHODS_HINT =
+        "Anyone enrolled in MFA is asked for a second factor after a password, email or social sign-in. " +
+            "A passkey already counts as two."
+    const val SIGN_IN_METHODS_PROVIDER_HELD = "Save or discard your changes above before switching a provider."
     const val SIGN_IN_METHODS_COUNT = "{count} of {total} on"
     const val SIGN_IN_METHODS_NONE_ON = "Turn on at least one method, or nobody will be able to sign in."
     const val SIGN_IN_METHODS_PROVIDERS_FOOTER = "Google, GitHub and any OpenID Connect provider are supported."

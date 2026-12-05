@@ -29,12 +29,13 @@ object AuthMethodsGridView {
             attributes["data-method-guard"] = ""
             attributes["data-providers-on"] = providersOn.toString()
             attributes["data-message"] = EnglishStrings.SIGN_IN_METHODS_NONE_ON
+            attributes["data-method-total"] = methods.size.toString()
             attributes["data-count-template"] = EnglishStrings.SIGN_IN_METHODS_COUNT
             div("ov-card__section-label") {
                 h2("ov-card__title") { +EnglishStrings.SIGN_IN_METHODS_SECTION }
                 span("ov-card__count") {
                     attributes["data-method-count"] = ""
-                    +countText(methods.count { it.enabled })
+                    +countText(methods.count { it.enabled }, methods.size)
                 }
             }
             p("ov-card__intro") { +EnglishStrings.SIGN_IN_METHODS_HINT }
@@ -54,8 +55,10 @@ object AuthMethodsGridView {
         }
     }
 
-    private fun countText(on: Int) =
-        EnglishStrings.SIGN_IN_METHODS_COUNT.replace("{count}", on.toString()).replace("{total}", GRID_METHODS.size.toString())
+    private fun countText(
+        on: Int,
+        total: Int,
+    ) = EnglishStrings.SIGN_IN_METHODS_COUNT.replace("{count}", on.toString()).replace("{total}", total.toString())
 
     /** The one number an email method has, in a row of its own under the method it tunes. */
     private fun DIV.methodSetting(

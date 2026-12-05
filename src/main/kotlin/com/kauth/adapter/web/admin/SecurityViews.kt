@@ -38,6 +38,12 @@ internal fun FlowContent.identityProvidersSection(
             addProviderMenu(base, configured.map { it.provider }.toSet())
         }
         p("ov-card__intro") { +EnglishStrings.SIGN_IN_METHODS_PROVIDERS_HINT }
+        p("ov-card__intro provider-held") {
+            attributes["data-provider-held"] = ""
+            attributes["role"] = "status"
+            hidden = true
+            +EnglishStrings.SIGN_IN_METHODS_PROVIDER_HELD
+        }
         if (configured.isEmpty()) {
             emptyLine(EnglishStrings.SIGN_IN_METHODS_PROVIDERS_NONE)
         } else {

@@ -125,6 +125,8 @@ label.toggle-row__title { cursor: pointer; }
 .method-item + .method-item { border-top: 0.5px solid var(--color-border); }
 .method-item .toggle-row { border-bottom: none; }
 .method-item__setting .edit-row { padding-left: var(--space-8); border-bottom: none; }
+.provider-held { color: var(--color-error); }
+.provider-held[hidden] { display: none; }
 .provider-row__switch { display: flex; align-items: center; margin: 0; }
 .row-locked { display: inline-flex; gap: 4px; align-items: center; color: var(--color-amber); }
 .row-locked a { text-decoration: underline; }
