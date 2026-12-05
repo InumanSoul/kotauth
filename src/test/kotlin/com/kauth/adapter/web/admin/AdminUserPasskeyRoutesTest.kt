@@ -274,10 +274,9 @@ class AdminUserPasskeyRoutesTest {
                 credentialRepo.findByUserId(UserId(10), TenantId(2)).isEmpty(),
                 "Credential should be deleted after revoke",
             )
-            assertTrue(
-                auditLogPort.hasEvent(AuditEventType.PASSKEY_ADMIN_REVOKED),
-                "PASSKEY_ADMIN_REVOKED audit event should be emitted",
-            )
+            val event = auditLogPort.events.single { it.eventType == AuditEventType.PASSKEY_ADMIN_REVOKED }
+            assertEquals(UserId(10), event.userId, "the subject is the target user")
+            assertEquals("admin", event.details["adminUsername"])
         }
 
     // =========================================================================
@@ -337,10 +336,9 @@ class AdminUserPasskeyRoutesTest {
                 )
 
             assertEquals(HttpStatusCode.Found, response.status)
-            assertTrue(
-                auditLogPort.hasEvent(AuditEventType.MFA_ADMIN_RESET),
-                "MFA_ADMIN_RESET audit event should be emitted",
-            )
+            val event = auditLogPort.events.single { it.eventType == AuditEventType.MFA_ADMIN_RESET }
+            assertEquals(UserId(10), event.userId, "the subject is the target user")
+            assertEquals("admin", event.details["adminUsername"])
             // MfaService.disableMfa also emits MFA_DISABLED
             assertTrue(
                 auditLogPort.hasEvent(AuditEventType.MFA_DISABLED),

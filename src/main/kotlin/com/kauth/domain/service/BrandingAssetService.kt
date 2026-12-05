@@ -3,11 +3,13 @@ package com.kauth.domain.service
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.Asset
 import com.kauth.domain.model.AssetSlot
+import com.kauth.domain.model.AuditActor
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.assetPath
+import com.kauth.domain.model.by
 import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.AssetStore
 import com.kauth.domain.port.AuditLogPort
@@ -43,12 +45,15 @@ class BrandingAssetService(
         slug: String,
         slot: AssetSlot,
         bytes: ByteArray,
+        actor: AuditActor? = null,
     ): AdminResult<String> {
         if (slot == AssetSlot.APP_ICON) {
             return AdminResult.Failure(AdminError.Validation(APP_ICON_NOT_WORKSPACE_IMAGE))
         }
         val tenant = tenantRepository.findBySlug(slug) ?: return workspaceNotFound()
-        return store(tenant, slot, null, bytes) { path -> workspaceSettingsService.setThemeImage(slug, slot, path) }
+        return store(tenant, slot, null, bytes, actor) { path ->
+            workspaceSettingsService.setThemeImage(slug, slot, path, actor)
+        }
     }
 
     /** Returns the stored asset path. */
@@ -56,31 +61,34 @@ class BrandingAssetService(
         tenantId: TenantId,
         appId: ApplicationId,
         bytes: ByteArray,
+        actor: AuditActor? = null,
     ): AdminResult<String> {
         val tenant = workspaceApplicationOwner(tenantId, appId) ?: return applicationNotFound()
-        return store(tenant, AssetSlot.APP_ICON, appId, bytes) { path ->
-            applicationManagementService.updateApplication(appId, tenantId, iconUrl = path)
+        return store(tenant, AssetSlot.APP_ICON, appId, bytes, actor) { path ->
+            applicationManagementService.updateApplication(appId, tenantId, iconUrl = path, actor = actor)
         }
     }
 
     fun removeWorkspaceImage(
         slug: String,
         slot: AssetSlot,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         if (slot == AssetSlot.APP_ICON) {
             return AdminResult.Failure(AdminError.Validation(APP_ICON_NOT_WORKSPACE_IMAGE))
         }
         val tenant = tenantRepository.findBySlug(slug) ?: return workspaceNotFound()
-        return remove(tenant, slot, null) { workspaceSettingsService.setThemeImage(slug, slot, null) }
+        return remove(tenant, slot, null, actor) { workspaceSettingsService.setThemeImage(slug, slot, null, actor) }
     }
 
     fun removeApplicationIcon(
         tenantId: TenantId,
         appId: ApplicationId,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         val tenant = workspaceApplicationOwner(tenantId, appId) ?: return applicationNotFound()
-        return remove(tenant, AssetSlot.APP_ICON, appId) {
-            applicationManagementService.updateApplication(appId, tenantId, iconUrl = "")
+        return remove(tenant, AssetSlot.APP_ICON, appId, actor) {
+            applicationManagementService.updateApplication(appId, tenantId, iconUrl = "", actor = actor)
         }
     }
 
@@ -96,6 +104,7 @@ class BrandingAssetService(
         slot: AssetSlot,
         appId: ApplicationId?,
         bytes: ByteArray,
+        actor: AuditActor?,
         setUrl: (String) -> AdminResult<*>,
     ): AdminResult<String> {
         val processed =
@@ -121,7 +130,7 @@ class BrandingAssetService(
             assetStore.replace(asset)
             setUrl(path)
         }?.let { return it }
-        record(AuditEventType.BRANDING_IMAGE_UPLOADED, tenant, slot, appId, mapOf("sha256" to asset.sha256))
+        record(AuditEventType.BRANDING_IMAGE_UPLOADED, tenant, slot, appId, actor, mapOf("sha256" to asset.sha256))
         return AdminResult.Success(path)
     }
 
@@ -129,10 +138,11 @@ class BrandingAssetService(
         tenant: Tenant,
         slot: AssetSlot,
         appId: ApplicationId?,
+        actor: AuditActor?,
         clearUrl: () -> AdminResult<*>,
     ): AdminResult<Unit> {
         inTransaction(clearUrl)?.let { return it }
-        record(AuditEventType.BRANDING_IMAGE_REMOVED, tenant, slot, appId)
+        record(AuditEventType.BRANDING_IMAGE_REMOVED, tenant, slot, appId, actor)
         return AdminResult.Success(Unit)
     }
 
@@ -161,6 +171,7 @@ class BrandingAssetService(
         tenant: Tenant,
         slot: AssetSlot,
         appId: ApplicationId?,
+        actor: AuditActor?,
         extra: Map<String, String> = emptyMap(),
     ) {
         auditLog.record(
@@ -172,7 +183,7 @@ class BrandingAssetService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("slug" to tenant.slug, "slot" to slot.name) + extra,
-            ),
+            ).by(actor),
         )
     }
 

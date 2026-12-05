@@ -437,6 +437,13 @@ class AdminSettingsTest {
 
             assertEquals(HttpStatusCode.Found, response.status)
             assertEquals("/admin/workspaces/acme/settings/email?saved=true", response.headers["Location"])
+            assertEquals(
+                "admin",
+                auditLogPort.events
+                    .last {
+                        it.eventType == AuditEventType.ADMIN_SMTP_UPDATED
+                    }.details["adminUsername"],
+            )
         }
 
     @Test

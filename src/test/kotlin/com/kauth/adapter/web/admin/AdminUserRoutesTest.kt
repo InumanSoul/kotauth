@@ -542,6 +542,9 @@ class AdminUserRoutesTest {
             assertEquals("Ada", stored.givenName)
             assertEquals("Lovelace", stored.familyName)
             assertEquals("Ada Lovelace", stored.fullName)
+            val event = auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_USER_CREATED }
+            assertEquals("admin", event.details["adminUsername"])
+            assertEquals(stored.id, event.userId)
         }
 
     @Test

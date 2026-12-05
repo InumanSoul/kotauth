@@ -2,6 +2,7 @@ package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.AppInfo
 import com.kauth.adapter.web.EnglishStrings
+import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.Role
 import com.kauth.domain.model.RoleScope
 import com.kauth.domain.model.Tenant
@@ -216,6 +217,13 @@ class AdminApplicationRoutesTest {
             assertTrue(first.bodyAsText().contains(EnglishStrings.APP_SECRET_SHOWN_ONCE))
             assertEquals("no-store", first.headers["Cache-Control"])
             assertFalse(authed.get(location).bodyAsText().contains(secret), "A reload must not show it again")
+            assertEquals(
+                "admin",
+                auditLogPort.events
+                    .last {
+                        it.eventType == AuditEventType.ADMIN_CLIENT_CREATED
+                    }.details["adminUsername"],
+            )
         }
 
     @Test

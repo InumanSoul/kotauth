@@ -165,6 +165,13 @@ class AdminSignInMethodsPageTest : AuthenticationPageTestSupport() {
                 stored(),
             )
             assertEquals(1, auditLogPort.countOf(AuditEventType.ADMIN_TENANT_UPDATED))
+            assertEquals(
+                "admin",
+                auditLogPort.events
+                    .last {
+                        it.eventType == AuditEventType.ADMIN_TENANT_UPDATED
+                    }.details["adminUsername"],
+            )
         }
 
     @Test

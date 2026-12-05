@@ -680,13 +680,12 @@ fun Route.adminUserRoutes(
                     val credId =
                         call.parameters["credId"]?.toLongOrNull()
                             ?: return@post call.respond(HttpStatusCode.BadRequest)
-                    val actorId = UserId(ctx.session.userId)
                     when (val revokeResult = webAuthnService.revoke(userId, credId, ctx.workspace.id, byAdmin = true)) {
                         is WebAuthnResult.Success -> {
                             auditLogPort.record(
                                 AuditEvent(
                                     tenantId = ctx.workspace.id,
-                                    userId = actorId,
+                                    userId = userId,
                                     clientId = null,
                                     eventType = AuditEventType.PASSKEY_ADMIN_REVOKED,
                                     ipAddress = call.request.origin.remoteAddress,
@@ -745,7 +744,6 @@ fun Route.adminUserRoutes(
                     val userId =
                         call.parameters.typedId("userId", ::UserId)
                             ?: return@post call.respond(HttpStatusCode.BadRequest)
-                    val actorId = UserId(ctx.session.userId)
                     mfaService.disableMfa(
                         userId = userId,
                         tenantId = ctx.workspace.id,
@@ -755,7 +753,7 @@ fun Route.adminUserRoutes(
                     auditLogPort.record(
                         AuditEvent(
                             tenantId = ctx.workspace.id,
-                            userId = actorId,
+                            userId = userId,
                             clientId = null,
                             eventType = AuditEventType.MFA_ADMIN_RESET,
                             ipAddress = call.request.origin.remoteAddress,

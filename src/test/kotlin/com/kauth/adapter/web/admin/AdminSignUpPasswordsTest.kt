@@ -162,6 +162,13 @@ class AdminSignUpPasswordsTest {
                 stored(),
             )
             assertEquals(1, auditLogPort.countOf(AuditEventType.ADMIN_TENANT_UPDATED))
+            assertEquals(
+                "admin",
+                auditLogPort.events
+                    .last {
+                        it.eventType == AuditEventType.ADMIN_TENANT_UPDATED
+                    }.details["adminUsername"],
+            )
         }
 
     @Test
@@ -679,6 +686,13 @@ class AdminSignUpPasswordsTest {
             assertEquals("$ws/sessions?saved=true", response.headers["Location"])
             assertEquals(before.copy(maxConcurrentSessions = 3), stored())
             assertEquals(1, auditLogPort.countOf(AuditEventType.ADMIN_TENANT_UPDATED))
+            assertEquals(
+                "admin",
+                auditLogPort.events
+                    .last {
+                        it.eventType == AuditEventType.ADMIN_TENANT_UPDATED
+                    }.details["adminUsername"],
+            )
 
             client.post("$ws/sessions/limit") { }
             assertEquals(3, stored().maxConcurrentSessions, "an absent field keeps it")
