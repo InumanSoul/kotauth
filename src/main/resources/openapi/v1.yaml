@@ -3317,7 +3317,7 @@ paths:
         tenant's lockout window. The account itself is never locked, and an
         unknown address answers exactly like a real one (ADR-30).
 
-        **Second factor.** When the user has TOTP enrolled, no authorization
+        **Second factor.** When the user owes a second factor, no authorization
         code is issued here. The response is `403` with `error: mfa_required`,
         an `mfaToken` (valid 5 minutes) and `mfaRequirements`; send the token
         with a TOTP or recovery code to `/auth/verify-mfa`, or answer with a
@@ -3384,7 +3384,8 @@ paths:
         `/auth/verify-otp` would have. The token is bound to the workspace
         and the user, expires 5 minutes after issue, and is spent by the
         code it is exchanged for. Attempts share the user's TOTP lockout and
-        the per-user MFA budget with the passkey step.
+        the per-user MFA budget with the passkey step. A spent or expired
+        sign-in is refused before the code is checked, so no code is used up.
       tags: [Auth — Email OTP]
       security: [{ bearerAuth: [auth:verify-otp] }]
       requestBody:
@@ -3445,12 +3446,22 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/PasskeyStartResponse" }
         "401":
-          description: Missing API key, or the mfaToken is invalid, expired or for another workspace (`invalid_mfa_token`)
+          description: Missing API key, or the mfaToken is invalid, expired, spent or for another workspace (`invalid_mfa_token`)
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/ProblemDetail" }
         "403":
           description: The API key lacks the scope, or passkeys are off in the workspace or the user has none (`passkey_not_allowed`)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "410":
+          description: The verified email challenge is too old to complete
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "422":
+          description: The passkey step could not be started for this user (`invalid_passkey`)
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/ProblemDetail" }

@@ -160,7 +160,7 @@ private fun Route.passkeyStepRoutes(
     post("/mfa/passkey/start") {
         requireScope(call, ApiScope.AUTH_VERIFY_OTP) ?: return@post
         val tenantSlug = call.tenantSlugOrRespond() ?: return@post
-        call.startPasskeyStep(tenantSlug, call.receive<PasskeyStartRequest>(), mfa)
+        call.startPasskeyStep(tenantSlug, call.receive<PasskeyStartRequest>(), emailOtpService, mfa)
     }
 
     post("/mfa/passkey/finish") {
@@ -176,24 +176,36 @@ private suspend fun ApplicationCall.tenantSlugOrRespond(): String? =
         null
     }
 
-/** The workspace and the sign-in an `mfaToken` names, or null once a 401 has been sent. */
+/**
+ * The workspace and the sign-in an `mfaToken` names, or null once a refusal has been sent. A
+ * sign-in already exchanged or too old is refused here, before any second factor is spent on it.
+ */
 private suspend fun ApplicationCall.pendingSignIn(
     tenantSlug: String,
     mfaToken: String,
+    emailOtpService: EmailOtpService,
     mfa: OtpApiMfa,
 ): Pair<Tenant, MfaTokenClaims>? {
     val tenant = mfa.tenantRepository.findBySlug(tenantSlug)
     val token = tenant?.let { mfa.readToken(mfaToken, it.id) }
-    if (token == null) {
-        respondProblem(
-            HttpStatusCode.Unauthorized,
-            "Invalid MFA token",
-            "invalid_mfa_token: the token is unknown, expired, spent or for another workspace.",
-        )
+    val refused = token?.let { emailOtpService.exchangeable(tenantSlug, it.challengeId, it.userId) }
+    if (token == null || refused == OtpError.InvalidOtp) {
+        respondInvalidMfaToken()
+        return null
+    }
+    if (refused != null) {
+        respondOtpError(refused)
         return null
     }
     return tenant to token
 }
+
+private suspend fun ApplicationCall.respondInvalidMfaToken() =
+    respondProblem(
+        HttpStatusCode.Unauthorized,
+        "Invalid MFA token",
+        "invalid_mfa_token: the token is unknown, expired, spent or for another workspace.",
+    )
 
 /** Counts an answer against the user's MFA budget, or sends a 429 and returns false. */
 private suspend fun ApplicationCall.withinMfaBudget(
@@ -231,9 +243,10 @@ private suspend fun ApplicationCall.respondPasskeyNotAllowed() =
 private suspend fun ApplicationCall.startPasskeyStep(
     tenantSlug: String,
     body: PasskeyStartRequest,
+    emailOtpService: EmailOtpService,
     mfa: OtpApiMfa,
 ) {
-    val (tenant, token) = pendingSignIn(tenantSlug, body.mfaToken, mfa) ?: return
+    val (tenant, token) = pendingSignIn(tenantSlug, body.mfaToken, emailOtpService, mfa) ?: return
     val webAuthn = passkeyStep(tenant, token, mfa) ?: return
     // Starts are limited per user by the service, as on the hosted challenge page (ADR-34).
     when (val result = webAuthn.startSecondFactor(token.userId, tenant, token.passkeyBinding)) {
@@ -248,7 +261,7 @@ private suspend fun ApplicationCall.finishPasskeyStep(
     emailOtpService: EmailOtpService,
     mfa: OtpApiMfa,
 ) {
-    val (tenant, token) = pendingSignIn(tenantSlug, body.mfaToken, mfa) ?: return
+    val (tenant, token) = pendingSignIn(tenantSlug, body.mfaToken, emailOtpService, mfa) ?: return
     if (!withinMfaBudget(tenant, token, mfa)) return
     val webAuthn = passkeyStep(tenant, token, mfa) ?: return
     val challenge =
@@ -299,7 +312,7 @@ private suspend fun ApplicationCall.verifySecondFactor(
     emailOtpService: EmailOtpService,
     mfa: OtpApiMfa,
 ) {
-    val (tenant, token) = pendingSignIn(tenantSlug, body.mfaToken, mfa) ?: return
+    val (tenant, token) = pendingSignIn(tenantSlug, body.mfaToken, emailOtpService, mfa) ?: return
     if (!withinMfaBudget(tenant, token, mfa)) return
     val code = body.code.trim()
     val verified =
@@ -390,15 +403,9 @@ private fun OtpApiMfa.requirementsFor(
         "recovery-code".takeIf { factor.acceptsCode || mfaService.recoveryCodesLeft(userId, tenant.id) > 0 },
     )
 
-/** The code for a second factor that passed; a token whose challenge was already exchanged is spent. */
+/** The code for a second factor that passed; a concurrent exchange that lost finds the token spent. */
 private suspend fun ApplicationCall.respondExchange(result: OtpCodeResult) {
-    if (result is OtpCodeResult.Failure && result.error == OtpError.InvalidOtp) {
-        return respondProblem(
-            HttpStatusCode.Unauthorized,
-            "Invalid MFA token",
-            "invalid_mfa_token: the token is unknown, expired, spent or for another workspace.",
-        )
-    }
+    if (result is OtpCodeResult.Failure && result.error == OtpError.InvalidOtp) return respondInvalidMfaToken()
     respondCode(result)
 }
 

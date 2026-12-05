@@ -172,7 +172,9 @@ with `method: passkey` and, on failure, a reason. A sign counter that went backw
   `swk` or `hwk` and `mfa`. Finishes share the per-user `mfa:api:{tenantId}:{userId}` budget with
   `/auth/verify-mfa`; starts are limited by `passkey_2fa_start`, as on the hosted page. The
   exchange deletes the verified email challenge, so an `mfaToken` yields one code, whichever
-  factor answered. `recovery-code` is listed for a passkey-only user only while they hold unused
+  factor answered. Every step first checks that the sign-in can still be exchanged, so a spent
+  token gets `401` and an expired one `410` before any code, recovery code or challenge is spent;
+  the conditional delete still decides between concurrent exchanges. `recovery-code` is listed for a passkey-only user only while they hold unused
   codes; an authenticator user is offered `otp` and `recovery-code` as before.
 - Every passkey ceremony writes one row and deletes it. All replicas share it through Postgres,
   so a challenge started on one replica can be answered on another, and only once.

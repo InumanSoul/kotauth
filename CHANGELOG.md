@@ -246,8 +246,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **An `mfaToken` answers once.** The code it is exchanged for spends it, so `/auth/verify-mfa` or
-  the passkey step answers `401 invalid_mfa_token` to a second exchange. Before, the token could be
-  exchanged again with another TOTP or recovery code until it expired.
+  the passkey step answers `401 invalid_mfa_token` to a second exchange, before any code or
+  recovery code is checked. Before, the token could be exchanged again with another TOTP or
+  recovery code until it expired.
 - **Admin audit events record who acted.** Workspace settings, application, role, group, API, user,
   email-delivery, backup-import and MFA or passkey reset events from the console now carry the
   administrator and their address, as session revocation already did, including the API key on

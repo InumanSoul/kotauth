@@ -614,16 +614,16 @@ class ApiOtpRoutesTest {
             setBody("""{"mfaToken":"$token"}""")
         }
 
-    /** An assertion whose clientDataJSON signs the fake relying party's challenge. */
-    private suspend fun ApplicationTestBuilder.finishPasskey(token: String): HttpResponse {
+    /** An assertion whose clientDataJSON signs [challenge], the fake relying party's by default. */
+    private suspend fun ApplicationTestBuilder.finishPasskey(
+        token: String,
+        challenge: String = FakeRelyingPartyAdapter.CANNED_CHALLENGE,
+    ): HttpResponse {
         val clientData =
             java.util.Base64
                 .getUrlEncoder()
                 .withoutPadding()
-                .encodeToString(
-                    """{"type":"webauthn.get","challenge":"${FakeRelyingPartyAdapter.CANNED_CHALLENGE}"}"""
-                        .toByteArray(),
-                )
+                .encodeToString("""{"type":"webauthn.get","challenge":"$challenge"}""".toByteArray())
         val id = FakeRelyingPartyAdapter.CANNED_CREDENTIAL_ID
         return client.post("/t/acme/api/v1/auth/mfa/passkey/finish") {
             bearerAuth(verifyKey)
@@ -757,7 +757,8 @@ class ApiOtpRoutesTest {
 
             queueAssertionFor("alice")
             val asBob = finishPasskey(bobToken)
-            assertTrue(asBob.status != HttpStatusCode.OK, asBob.bodyAsText())
+            assertEquals(HttpStatusCode.UnprocessableEntity, asBob.status, asBob.bodyAsText())
+            assertTrue("invalid_passkey" in asBob.bodyAsText())
 
             assertTrue(authCodes.all().isEmpty())
             assertEquals(1, webAuthnChallenges.all.size, "Alice's challenge is still unanswered")
@@ -773,14 +774,16 @@ class ApiOtpRoutesTest {
             application { installApp(AlwaysAllowLimiter(), AlwaysAllowLimiter()) }
             val token = mfaTokenFor("alice")
             startPasskey(token)
-            queueAssertionFor("alice")
-            assertEquals(HttpStatusCode.OK, finishPasskey(token).status)
+            relyingParty.throwOnFinishAssertion = "bad signature"
+            assertEquals(HttpStatusCode.UnprocessableEntity, finishPasskey(token).status)
+            relyingParty.throwOnFinishAssertion = null
 
             queueAssertionFor("alice")
             val replay = finishPasskey(token)
 
             assertEquals(HttpStatusCode.UnprocessableEntity, replay.status, replay.bodyAsText())
-            assertEquals(1, authCodes.all().size, "No second code")
+            assertTrue("invalid_passkey" in replay.bodyAsText())
+            assertTrue(authCodes.all().isEmpty(), "The answered challenge answers nothing more")
         }
 
     @Test
@@ -794,13 +797,113 @@ class ApiOtpRoutesTest {
             queueAssertionFor("alice")
             assertEquals(HttpStatusCode.OK, finishPasskey(token).status)
 
-            assertEquals(HttpStatusCode.OK, startPasskey(token).status)
             queueAssertionFor("alice", signCounter = 2)
             val again = finishPasskey(token)
 
             assertEquals(HttpStatusCode.Unauthorized, again.status, again.bodyAsText())
             assertTrue("invalid_mfa_token" in again.bodyAsText())
             assertEquals(1, authCodes.all().size, "No second code")
+        }
+
+    private fun recoveryCodeFor(user: com.kauth.domain.model.User) =
+        mfaRepository.replaceRecoveryCodes(
+            user.id!!,
+            listOf(
+                com.kauth.domain.model.MfaRecoveryCode(
+                    userId = user.id!!,
+                    tenantId = user.tenantId,
+                    codeHash =
+                        com.kauth.fakes
+                            .FakePasswordHasher()
+                            .hash("recovery-code-one"),
+                ),
+            ),
+        )
+
+    private fun mfaSuccesses() =
+        audit.events.count { it.eventType == com.kauth.domain.model.AuditEventType.MFA_CHALLENGE_SUCCESS }
+
+    @Test
+    fun `a recovery code sent with a spent token is refused and stays unused`() =
+        testApplication {
+            val alice = aliceWithTotp()
+            recoveryCodeFor(alice)
+            application { installApp(AlwaysAllowLimiter(), AlwaysAllowLimiter()) }
+            val token = mfaTokenFrom(verifyEmailCode().bodyAsText())
+            val code =
+                com.kauth.infrastructure.TotpUtil
+                    .generateCode(totpSecret)
+            assertEquals(HttpStatusCode.OK, verifyMfa(token, code).status)
+
+            val again = verifyMfa(token, "recovery-code-one")
+
+            assertEquals(HttpStatusCode.Unauthorized, again.status, again.bodyAsText())
+            assertTrue("invalid_mfa_token" in again.bodyAsText())
+            assertEquals(1, mfaRepository.countUnusedRecoveryCodes(alice.tenantId, alice.id!!))
+        }
+
+    @Test
+    fun `a passkey finish with a spent token is refused before the assertion is checked`() =
+        testApplication {
+            requireMfa()
+            userWithPasskey("alice")
+            application { installApp(AlwaysAllowLimiter(), AlwaysAllowLimiter()) }
+            val token = mfaTokenFor("alice")
+            startPasskey(token)
+            // A second challenge for the same sign-in, started before its token was spent.
+            relyingParty.nextAssertionChallenges.addLast("c2Vjb25kLWNoYWxsZW5nZQ")
+            startPasskey(token)
+            queueAssertionFor("alice")
+            assertEquals(HttpStatusCode.OK, finishPasskey(token).status)
+            val successes = mfaSuccesses()
+
+            queueAssertionFor("alice", signCounter = 2)
+            val again = finishPasskey(token, challenge = "c2Vjb25kLWNoYWxsZW5nZQ")
+
+            assertEquals(HttpStatusCode.Unauthorized, again.status, again.bodyAsText())
+            assertTrue("invalid_mfa_token" in again.bodyAsText())
+            assertEquals(successes, mfaSuccesses(), "No second factor was checked")
+            assertEquals(1, webAuthnChallenges.all.size, "The second challenge is still held")
+            assertEquals(1, authCodes.all().size)
+        }
+
+    @Test
+    fun `a passkey start with a spent token is refused and stores no challenge`() =
+        testApplication {
+            requireMfa()
+            userWithPasskey("alice")
+            application { installApp(AlwaysAllowLimiter(), AlwaysAllowLimiter()) }
+            val token = mfaTokenFor("alice")
+            startPasskey(token)
+            queueAssertionFor("alice")
+            assertEquals(HttpStatusCode.OK, finishPasskey(token).status)
+
+            val again = startPasskey(token)
+
+            assertEquals(HttpStatusCode.Unauthorized, again.status, again.bodyAsText())
+            assertTrue(webAuthnChallenges.all.isEmpty())
+        }
+
+    @Test
+    fun `a sign-in whose email code was verified too long ago is gone and spends no factor`() =
+        testApplication {
+            val alice = aliceWithTotp()
+            recoveryCodeFor(alice)
+            application { installApp(AlwaysAllowLimiter(), AlwaysAllowLimiter()) }
+            val token = mfaTokenFrom(verifyEmailCode().bodyAsText())
+            val verified = challenges.all().single()
+            challenges.markConsumed(
+                verified.id!!,
+                java.time.Instant
+                    .now()
+                    .minusSeconds(EmailOtpService.VERIFIED_CHALLENGE_TTL_SECONDS + 60),
+            )
+
+            val response = verifyMfa(token, "recovery-code-one")
+
+            assertEquals(HttpStatusCode.Gone, response.status, response.bodyAsText())
+            assertEquals(1, mfaRepository.countUnusedRecoveryCodes(alice.tenantId, alice.id!!))
+            assertTrue(authCodes.all().isEmpty())
         }
 
     @Test
@@ -1038,7 +1141,7 @@ class ApiOtpRoutesTest {
                         credentialRepository = passkeys,
                         relyingParty = relyingParty,
                         secretKey = "test-secret-key-32chars-long-xxxx",
-                        auditLog = FakeAuditLogPort(),
+                        auditLog = audit,
                         userRepository = users,
                     ),
                 webAuthnCredentialRepository = passkeys,

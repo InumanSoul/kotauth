@@ -12,6 +12,9 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.TestInstance
 import org.testcontainers.containers.PostgreSQLContainer
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -70,5 +73,31 @@ class PostgresEmailOtpChallengeRepositoryIntegrationTest {
         assertEquals(1, challenges.deleteVerified("verified"))
         assertEquals(0, challenges.deleteVerified("verified"))
         assertNull(challenges.findByChallengeId("verified"))
+    }
+
+    @Test
+    fun `of two concurrent exchanges exactly one wins`() {
+        repeat(20) { round ->
+            val handle = "race-$round"
+            val saved = challenge(handle)
+            challenges.markConsumed(saved.id!!, Instant.now())
+            val ready = CountDownLatch(2)
+            val go = CountDownLatch(1)
+            val pool = Executors.newFixedThreadPool(2)
+            val results =
+                (1..2).map {
+                    pool.submit<Int> {
+                        ready.countDown()
+                        go.await()
+                        challenges.deleteVerified(handle)
+                    }
+                }
+            ready.await()
+            go.countDown()
+            val deleted = results.map { it.get(10, TimeUnit.SECONDS) }
+            pool.shutdown()
+
+            assertEquals(listOf(0, 1), deleted.sorted(), "round $round")
+        }
     }
 }

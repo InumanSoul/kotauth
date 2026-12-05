@@ -418,11 +418,26 @@ class EmailOtpServiceTest {
         service.verifyOtp(tenant.slug, "handle-1", "123456")
 
         val first = service.issueAuthorizationCode(tenant.slug, "handle-1", user.id!!)
-        val second = service.issueAuthorizationCode(tenant.slug, "handle-1", user.id!!)
+        val second = service.issueAuthorizationCode(tenant.slug, "handle-1", user.id)
 
         assertTrue(first is OtpCodeResult.Success)
         assertEquals(OtpCodeResult.Failure(OtpError.InvalidOtp), second)
         assertEquals(1, authCodes.all().size)
+    }
+
+    @Test
+    fun `exchangeable answers as issuance would, without spending anything`() {
+        val (user, _) = seedChallenge(clientId = clientApp.clientId)
+        val service = newService()
+        assertEquals(OtpError.InvalidOtp, service.exchangeable(tenant.slug, "handle-1", user.id!!))
+
+        service.verifyOtp(tenant.slug, "handle-1", "123456")
+        assertNull(service.exchangeable(tenant.slug, "handle-1", user.id))
+        assertNull(service.exchangeable(tenant.slug, "handle-1", user.id))
+        assertEquals(OtpError.InvalidOtp, service.exchangeable(tenant.slug, "handle-1", UserId(9999)))
+
+        service.issueAuthorizationCode(tenant.slug, "handle-1", user.id)
+        assertEquals(OtpError.InvalidOtp, service.exchangeable(tenant.slug, "handle-1", user.id))
     }
 
     @Test
