@@ -171,7 +171,7 @@ fun Route.adminSettingsRoutes(
             when (result) {
                 is AdminResult.Success ->
                     call.respondRedirect(
-                        "/admin/workspaces/${workspace.slug}/authentication/sign-up?botCheckSaved=true#bot-check",
+                        "/admin/workspaces/${workspace.slug}/authentication/sign-up?saved=true",
                     )
                 is AdminResult.Failure ->
                     call.respondHtml(

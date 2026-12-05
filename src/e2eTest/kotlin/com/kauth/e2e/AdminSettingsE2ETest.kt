@@ -198,26 +198,53 @@ class AdminSettingsE2ETest : E2ETestBase() {
     }
 
     @Test
-    fun `a bot check edit marks its own card and leaves the Sign-up header clean`() {
+    fun `a bot check edit counts on the Sign-up form and Discard restores it`() {
         loginAsAdmin()
         navigateSafe("$baseUrl/admin/workspaces/settings-ws/authentication/sign-up")
-        val signUp = page.locator("[data-save-status=sign-up-form]")
-        val botCheck = page.locator("[data-save-status=bot-check-form]")
-        val discard = page.locator("[data-discard][form=bot-check-form]")
+        val status = page.locator("[data-save-status=sign-up-form]")
+        val discard = page.locator("[data-discard][form=sign-up-form]")
         val dot = page.locator("[data-unsaved-dot]")
 
-        assertEquals("No unsaved changes", botCheck.textContent())
-        page.locator("input[name=siteKey]").fill("site-key-123")
-        assertEquals("1 unsaved change", botCheck.textContent())
-        assertEquals("No unsaved changes", signUp.textContent())
-        assertTrue(isHidden(page.locator("[data-discard][form=sign-up-form]")))
+        val open = page.locator("input[role=switch][name=registrationEnabled]")
+        val siteKey = page.locator("input[name=botCheckSiteKey]")
+
+        assertEquals("No unsaved changes", status.textContent())
+        val opened = !open.isChecked
+        if (opened) page.locator("label[for=switch-registrationEnabled]").click()
+        siteKey.fill("site-key-123")
+        assertEquals(if (opened) "2 unsaved changes" else "1 unsaved change", status.textContent())
         assertFalse(isHidden(discard))
-        assertFalse(isHidden(dot), "the sidebar dot covers every tracked form on the page")
+        assertFalse(isHidden(dot))
 
         discard.click()
-        assertEquals("", page.locator("input[name=siteKey]").inputValue())
-        assertEquals("No unsaved changes", botCheck.textContent())
+        assertEquals("", siteKey.inputValue())
+        assertEquals("No unsaved changes", status.textContent())
         assertTrue(isHidden(dot))
+    }
+
+    @Test
+    fun `the sign-up sections follow the open switch and the field list follows the name fields`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/authentication/sign-up")
+        val open = page.locator("input[role=switch][name=registrationEnabled]")
+        val botCheck = page.locator("input[name=botCheckEnabled]")
+        val wasOn = open.isChecked
+
+        page.locator("label[for=switch-registrationEnabled]").click()
+        assertEquals(!wasOn, botCheck.isVisible, "the bot check shows only while sign-up is open")
+        assertFalse(botCheck.isDisabled, "hidden, never disabled")
+
+        page.locator("input[name=nameFormat]:not(:checked)").check()
+        assertTrue(
+            page
+                .locator("[data-save-status=sign-up-form]")
+                .textContent()
+                .orEmpty()
+                .contains("unsaved changes"),
+        )
+        page.locator("[data-discard][form=sign-up-form]").click()
+        assertEquals(wasOn, open.isChecked)
+        assertEquals(wasOn, botCheck.isVisible)
     }
 
     @Test

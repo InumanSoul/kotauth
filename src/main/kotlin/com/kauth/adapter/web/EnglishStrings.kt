@@ -1019,13 +1019,6 @@ object EnglishStrings {
             "Their sessions stay signed in, and tokens issued afterwards carry the new preferred_username."
 
     // Admin — register-page bot check (Sign-up page)
-    const val ADMIN_BOT_CHECK_SECTION = "Bot check on sign-up"
-    const val ADMIN_BOT_CHECK_DESC =
-        "Asks the hosted register page to tell people from bots before an account is created. " +
-            "The page loads the provider's widget only while this is on."
-    const val ADMIN_BOT_CHECK_ENABLED_LABEL = "Check for bots on the register page"
-    const val ADMIN_BOT_CHECK_ENABLED_DESC =
-        "Every sign-up must pass the provider's check, verified on the server, and leave a hidden field empty."
     const val ADMIN_BOT_CHECK_PROVIDER = "Provider"
     const val ADMIN_BOT_CHECK_SITE_KEY = "Site key"
     const val ADMIN_BOT_CHECK_SECRET_KEY = "Secret key"
@@ -1034,21 +1027,35 @@ object EnglishStrings {
     const val ADMIN_BOT_CHECK_FAIL_OPEN_LABEL = "Let sign-ups through when the provider can't be reached"
     const val ADMIN_BOT_CHECK_FAIL_OPEN_DESC =
         "Off (recommended): sign-up waits until the provider answers. On: an outage lets sign-ups in unchecked."
-    const val ADMIN_BOT_CHECK_SAVE = "Save bot check"
+    const val ADMIN_BOT_CHECK_UNKNOWN_PROVIDER = "Unknown bot check provider."
 
     // Admin — Sign-up page
     const val SIGN_UP_TITLE = "Sign-up"
     const val SIGN_UP_SUBTITLE = "Who can create an account, and what is checked before it can be used."
     const val SIGN_UP_REGISTRATION_SECTION = "Registration"
     const val SIGN_UP_OPEN_LABEL = "Let people create their own account"
-    const val SIGN_UP_OPEN_DESC =
-        "On: the sign-in page shows a link to the register page. " +
-            "Off: accounts are created by an admin, by invitation or through provisioning."
+    const val SIGN_UP_OPEN_DESC_ON = "The sign-in page shows a link to the register page."
+    const val SIGN_UP_OPEN_DESC_OFF = "Accounts are created by an admin, by invitation or through provisioning."
     const val SIGN_UP_EMAIL_OTP_LABEL = "Create an account from an email code"
+    const val SIGN_UP_NAME_FIELDS_INTRO =
+        "Also shapes invite and profile forms. Applications receive the names as given_name and family_name."
     const val SIGN_UP_CHECKS_SECTION = "Checks before the account is usable"
     const val SIGN_UP_VERIFY_EMAIL_LABEL = "Verify the email address"
     const val SIGN_UP_VERIFY_EMAIL_DESC =
         "New users confirm their address before they can sign in. Needs email delivery to be working."
+    const val SIGN_UP_BOT_LABEL = "Check for bots"
+    const val SIGN_UP_BOT_DESC =
+        "Asks the register page to tell people from bots before an account is created. " +
+            "The provider's widget loads only while this is on."
+    const val SIGN_UP_FORM_SECTION = "What the form asks for"
+    const val SIGN_UP_FIELD_FULL_NAME = "Full name"
+    const val SIGN_UP_FIELD_FIRST_NAME = "First name"
+    const val SIGN_UP_FIELD_LAST_NAME = "Last name"
+    const val SIGN_UP_FIELD_USERNAME = "Username"
+    const val SIGN_UP_FIELD_EMAIL = "Email"
+    const val SIGN_UP_FIELD_PASSWORD = "Password"
+    const val SIGN_UP_USERNAME_NOTE = "Username is not asked for, because sign-in is by email."
+    const val SIGN_UP_FORM_FOLLOWS = "Follows the name fields above and the identifier chosen in "
 
     // Admin — Passwords page
     const val PASSWORDS_TITLE = "Passwords"

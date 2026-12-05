@@ -3,6 +3,8 @@ package com.kauth.adapter.web.admin
 import com.kauth.adapter.web.AppInfo
 import com.kauth.adapter.web.EnglishStrings
 import com.kauth.domain.model.AuditEventType
+import com.kauth.domain.model.BotCheckConfig
+import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.PortalConfig
 import com.kauth.domain.model.PortalLayout
@@ -120,14 +122,13 @@ class AdminSignUpPasswordsTest {
     // ─── Sign-up ────────────────────────────────────────────────────────────
 
     @Test
-    fun `the sign-up page renders its own fields and the bot check card`() =
+    fun `the sign-up page renders its own fields, the bot check among them`() =
         adminTest { client ->
             val html = client.get("$ws/authentication/sign-up").bodyAsText()
 
             assertEquals(SIGN_UP_FIELDS, formFieldNames(html, SIGN_UP_FORM_ID))
             assertContains(html, "content-inner--form")
-            assertContains(html, """id="bot-check"""")
-            assertContains(html, """action="$ws/settings/bot-check"""")
+            assertFalse(html.contains("bot-check-form"), "the bot check is part of the one form")
             assertContains(
                 html,
                 """<a href="$ws/authentication/sign-in-methods" class="breadcrumb__link">Authentication</a>""",
@@ -195,6 +196,182 @@ class AdminSignUpPasswordsTest {
             assertContains(html, """id="$SIGN_UP_FORM_ID"""")
             assertTrue(inputTag(html, "registrationEnabled").contains("checked"), "the entered switch stays on")
             assertEquals(before, stored())
+        }
+
+    @Test
+    fun `saving with sign-up off keeps the email code sign-up and bot check values the page rendered`() =
+        adminTest { client ->
+            tenantRepo.update(
+                stored().let {
+                    it.copy(
+                        registrationEnabled = true,
+                        securityConfig = it.securityConfig.copy(emailOtpSignupEnabled = true),
+                        botCheck =
+                            BotCheckConfig(
+                                enabled = true,
+                                siteKey = "site-1",
+                                secretKey = "secret-1",
+                                failOpen = true,
+                            ),
+                    )
+                },
+            )
+            val open = client.get("$ws/authentication/sign-up").bodyAsText()
+            assertFalse(
+                hiddenSection(open).substringBefore(">").contains("hidden"),
+                "visible without JS while sign-up is on",
+            )
+
+            // Turning sign-up off in the browser hides the sections; their inputs still post as rendered.
+            client.post("$ws/authentication/sign-up") {
+                append("nameFormat", "FULL_NAME")
+                append("emailOtpSignupEnabled", "true")
+                append("botCheckEnabled", "true")
+                append("botCheckProvider", "TURNSTILE")
+                append("botCheckSiteKey", "site-1")
+                append("botCheckSecretKey", "")
+                append("botCheckFailOpen", "true")
+            }
+
+            val after = stored()
+            assertFalse(after.registrationEnabled)
+            assertTrue(after.securityConfig.emailOtpSignupEnabled)
+            assertEquals(
+                BotCheckConfig(enabled = true, siteKey = "site-1", secretKey = "secret-1", failOpen = true),
+                after.botCheck,
+            )
+
+            val closed = client.get("$ws/authentication/sign-up").bodyAsText()
+            val section = hiddenSection(closed)
+            assertTrue(section.substringBefore(">").contains("hidden"), "hidden while sign-up is off")
+            assertFalse(section.contains("disabled"), "hidden, never disabled")
+            assertTrue(inputTag(closed, "emailOtpSignupEnabled").contains("checked"))
+            assertTrue(inputTag(closed, "botCheckEnabled").contains("checked"))
+        }
+
+    @Test
+    fun `a post without the bot check fields leaves the bot check as stored`() =
+        adminTest { client ->
+            tenantRepo.update(stored().copy(botCheck = BotCheckConfig(enabled = true, siteKey = "k", secretKey = "s")))
+            auditLogPort.clear()
+
+            client.post("$ws/authentication/sign-up") { append("nameFormat", "FULL_NAME") }
+
+            assertEquals(BotCheckConfig(enabled = true, siteKey = "k", secretKey = "s"), stored().botCheck)
+            assertEquals(0, auditLogPort.countOf(AuditEventType.ADMIN_BOT_CHECK_UPDATED))
+        }
+
+    @Test
+    fun `a blank secret keeps the stored one and a new one replaces it, audited once each`() =
+        adminTest { client ->
+            tenantRepo.update(
+                stored().copy(botCheck = BotCheckConfig(enabled = false, siteKey = "k", secretKey = "s1")),
+            )
+            auditLogPort.clear()
+
+            val saved =
+                client.post("$ws/authentication/sign-up") {
+                    append("registrationEnabled", "true")
+                    append("botCheckEnabled", "true")
+                    append("botCheckProvider", "TURNSTILE")
+                    append("botCheckSiteKey", "k")
+                    append("botCheckSecretKey", "")
+                }
+            assertEquals(HttpStatusCode.Found, saved.status)
+            assertEquals(BotCheckConfig(enabled = true, siteKey = "k", secretKey = "s1"), stored().botCheck)
+            assertEquals(1, auditLogPort.countOf(AuditEventType.ADMIN_BOT_CHECK_UPDATED))
+            assertEquals(
+                UserId(1),
+                auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_BOT_CHECK_UPDATED }.userId,
+            )
+
+            client.post("$ws/authentication/sign-up") {
+                append("registrationEnabled", "true")
+                append("botCheckEnabled", "true")
+                append("botCheckProvider", "TURNSTILE")
+                append("botCheckSiteKey", "k")
+                append("botCheckSecretKey", "s2")
+            }
+            assertEquals("s2", stored().botCheck.secretKey)
+            assertEquals(2, auditLogPort.countOf(AuditEventType.ADMIN_BOT_CHECK_UPDATED))
+        }
+
+    @Test
+    fun `turning the bot check on without keys is refused with what was typed and the other settings saved`() =
+        adminTest { client ->
+            val response =
+                client.post("$ws/authentication/sign-up") {
+                    append("registrationEnabled", "true")
+                    append("botCheckEnabled", "true")
+                    append("botCheckProvider", "TURNSTILE")
+                    append("botCheckSiteKey", "only-a-site-key")
+                    append("botCheckFailOpen", "true")
+                }
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            val html = response.bodyAsText()
+            assertContains(html, "The bot check needs a site key and a secret key before it can be turned on.")
+            assertContains(html, "Your other changes were saved, but this one was not")
+            assertContains(inputTag(html, "botCheckSiteKey"), """value="only-a-site-key"""")
+            assertTrue(inputTag(html, "botCheckEnabled").contains("checked"))
+            assertTrue(inputTag(html, "botCheckFailOpen").contains("checked"))
+            assertFalse(stored().botCheck.enabled)
+            assertTrue(stored().registrationEnabled)
+            assertEquals(0, auditLogPort.countOf(AuditEventType.ADMIN_BOT_CHECK_UPDATED))
+        }
+
+    @Test
+    fun `an unknown bot check provider is refused and nothing is saved`() =
+        adminTest { client ->
+            val before = stored()
+
+            val response =
+                client.post("$ws/authentication/sign-up") {
+                    append("registrationEnabled", "true")
+                    append("botCheckProvider", "recaptcha")
+                }
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertContains(response.bodyAsText(), EnglishStrings.ADMIN_BOT_CHECK_UNKNOWN_PROVIDER)
+            assertEquals(before, stored())
+        }
+
+    @Test
+    fun `the form fields list leaves out Username when the stored identifier is email`() =
+        adminTest { client ->
+            fun fields(html: String) =
+                Regex("""<ul class="form-fields">.*?</ul>""", RegexOption.DOT_MATCHES_ALL).find(html)!!.value
+
+            tenantRepo.update(
+                stored().let {
+                    it.copy(securityConfig = it.securityConfig.copy(loginIdentifierMode = LoginIdentifierMode.EMAIL))
+                },
+            )
+            val byEmail = client.get("$ws/authentication/sign-up").bodyAsText()
+            assertFalse(fields(byEmail).contains(EnglishStrings.SIGN_UP_FIELD_USERNAME))
+            assertContains(byEmail, EnglishStrings.SIGN_UP_USERNAME_NOTE)
+            assertContains(byEmail, """href="$ws/authentication/sign-in-methods"""")
+
+            for (mode in listOf(LoginIdentifierMode.EITHER, LoginIdentifierMode.USERNAME)) {
+                tenantRepo.update(
+                    stored().let { it.copy(securityConfig = it.securityConfig.copy(loginIdentifierMode = mode)) },
+                )
+                val html = client.get("$ws/authentication/sign-up").bodyAsText()
+                assertContains(fields(html), EnglishStrings.SIGN_UP_FIELD_USERNAME, message = mode.name)
+                assertFalse(html.contains(EnglishStrings.SIGN_UP_USERNAME_NOTE), mode.name)
+            }
+        }
+
+    @Test
+    fun `the form fields list follows the stored name format and the hint follows the open switch`() =
+        adminTest { client ->
+            val full = client.get("$ws/authentication/sign-up").bodyAsText()
+            assertTrue(
+                Regex("""<li data-show-when="nameFormat=FULL_NAME"(?![^>]*hidden)[^>]*>""").containsMatchIn(full),
+            )
+            assertTrue(Regex("""<li data-show-when="nameFormat=GIVEN_FAMILY" hidden[^>]*>""").containsMatchIn(full))
+            assertContains(full, "data-hint-for=\"registrationEnabled\"")
+            assertContains(full, EnglishStrings.SIGN_UP_OPEN_DESC_OFF)
         }
 
     // ─── Passwords ──────────────────────────────────────────────────────────
@@ -527,6 +704,17 @@ class AdminSignUpPasswordsTest {
 
     // ─── Helpers ────────────────────────────────────────────────────────────
 
+    /** From the opening tag of the dependent part that holds the bot check to the end of the form. */
+    private fun hiddenSection(html: String): String {
+        val start =
+            html.lastIndexOf(
+                "<div data-show-when=\"registrationEnabled\"",
+                html.indexOf("name=\"botCheckEnabled\""),
+            )
+        check(start >= 0) { "no dependent section" }
+        return html.substring(start, html.indexOf("</form>", start))
+    }
+
     private fun stored(): Tenant = tenantRepo.findBySlug("acme")!!
 
     /** Every switch on and every number off its default, so a save that drops a field shows up. */
@@ -694,7 +882,17 @@ class AdminSignUpPasswordsTest {
 
     private companion object {
         val SIGN_UP_FIELDS =
-            setOf("registrationEnabled", "emailOtpSignupEnabled", "nameFormat", "emailVerificationRequired")
+            setOf(
+                "registrationEnabled",
+                "emailOtpSignupEnabled",
+                "nameFormat",
+                "emailVerificationRequired",
+                "botCheckEnabled",
+                "botCheckProvider",
+                "botCheckSiteKey",
+                "botCheckSecretKey",
+                "botCheckFailOpen",
+            )
         val PASSWORD_FIELDS =
             setOf(
                 "passwordPolicyMinLength",

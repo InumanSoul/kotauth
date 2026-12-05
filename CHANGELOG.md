@@ -52,6 +52,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Sign-up is redesigned.** The page opens with one switch, **Let people create their own account**,
+  whose hint follows it. While it is off, the email code sign-up, the bot check and the new
+  **What the form asks for** list are hidden; **Name fields** and **Verify the email address** stay,
+  because invited and admin-created users follow them too. Hidden settings keep their stored values
+  when you save. The bot check is now **Check for bots** with its provider, keys and fail-open
+  setting under it, saved by the page's own Save; a blank secret key still keeps the stored one, and
+  `ADMIN_BOT_CHECK_UPDATED` is still recorded. **What the form asks for** follows the name fields as
+  you pick them and leaves out Username when sign-in is by email.
 - **Sign-in methods is redesigned.** Each method is a switch row under an "N of 4 on" counter, with
   the email link expiry and the email code lockout under their switches. When every method and
   every identity provider is off, the page says so in red and holds Save; the server still refuses

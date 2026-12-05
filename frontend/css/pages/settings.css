@@ -170,3 +170,9 @@ label.toggle-row__title { cursor: pointer; }
 .disclosure > summary::before { content: "\203A"; transition: transform 0.12s; }
 .disclosure[open] > summary::before { transform: rotate(90deg); }
 .disclosure > summary:hover { color: var(--color-text); }
+
+/* ── Sign-up ──
+ * A part that depends on a switch is hidden with the attribute, so it must beat any display rule. */
+[data-show-when][hidden] { display: none; }
+.form-fields { list-style: none; margin: 0; padding: var(--space-3) var(--space-4); display: grid; gap: var(--space-2); }
+.form-fields li { font-size: var(--text-sm); color: var(--color-text); }

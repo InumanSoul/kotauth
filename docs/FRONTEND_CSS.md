@@ -567,7 +567,7 @@ pins the header to the top of the content scroller (its negative `top` and
 `margin-top` equal `--content-pad-top`, so it sits flush with the scroller's edge) and
 becomes static below 900px. From 900px up, a scroller holding a sticky header gets
 `scroll-padding-top: var(--sticky-header-clearance)`, so a focused field, a
-`reportValidity()` jump or an anchor target (`#bot-check`) lands below the band, not
+`reportValidity()` jump or an anchor target lands below the band, not
 under it (WCAG 2.4.11). Raise the token if a header grows taller.
 
 ### Save bar and unsaved changes — `saveBarActions` + `dirty-form.js`
@@ -575,13 +575,10 @@ under it (WCAG 2.4.11). Raise the token if a header grows taller.
 Settings pages put `saveBarActions(formId, saved)` in their sticky header's `actions`.
 The form carries `id` and `data-dirty-form`; the header's buttons join it with `form=`.
 
-A second form on the page that saves on its own (the bot check on Sign-up,
-`bot-check-form`, or the session limit card on Sessions, `session-limit-form`) is tracked
-the same way: it carries its own `id` and `data-dirty-form`
+A second form on the page that saves on its own (the session limit card on Sessions,
+`session-limit-form`) is tracked the same way: it carries its own `id` and `data-dirty-form`
 and calls `saveBarActions` in its card's `.ov-card__actions`, so its status, Discard and
-Save sit in the card and the header keeps speaking for the main form only. The bot check
-redirects with its own flag (`?botCheckSaved=true#bot-check`), so only its card reads
-"Saved".
+Save sit in the card and the header keeps speaking for the main form only.
 
 - **Status** (`.save-bar__status`, `aria-live="polite"`): "No unsaved changes" (muted),
   "N unsaved change(s)" (amber), "Fix the highlighted fields" when the form is invalid,
@@ -631,6 +628,14 @@ extra attributes on the checkbox for a page's script: `data-autosubmit` makes `s
 the switch's own form on change (a provider's switch on Sign-in methods, with a `<noscript>`
 button as its no-JS fallback), and `data-method-switch` feeds `sign-in-methods.js`, which holds
 Save while every method and provider is off.
+
+`data-show-when` (`show-when.js`) shows a part of a form only while a control in the same form is
+on: `data-show-when="name"` follows a checkbox, `data-show-when="name=VALUE"` a radio. A hidden
+part is hidden with the `hidden` attribute and its inputs stay enabled, never disabled or removed:
+a switch posts nothing when off, so a disabled one would be saved as off. Render the part visible
+from the server whenever the stored value is on, so the page works without JS. `descAttrs` on
+`switchRow` carries `data-hint-for`, `data-hint-on` and `data-hint-off` for a hint that follows its
+switch.
 
 A card whose header holds a `dropdownMenu` takes `.ov-card--menu` so the list is not clipped; the
 header is `div.ov-card__section-label` with an `h2.ov-card__title` and the menu or an

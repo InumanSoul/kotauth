@@ -497,6 +497,7 @@ fun FlowContent.switchRow(
     disabled: Boolean = false,
     form: String? = null,
     inputAttrs: Map<String, String> = emptyMap(),
+    descAttrs: Map<String, String> = emptyMap(),
 ) {
     val inputId = "switch-${form?.let { "$it-" }.orEmpty()}$name"
     val descId = description?.let { "$inputId-desc" }
@@ -509,6 +510,7 @@ fun FlowContent.switchRow(
             if (descId != null) {
                 div("toggle-row__desc") {
                     id = descId
+                    attributes.putAll(descAttrs)
                     +description.orEmpty()
                 }
             }

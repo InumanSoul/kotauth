@@ -540,7 +540,7 @@ class AdminSettingsTest {
         }
 
     @Test
-    fun `the sign-up page shows the bot check card without the stored secret`() =
+    fun `the sign-up page shows the bot check fields without the stored secret`() =
         testApplication {
             application { installTestApp() }
             val authed =
@@ -557,20 +557,6 @@ class AdminSettingsTest {
 
             val body = authed.get("/admin/workspaces/acme/authentication/sign-up").bodyAsText()
 
-            assertTrue(body.contains("id=\"bot-check\""))
-            assertTrue(body.contains("/admin/workspaces/acme/settings/bot-check"))
-            assertTrue(
-                Regex("""<form[^>]*id="bot-check-form"[^>]*data-dirty-form""").containsMatchIn(body),
-                "the bot check is tracked for unsaved changes on its own",
-            )
-            val card = Regex("""id="bot-check".*?</form>""", RegexOption.DOT_MATCHES_ALL).find(body)!!.value
-            val status = tagWith(card, """data-save-status="bot-check-form"""")
-            assertContains(status, """data-state="clean"""")
-            assertContains(tagWith(card, "data-discard"), """form="bot-check-form"""")
-            assertTrue(
-                Regex("""<button[^>]*type="submit"[^>]*form="bot-check-form"""").containsMatchIn(card),
-                "the bot check keeps its own Save in its card",
-            )
             assertTrue(body.contains("value=\"site-key-123\""))
             assertFalse(body.contains("secret-456"), "the secret key is never sent back")
         }
@@ -622,40 +608,6 @@ class AdminSettingsTest {
             val stored = tenantRepo.findBySlug("acme")!!.botCheck
             assertEquals("secret-456", stored.secretKey)
             assertTrue(stored.failOpen)
-        }
-
-    @Test
-    fun `a bot check save reads Saved in its card and leaves the Sign-up header alone`() =
-        testApplication {
-            application { installTestApp() }
-            val authed =
-                createClient {
-                    install(HttpCookies)
-                    followRedirects = false
-                }
-            login(authed)
-
-            val response =
-                authed.submitForm(
-                    url = "/admin/workspaces/acme/settings/bot-check",
-                    formParameters = Parameters.build { append("siteKey", "site-key-123") },
-                )
-            assertEquals(HttpStatusCode.Found, response.status)
-            assertEquals(
-                "/admin/workspaces/acme/authentication/sign-up?botCheckSaved=true#bot-check",
-                response.headers["Location"],
-            )
-
-            val body = authed.get("/admin/workspaces/acme/authentication/sign-up?botCheckSaved=true").bodyAsText()
-            val signUp = tagWith(body, """data-save-status="sign-up-form"""")
-            assertContains(signUp, """data-state="clean"""")
-            assertTrue(body.contains("$signUp</span>"), "the Sign-up header does not claim a save it didn't make")
-            val botCheck = tagWith(body, """data-save-status="bot-check-form"""")
-            assertContains(botCheck, """data-state="saved"""")
-            assertTrue(
-                body.contains("$botCheck${EnglishStrings.SAVE_BAR_SAVED}</span>"),
-                "the bot check card reads Saved",
-            )
         }
 
     @Test

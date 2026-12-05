@@ -1,6 +1,8 @@
 package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.EnglishStrings
+import com.kauth.domain.model.BotCheckPatch
+import com.kauth.domain.model.BotCheckProvider
 import com.kauth.domain.model.EMAIL_OTP_LOCKOUT_THRESHOLD
 import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.MAGIC_LINK_TTL_MINUTES
@@ -8,6 +10,7 @@ import com.kauth.domain.model.MethodKey
 import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.SignInFlow
 import com.kauth.domain.model.Tenant
+import com.kauth.domain.model.UserId
 import com.kauth.domain.model.WorkspaceSettingsUpdate
 import com.kauth.domain.port.AuditLogRepository
 import com.kauth.domain.port.MfaRepository
@@ -16,6 +19,7 @@ import com.kauth.domain.port.UserRepository
 import com.kauth.domain.port.WebAuthnCredentialRepository
 import com.kauth.domain.service.AdminError
 import com.kauth.domain.service.AdminResult
+import com.kauth.domain.service.BotCheckSettingsService
 import com.kauth.domain.service.IdentityProviderService
 import com.kauth.domain.service.SecurityMethodsService
 import com.kauth.domain.service.WorkspaceSettingsService
@@ -78,9 +82,10 @@ private fun AdminResult<*>.andThen(next: () -> AdminResult<*>?): AdminResult<*> 
 fun Route.adminAuthenticationRoutes(
     workspaceSettingsService: WorkspaceSettingsService,
     sessionRepository: SessionRepository,
+    botCheckSettingsService: BotCheckSettingsService? = null,
 ) {
     route("/authentication") {
-        signUpRoutes(workspaceSettingsService)
+        signUpRoutes(workspaceSettingsService, botCheckSettingsService)
         passwordsRoutes(workspaceSettingsService)
     }
     post("/sessions/limit") {
@@ -107,7 +112,10 @@ fun Route.adminAuthenticationRoutes(
     }
 }
 
-private fun Route.signUpRoutes(workspaceSettingsService: WorkspaceSettingsService) {
+private fun Route.signUpRoutes(
+    workspaceSettingsService: WorkspaceSettingsService,
+    botCheckSettingsService: BotCheckSettingsService?,
+) {
     get("/sign-up") {
         val session = call.sessions.get<AdminSession>()!!
         call.respondHtml(
@@ -117,7 +125,6 @@ private fun Route.signUpRoutes(workspaceSettingsService: WorkspaceSettingsServic
                 call.attributes[WsPairsAttr],
                 session.username,
                 saved = call.request.queryParameters["saved"] == "true",
-                botCheckSaved = call.request.queryParameters["botCheckSaved"] == "true",
             ),
         )
     }
@@ -135,13 +142,57 @@ private fun Route.signUpRoutes(workspaceSettingsService: WorkspaceSettingsServic
                 emailOtpSignupEnabled = params.switch("emailOtpSignupEnabled"),
                 nameFormat = nameFormat ?: workspace.nameFormat,
             )
+        // Only a post from the rendered form carries the bot check fields; without them it is left as stored.
+        val botCheckPosted = params[BotCheckFields.PROVIDER_FIELD] != null
+        val provider = BotCheckProvider.parseOrNull(params[BotCheckFields.PROVIDER_FIELD])
+        val botCheck =
+            if (botCheckPosted) {
+                BotCheckFormValues(
+                    enabled = params.switch(BotCheckFields.ENABLED),
+                    provider = provider ?: workspace.botCheck.provider,
+                    siteKey = params[BotCheckFields.SITE_KEY].orEmpty().trim(),
+                    failOpen = params.switch(BotCheckFields.FAIL_OPEN),
+                )
+            } else {
+                BotCheckFormValues.from(workspace.botCheck)
+            }
+        val refusal =
+            when {
+                nameFormatRaw != null && nameFormat == null -> EnglishStrings.ADMIN_NAME_FORMAT_INVALID
+                botCheckPosted && provider == null -> EnglishStrings.ADMIN_BOT_CHECK_UNKNOWN_PROVIDER
+                else -> null
+            }
         call.saveWorkspaceSettings(
             workspaceSettingsService,
             values,
             savedUrl = "/admin/workspaces/${workspace.slug}/authentication/sign-up?saved=true",
-            refusal = EnglishStrings.ADMIN_NAME_FORMAT_INVALID.takeIf { nameFormatRaw != null && nameFormat == null },
+            refusal = refusal,
+            afterSave = {
+                if (!botCheckPosted || botCheckSettingsService == null) {
+                    null
+                } else {
+                    botCheckSettingsService.update(
+                        workspace.id,
+                        BotCheckPatch(
+                            enabled = botCheck.enabled,
+                            provider = botCheck.provider,
+                            siteKey = botCheck.siteKey,
+                            secretKey = params[BotCheckFields.SECRET_KEY],
+                            failOpen = botCheck.failOpen,
+                        ),
+                        actorUserId = UserId(session.userId),
+                    )
+                }
+            },
         ) { error ->
-            AdminView.signUpPage(workspace, call.attributes[WsPairsAttr], session.username, values, error)
+            AdminView.signUpPage(
+                workspace,
+                call.attributes[WsPairsAttr],
+                session.username,
+                values,
+                error,
+                botCheck = botCheck,
+            )
         }
     }
 }

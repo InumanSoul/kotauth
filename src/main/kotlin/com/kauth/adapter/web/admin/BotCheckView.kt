@@ -1,101 +1,105 @@
 package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.EnglishStrings
+import com.kauth.domain.model.BotCheckConfig
 import com.kauth.domain.model.BotCheckProvider
-import com.kauth.domain.model.Tenant
 import kotlinx.html.*
 
-internal const val BOT_CHECK_FORM_ID = "bot-check-form"
+/** The bot check fields as the Sign-up form shows them. The secret key is write-only, so it is not here. */
+data class BotCheckFormValues(
+    val enabled: Boolean,
+    val provider: BotCheckProvider,
+    val siteKey: String,
+    val failOpen: Boolean,
+) {
+    companion object {
+        fun from(config: BotCheckConfig) =
+            BotCheckFormValues(config.enabled, config.provider, config.siteKey.orEmpty(), config.failOpen)
+    }
+}
+
+/** Posted by the Sign-up form; a post without [PROVIDER_FIELD] did not come from the rendered form. */
+object BotCheckFields {
+    const val ENABLED = "botCheckEnabled"
+    const val PROVIDER_FIELD = "botCheckProvider"
+    const val SITE_KEY = "botCheckSiteKey"
+    const val SECRET_KEY = "botCheckSecretKey"
+    const val FAIL_OPEN = "botCheckFailOpen"
+}
 
 /**
- * General settings → the register page's bot check. Its own form, tracked on its own with its status
- * in the card: the secret key is write-only. [saved] is true straight after a bot check save.
+ * The bot check inside the Sign-up form: its switch, then provider, site key, secret key and fail-open.
+ * Saved by the page's Save. A blank secret means keep the stored one, so it is never sent back.
  */
-internal fun FlowContent.botCheckCard(
-    workspace: Tenant,
-    saved: Boolean = false,
+internal fun FlowContent.botCheckFields(
+    values: BotCheckFormValues,
+    secretStored: Boolean,
 ) {
-    val slug = workspace.slug
-    val config = workspace.botCheck
-    div("ov-card") {
-        id = "bot-check"
-        h2("ov-card__section-label") { +EnglishStrings.ADMIN_BOT_CHECK_SECTION }
-        p("edit-row__hint") { +EnglishStrings.ADMIN_BOT_CHECK_DESC }
-        form(
-            action = "/admin/workspaces/$slug/settings/bot-check",
-            encType = FormEncType.applicationXWwwFormUrlEncoded,
-            method = FormMethod.post,
-        ) {
-            id = BOT_CHECK_FORM_ID
-            attributes["data-dirty-form"] = ""
-            switchRow(
-                name = "enabled",
-                checked = config.enabled,
-                label = EnglishStrings.ADMIN_BOT_CHECK_ENABLED_LABEL,
-                description = EnglishStrings.ADMIN_BOT_CHECK_ENABLED_DESC,
-            )
-            div("edit-row") {
-                label("edit-row__label") {
-                    htmlFor = "field-botCheckProvider"
-                    +EnglishStrings.ADMIN_BOT_CHECK_PROVIDER
-                }
-                select {
-                    this.id = "field-botCheckProvider"
-                    name = "provider"
-                    classes = setOf("edit-row__field")
-                    for (provider in BotCheckProvider.entries) {
-                        option {
-                            value = provider.name
-                            if (config.provider == provider) selected = true
-                            +when (provider) {
-                                BotCheckProvider.TURNSTILE -> "Cloudflare Turnstile"
-                            }
+    switchRow(
+        name = BotCheckFields.ENABLED,
+        checked = values.enabled,
+        label = EnglishStrings.SIGN_UP_BOT_LABEL,
+        description = EnglishStrings.SIGN_UP_BOT_DESC,
+    )
+    div("method-item__setting") {
+        div("edit-row") {
+            label("edit-row__label") {
+                htmlFor = "field-botCheckProvider"
+                +EnglishStrings.ADMIN_BOT_CHECK_PROVIDER
+            }
+            select {
+                this.id = "field-botCheckProvider"
+                name = BotCheckFields.PROVIDER_FIELD
+                classes = setOf("edit-row__field")
+                for (provider in BotCheckProvider.entries) {
+                    option {
+                        value = provider.name
+                        if (values.provider == provider) selected = true
+                        +when (provider) {
+                            BotCheckProvider.TURNSTILE -> "Cloudflare Turnstile"
                         }
                     }
                 }
             }
-            div("edit-row") {
-                label("edit-row__label") {
-                    htmlFor = "field-botCheckSiteKey"
-                    +EnglishStrings.ADMIN_BOT_CHECK_SITE_KEY
-                }
-                input(type = InputType.text, name = "siteKey") {
-                    this.id = "field-botCheckSiteKey"
+        }
+        div("edit-row") {
+            label("edit-row__label") {
+                htmlFor = "field-botCheckSiteKey"
+                +EnglishStrings.ADMIN_BOT_CHECK_SITE_KEY
+            }
+            input(type = InputType.text, name = BotCheckFields.SITE_KEY) {
+                this.id = "field-botCheckSiteKey"
+                classes = setOf("edit-row__field", "edit-row__field--mono")
+                attributes["autocomplete"] = "off"
+                value = values.siteKey
+            }
+        }
+        div("edit-row") {
+            label("edit-row__label") {
+                htmlFor = "field-botCheckSecretKey"
+                +EnglishStrings.ADMIN_BOT_CHECK_SECRET_KEY
+            }
+            div {
+                input(type = InputType.password, name = BotCheckFields.SECRET_KEY) {
+                    this.id = "field-botCheckSecretKey"
                     classes = setOf("edit-row__field", "edit-row__field--mono")
-                    attributes["autocomplete"] = "off"
-                    value = config.siteKey.orEmpty()
+                    attributes["autocomplete"] = "new-password"
+                    if (secretStored) placeholder = "•".repeat(10)
                 }
-            }
-            div("edit-row") {
-                label("edit-row__label") {
-                    htmlFor = "field-botCheckSecretKey"
-                    +EnglishStrings.ADMIN_BOT_CHECK_SECRET_KEY
-                }
-                div {
-                    input(type = InputType.password, name = "secretKey") {
-                        this.id = "field-botCheckSecretKey"
-                        classes = setOf("edit-row__field", "edit-row__field--mono")
-                        attributes["autocomplete"] = "new-password"
-                        if (config.secretKey != null) placeholder = "•".repeat(10)
-                    }
-                    div("edit-row__hint") {
-                        +if (config.secretKey != null) {
-                            EnglishStrings.ADMIN_BOT_CHECK_SECRET_KEY_STORED
-                        } else {
-                            EnglishStrings.ADMIN_BOT_CHECK_SECRET_KEY_HINT
-                        }
+                div("edit-row__hint") {
+                    +if (secretStored) {
+                        EnglishStrings.ADMIN_BOT_CHECK_SECRET_KEY_STORED
+                    } else {
+                        EnglishStrings.ADMIN_BOT_CHECK_SECRET_KEY_HINT
                     }
                 }
-            }
-            switchRow(
-                name = "failOpen",
-                checked = config.failOpen,
-                label = EnglishStrings.ADMIN_BOT_CHECK_FAIL_OPEN_LABEL,
-                description = EnglishStrings.ADMIN_BOT_CHECK_FAIL_OPEN_DESC,
-            )
-            div("ov-card__actions") {
-                saveBarActions(BOT_CHECK_FORM_ID, saved = saved, saveLabel = EnglishStrings.ADMIN_BOT_CHECK_SAVE)
             }
         }
     }
+    switchRow(
+        name = BotCheckFields.FAIL_OPEN,
+        checked = values.failOpen,
+        label = EnglishStrings.ADMIN_BOT_CHECK_FAIL_OPEN_LABEL,
+        description = EnglishStrings.ADMIN_BOT_CHECK_FAIL_OPEN_DESC,
+    )
 }

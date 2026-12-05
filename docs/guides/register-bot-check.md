@@ -8,8 +8,8 @@ operator turns it on. Kotauth supports [Cloudflare Turnstile](https://developers
 
 1. In the Cloudflare dashboard, add a Turnstile widget for the host that serves Kotauth (for
    example `sso.example.com`). Copy its **site key** and **secret key**.
-2. In the admin console, open the workspace's **Authentication → Sign-up** and find **Bot check on sign-up**.
-   Paste both keys, tick **Check for bots on the register page** and save.
+2. In the admin console, open the workspace's **Authentication → Sign-up** and turn on **Let people create their own account**.
+   Under **Check for bots**, tick it, paste both keys and save.
 
 Or with the REST API (`workspace:write`):
 

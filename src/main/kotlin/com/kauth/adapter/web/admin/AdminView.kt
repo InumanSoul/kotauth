@@ -95,9 +95,9 @@ object AdminView {
         values: WorkspaceSettingsUpdate = WorkspaceSettingsUpdate.from(workspace),
         error: String? = null,
         saved: Boolean = false,
-        botCheckSaved: Boolean = false,
+        botCheck: BotCheckFormValues = BotCheckFormValues.from(workspace.botCheck),
     ): HTML.() -> Unit =
-        signUpPageImpl(workspace, allWorkspaces, loggedInAs, values, error, saved, botCheckSaved)
+        signUpPageImpl(workspace, allWorkspaces, loggedInAs, values, error, saved, botCheck)
 
     fun passwordsPage(
         workspace: Tenant,
