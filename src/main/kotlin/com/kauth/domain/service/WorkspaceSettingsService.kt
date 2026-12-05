@@ -255,7 +255,12 @@ class WorkspaceSettingsService(
         if (update.tokenExpirySeconds < 60) {
             return AdminError.Validation("Token expiry must be at least 60 seconds.")
         }
-        if (update.refreshTokenExpirySeconds <= update.tokenExpirySeconds) {
+        // Checked only when a lifetime changes, so a workspace stored with equal lifetimes still saves
+        // its other settings; the General page refuses it on its own save.
+        val lifetimesChanged =
+            update.tokenExpirySeconds != tenant.tokenExpirySeconds ||
+                update.refreshTokenExpirySeconds != tenant.refreshTokenExpirySeconds
+        if (lifetimesChanged && update.refreshTokenExpirySeconds <= update.tokenExpirySeconds) {
             return AdminError.Validation("Refresh token expiry must be longer than the access token expiry.")
         }
         // NIST SP 800-63B's floor. Checked only on a change, so a workspace saved lower before keeps saving.

@@ -124,6 +124,28 @@ class WorkspacePatchServiceTest {
     }
 
     @Test
+    fun `a workspace stored with equal lifetimes can patch another field`() {
+        tenantRepo.update(stored().copy(tokenExpirySeconds = 3600, refreshTokenExpirySeconds = 3600))
+
+        success(WorkspacePatch(displayName = "Shop 2"))
+
+        assertEquals("Shop 2", stored().displayName)
+    }
+
+    @Test
+    fun `changing either lifetime to equal is refused`() {
+        val before = stored()
+
+        val access = service.patch(tenantId, WorkspacePatch(tokenExpirySeconds = before.refreshTokenExpirySeconds))
+        val refresh = service.patch(tenantId, WorkspacePatch(refreshTokenExpirySeconds = before.tokenExpirySeconds))
+
+        assertIs<AdminResult.Failure>(access)
+        assertIs<AdminResult.Failure>(refresh)
+        assertEquals("Refresh token expiry must be longer than the access token expiry.", refresh.error.message)
+        assertEquals(before, stored())
+    }
+
+    @Test
     fun `an empty issuerUrl clears it`() {
         success(WorkspacePatch(issuerUrl = ""))
         assertNull(stored().issuerUrl)

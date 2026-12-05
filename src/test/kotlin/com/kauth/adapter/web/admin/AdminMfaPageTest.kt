@@ -146,8 +146,8 @@ class AdminMfaPageTest : AuthenticationPageTestSupport() {
         adminTest { client ->
             userRepo.add(user(10, workspaceId, "alice"))
             userRepo.add(user(11, workspaceId, "bob"))
-            // Stored before refresh had to outlive access, so its next save of any page is refused.
-            tenantRepo.update(stored().copy(refreshTokenExpirySeconds = stored().tokenExpirySeconds))
+            // Stored under the 60-second floor, so its next save of any page is refused.
+            tenantRepo.update(stored().copy(tokenExpirySeconds = 30))
 
             val response = client.post(page) { append("mfaPolicy", "required") }
             val html = response.bodyAsText()

@@ -382,6 +382,7 @@ internal fun workspaceSettingsPageImpl(
     saved: Boolean = false,
     typedLifetimes: Pair<String, String>? = null,
     deleteTyped: String? = null,
+    lifetimeError: Pair<String, String>? = null,
 ): HTML.() -> Unit =
     {
         val slug = workspace.slug
@@ -416,7 +417,7 @@ internal fun workspaceSettingsPageImpl(
                     id = GENERAL_FORM_ID
                     attributes["data-dirty-form"] = ""
                     workspaceCard(slug, values)
-                    tokenLifetimesCard(values, typedLifetimes)
+                    tokenLifetimesCard(values, typedLifetimes, lifetimeError)
                     div("ov-card") {
                         h2("ov-card__section-label") { +EnglishStrings.GENERAL_ADVANCED_SECTION }
                         switchRow(
@@ -498,6 +499,7 @@ private fun FlowContent.workspaceCard(
 private fun FlowContent.tokenLifetimesCard(
     values: WorkspaceSettingsUpdate,
     typed: Pair<String, String>?,
+    error: Pair<String, String>?,
 ) {
     div("ov-card") {
         h2("ov-card__section-label") { +EnglishStrings.GENERAL_TOKENS_SECTION }
@@ -508,6 +510,7 @@ private fun FlowContent.tokenLifetimesCard(
             hint = EnglishStrings.GENERAL_ACCESS_HINT,
             seconds = values.tokenExpirySeconds,
             typed = typed?.first,
+            error = error?.takeIf { it.first == "tokenExpirySeconds" }?.second,
             messages = mapOf("data-min-message" to EnglishStrings.GENERAL_LIFETIME_MIN),
         )
         lifetimeRow(
@@ -516,6 +519,7 @@ private fun FlowContent.tokenLifetimesCard(
             hint = EnglishStrings.GENERAL_REFRESH_HINT,
             seconds = values.refreshTokenExpirySeconds,
             typed = typed?.second,
+            error = error?.takeIf { it.first == "refreshTokenExpirySeconds" }?.second,
             messages =
                 mapOf(
                     "data-min-message" to EnglishStrings.GENERAL_LIFETIME_MIN,
@@ -533,6 +537,7 @@ private fun FlowContent.lifetimeRow(
     hint: String,
     seconds: Long,
     typed: String?,
+    error: String?,
     messages: Map<String, String>,
 ) {
     numberRowText(
@@ -554,7 +559,7 @@ private fun FlowContent.lifetimeRow(
             p("edit-row__error") {
                 attributes["data-error-for"] = name
                 attributes["role"] = "alert"
-                hidden = true
+                if (error == null) hidden = true else +error
             }
         },
     )

@@ -67,7 +67,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   application or IP address across all active sessions in the workspace, not only the ones on the
   page.
 - **See who a stricter MFA policy affects before saving.** Choosing a stricter policy on MFA and
-  passkeys shows how many users it will send to set up a second factor at their next sign-in.
+  passkeys shows how many users it will send to set up a second factor at their next sign-in. The
+  count leaves out disabled users and counts a passkey as a second factor only while passkey
+  sign-in is on.
 - **An MFA policy change is recorded in the audit log** as `ADMIN_SECURITY_CONFIG_UPDATED` with
   `field: mfaPolicy`, the old and new values (`from`, `to`) and the administrator who made it
   (`adminUserId`, `adminUsername`). Saving the same policy records nothing.
@@ -93,19 +95,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   service. On General, the workspace's slug is shown (it cannot be changed), each token lifetime
   shows a readable duration ("= 2 hours") and its error beside the field, and **Delete
   workspace...** opens the typed confirmation in place. The minimum password length is still 8.
-- **A refresh token must outlive its access token.** Saving General now refuses a refresh lifetime
-  that is equal to or shorter than the access lifetime ("Must be longer than the access token."). A
-  workspace that stored equal lifetimes is refused the next time its General page is saved, until
-  the refresh lifetime is raised. A lifetime that is empty or not a whole number is refused too,
-  and what you typed stays in the form; before, it was replaced with 3600 or 86400 seconds.
+- **A refresh token must outlive its access token.** Changing either token lifetime, on General or
+  through the REST API, is refused when the refresh lifetime would be equal to or shorter than the
+  access lifetime ("Must be longer than the access token."). A workspace that stored equal
+  lifetimes keeps saving its other pages and API fields, but is refused on its next save of
+  General until the refresh lifetime is raised.
 - **Sign-in methods is redesigned.** Each method is a switch row under an "N of 4 on" counter, with
   the email link expiry and the email code lockout under their switches. When every method and
   every identity provider is off, the page says so in red and holds Save; the server still refuses
   the save. Identity providers are a list with **Configure** and a switch that saves at once, and
   **Add provider** is a menu (Google, GitHub, OpenID Connect) instead of a grid of tiles.
-- **MFA and passkeys is redesigned.** The count of users a stricter policy affects leaves out
-  disabled users and counts a passkey as a second factor only while passkey sign-in is on. The
-  users table can be filtered to **No second factor** or **Protected**, shows when each person
+- **MFA and passkeys is redesigned.** The users table can be filtered to **No second factor** or **Protected**, shows when each person
   enrolled their authenticator app and how many passkeys they have, and each row opens the user.
   The enrollment links copy with a **Copy** button.
 - **Account portal and the other settings pages follow the same layout.** Account portal chooses
@@ -197,9 +197,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Authentication → MFA and passkeys:** who needs a second factor, on one page with the
     enrolment links and each user's authenticator app and passkey (formerly the separate MFA and
     Passkeys pages).
-  - **Authentication → Sessions:** "Active sessions" with the true count, a filter that searches
-    every active session by user, email, application or IP address, and the concurrent session
-    limit in a card below the list. **Revoke all…** asks in a bar under the header, which works
+  - **Authentication → Sessions:** "Active sessions" with the session filter, and the concurrent
+    session limit in a card below the list. **Revoke all…** asks in a bar under the header, which works
     without JavaScript, states how many sessions it revokes, and keeps your own console session
     when used on the master workspace.
   - **Settings → Account portal:** the portal layout and whether users can change their own

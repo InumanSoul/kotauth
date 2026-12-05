@@ -1245,6 +1245,7 @@ object EnglishStrings {
     const val GENERAL_LIFETIME_MIN = "Must be at least 60 seconds."
     const val GENERAL_LIFETIME_ORDER = "Must be longer than the access token."
     const val GENERAL_LIFETIME_INVALID = "Token lifetimes must be whole numbers of seconds."
+    const val GENERAL_LIFETIME_ORDER_REFUSED = "Refresh token expiry must be longer than the access token expiry."
 
     // A readable duration beside a field: "= 2 hours" (readableDuration, mirrored in live-text.js).
     const val DURATION_NOTE = "= {text}"

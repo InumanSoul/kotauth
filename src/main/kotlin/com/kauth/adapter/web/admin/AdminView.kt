@@ -89,6 +89,7 @@ object AdminView {
         saved: Boolean = false,
         typedLifetimes: Pair<String, String>? = null,
         deleteTyped: String? = null,
+        lifetimeError: Pair<String, String>? = null,
     ): HTML.() -> Unit =
         workspaceSettingsPageImpl(
             workspace,
@@ -99,6 +100,7 @@ object AdminView {
             saved,
             typedLifetimes,
             deleteTyped,
+            lifetimeError,
         )
 
     fun signUpPage(

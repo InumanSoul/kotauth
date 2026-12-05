@@ -94,11 +94,20 @@ fun Route.adminSettingsRoutes(
             )
         // A lifetime the form could not parse is refused, never swapped for a default.
         val unparsed = access == null || refresh == null
+        val lifetimeError = if (unparsed) null else lifetimeError(values)
+        // General stays strict: equal or shorter refresh is refused here even when unchanged.
+        val refusal =
+            when {
+                unparsed -> EnglishStrings.GENERAL_LIFETIME_INVALID
+                lifetimeError?.second == EnglishStrings.GENERAL_LIFETIME_ORDER ->
+                    EnglishStrings.GENERAL_LIFETIME_ORDER_REFUSED
+                else -> null
+            }
         call.saveWorkspaceSettings(
             workspaceSettingsService,
             values,
             savedUrl = "/admin/workspaces/${workspace.slug}/settings?saved=true",
-            refusal = EnglishStrings.GENERAL_LIFETIME_INVALID.takeIf { unparsed },
+            refusal = refusal,
         ) { error ->
             AdminView.workspaceSettingsPage(
                 workspace,
@@ -107,6 +116,7 @@ fun Route.adminSettingsRoutes(
                 values,
                 error,
                 typedLifetimes = (rawAccess to rawRefresh).takeIf { unparsed },
+                lifetimeError = lifetimeError,
             )
         }
     }
@@ -776,3 +786,17 @@ internal fun AuditLogRepository?.recentSignInFailures(tenantId: TenantId) =
 
 /** Read across every provider, then trimmed per provider by the view. */
 private const val RECENT_SIGN_IN_FAILURES = 200
+
+/** The lifetime field a General save would fail on and its inline message, or null. */
+private fun lifetimeError(values: WorkspaceSettingsUpdate): Pair<String, String>? =
+    when {
+        values.tokenExpirySeconds < MIN_LIFETIME_SECONDS ->
+            "tokenExpirySeconds" to EnglishStrings.GENERAL_LIFETIME_MIN
+        values.refreshTokenExpirySeconds < MIN_LIFETIME_SECONDS ->
+            "refreshTokenExpirySeconds" to EnglishStrings.GENERAL_LIFETIME_MIN
+        values.refreshTokenExpirySeconds <= values.tokenExpirySeconds ->
+            "refreshTokenExpirySeconds" to EnglishStrings.GENERAL_LIFETIME_ORDER
+        else -> null
+    }
+
+private const val MIN_LIFETIME_SECONDS = 60L
