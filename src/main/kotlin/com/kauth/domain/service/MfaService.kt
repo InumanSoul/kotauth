@@ -14,9 +14,12 @@ import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.UserId
 import com.kauth.domain.model.by
 import com.kauth.domain.port.AuditLogPort
+import com.kauth.domain.port.MfaCounts
+import com.kauth.domain.port.MfaOverviewQuery
 import com.kauth.domain.port.MfaRepository
+import com.kauth.domain.port.MfaUserFilter
+import com.kauth.domain.port.MfaUserRow
 import com.kauth.domain.port.PasswordHasher
-import com.kauth.domain.port.RoleRepository
 import com.kauth.domain.port.TenantRepository
 import com.kauth.domain.port.UserRepository
 import com.kauth.domain.port.WebAuthnCredentialRepository
@@ -48,7 +51,7 @@ class MfaService(
     private val clock: Clock = Clock.systemUTC(),
     private val factorChangeNotifier: FactorChangeNotifier? = null,
     private val passkeys: WebAuthnCredentialRepository? = null,
-    private val roles: RoleRepository? = null,
+    private val overview: MfaOverviewQuery? = null,
 ) {
     companion object {
         /** Number of one-time recovery codes generated per enrollment. */
@@ -534,27 +537,24 @@ class MfaService(
         return SecondFactor.of(code = authenticator, passkey = passkey)
     }
 
-    /**
-     * Who in [tenant] has which second factor and whom each policy would affect, in one query each
-     * for users, authenticator apps, passkeys and admins. Every user is loaded into memory.
-     */
-    fun policyImpact(tenant: Tenant): MfaPolicyImpact =
-        MfaPolicyImpact(
-            users = userRepository.findByTenantId(tenant.id, null),
-            authenticatorSince = mfaRepository.findActiveEnrollments(tenant.id),
-            passkeyCounts = passkeys?.countCredentialsByUser(tenant.id).orEmpty(),
-            admins = roles?.findUserIdsWithEffectiveRole(tenant.id, MFA_ADMIN_ROLE_NAME).orEmpty(),
-            passkeysEnabled = tenant.passkeysEnabled,
-        )
+    /** Who in [tenant] has which second factor and whom each policy would affect, with passkeys counting or not. */
+    fun policyImpact(
+        tenant: Tenant,
+        passkeysCount: Boolean = tenant.passkeysEnabled,
+    ): MfaCounts = overview?.counts(tenant.id, passkeysCount) ?: MfaCounts.EMPTY
 
-    /**
-     * How many enabled users the workspace's policy protects through a passkey alone now, and would
-     * send to authenticator setup with passkeys off. Recovery codes are not a factor, so they change nothing.
-     */
+    /** One page of [tenant]'s users kept by [filter], those without a second factor first. */
+    fun usersPage(
+        tenant: Tenant,
+        filter: MfaUserFilter,
+        limit: Int,
+        offset: Int,
+    ): List<MfaUserRow> = overview?.page(tenant.id, filter, tenant.passkeysEnabled, limit, offset).orEmpty()
+
+    /** How many enabled users the policy protects through a passkey alone, sent to setup with passkeys off. */
     fun passkeyOffImpact(tenant: Tenant): Int {
         if (!tenant.passkeysEnabled || tenant.mfaPolicy == "optional") return 0
-        val now = policyImpact(tenant)
-        return now.withPasskeysEnabled(false).affected(tenant.mfaPolicy).size - now.affected(tenant.mfaPolicy).size
+        return policyImpact(tenant, passkeysCount = false).passkeyOnly(policyImpact(tenant), tenant.mfaPolicy)
     }
 
     // -----------------------------------------------------------------------

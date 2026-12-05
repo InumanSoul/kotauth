@@ -14,8 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Warning before turning passkeys off.** On a workspace that requires MFA, turning passkeys off
   in Sign-in methods now says how many users have only a passkey as their second factor and would
   be sent to authenticator setup at their next sign-in, and asks for **Turn off passkeys** before
-  saving. The Passkey row carries the same note while it applies, and the MFA page says how many
-  users hold a passkey that doesn't count while passkeys are off.
+  saving. The Passkey row carries the same note while it applies, and with passkeys off the MFA
+  page's notice says how many enabled users have only a passkey as a second factor.
 - **Passkey step in the headless sign-in API.** When a user who signed in with an email code owes a
   second factor, `mfa_required` now lists `passkey` in `mfaRequirements` for users with a passkey
   while the workspace has passkeys on. `POST /auth/mfa/passkey/start` takes the `mfaToken` and
@@ -109,6 +109,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The MFA page counts and lists users page by page.** Counts come from the database, and the
+  users table shows 50 at a time with **Prev** and **Next**, keeping the **No second factor** or
+  **Protected** filter.
 - **Backup import refuses values this version cannot run with, and lists legacy values it kept.** An
   access lifetime under 60 seconds, a grant that does not fit its access type, an identity provider URL
   that is not https, and similar are refused together before anything is written, each line naming the

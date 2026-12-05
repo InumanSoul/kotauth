@@ -12,9 +12,11 @@ import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
 import com.kauth.domain.model.WebAuthnCredential
 import com.kauth.domain.service.MFA_POLICIES
+import com.kauth.domain.service.MfaPolicyImpact
 import com.kauth.domain.service.MfaService
 import com.kauth.fakes.FakeAuditLogPort
 import com.kauth.fakes.FakeGroupRepository
+import com.kauth.fakes.FakeMfaOverviewQuery
 import com.kauth.fakes.FakeMfaRepository
 import com.kauth.fakes.FakePasswordHasher
 import com.kauth.fakes.FakeRoleRepository
@@ -27,7 +29,8 @@ import kotlin.test.assertEquals
 
 /**
  * The impact count on the MFA page must name exactly the users the sign-in gate would send to
- * set up a second factor, so both run here over the same fakes.
+ * set up a second factor, so both run here over the same fakes. [MfaPolicyImpact] names them; the
+ * page's query is held to it by MfaOverviewContract.
  */
 class MfaPolicyImpactGateTest {
     private val tenantId = TenantId(1)
@@ -37,6 +40,7 @@ class MfaPolicyImpactGateTest {
     private val passkeys = FakeWebAuthnCredentialRepository()
     private val groups = FakeGroupRepository()
     private val roles = FakeRoleRepository(groups)
+    private val overview = FakeMfaOverviewQuery(users, mfa, passkeys, roles)
     private val service =
         MfaService(
             mfa,
@@ -45,7 +49,7 @@ class MfaPolicyImpactGateTest {
             FakePasswordHasher(),
             FakeAuditLogPort(),
             passkeys = passkeys,
-            roles = roles,
+            overview = overview,
         )
     private val gate = MfaGate(service, roles, passkeyStepAvailable = true)
 
@@ -107,14 +111,10 @@ class MfaPolicyImpactGateTest {
                         .map { it.id }
                         .toSet()
 
-                val counted =
-                    service
-                        .policyImpact(tenant)
-                        .affected(policy)
-                        .map { it.id }
-                        .toSet()
+                val named = oracle(passkeysOn).affected(policy).map { it.id }.toSet()
 
-                assertEquals(gated, counted, "policy $policy, passkeys on: $passkeysOn")
+                assertEquals(gated, named, "policy $policy, passkeys on: $passkeysOn")
+                assertEquals(gated.size, service.policyImpact(tenant).affected(policy), "policy $policy")
             }
         }
     }
@@ -155,9 +155,9 @@ class MfaPolicyImpactGateTest {
         val on = service.policyImpact(workspace("optional", passkeysOn = true))
         assertEquals(
             mapOf("optional" to 0, "required_admins" to admins.size, "required" to (unprotected + admins).size),
-            on.counts,
+            on.affected,
         )
-        assertEquals(admins, on.affected("required_admins").map { it.id }.toSet())
+        assertEquals(admins, oracle(passkeysOn = true).affected("required_admins").map { it.id }.toSet())
 
         // With passkeys off a passkey alone protects nobody, so both passkey-only users count.
         val off = service.policyImpact(workspace("optional", passkeysOn = false))
@@ -167,22 +167,22 @@ class MfaPolicyImpactGateTest {
                 "required_admins" to admins.size + 1,
                 "required" to (unprotected + admins + setOf(passkeyOnly, passkeyAdmin)).size,
             ),
-            off.counts,
+            off.affected,
         )
     }
 
     @Test
-    fun `the impact loads the workspace in one query per kind, never per user`() {
+    fun `the impact is one count of the workspace, never a lookup per user`() {
         seed()
 
         service.policyImpact(workspace("required", passkeysOn = true))
 
-        assertEquals(1, mfa.findActiveEnrollmentsCalls)
+        assertEquals(1, overview.countsCalls)
         assertEquals(0, mfa.findEnrollmentByUserIdCalls)
-        assertEquals(1, passkeys.countCredentialsByUserCalls)
         assertEquals(0, passkeys.findByUserIdCalls)
-        assertEquals(1, roles.findUserIdsWithEffectiveRoleCalls)
     }
+
+    private fun oracle(passkeysOn: Boolean) = MfaPolicyImpact.of(tenantId, passkeysOn, users, mfa, passkeys, roles)
 
     private fun workspace(
         policy: String,

@@ -14,6 +14,7 @@ import com.kauth.adapter.persistence.PostgresEmailOtpLockoutRepository
 import com.kauth.adapter.persistence.PostgresEmailVerificationTokenRepository
 import com.kauth.adapter.persistence.PostgresGroupRepository
 import com.kauth.adapter.persistence.PostgresIdentityProviderRepository
+import com.kauth.adapter.persistence.PostgresMfaOverviewQuery
 import com.kauth.adapter.persistence.PostgresMfaRepository
 import com.kauth.adapter.persistence.PostgresPasswordPolicyAdapter
 import com.kauth.adapter.persistence.PostgresPasswordResetTokenRepository
@@ -597,7 +598,7 @@ data class ServiceGraph(
                     auditLog = auditLogAdapter,
                     factorChangeNotifier = factorChangeNotifier,
                     passkeys = webAuthnCredentialRepository,
-                    roles = roleRepository,
+                    overview = PostgresMfaOverviewQuery(),
                 )
             val apiKeyService =
                 ApiKeyService(

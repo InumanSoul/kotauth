@@ -1326,10 +1326,10 @@ object EnglishStrings {
     const val MFA_PASSKEYS_OFF_TITLE = "Passkey sign-in is off"
     const val MFA_PASSKEYS_OFF_DESC = "Turn it on in Sign-in methods to let users add a passkey."
     const val MFA_PASSKEYS_OFF_LINK = "Open sign-in methods"
-    const val MFA_PASSKEYS_UNCOUNTED_ONE =
-        "1 user has a passkey that doesn't count while passkeys are off on Sign-in methods."
-    const val MFA_PASSKEYS_UNCOUNTED_MANY =
-        "{count} users have a passkey that doesn't count while passkeys are off on Sign-in methods."
+    const val MFA_PASSKEYS_ONLY_ONE =
+        "1 user has only a passkey as a second factor, which doesn't count while passkey sign-in is off."
+    const val MFA_PASSKEYS_ONLY_MANY =
+        "{count} users have only a passkey as a second factor, which doesn't count while passkey sign-in is off."
     const val SIGN_IN_METHODS_PASSKEY_OFF_ONE =
         "1 user has only a passkey as their second factor. " +
             "Turning passkeys off sends them to authenticator setup at their next sign-in."

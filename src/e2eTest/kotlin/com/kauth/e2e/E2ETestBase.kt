@@ -275,14 +275,22 @@ abstract class E2ETestBase {
                                 com.kauth.domain.service
                                     .ResourceServerService(resourceServerRepo, auditLogPort),
                             mfaService =
-                                com.kauth.domain.service.MfaService(
-                                    mfaRepository = com.kauth.fakes.FakeMfaRepository(),
-                                    userRepository = userRepo,
-                                    tenantRepository = tenantRepo,
-                                    passwordHasher = hasher,
-                                    auditLog = auditLogPort,
-                                    roles = roleRepo,
-                                ),
+                                com.kauth.fakes.FakeMfaRepository().let { mfaRepo ->
+                                    com.kauth.domain.service.MfaService(
+                                        mfaRepository = mfaRepo,
+                                        userRepository = userRepo,
+                                        tenantRepository = tenantRepo,
+                                        passwordHasher = hasher,
+                                        auditLog = auditLogPort,
+                                        overview =
+                                            com.kauth.fakes.FakeMfaOverviewQuery(
+                                                userRepo,
+                                                mfaRepo,
+                                                com.kauth.fakes.FakeWebAuthnCredentialRepository(),
+                                                roleRepo,
+                                            ),
+                                    )
+                                },
                         )
                     }
                 }

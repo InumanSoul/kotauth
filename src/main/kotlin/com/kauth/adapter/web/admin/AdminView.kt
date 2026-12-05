@@ -18,7 +18,6 @@ import com.kauth.domain.model.UserStatusFilter
 import com.kauth.domain.model.WebhookDelivery
 import com.kauth.domain.model.WebhookEndpoint
 import com.kauth.domain.model.WorkspaceSettingsUpdate
-import com.kauth.domain.service.MfaPolicyImpact
 import kotlinx.html.*
 
 /**
@@ -166,14 +165,12 @@ object AdminView {
         workspace: Tenant,
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
-        impact: MfaPolicyImpact,
+        data: MfaPageData,
         baseUrl: String,
         policy: String = workspace.mfaPolicy,
-        filter: MfaUserFilter = MfaUserFilter.ALL,
         error: String? = null,
         saved: Boolean = false,
-    ): HTML.() -> Unit =
-        mfaPageImpl(workspace, allWorkspaces, loggedInAs, impact, baseUrl, policy, filter, error, saved)
+    ): HTML.() -> Unit = mfaPageImpl(workspace, allWorkspaces, loggedInAs, data, baseUrl, policy, error, saved)
 
     fun brandingPage(
         workspace: Tenant,
