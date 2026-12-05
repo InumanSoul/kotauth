@@ -114,7 +114,12 @@ class RedisSessionRepository(
             .zrange(RedisKeys.activeTenantSet(tenantId), 0, -1)
             .mapNotNull { it.toIntOrNull() }
             .filter { it != exceptSessionId?.value }
-            .count { revokeAndReport(SessionId(it), revokedAt, skipExpired = true) }
+            .count {
+                val id = SessionId(it)
+                (revokeAndReport(id, revokedAt, skipExpired = true)).also { revoked ->
+                    if (revoked) revokeAllByImpersonator(id, revokedAt)
+                }
+            }
 
     /**
      * Returns true when a live session was revoked, false when the id either

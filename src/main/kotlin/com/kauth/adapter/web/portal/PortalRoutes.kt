@@ -359,7 +359,7 @@ fun Route.portalRoutes(
             val dbSessionId = session.portalSessionId
             if (dbSessionId != null && sessionRepository != null) {
                 val dbSession = sessionRepository.findById(SessionId(dbSessionId))
-                if (dbSession == null || dbSession.revokedAt != null) {
+                if (dbSession == null || dbSession.endsPortal()) {
                     sessions.clear<PortalSession>()
                     return null
                 }

@@ -128,15 +128,18 @@ class PostgresSessionRepository : SessionRepository {
     ): Int =
         transaction {
             val ts = revokedAt.toOffsetDateTime()
-            SessionsTable.update({
-                val inTenant =
+            val inTenant = {
+                val live =
                     (SessionsTable.tenantId eq tenantId.value) and
                         (SessionsTable.revokedAt.isNull()) and
                         (SessionsTable.expiresAt greater ts)
-                if (exceptSessionId == null) inTenant else inTenant and (SessionsTable.id neq exceptSessionId.value)
-            }) {
-                it[SessionsTable.revokedAt] = ts
+                if (exceptSessionId == null) live else live and (SessionsTable.id neq exceptSessionId.value)
             }
+            val affectedIds = SessionsTable.select(SessionsTable.id).where { inTenant() }.map { it[SessionsTable.id] }
+            val revoked = SessionsTable.update({ inTenant() }) { it[SessionsTable.revokedAt] = ts }
+            // Impersonation sessions live in other workspaces; ending the admin ends them, but they are not counted.
+            affectedIds.forEach { revokeAllByImpersonator(SessionId(it), revokedAt) }
+            revoked
         }
 
     // One query: sessions joined to their user and application, both pinned to the same tenant.

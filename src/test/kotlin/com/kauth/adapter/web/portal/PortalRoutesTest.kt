@@ -6,6 +6,8 @@ import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuthorizationCode
 import com.kauth.domain.model.GrantType
 import com.kauth.domain.model.Role
+import com.kauth.domain.model.Session
+import com.kauth.domain.model.SessionId
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
@@ -29,6 +31,7 @@ import com.kauth.fakes.FakeUserRepository
 import com.kauth.fakes.FakeWebAuthnCredentialRepository
 import com.kauth.infrastructure.EncryptionService
 import com.kauth.infrastructure.EnglishOnlyTranslation
+import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -54,6 +57,7 @@ import java.util.Base64
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -757,6 +761,93 @@ class PortalRoutesTest {
                 "A UUID sub must still establish the portal session",
             )
         }
+
+    @Test
+    fun `an impersonation portal session past its row expiry is sent to sign-in`() =
+        testApplication {
+            val row = saveSessionRow(impersonatorSessionId = SessionId(999), expiresAt = Instant.now().minusSeconds(1))
+            application { installTestAppWithSessionRow(row) }
+
+            val response = signedInClient().get("/t/acme/account/profile")
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertTrue(response.headers["Location"]?.contains("/t/acme/account/login") == true)
+            assertFalse(response.bodyAsText().contains("alice"))
+        }
+
+    @Test
+    fun `an ordinary portal session past its row expiry still works`() =
+        testApplication {
+            val row = saveSessionRow(impersonatorSessionId = null, expiresAt = Instant.now().minusSeconds(1))
+            application { installTestAppWithSessionRow(row) }
+
+            assertEquals(HttpStatusCode.OK, signedInClient().get("/t/acme/account/profile").status)
+        }
+
+    private fun saveSessionRow(
+        impersonatorSessionId: SessionId?,
+        expiresAt: Instant,
+    ) = sessionRepo.save(
+        Session(
+            tenantId = TenantId(1),
+            userId = UserId(10),
+            clientId = null,
+            accessTokenHash = "at-${System.nanoTime()}",
+            refreshTokenHash = null,
+            expiresAt = expiresAt,
+            impersonatorSessionId = impersonatorSessionId,
+        ),
+    )
+
+    private suspend fun io.ktor.server.testing.ApplicationTestBuilder.signedInClient(): io.ktor.client.HttpClient {
+        val noFollow = createClient { followRedirects = false }
+        val cookie =
+            noFollow
+                .get("/t/acme/account/test-set-session")
+                .headers
+                .getAll("Set-Cookie")
+                ?.firstOrNull { it.startsWith("KOTAUTH_PORTAL=") }
+                ?.substringBefore(";")
+                ?: error("Session cookie not set")
+        return createClient {
+            followRedirects = false
+            defaultRequest { header("Cookie", cookie) }
+        }
+    }
+
+    private fun io.ktor.server.application.Application.installTestAppWithSessionRow(row: Session) {
+        install(ContentNegotiation) { json() }
+        install(Sessions) {
+            cookie<PortalSession>("KOTAUTH_PORTAL") {
+                transform(SessionTransportTransformerMessageAuthentication(ByteArray(32)))
+            }
+        }
+        routing {
+            get("/t/{slug}/account/test-set-session") {
+                val slug = call.parameters["slug"] ?: return@get call.respond(HttpStatusCode.BadRequest)
+                call.sessions.set(
+                    PortalSession(
+                        userId = 10,
+                        tenantId = 1,
+                        tenantSlug = slug,
+                        username = "alice",
+                        portalSessionId = row.id!!.value,
+                        impersonatorAdminUserId = row.impersonatorSessionId?.let { 1 },
+                        impersonatorAdminUsername = row.impersonatorSessionId?.let { "admin" },
+                        impersonatorAdminSessionId = row.impersonatorSessionId?.value,
+                    ),
+                )
+                call.respond(HttpStatusCode.OK, "ok")
+            }
+            portalRoutes(
+                accountSelfService = buildSelfService(),
+                tenantRepository = tenantRepo,
+                sessionRepository = sessionRepo,
+                encryptionService = encryptionService,
+                translationPort = EnglishOnlyTranslation(),
+            )
+        }
+    }
 
     private fun io.ktor.server.application.Application.installTestAppWithSession() {
         install(ContentNegotiation) { json() }

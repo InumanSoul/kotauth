@@ -50,6 +50,10 @@ data class Session(
                 (!isExpired || (refreshTokenHash != null && refreshExpiresAt?.isAfter(Instant.now()) == true))
     val isImpersonation: Boolean get() = impersonatorSessionId != null
 
+    /** True once the portal cookie behind this row must stop working: revoked, or an impersonation past its expiry. */
+    fun endsPortal(now: Instant = Instant.now()): Boolean =
+        isRevoked || (impersonatorSessionId != null && now.isAfter(expiresAt))
+
     companion object {
         /**
          * Revocation reason set when a session is superseded by refresh-token

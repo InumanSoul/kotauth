@@ -215,6 +215,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Impersonation ends with its session.** An impersonation expires when its session does, and Revoke
+  all also ends the impersonation started by the admins it revokes.
 - **Token lifetimes no longer reset silently.** Saving General with a lifetime that is empty or not
   a whole number is refused with the reason and what you typed kept; before, it was replaced with
   3600 or 86400 seconds.
