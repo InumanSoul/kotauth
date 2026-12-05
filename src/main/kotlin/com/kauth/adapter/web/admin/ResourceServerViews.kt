@@ -1,16 +1,21 @@
 package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.EnglishStrings
+import com.kauth.domain.model.AuthorizedApplication
 import com.kauth.domain.model.ResourceServer
+import com.kauth.domain.model.ResourceServerId
 import com.kauth.domain.model.Tenant
 import kotlinx.html.*
+
+private const val LIST_SCOPES_SHOWN = 3
+private const val LIST_APPS_SHOWN = 2
 
 internal fun resourceServersListPageImpl(
     workspace: Tenant,
     allWorkspaces: List<WorkspaceStub>,
     loggedInAs: String,
     resources: List<ResourceServer>,
-    error: String? = null,
+    usedBy: Map<ResourceServerId, List<AuthorizedApplication>> = emptyMap(),
     toastMessage: String? = null,
 ): HTML.() -> Unit =
     {
@@ -32,78 +37,108 @@ internal fun resourceServersListPageImpl(
                     slug to "/admin/workspaces/$slug",
                     crumb = EnglishStrings.API_NAV_LABEL,
                     title = EnglishStrings.API_PAGE_TITLE,
+                    titleSuffix = { span("api-list__count") { +resources.size.toString() } },
                     subtitle = EnglishStrings.API_PAGE_SUBTITLE,
-                    actions = {
-                        primaryLink(
-                            "/admin/workspaces/$slug/apis/new",
-                            EnglishStrings.API_ADD,
-                            "plus",
-                        )
-                    },
+                    actions = { primaryLink("/admin/workspaces/$slug/apis/new", EnglishStrings.API_ADD, "plus") },
                 )
-
-                if (error != null) {
-                    errorNotice(error)
-                }
-
                 if (resources.isEmpty()) {
-                    div("ov-card") {
-                        emptyLine(EnglishStrings.API_EMPTY_LINE)
+                    emptyLine(EnglishStrings.API_EMPTY_LINE) {
+                        a("/admin/workspaces/$slug/apis/new", classes = "empty-line__action") {
+                            +EnglishStrings.API_EMPTY_ACTION
+                        }
                     }
                 } else {
-                    div("ov-card") {
-                        table("data-table") {
-                            thead {
-                                tr {
-                                    th { +EnglishStrings.API_LIST_COLUMN_NAME }
-                                    th { +EnglishStrings.API_LIST_COLUMN_IDENTIFIER }
-                                    th { style = "width:120px;"; +EnglishStrings.API_LIST_COLUMN_STATUS }
-                                    th { style = "width:32px;" }
-                                }
-                            }
-                            tbody {
-                                resources.forEach { rs ->
-                                    tr {
-                                        td {
-                                            a(
-                                                href = "/admin/workspaces/$slug/apis/${rs.id!!.value}/edit",
-                                                classes = "data-table__name",
-                                            ) { +rs.name }
-                                        }
-                                        td {
-                            span("data-table__meta") { +rs.identifier }
-                            if (rs.scopes.isNotEmpty()) {
-                                div("badge-row") {
-                                    rs.scopes.take(5).forEach {
-                                        span("badge badge--muted") { +it }
-                                    }
-                                    if (rs.scopes.size > 5) {
-                                        span("badge badge--muted") { +"+${rs.scopes.size - 5}" }
-                                    }
-                                }
-                            } else {
-                                // An empty list is not "not configured yet" here: it is narrowing
-                                // switched off, which is the permissive state and worth saying.
-                                div("data-table__meta") { +EnglishStrings.RESOURCE_SERVER_SCOPES_NONE }
-                            }
-                        }
-                                        td {
-                                            if (rs.enabled) {
-                                                span("badge badge--active") { +"Enabled" }
-                                            } else {
-                                                span("badge badge--inactive") { +"Disabled" }
-                                            }
-                                        }
-                                        rowChevronCell()
-                                    }
-                                }
-                            }
+                    apiTable(slug, resources, usedBy)
+                    if (resources.any { it.scopes.isEmpty() }) {
+                        p("api-list__note") {
+                            span("api-list__any-scope") { +EnglishStrings.API_LIST_ANY_SCOPE }
+                            +" ${EnglishStrings.API_LIST_ANY_SCOPE_NOTE}"
                         }
                     }
                 }
             }
         }
     }
+
+private fun FlowContent.apiTable(
+    slug: String,
+    resources: List<ResourceServer>,
+    usedBy: Map<ResourceServerId, List<AuthorizedApplication>>,
+) {
+    scrollingDataTable {
+        thead {
+            tr {
+                th { +EnglishStrings.API_LIST_COLUMN_API }
+                th { +EnglishStrings.API_LIST_COLUMN_SCOPES }
+                th { +EnglishStrings.API_LIST_COLUMN_USED_BY }
+                th { +EnglishStrings.API_LIST_COLUMN_STATUS }
+                th { style = "width:32px;" }
+            }
+        }
+        tbody {
+            resources.forEach { rs ->
+                val id = rs.id ?: return@forEach
+                tr {
+                    td {
+                        a(href = "/admin/workspaces/$slug/apis/${id.value}/edit", classes = "data-table__name") {
+                            +rs.name
+                        }
+                        span("data-table__meta api-list__identifier") { +rs.identifier }
+                    }
+                    td { apiScopesCell(rs.scopes) }
+                    td { apiUsedByCell(usedBy[id].orEmpty()) }
+                    td { apiStatusBadge(rs.enabled) }
+                    rowChevronCell()
+                }
+            }
+        }
+    }
+}
+
+private fun TD.apiScopesCell(scopes: List<String>) {
+    if (scopes.isEmpty()) {
+        span("badge badge--warn") { +EnglishStrings.API_LIST_ANY_SCOPE }
+        return
+    }
+    div("badge-row") {
+        scopes.take(LIST_SCOPES_SHOWN).forEach { span("badge badge--muted") { +it } }
+        if (scopes.size > LIST_SCOPES_SHOWN) {
+            span("api-list__more") {
+                +EnglishStrings.API_LIST_MORE.replace("{count}", (scopes.size - LIST_SCOPES_SHOWN).toString())
+            }
+        }
+    }
+}
+
+private fun TD.apiUsedByCell(apps: List<AuthorizedApplication>) {
+    if (apps.isEmpty()) {
+        span("api-list__none") {
+            attributes["title"] = EnglishStrings.API_LIST_NOT_USED_LABEL
+            attributes["aria-label"] = EnglishStrings.API_LIST_NOT_USED_LABEL
+            +EnglishStrings.API_LIST_NOT_USED
+        }
+        return
+    }
+    apps.take(LIST_APPS_SHOWN).forEachIndexed { index, app ->
+        if (index > 0) +", "
+        span("api-list__app") { +app.name }
+        if (!app.enabled) span("api-list__app-disabled") { +" ${EnglishStrings.API_APP_DISABLED}" }
+    }
+    if (apps.size > LIST_APPS_SHOWN) {
+        span("api-list__more") {
+            +" "
+            +EnglishStrings.API_LIST_MORE_APPS.replace("{count}", (apps.size - LIST_APPS_SHOWN).toString())
+        }
+    }
+}
+
+internal fun FlowContent.apiStatusBadge(enabled: Boolean) {
+    if (enabled) {
+        span("badge badge--active") { +EnglishStrings.API_STATUS_ENABLED }
+    } else {
+        span("badge badge--inactive") { +EnglishStrings.API_STATUS_DISABLED }
+    }
+}
 
 internal fun clientAuthorizedApisPageImpl(
     workspace: Tenant,
@@ -244,206 +279,6 @@ internal fun clientAuthorizedApisPageImpl(
                                             }
                                         }
                                     }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-internal fun resourceServerFormPageImpl(
-    workspace: Tenant,
-    allWorkspaces: List<WorkspaceStub>,
-    loggedInAs: String,
-    prefill: ResourceServer? = null,
-    error: String? = null,
-): HTML.() -> Unit =
-    {
-        val slug = workspace.slug
-        val existingId = prefill?.id
-        val isEdit = existingId != null
-        val title = if (isEdit) EnglishStrings.API_FORM_EDIT_TITLE else EnglishStrings.API_FORM_NEW_TITLE
-        val submitUrl =
-            if (existingId != null) {
-                "/admin/workspaces/$slug/apis/${existingId.value}"
-            } else {
-                "/admin/workspaces/$slug/apis"
-            }
-
-        adminShell(
-            pageTitle = "$title · ${workspace.displayName}",
-            activeRail = Rail.APPS,
-            allWorkspaces = allWorkspaces,
-            workspaceName = workspace.displayName,
-            workspaceSlug = slug,
-            workspaceLogoUrl = workspace.theme.logoUrl,
-            loggedInAs = loggedInAs,
-            activeAppSection = "apis",
-        ) {
-            pageBody(PageKind.FORM) {
-                val formId = "api-form"
-                adminPage(
-                    "Workspaces" to "/admin",
-                    slug to "/admin/workspaces/$slug",
-                    EnglishStrings.API_NAV_LABEL to "/admin/workspaces/$slug/apis",
-                    title = title,
-                    sticky = true,
-                    actions = {
-                        a(
-                            href = "/admin/workspaces/$slug/apis",
-                            classes = "btn btn--ghost",
-                        ) { +"Cancel" }
-                        if (isEdit) {
-                            saveBarActions(formId, saved = false)
-                        } else {
-                            button(type = ButtonType.submit, classes = "btn btn--primary") {
-                                attributes["form"] = formId
-                                +"Register API"
-                            }
-                        }
-                    },
-                )
-
-                if (error != null) {
-                    errorNotice(error)
-                }
-
-                form(action = submitUrl, method = FormMethod.post, classes = "edit-form") {
-                    id = formId
-                    if (isEdit) attributes["data-dirty-form"] = ""
-                    div("ov-card") {
-                        div("edit-row") {
-                            label("edit-row__label") {
-                                htmlFor = "field-identifier"
-                                +EnglishStrings.API_FIELD_IDENTIFIER
-                            }
-                            div {
-                                input(type = InputType.text, name = "identifier") {
-                                    this.id = "field-identifier"
-                                    classes = setOf("edit-row__field", "edit-row__field--mono")
-                                    value = prefill?.identifier.orEmpty()
-                                    attributes["required"] = "required"
-                                    attributes["maxlength"] = "255"
-                                    if (isEdit) {
-                                        attributes["disabled"] = "disabled"
-                                    }
-                                    placeholder = "https://api.example.com or payment-api"
-                                }
-                                div("edit-row__hint") {
-                                    +if (isEdit) {
-                                        EnglishStrings.API_FIELD_IDENTIFIER_HINT_LOCKED
-                                    } else {
-                                        EnglishStrings.API_FIELD_IDENTIFIER_HINT_NEW
-                                    }
-                                }
-                            }
-                        }
-                        div("edit-row") {
-                            label("edit-row__label") {
-                                htmlFor = "field-name"
-                                +EnglishStrings.API_FIELD_NAME
-                            }
-                            div {
-                                input(type = InputType.text, name = "name") {
-                                    this.id = "field-name"
-                                    classes = setOf("edit-row__field")
-                                    value = prefill?.name.orEmpty()
-                                    attributes["required"] = "required"
-                                    attributes["maxlength"] = "100"
-                                }
-                                div("edit-row__hint") { +EnglishStrings.API_FIELD_NAME_HINT }
-                            }
-                        }
-                        div("edit-row") {
-                            label("edit-row__label") {
-                                htmlFor = "field-description"
-                                +EnglishStrings.API_FIELD_DESCRIPTION
-                            }
-                            div {
-                                textArea {
-                                    this.id = "field-description"
-                                    classes = setOf("edit-row__field")
-                                    attributes["name"] = "description"
-                                    attributes["rows"] = "3"
-                                    +(prefill?.description ?: "")
-                                }
-                                div("edit-row__hint") { +EnglishStrings.API_FIELD_DESCRIPTION_HINT }
-                            }
-                        }
-                        div("edit-row") {
-                            label("edit-row__label") {
-                                htmlFor = "scopes"
-                                +EnglishStrings.RESOURCE_SERVER_SCOPES_LABEL
-                            }
-                            div {
-                                textArea {
-                                    classes = setOf("edit-row__field")
-                                    id = "scopes"
-                                    attributes["name"] = "scopes"
-                                    attributes["rows"] = "6"
-                                    placeholder = "read:invoices See your invoices\nwrite:invoices Create and pay invoices"
-                                    +(
-                                        prefill
-                                            ?.scopes
-                                            ?.joinToString("\n") { sc ->
-                                                prefill.scopeDescriptions[sc]?.let { "$sc $it" } ?: sc
-                                            }.orEmpty()
-                                    )
-                                }
-                                div("edit-row__hint") { +EnglishStrings.RESOURCE_SERVER_SCOPES_HINT }
-                            }
-                        }
-                    }
-                }
-
-                if (prefill != null && existingId != null) {
-                    dangerZone {
-                        dangerZoneCard(
-                            title = if (prefill.enabled) "Disable API" else "Enable API",
-                            description =
-                                if (prefill.enabled) {
-                                    "Clients targeting this API will receive an invalid_target error on " +
-                                        "the next token request. Existing tokens remain valid until they expire."
-                                } else {
-                                    "Re-enable token issuance for this API."
-                                },
-                        ) {
-                            postButton(
-                                action =
-                                    "/admin/workspaces/$slug/apis/" +
-                                        "${existingId.value}/${if (prefill.enabled) "disable" else "enable"}",
-                                label = if (prefill.enabled) "Disable" else "Enable",
-                                btnClass = enableToggleButtonClass(currentlyEnabled = prefill.enabled),
-                            )
-                        }
-
-                        dangerZoneCard(
-                            title = "Delete API",
-                            description =
-                                "Removes this API and every client authorization that referenced it. " +
-                                    "Tokens already issued remain valid until they expire. " +
-                                    "Type the audience identifier to confirm.",
-                        ) {
-                            form(
-                                action = "/admin/workspaces/$slug/apis/${existingId.value}/delete",
-                                method = FormMethod.post,
-                                classes = "inline-form",
-                            ) {
-                                input(type = InputType.text, name = "confirmIdentifier") {
-                                    classes = setOf("edit-row__field", "edit-row__field--mono")
-                                    attributes["pattern"] = escapeForHtmlPattern(prefill.identifier)
-                                    attributes["required"] = "required"
-                                    attributes["autocomplete"] = "off"
-                                    attributes["data-confirm-slug"] = prefill.identifier
-                                    attributes["data-confirm-target"] = "#api-delete-button"
-                                    placeholder = prefill.identifier
-                                }
-                                button(type = ButtonType.submit, classes = "btn btn--danger btn--sm") {
-                                    id = "api-delete-button"
-                                    attributes["disabled"] = "disabled"
-                                    +"Delete API"
                                 }
                             }
                         }

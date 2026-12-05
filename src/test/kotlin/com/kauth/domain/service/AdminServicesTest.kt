@@ -1177,7 +1177,7 @@ class AdminServicesTest {
                 name = "Renamed App",
                 description = "Updated",
                 accessType = "public",
-                redirectUris = listOf("http://new/callback"),
+                redirectUris = listOf("https://new.example.com/callback"),
                 grantTypes = GrantType.defaultsFor(AccessType.PUBLIC),
             )
         assertIs<AdminResult.Success<Application>>(result)

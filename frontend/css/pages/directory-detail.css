@@ -5,9 +5,9 @@
  * Components:
  *   .detail-columns         — main column and a narrower side column; the side wraps under below ~860px
  *   .detail-card__head      — card heading row: title, count and hint on the left, an action on the right
- *   .detail-card__empty     — one muted line for an empty card
+ *   .detail-card__empty     — one muted line for an empty card (--warn: amber, when empty is a problem)
  *   .detail-card__foot      — add form or picker under a card's rows
- *   .detail-card__note      — small print under the foot
+ *   .detail-card__note      — small print under the foot (--error: red, a refused change)
  *   .detail-list__row       — a row of name, muted meta and a red-text action
  *   .reason-tags            — the "Has it because" tags on a role holder
  *   .token-claim            — a claim path and its JSON value in the In tokens card
@@ -80,6 +80,8 @@
   color: var(--color-muted);
 }
 
+.detail-card__empty--warn { color: var(--color-amber); }
+
 .detail-card__foot {
   padding: var(--space-3) var(--space-4);
   border-top: 0.5px solid var(--color-border);
@@ -91,6 +93,8 @@
   font-size: var(--text-sm);
   color: var(--color-subtle);
 }
+
+.detail-card__note--error { color: var(--color-red); }
 
 .detail-card__foot + .detail-card__note { margin-top: calc(-1 * var(--space-1)); }
 

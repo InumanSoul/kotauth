@@ -318,7 +318,7 @@ class ScimRequestBodySizeLimitTest {
                 apiWriteRateLimiter = InMemoryRateLimiter(maxRequests = 100, windowSeconds = 60),
                 apiReadRateLimiter = AlwaysAllowLimiter(),
                 webhookService = webhookService,
-                resourceServerService = ResourceServerService(FakeResourceServerRepository()),
+                resourceServerService = ResourceServerService(FakeResourceServerRepository(), auditLogPort),
                 webAuthnService =
                     WebAuthnService(
                         credentialRepository = FakeWebAuthnCredentialRepository(),

@@ -106,6 +106,7 @@ dependencies {
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
     // MockK — Kotlin-native mocking (HTTP integration tests only)
     testImplementation("io.mockk:mockk:1.13.16")
+    testImplementation("it.krzeminski:snakeyaml-engine-kmp:3.1.1")
     // JUnit 5 engine
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine:6.1.3")
     // Testcontainers — Redis/Postgres integration tests (tagged @Tag("redis")/@Tag("postgres");

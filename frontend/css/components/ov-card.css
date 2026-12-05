@@ -7,13 +7,11 @@
  * .ov-card__section-label      — divider heading row (uppercase label, subtle bg)
  * .ov-card__row                — horizontal label + value pair (grid 2-col)
  * .ov-card__row--stacked       — vertical label above value (block layout)
- * .ov-card__row--inherited     — subtle bg for inherited/readonly values
  * .ov-card__label              — row label (left / top)
  * .ov-card__value              — row value (right / below)
  * .ov-card__value--mono        — monospace accent value (IDs, keys)
  * .ov-card__value--muted       — italic secondary value
  * .ov-card__value--empty       — placeholder for unset fields
- * .ov-card__value--inherited   — inherited from parent, subtle styling
  * .ov-card__actions            — footer action bar inside the card
  */
 
@@ -84,11 +82,6 @@
 .ov-card__row:last-child { border-bottom: none; }
 .ov-card__row:hover      { background: var(--color-row-hover); }
 
-/* Inherited row — subtle bg for values inherited from workspace */
-.ov-card__row--inherited {
-  background: rgba(255, 255, 255, 0.015);
-}
-
 /* ── Stacked layout ────────────────────────────────────────────────────── */
 
 .ov-card__row--stacked {
@@ -132,14 +125,6 @@
   color: var(--color-subtle);
   font-style: italic;
   font-size: 12px;
-}
-
-.ov-card__value--inherited {
-  font-size: 12px;
-  color: var(--color-subtle);
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
 }
 
 /* ── Actions footer ────────────────────────────────────────────────────── */

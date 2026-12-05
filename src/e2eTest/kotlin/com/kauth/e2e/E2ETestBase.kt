@@ -28,6 +28,7 @@ import com.kauth.fakes.FakeEmailVerificationTokenRepository
 import com.kauth.fakes.FakeGroupRepository
 import com.kauth.fakes.FakePasswordHasher
 import com.kauth.fakes.FakePasswordResetTokenRepository
+import com.kauth.fakes.FakeResourceServerRepository
 import com.kauth.fakes.FakeRoleRepository
 import com.kauth.fakes.FakeSessionRepository
 import com.kauth.fakes.FakeTenantRepository
@@ -91,6 +92,7 @@ abstract class E2ETestBase {
         val apiKeyRepo = FakeApiKeyRepository()
         val webhookEndpointRepo = FakeWebhookEndpointRepository()
         val webhookDeliveryRepo = FakeWebhookDeliveryRepository()
+        val resourceServerRepo = FakeResourceServerRepository(appRepo)
         val hasher = FakePasswordHasher()
         val tokenPort = FakeTokenPort()
         val encryptionService = EncryptionService("e2e-test-secret-key-32chars!!")
@@ -269,6 +271,9 @@ abstract class E2ETestBase {
                                 com.kauth.domain.service.SecurityMethodsService(
                                     identityProviderRepository = com.kauth.fakes.FakeIdentityProviderRepository(),
                                 ),
+                            resourceServerService =
+                                com.kauth.domain.service
+                                    .ResourceServerService(resourceServerRepo, auditLogPort),
                         )
                     }
                 }
@@ -329,6 +334,7 @@ abstract class E2ETestBase {
         apiKeyRepo.clear()
         webhookEndpointRepo.clear()
         webhookDeliveryRepo.clear()
+        resourceServerRepo.clear()
         tokenPort.reset()
 
         tenantRepo.add(masterTenant)

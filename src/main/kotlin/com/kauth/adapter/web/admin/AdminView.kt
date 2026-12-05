@@ -174,7 +174,12 @@ object AdminView {
         allWorkspaces: List<WorkspaceStub>,
         apps: List<Application>,
         loggedInAs: String,
-    ): HTML.() -> Unit = applicationsListPageImpl(workspace, allWorkspaces, apps, loggedInAs)
+        toastMessage: String? = null,
+    ): HTML.() -> Unit = applicationsListPageImpl(workspace, allWorkspaces, apps, loggedInAs, toastMessage)
+
+    fun applicationDetailPage(page: ApplicationDetailPage): HTML.() -> Unit = applicationDetailPageView(page)
+
+    fun applicationDeletePage(page: ApplicationDeletePage): HTML.() -> Unit = applicationDeletePageView(page)
 
     fun createApplicationPage(
         workspace: Tenant,
@@ -211,7 +216,9 @@ object AdminView {
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
         error: String? = null,
-    ): HTML.() -> Unit = editApplicationPageImpl(workspace, application, allWorkspaces, loggedInAs, error)
+        storedIconUrl: String? = application.iconUrl,
+    ): HTML.() -> Unit =
+        editApplicationPageImpl(workspace, application, allWorkspaces, loggedInAs, error, storedIconUrl)
 
     // ── User ────────────────────────────────────────────────────────────
 
@@ -523,19 +530,13 @@ object AdminView {
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
         resources: List<com.kauth.domain.model.ResourceServer>,
-        error: String? = null,
+        usedBy: Map<com.kauth.domain.model.ResourceServerId, List<com.kauth.domain.model.AuthorizedApplication>>,
         toastMessage: String? = null,
-    ): HTML.() -> Unit =
-        resourceServersListPageImpl(workspace, allWorkspaces, loggedInAs, resources, error, toastMessage)
+    ): HTML.() -> Unit = resourceServersListPageImpl(workspace, allWorkspaces, loggedInAs, resources, usedBy, toastMessage)
 
-    fun resourceServerFormPage(
-        workspace: Tenant,
-        allWorkspaces: List<WorkspaceStub>,
-        loggedInAs: String,
-        prefill: com.kauth.domain.model.ResourceServer? = null,
-        error: String? = null,
-    ): HTML.() -> Unit =
-        resourceServerFormPageImpl(workspace, allWorkspaces, loggedInAs, prefill, error)
+    fun resourceServerFormPage(page: ApiFormPage): HTML.() -> Unit = apiFormPageView(page)
+
+    fun resourceServerDeletePage(page: ApiDeletePage): HTML.() -> Unit = apiDeletePageView(page)
 
     fun clientAuthorizedApisPage(
         workspace: Tenant,

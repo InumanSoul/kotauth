@@ -15,7 +15,7 @@ object EnglishStrings {
     // Password validation (client-side — mirrored in password-validation.js)
 
     // Empty lists — the one muted line (emptyLine) shown in place of an empty table
-    const val EMPTY_REDIRECT_URIS = "No redirect URIs. Sign-in callbacks are blocked until one is added."
+    const val EMPTY_REDIRECT_URIS = "No redirect URIs. Browser sign-in will fail for this application."
     const val EMPTY_LAUNCHER = "Not in the launcher. Set a launcher URL to show this app there."
     const val EMPTY_SIGNING_KEYS = "No signing keys yet."
     const val EMPTY_ROLES = "No roles in this workspace yet."
@@ -209,6 +209,7 @@ object EnglishStrings {
 
     // Save bar — the status, Discard and Save in a settings page's sticky header
     const val SAVE_BAR_SAVE = "Save changes"
+    const val FORM_CANCEL = "Cancel"
     const val SAVE_BAR_DISCARD = "Discard"
     const val SAVE_BAR_CLEAN = "No unsaved changes"
     const val SAVE_BAR_SAVED = "Saved"
@@ -434,10 +435,6 @@ object EnglishStrings {
     const val APP_SIGN_IN_LABEL = "Sign-in"
     const val APP_NO_INTERACTIVE_SIGN_IN =
         "None. This client has no interactive grant, so it never signs users in and needs no redirect URIs."
-    const val APP_TOKEN_LIFETIME_LABEL = "Access token lifetime"
-    const val APP_TOKEN_LIFETIME_OVERRIDE_SUFFIX = "seconds, set on this application"
-    const val APP_INHERITED_ALL = "Token TTL, security and branding"
-    const val APP_INHERITED_WITHOUT_TTL = "Security and branding"
     const val ADMIN_SECURITY_SESSIONS_PER_APP_LABEL = "Sessions per application"
     const val ADMIN_SECURITY_SESSIONS_NO_LIMIT = "No limit"
     const val ADMIN_SECURITY_SESSIONS_PER_APP_HINT =
@@ -534,24 +531,92 @@ object EnglishStrings {
     const val API_NAV_LABEL = "APIs"
     const val API_PAGE_TITLE = "APIs"
     const val API_PAGE_SUBTITLE =
-        "Register the APIs (resource servers) that your clients request audience-targeted tokens for. " +
-            "Each API has an identifier (the `aud` claim) that resource servers use to validate incoming tokens."
+        "An API is something your applications call with a token. Each one has an audience identifier, " +
+            "sent as the aud claim, and a list of scopes it accepts."
     const val API_EMPTY_LINE = "No APIs yet."
-    const val API_LIST_COLUMN_NAME = "Name"
-    const val API_LIST_COLUMN_IDENTIFIER = "Audience"
+    const val API_EMPTY_ACTION = "Register API"
+    const val API_LIST_COLUMN_API = "API"
+    const val API_LIST_COLUMN_SCOPES = "Scopes"
+    const val API_LIST_COLUMN_USED_BY = "Used by"
     const val API_LIST_COLUMN_STATUS = "Status"
+    const val API_LIST_ANY_SCOPE = "Any scope"
+    const val API_LIST_ANY_SCOPE_NOTE =
+        "means no scopes are listed, so a token for that API keeps every scope the application asked for."
+    const val API_LIST_MORE = "+{count} more"
+    const val API_LIST_MORE_APPS = "+{count}"
+    const val API_LIST_NOT_USED = "\u2014"
+    const val API_LIST_NOT_USED_LABEL = "Not used yet"
+    const val API_APP_DISABLED = "(disabled)"
+    const val API_STATUS_ENABLED = "Enabled"
+    const val API_STATUS_DISABLED = "Disabled"
     const val API_ADD = "Register API"
     const val API_FORM_NEW_TITLE = "Register API"
-    const val API_FORM_EDIT_TITLE = "Edit API"
+    const val API_SECTION_IDENTITY = "Identity"
     const val API_FIELD_IDENTIFIER = "Audience identifier"
     const val API_FIELD_IDENTIFIER_HINT_NEW =
-        "Used as the JWT `aud` claim. Use a URI like https://api.example.com or a stable slug like payment-api. " +
-            "Immutable after creation."
-    const val API_FIELD_IDENTIFIER_HINT_LOCKED = "Immutable after creation."
+        "The aud claim your API checks: a URI such as https://api.example.com or a stable name such as " +
+            "payment-api. It cannot be changed later."
+    const val API_FIELD_IDENTIFIER_HINT_LOCKED = "The aud claim your API checks. It cannot be changed."
     const val API_FIELD_NAME = "Name"
-    const val API_FIELD_NAME_HINT = "A human-readable name shown in the admin UI only."
+    const val API_FIELD_NAME_HINT = "Shown in this console only."
     const val API_FIELD_DESCRIPTION = "Description"
-    const val API_FIELD_DESCRIPTION_HINT = "Optional. Internal notes about what this API is for."
+    const val API_SCOPES_HEADING = "Scopes"
+    const val API_SCOPES_HINT =
+        "Tokens for this API are narrowed to these. The description is what users read on the consent screen."
+    const val API_SCOPES_EMPTY =
+        "No scopes listed. Tokens are not narrowed: an application keeps every scope it asks for."
+    const val API_SCOPES_TEXT_LABEL = "Scopes, one per line"
+    const val API_SCOPES_TEXT_HINT =
+        "One scope per line. Text after the scope, on the same line, becomes its consent description."
+    const val API_SCOPES_COLUMN_SCOPE = "Scope"
+    const val API_SCOPES_COLUMN_DESCRIPTION = "Shown to users as"
+    const val API_SCOPES_NAME_LABEL = "Scope name"
+    const val API_SCOPES_DESCRIPTION_LABEL = "Consent description"
+    const val API_SCOPES_DESCRIPTION_PLACEHOLDER = "Optional"
+    const val API_SCOPES_REMOVE = "Remove"
+    const val API_SCOPES_ADD = "Add scope"
+    const val API_SCOPES_EDIT_AS_TEXT = "Edit as text"
+    const val API_SCOPES_EDIT_AS_ROWS = "Edit as rows"
+    const val API_SCOPES_ROW_INVALID =
+        "Use up to {max} letters, digits and symbols, with no spaces, quotes or backslashes, and list each " +
+            "scope once."
+    const val API_SCOPES_ERROR_INVALID =
+        "Not a valid scope: {scopes}. A scope is up to {max} letters, digits and symbols, with no spaces, " +
+            "quotes or backslashes."
+    const val API_SCOPES_ERROR_TOO_MANY = "An API can list at most {max} scopes."
+    const val API_SCOPES_ERROR_DUPLICATE = "Listed more than once: {scopes}."
+    const val API_USED_BY_HEADING = "Used by"
+    const val API_USED_BY_HINT = "Applications authorized to request tokens for this API."
+    const val API_USED_BY_EMPTY = "No application is authorized for this API yet."
+    const val API_DISABLE_TITLE = "Disable this API"
+    const val API_DISABLE_HINT =
+        "Applications get an invalid_target error on their next token request. Tokens already issued work " +
+            "until they expire."
+    const val API_DISABLE_BUTTON = "Disable"
+    const val API_DISABLE_CONFIRM =
+        "Disable {name}? Applications get an invalid_target error on their next token request for it."
+    const val API_ENABLE_TITLE = "This API is disabled"
+    const val API_ENABLE_HINT = "Token requests for it are refused. Enable it to resume."
+    const val API_ENABLE_BUTTON = "Enable"
+    const val API_DELETE_CARD_TITLE = "Delete this API"
+    const val API_DELETE_CARD_HINT_NONE = "Removes it. No application is authorized for it."
+    const val API_DELETE_CARD_HINT_ONE =
+        "Removes it and its 1 application authorization. Tokens already issued work until they expire."
+    const val API_DELETE_CARD_HINT_MANY =
+        "Removes it and its {count} application authorizations. Tokens already issued work until they expire."
+    const val API_DELETE_TITLE = "Delete API"
+    const val API_DELETE_INTRO = "Deleting {api} can't be undone."
+    const val API_DELETE_EFFECT_REFUSED = "Token requests for it are refused at once."
+    const val API_DELETE_EFFECT_TOKENS = "Tokens already issued for it aren't revoked. They work until they expire."
+    const val API_DELETE_EFFECT_AUTHORIZATIONS = "Every application authorized for it loses that authorization."
+    const val API_DELETE_EFFECT_AUDIT = "Its audit log entries are kept."
+    const val API_DELETE_CONFIRM_LABEL = "Type the audience identifier {identifier} to confirm"
+    const val API_DELETE_BUTTON = "Delete API"
+    const val API_DELETE_MISMATCH = "Type the audience identifier exactly to confirm. Nothing was deleted."
+    const val API_ERROR_IDENTIFIER = "Invalid audience identifier: {reason}."
+    const val API_ERROR_NAME = "Name is required."
+    const val API_ERROR_IDENTIFIER_TAKEN = "An API with that audience identifier already exists."
+    const val API_ERROR_NOT_FOUND = "API not found."
     const val API_AUTHORIZED_CLIENTS_HEADING = "Authorized APIs"
     const val API_AUTHORIZED_CLIENTS_HINT =
         "Tick each API this client is allowed to request as the audience of a client-credentials token."
@@ -565,18 +630,6 @@ object EnglishStrings {
     const val TOAST_API_ENABLED = "API enabled."
     const val TOAST_API_DELETED = "API deleted."
     const val TOAST_AUTHORIZED_APIS_UPDATED = "Authorized APIs updated."
-    const val RESOURCE_SERVER_SCOPES_LABEL = "Scopes (one per line)"
-
-    // The empty case here is permissive, and the allowed-domain list on an identity provider is
-    // restrictive. Two empty lists, opposite meanings: both have to say which one they are, and
-    // neither should be softened into the other's voice.
-    const val RESOURCE_SERVER_SCOPES_HINT =
-        "Tokens issued for this API are narrowed to the scopes in this list. An empty list " +
-            "applies no narrowing: a token keeps every scope the client asked for. Text after a scope, " +
-            "on the same line, is what the consent screen shows users for it."
-    const val RESOURCE_SERVER_SCOPES_NONE =
-        "No scopes listed, so tokens for this API are not narrowed. Every scope a client asks " +
-            "for is issued."
 
     // Grant types
     const val GRANT_TYPES_LABEL = "Grant types"
@@ -591,16 +644,104 @@ object EnglishStrings {
     const val AUTHORIZED_APIS_CARD_EMPTY_TITLE = "No APIs authorized"
     const val AUTHORIZED_APIS_CARD_EMPTY =
         "Token requests targeting an API will be refused until at least one API is authorized."
-    const val AUTHORIZED_APIS_CARD_ACTION = "Manage authorized APIs"
+    const val AUTHORIZED_APIS_CARD_ACTION = "Manage"
+
+    // Application detail page.
+    const val APP_STATUS_ACTIVE = "Active"
+    const val APP_STATUS_DISABLED = "Disabled"
+    const val APP_OPEN_SIGN_IN = "Open sign-in page"
+    const val APP_EDIT = "Edit"
+    const val APP_MORE_MENU = "More"
+    const val APP_DISABLE = "Disable application"
+    const val APP_DISABLE_HINT = "Sign-ins and token requests are refused."
+    const val APP_DISABLE_CONFIRM = "Disable {app}? Sign-ins and token requests are refused."
+    const val APP_ENABLE = "Enable application"
+    const val APP_ENABLE_HINT = "Sign-ins and token requests are accepted again."
+    const val APP_DELETE_MENU = "Delete application\u2026"
+    const val APP_OVERVIEW = "Overview"
+    const val APP_CLIENT_ID = "Client ID"
+    const val APP_DESCRIPTION = "Description"
+    const val APP_NO_DESCRIPTION = "No description"
+    const val APP_ACCESS_TYPE = "Access type"
+    const val APP_ACCESS_PUBLIC = "Public"
+    const val APP_ACCESS_PUBLIC_MEANING = " \u00b7 runs in a browser or on a device, without a secret"
+    const val APP_ACCESS_CONFIDENTIAL = "Confidential"
+    const val APP_ACCESS_CONFIDENTIAL_MEANING = " \u00b7 server-side app with a secret"
+    const val APP_ACCESS_BEARER_ONLY = "Bearer-only"
+    const val APP_ACCESS_BEARER_ONLY_MEANING = " \u00b7 only validates tokens, never signs anyone in"
+    const val APP_GRANT_TYPES_NONE = "None"
+    const val APP_CONSENT_SCREEN = "Consent screen"
+    const val APP_CONSENT_SHOWN = "Shown"
+    const val APP_CONSENT_NOT_SHOWN = "Not shown"
+    const val APP_TOKEN_LIFETIMES = "Token lifetimes"
+    const val APP_TOKEN_LIFETIMES_WORKSPACE = "Workspace defaults"
+    const val APP_TOKEN_LIFETIMES_OWN = "Access token set on this application"
+    const val APP_TOKEN_LIFETIMES_DETAIL = " \u00b7 access {access}, refresh {refresh}"
+    const val DURATION_SECOND = "1 second"
+    const val DURATION_SECONDS = "{n} seconds"
+    const val DURATION_MINUTE = "1 minute"
+    const val DURATION_MINUTES = "{n} minutes"
+    const val DURATION_HOUR = "1 hour"
+    const val DURATION_HOURS = "{n} hours"
+    const val DURATION_DAY = "1 day"
+    const val DURATION_DAYS = "{n} days"
+    const val APP_REDIRECT_URIS = "Redirect URIs"
+    const val APP_REDIRECT_URIS_HINT = "Where users may be sent after signing in. Origins are also allowed for CORS."
+    const val APP_REDIRECT_URI_INPUT_LABEL = "New redirect URI"
+    const val APP_REDIRECT_URI_PLACEHOLDER = "https://app.example.com/callback"
+    const val APP_REDIRECT_URI_ADD = "Add"
+    const val APP_REDIRECT_URI_HINT = "Start with https:// (http:// is accepted for localhost only)."
+    const val APP_REDIRECT_URI_REMOVE = "Remove"
+    const val APP_REDIRECT_URI_REMOVE_CONFIRM = "Remove {uri}? Sign-ins that return to it will fail."
+    const val APP_REDIRECT_URI_REQUIRED = "Enter a redirect URI."
+    const val APP_SECRET_TITLE = "Client secret"
+    const val APP_SECRET_REGENERATE = "Regenerate\u2026"
+    const val APP_SECRET_REGENERATE_WARNING = "The current secret stops working immediately."
+    const val APP_SECRET_REGENERATE_SUBMIT = "Regenerate"
+    const val APP_SECRET_MASKED_LABEL = "Hidden. Only a hash of it is stored."
+    const val APP_SECRET_NEW_LABEL = "New client secret"
+    const val APP_SECRET_SHOWN_ONCE = "Copy it now. It is shown once."
+    const val APP_SECRET_NONE_PUBLIC = "None. Public applications have no secret; they prove who they are with PKCE."
+    const val APP_SECRET_NONE_BEARER_ONLY = "None. Bearer-only applications have no secret; they only validate tokens."
+    const val APP_LAUNCHER = "Launcher"
+    const val APP_LAUNCHER_CONFIGURE = "Configure"
+    const val APP_LAUNCHER_URL = "Launcher URL"
+    const val APP_LAUNCHER_ICON = "Icon URL"
+    const val APP_LAUNCHER_ICON_FALLBACK = "Using letter fallback"
+    const val APP_LAUNCHER_VISIBILITY = "Visibility"
+    const val APP_LAUNCHER_VISIBLE = "Visible"
+    const val APP_LAUNCHER_HIDDEN = "Hidden"
+    const val APP_LAUNCHER_ORDER = "Display order"
+    const val APP_SIGN_IN_PAGE = "Sign-in page"
+    const val APP_SIGN_IN_PAGE_CUSTOMIZE = "Customize"
+    const val APP_SIGN_IN_PAGE_WORKSPACE_BEFORE = "Uses the workspace "
+    const val APP_SIGN_IN_PAGE_WORKSPACE_LINK = "branding"
+    const val APP_SIGN_IN_PAGE_WORKSPACE_AFTER = "."
+    const val APP_SIGN_IN_PAGE_OWN = "Shows this application's own tagline or color, over the workspace "
+    const val APP_DEFAULT_ROLES = "Default roles"
+    const val APP_DEFAULT_ROLES_HINT =
+        "Granted to users who sign up through this application. Users an admin creates don't get them."
+    const val APP_DEFAULT_ROLES_EMPTY = "None."
+    const val APP_DEFAULT_ROLES_ADD = "Add"
+    const val APP_DEFAULT_ROLES_REMOVE = "Remove"
+
+    // Delete an application (detail page, More menu).
+    const val APP_DELETE_TITLE = "Delete application"
+    const val APP_DELETE_INTRO = "Deleting {app} can't be undone."
+    const val APP_DELETE_EFFECT_REFUSED = "Sign-ins and token requests with its client ID are refused at once."
+    const val APP_DELETE_EFFECT_TOKENS = "Tokens already issued to it aren't revoked. They work until they expire."
+    const val APP_DELETE_EFFECT_CLIENT_ID = "Its client ID can't be used again in this workspace."
+    const val APP_DELETE_EFFECT_AUDIT = "Its audit log entries are kept."
+    const val APP_DELETE_CONFIRM_LABEL = "Type the client ID {clientId} to confirm"
+    const val APP_DELETE_BUTTON = "Delete application"
+    const val APP_DELETE_MISMATCH = "Type the client ID exactly to confirm. Nothing was deleted."
+    const val TOAST_APP_DELETED = "Application deleted."
 
     // Application forms — token audience
     const val APPLICATION_CONSENT_LABEL = "Ask users for consent"
     const val APPLICATION_CONSENT_DESC =
         "Users approve the scopes this application asks for before it signs them in, once per new scope. " +
             "Turn it off for your own applications."
-    const val APPLICATION_CONSENT_ON = "Asks for consent"
-    const val APPLICATION_CONSENT_OFF = "No consent screen"
-    const val APPLICATION_CONSENT_ROW = "Consent"
     const val APPLICATION_AUDIENCE_LABEL = "Token audience"
     const val APPLICATION_AUDIENCE_PLACEHOLDER = "https://api.example.com"
     const val APPLICATION_AUDIENCE_HINT_PREFIX = "Sets the "
@@ -612,6 +753,55 @@ object EnglishStrings {
     const val APPLICATION_TOKEN_EXPIRY_LABEL = "Access token lifetime"
     const val APPLICATION_TOKEN_EXPIRY_HINT_PREFIX = "Seconds, from 60 to 86400. Leave blank to use the workspace's "
     const val APPLICATION_TOKEN_EXPIRY_HINT_SUFFIX = " seconds."
+
+    // Application create and edit forms
+    const val APPLICATION_FORM_CREATE_TITLE = "Create application"
+    const val APPLICATION_FORM_CREATE_SUBTITLE_PREFIX = "Register a new OAuth2 / OIDC application in the "
+    const val APPLICATION_FORM_CREATE_SUBTITLE_SUFFIX = " workspace."
+    const val APPLICATION_FORM_EDIT_TITLE = "Edit application"
+    const val APPLICATION_FORM_EDIT_SUBTITLE = "Update settings for {name}."
+    const val APPLICATION_FORM_BASICS_HEADING = "Basics"
+    const val APPLICATION_FORM_SIGN_IN_TOKENS_HEADING = "Sign-in and tokens"
+    const val APPLICATION_FORM_REDIRECTS_HEADING = "Redirect URIs"
+    const val APPLICATION_FORM_LAUNCHER_HEADING = "Launcher"
+    const val APPLICATION_FORM_SIGN_IN_PAGE_HEADING = "Sign-in page"
+    const val APPLICATION_FORM_CLIENT_ID = "Client ID"
+    const val APPLICATION_FORM_CLIENT_ID_HINT_NEW = "Unique identifier, e.g. my-frontend. Immutable after creation."
+    const val APPLICATION_FORM_CLIENT_ID_HINT_LOCKED = "Client ID is immutable, because it may appear in issued tokens."
+    const val APPLICATION_FORM_NAME = "Name"
+    const val APPLICATION_FORM_DESCRIPTION = "Description"
+    const val APPLICATION_FORM_DESCRIPTION_HINT = "Optional."
+    const val APPLICATION_FORM_DESCRIPTION_PLACEHOLDER = "Short description of this application"
+    const val APPLICATION_FORM_ACCESS_TYPE = "Access type"
+    const val APPLICATION_FORM_ACCESS_HINT =
+        "Public apps run in a browser or on a device and have no secret. Confidential apps run on a server " +
+            "and keep a secret. Bearer-only apps only validate tokens."
+    const val APPLICATION_FORM_ACCESS_PUBLIC = "Public (browser, SPA or mobile app, no secret)"
+    const val APPLICATION_FORM_ACCESS_CONFIDENTIAL = "Confidential (server-side app with a secret)"
+    const val APPLICATION_FORM_ACCESS_BEARER = "Bearer only (resource server, validates tokens only)"
+    const val APPLICATION_FORM_REDIRECTS_LABEL = "Redirect URIs"
+    const val APPLICATION_FORM_REDIRECTS_HINT =
+        "One URI per line. Their origins are automatically CORS-allowed for SPAs in this workspace."
+    const val APPLICATION_FORM_LAUNCHER_URL = "Launcher URL"
+    const val APPLICATION_FORM_LAUNCHER_URL_HINT =
+        "Public URL the launcher tile navigates to. Leave blank to omit this app from the workspace " +
+            "launcher. Origin must match one of the redirect URIs above."
+    const val APPLICATION_FORM_LAUNCHER_SHOW = "Show in launcher"
+    const val APPLICATION_FORM_LAUNCHER_SHOW_DESC = "Hide this app from the launcher without unsetting the URL above."
+    const val APPLICATION_FORM_LAUNCHER_ORDER = "Display order"
+    const val APPLICATION_FORM_LAUNCHER_ORDER_HINT =
+        "Lower numbers appear first. Ties are broken alphabetically by name."
+    const val APPLICATION_FORM_TAGLINE = "Tagline"
+    const val APPLICATION_FORM_TAGLINE_PLACEHOLDER = "Invoicing for small businesses"
+    const val APPLICATION_FORM_TAGLINE_HINT =
+        "Shown on the left panel of the split sign-in layout while someone signs in to this application. " +
+            "Blank uses the workspace's tagline."
+    const val APPLICATION_FORM_BRAND_COLOR = "Brand colour"
+    const val APPLICATION_FORM_BRAND_COLOR_HINT =
+        "Hex colour for the split layout's panel and this application's icon. Buttons keep the workspace " +
+            "accent. Blank uses the workspace colours."
+    const val APPLICATION_FORM_SIGN_IN_PAGE_NOTE =
+        "The sign-in pages also show this application's name and the icon set under Launcher."
 
     // Tenant backup / restore (v1.9.0)
     const val BACKUP_NAV_LABEL = "Backup"

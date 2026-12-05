@@ -34,6 +34,7 @@
 @import "./components/copy-btn.css";
 @import "./components/divider.css";
 @import "./components/danger-zone.css";
+@import "./components/typed-delete.css";
 @import "./components/toggle.css";
 @import "./components/check-row.css";
 @import "./components/radio-row.css";
@@ -54,6 +55,7 @@
 /* ── Page-specific ───────────────────────────────────────────────────────── */
 @import "./pages/workspace-overview.css";
 @import "./pages/app-detail.css";
+@import "./pages/apis.css";
 @import "./pages/user-detail.css";
 @import "./pages/directory-detail.css";
 @import "./pages/branding.css";

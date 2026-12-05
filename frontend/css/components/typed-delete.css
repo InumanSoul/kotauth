@@ -1,0 +1,40 @@
+/* frontend/css/components/typed-delete.css
+ *
+ * Typed delete confirmation — the page that asks for the item's identifier before deleting it.
+ * Rendered by typedDeleteCard(...) in AdminComponents.kt, inside a .ov-card.danger-zone.
+ *
+ * .typed-delete__effects — what deleting does
+ * .typed-delete__form    — the typed field and its buttons
+ * .typed-delete__label   — the instruction above the field
+ * .typed-delete__actions — Cancel and Delete
+ */
+
+.typed-delete__effects {
+  margin: 0;
+  padding: var(--space-4) var(--space-4) var(--space-2) var(--space-8);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--color-muted);
+}
+
+.typed-delete__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+.typed-delete__label {
+  font-size: var(--text-base);
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--color-text);
+}
+
+.typed-delete__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}

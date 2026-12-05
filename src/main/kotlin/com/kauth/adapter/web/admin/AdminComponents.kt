@@ -279,18 +279,52 @@ fun FlowContent.ovSectionLabel(label: String) {
     h2("ov-card__section-label") { +label }
 }
 
-/** Inherited-from-workspace row. */
-fun DIV.ovRowInherited(
-    label: String,
-    workspaceHref: String,
+/** The field a delete confirmation asks to be typed, and the Delete button it enables. */
+data class TypedDeleteField(
+    val name: String,
+    val confirmValue: String,
+    val label: String,
+    val buttonId: String,
+    val typed: String,
+    val invalid: Boolean,
+)
+
+/** A delete confirmation card: what happens, then a field that must hold the confirm value before Delete enables. */
+fun FlowContent.typedDeleteCard(
+    effects: List<String>,
+    action: String,
+    cancelHref: String,
+    deleteLabel: String,
+    field: TypedDeleteField,
+    showForm: Boolean = true,
 ) {
-    div("ov-card__row ov-card__row--inherited") {
-        span("ov-card__label") { +label }
-        span("ov-card__value ov-card__value--inherited") {
-            +"Inherited from workspace"
-            a(workspaceHref, classes = "inherited-link") {
-                +"View settings"
-                inlineSvgIcon("arrow-small", "arrow")
+    div("ov-card danger-zone") {
+        ul("typed-delete__effects") { effects.forEach { li { +it } } }
+        if (!showForm) return@div
+        form(action = action, method = FormMethod.post, classes = "typed-delete__form") {
+            label("typed-delete__label") {
+                htmlFor = "field-${field.name}"
+                +field.label
+            }
+            input(type = InputType.text, name = field.name) {
+                id = "field-${field.name}"
+                classes = setOf("edit-row__field", "edit-row__field--mono")
+                attributes["pattern"] = escapeForHtmlPattern(field.confirmValue)
+                attributes["autocomplete"] = "off"
+                attributes["spellcheck"] = "false"
+                attributes["data-confirm-slug"] = field.confirmValue
+                attributes["data-confirm-target"] = "#${field.buttonId}"
+                if (field.invalid) attributes["aria-invalid"] = "true"
+                required = true
+                placeholder = field.confirmValue
+                value = field.typed
+            }
+            div("typed-delete__actions") {
+                a(cancelHref, classes = "btn btn--ghost") { +EnglishStrings.FORM_CANCEL }
+                button(type = ButtonType.submit, classes = "btn btn--danger") {
+                    id = field.buttonId
+                    +deleteLabel
+                }
             }
         }
     }
@@ -741,8 +775,15 @@ class MenuItems internal constructor(
         href: String,
         label: String,
         hint: String? = null,
+        danger: Boolean = false,
+        disabledReason: String? = null,
     ) {
-        list.a(href, classes = "menu__item") {
+        val itemClass = if (danger) "menu__item menu__item--danger" else "menu__item"
+        if (disabledReason != null) {
+            disabledItem(itemClass, label, disabledReason)
+            return
+        }
+        list.a(href, classes = itemClass) {
             itemText(label, hint)
         }
     }
@@ -757,10 +798,7 @@ class MenuItems internal constructor(
     ) {
         val itemClass = if (danger) "menu__item menu__item--danger" else "menu__item"
         if (disabledReason != null) {
-            list.button(type = ButtonType.button, classes = "$itemClass menu__item--disabled") {
-                attributes["aria-disabled"] = "true"
-                itemText(label, disabledReason)
-            }
+            disabledItem(itemClass, label, disabledReason)
             return
         }
         list.form(action = action, method = FormMethod.post, classes = "menu__form") {
@@ -773,6 +811,17 @@ class MenuItems internal constructor(
 
     fun divider() {
         list.hr("menu__divider")
+    }
+
+    private fun disabledItem(
+        itemClass: String,
+        label: String,
+        reason: String,
+    ) {
+        list.button(type = ButtonType.button, classes = "$itemClass menu__item--disabled") {
+            attributes["aria-disabled"] = "true"
+            itemText(label, reason)
+        }
     }
 
     private fun FlowOrPhrasingContent.itemText(

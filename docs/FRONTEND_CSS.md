@@ -83,6 +83,7 @@ project-root/
 │       │   ├── copy-btn.css           ← .copy-btn hover/copied state (extends btn--ghost btn--icon)
 │       │   ├── divider.css            ← .divider horizontal separator
 │       │   ├── danger-zone.css        ← .danger-zone card for destructive actions
+│       │   ├── typed-delete.css       ← .typed-delete__* typed delete confirmation
 │       │   ├── section.css            ← .section, .section__header/title (legacy)
 │       │   ├── toggle.css             ← .toggle switch component (BEM)
 │       │   ├── check-row.css          ← .check-row checkbox row (BEM)
@@ -368,6 +369,7 @@ Most existing classes in the admin console use a single-dash modifier convention
 | `components/copy-btn.css` | Admin | `.copy-btn` hover/copied state (used with `btn--ghost btn--icon`) |
 | `components/divider.css` | Admin | `.divider` horizontal separator |
 | `components/danger-zone.css` | Admin | `.danger-zone` destructive action card |
+| `components/typed-delete.css` | Admin | `.typed-delete__*` typed delete confirmation (`typedDeleteCard`) |
 | `components/section.css` | Admin | `.section`, `.section__header`, `.section__title` (legacy) |
 | `components/toggle.css` | Admin | `.toggle` switch component |
 | `components/check-row.css` | Admin | `.check-row` labeled checkbox with global rule resets |
@@ -375,7 +377,8 @@ Most existing classes in the admin console use a single-dash modifier convention
 | `components/chip-grid.css` | Admin | `.chip-grid`, `.scope-chip` multi-select chip grid |
 | `components/demo-banner.css` | Both | `.demo-banner` sticky top bar for demo mode; scoped `.badge` + layout offsets for `.shell` and `.portal-shell` |
 | `pages/workspace-overview.css` | Admin | Workspace overview page |
-| `pages/app-detail.css` | Admin | Application detail page |
+| `pages/app-detail.css` | Admin | Application page: `.app-header__handle`, `.app-uri` (redirect URI row), `.secret-card` and `.secret-regen` (masked secret, inline regenerate confirm) |
+| `pages/apis.css` | Admin | APIs list and API form: `.api-list__*`, `.api-identifier`, `.scope-rows__*`, `.scope-text`, `.api-used-by__name` |
 | `pages/user-detail.css` | Admin | `.user-header`, `.lock-icon`, `.edit-row`, `.edit-actions` |
 | `pages/directory-detail.css` | Admin | Role and group detail: `.detail-columns`, `.detail-card__*`, `.detail-list__row`, `.reason-tags`, `.token-claim`; Provisioning: `.setup-steps` |
 | `pages/branding.css` | Admin | Branding settings (preset-group, color-grid) |
@@ -410,7 +413,6 @@ The ov-card is the standard container for detail pages, settings forms, and any 
 .ov-card__intro                   /* one muted sentence under the section label: what the card is for */
 .ov-card__row                     /* grid row: 152px label + 1fr value */
 .ov-card__row--stacked            /* vertical: label above value */
-.ov-card__row--inherited          /* subtle bg for inherited/readonly values */
 .ov-card__label                   /* row label */
 .ov-card__value                   /* row value (flex, centered) */
 .ov-card__value--mono             /* monospace accent (IDs, keys) */
@@ -600,6 +602,24 @@ Without JS, the form still submits, Discard and the dot stay hidden, and the sta
 says nothing rather than claim "No unsaved changes" after edits. `image-slot.js` reads
 `window.KotauthFormState` from this script; without it, uploads simply don't wait for
 unsaved edits.
+
+### Scope rows — `scope-rows.js`
+
+The API form edits scopes as rows (scope, consent text, **Remove**) over one textarea that posts
+one scope per line, consent text after the first space. Without JS the textarea is the editor.
+With JS every row edit rewrites the textarea, and a textarea change (typing in **Edit as text**
+mode, Discard) rebuilds the rows. Row inputs carry no `name`, so `dirty-form.js` counts only the
+textarea. A row is invalid, and holds Save, when a new scope is not an RFC 6749 scope token of at
+most `data-scope-max-length` characters, repeats an earlier row, or is empty with a description;
+scopes in `data-declared` are exempt, and the ones the server refused (`data-flagged`) stay marked
+until the first edit. The markup comes from `ApiFormViews.kt`; styles are in `pages/apis.css`.
+
+### Image slot — `imageSlot`
+
+`imageSlot` shows an image field with its preview, upload, remove and **Use URL instead**. Its
+`currentUrl` is the stored image; `renderedUrl` (default `currentUrl`) is what the URL field
+shows, and differs only when a refused save re-renders the form with a typed URL, so the typed
+value is kept instead of being replaced by the stored one.
 
 ### Switch — `switchControl` / `switchRow`
 

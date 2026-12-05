@@ -211,7 +211,10 @@ class AdminApplicationRoutesTest {
             val secret = appRepo.findClientSecretHash(app.id)!!.removePrefix("hashed:")
             assertFalse(location.contains("?"), "Got: $location")
 
-            assertTrue(authed.get(location).bodyAsText().contains(secret))
+            val first = authed.get(location)
+            assertTrue(first.bodyAsText().contains(secret))
+            assertTrue(first.bodyAsText().contains(EnglishStrings.APP_SECRET_SHOWN_ONCE))
+            assertEquals("no-store", first.headers["Cache-Control"])
             assertFalse(authed.get(location).bodyAsText().contains(secret), "A reload must not show it again")
         }
 
@@ -648,6 +651,433 @@ class AdminApplicationRoutesTest {
             assertFalse(body.contains(EnglishStrings.AUTHORIZED_APIS_CARD_EMPTY))
         }
 
+    @Test
+    fun `a refused scope choice on the authorized APIs page says why in words`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val created = webApp(clientId = "scope-caller")
+            val api =
+                fakeResourceServerRepo.seed(
+                    com.kauth.domain.model.ResourceServer(
+                        tenantId = tenantId,
+                        identifier = "https://api.acme.example.com",
+                        name = "ERP API",
+                        scopes = listOf("read"),
+                    ),
+                )
+            fakeResourceServerRepo.registerClient(created.id, tenantId)
+
+            val response =
+                authed.submitForm(
+                    url = "/admin/workspaces/$tenantSlug/applications/${created.clientId}/authorized-apis",
+                    formParameters =
+                        Parameters.build {
+                            append("resource", api.id!!.value.toString())
+                            append("scope:${api.id!!.value}", "write")
+                        },
+                )
+            val body = response.bodyAsText()
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertTrue(body.contains("This API does not declare: write."))
+            assertFalse(body.contains("UndeclaredScope"))
+        }
+
+    @Test
+    fun `an API that no longer exists is reported in words`() {
+        assertEquals(
+            EnglishStrings.API_ERROR_NOT_FOUND,
+            resourceServerErrorMessage(com.kauth.domain.service.ResourceServerError.NotFound),
+        )
+    }
+
+    // =========================================================================
+    // Detail page — inline redirect URIs
+    // =========================================================================
+
+    private fun webApp(
+        clientId: String = "web-app",
+        redirectUris: List<String> = listOf("https://app.acme.test/callback"),
+        tenant: TenantId = tenantId,
+    ) = appRepo.create(
+        tenantId = tenant,
+        clientId = clientId,
+        name = "Web App",
+        description = null,
+        accessType = "confidential",
+        redirectUris = redirectUris,
+        grantTypes = setOf(com.kauth.domain.model.GrantType.AUTHORIZATION_CODE),
+        clientSecretHash = hasher.hash("secret"),
+        audience = null,
+    )
+
+    private val updated = com.kauth.domain.model.AuditEventType.ADMIN_CLIENT_UPDATED
+    private val deleted = com.kauth.domain.model.AuditEventType.ADMIN_CLIENT_DELETED
+
+    @Test
+    fun `adding a redirect URI inline saves it through the update path and records the change`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            webApp()
+
+            val response =
+                authed.submitForm(
+                    "/admin/workspaces/$tenantSlug/applications/web-app/redirect-uris",
+                    Parameters.build { append("uri", "  http://localhost:5173/callback ") },
+                )
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertEquals(
+                "/admin/workspaces/$tenantSlug/applications/web-app#redirect-uris",
+                response.headers["Location"],
+            )
+            assertEquals(
+                listOf("https://app.acme.test/callback", "http://localhost:5173/callback"),
+                appRepo.findByClientId(tenantId, "web-app")!!.redirectUris,
+            )
+            assertEquals(1, auditLogPort.countOf(updated))
+        }
+
+    @Test
+    fun `a refused redirect URI re-renders the page with the reason and keeps what was typed`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            webApp()
+
+            val response =
+                authed.submitForm(
+                    "/admin/workspaces/$tenantSlug/applications/web-app/redirect-uris",
+                    Parameters.build { append("uri", "http://app.acme.test/callback") },
+                )
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            val body = response.bodyAsText()
+            assertTrue(body.contains(com.kauth.domain.util.REDIRECT_URI_SCHEME_RULE))
+            assertTrue(body.contains("value=\"http://app.acme.test/callback\""))
+            assertTrue(body.contains("aria-invalid=\"true\""))
+            assertEquals(
+                listOf("https://app.acme.test/callback"),
+                appRepo.findByClientId(tenantId, "web-app")!!.redirectUris,
+            )
+            assertEquals(0, auditLogPort.countOf(updated))
+        }
+
+    @Test
+    fun `adding a redirect URI that is already registered changes nothing`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            webApp()
+
+            val response =
+                authed.submitForm(
+                    "/admin/workspaces/$tenantSlug/applications/web-app/redirect-uris",
+                    Parameters.build { append("uri", "https://app.acme.test/callback") },
+                )
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertEquals(
+                listOf("https://app.acme.test/callback"),
+                appRepo.findByClientId(tenantId, "web-app")!!.redirectUris,
+            )
+            assertEquals(0, auditLogPort.countOf(updated))
+        }
+
+    @Test
+    fun `removing a redirect URI inline saves the shorter list and records the change`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            webApp(redirectUris = listOf("https://app.acme.test/callback", "https://app.acme.test/other"))
+
+            val response =
+                authed.submitForm(
+                    "/admin/workspaces/$tenantSlug/applications/web-app/redirect-uris/remove",
+                    Parameters.build { append("uri", "https://app.acme.test/other") },
+                )
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertEquals(
+                listOf("https://app.acme.test/callback"),
+                appRepo.findByClientId(tenantId, "web-app")!!.redirectUris,
+            )
+            assertEquals(1, auditLogPort.countOf(updated))
+        }
+
+    @Test
+    fun `removing the last redirect URI is refused with the edit form's message`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            webApp()
+
+            val inline =
+                authed.submitForm(
+                    "/admin/workspaces/$tenantSlug/applications/web-app/redirect-uris/remove",
+                    Parameters.build { append("uri", "https://app.acme.test/callback") },
+                )
+            val edit =
+                authed.submitForm(
+                    "/admin/workspaces/$tenantSlug/applications/web-app/edit",
+                    Parameters.build {
+                        append("name", "Web App")
+                        append("accessType", "confidential")
+                        append("grantTypes", "authorization_code")
+                        append("redirectUris", "")
+                    },
+                )
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, inline.status)
+            assertEquals(HttpStatusCode.UnprocessableEntity, edit.status)
+            val message = "At least one redirect URI is required."
+            assertTrue(inline.bodyAsText().contains(message))
+            assertTrue(edit.bodyAsText().contains(message))
+            assertEquals(
+                listOf("https://app.acme.test/callback"),
+                appRepo.findByClientId(tenantId, "web-app")!!.redirectUris,
+            )
+            assertEquals(0, auditLogPort.countOf(updated))
+        }
+
+    @Test
+    fun `a refused redirect URI does not use up a secret waiting to be shown`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            val app = webApp()
+
+            authed.post("/admin/workspaces/$tenantSlug/applications/web-app/regenerate-secret")
+            val secret = appRepo.findClientSecretHash(app.id)!!.removePrefix("hashed:")
+            val refused =
+                authed.submitForm(
+                    "/admin/workspaces/$tenantSlug/applications/web-app/redirect-uris",
+                    Parameters.build { append("uri", "http://app.acme.test/callback") },
+                )
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, refused.status)
+            assertFalse(refused.bodyAsText().contains(secret))
+            assertTrue(authed.get("/admin/workspaces/$tenantSlug/applications/web-app").bodyAsText().contains(secret))
+        }
+
+    @Test
+    fun `the create form refuses a built-in client ID`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val response =
+                authed.submitForm(
+                    "/admin/workspaces/$tenantSlug/applications",
+                    Parameters.build {
+                        append("clientId", "kotauth-portal")
+                        append("name", "Fake portal")
+                        append("accessType", "public")
+                        append("grantTypes", "authorization_code")
+                        append("redirectUris", "https://evil.example/cb")
+                    },
+                )
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertTrue(response.bodyAsText().contains("reserved for a built-in application"))
+            assertEquals(null, appRepo.findByClientId(tenantId, "kotauth-portal"))
+        }
+
+    @Test
+    fun `a refused edit re-renders 422 with what was typed and a retry saves the typed icon URL`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            appRepo.create(
+                tenantId = tenantId,
+                clientId = "web-app",
+                name = "Web App",
+                description = null,
+                accessType = "public",
+                redirectUris = listOf("https://app.example.com/cb"),
+                grantTypes = setOf(com.kauth.domain.model.GrantType.AUTHORIZATION_CODE),
+                clientSecretHash = null,
+                audience = null,
+                iconUrl = "https://cdn.example.com/stored.png",
+            )
+            val editUrl = "/admin/workspaces/$tenantSlug/applications/web-app/edit"
+
+            fun typed(redirect: String) =
+                Parameters.build {
+                    append("name", "Typed name")
+                    append("description", "Typed description")
+                    append("accessType", "confidential")
+                    append("grantTypes", "authorization_code")
+                    append("grantTypes", "refresh_token")
+                    append("redirectUris", redirect)
+                    append("audience", "https://typed-audience")
+                    append("tokenExpiryOverride", "7200")
+                    append("launcherDisplayOrder", "5")
+                    append("loginTagline", "Typed tagline")
+                    append("iconUrl", "https://cdn.example.com/typed.png")
+                    append("iconUrlRendered", "https://cdn.example.com/stored.png")
+                }
+
+            val response = authed.submitForm(editUrl, typed("http://insecure.example/cb"))
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            val body = response.bodyAsText()
+            listOf(
+                "Typed name",
+                "Typed description",
+                "http://insecure.example/cb",
+                "https://typed-audience",
+                "Typed tagline",
+                "7200",
+            ).forEach { assertTrue(body.contains(it), "missing $it") }
+
+            fun tag(name: String) = Regex("""<input[^>]*name="$name"[^>]*>""").find(body)?.value.orEmpty()
+            assertTrue(Regex("""<option[^>]*value="confidential"[^>]*selected""").containsMatchIn(body))
+            assertEquals(
+                2,
+                Regex("""name="grantTypes"[^>]*checked|checked[^>]*name="grantTypes"""").findAll(body).count(),
+            )
+            assertFalse(tag("launcherVisible").contains("checked"))
+            assertTrue(tag("launcherDisplayOrder").contains("""value="5""""))
+            assertTrue(tag("tokenExpiryOverride").contains("""value="7200""""))
+            assertTrue(tag("iconUrl").contains("typed.png"))
+            assertTrue(tag("iconUrlRendered").contains("stored.png"))
+            assertEquals("Web App", appRepo.findByClientId(tenantId, "web-app")?.name)
+
+            val retry = authed.submitForm(editUrl, typed("https://app.example.com/cb"))
+            assertEquals(HttpStatusCode.Found, retry.status)
+            assertEquals("https://cdn.example.com/typed.png", appRepo.findByClientId(tenantId, "web-app")?.iconUrl)
+        }
+
+    // =========================================================================
+    // Delete application
+    // =========================================================================
+
+    @Test
+    fun `the delete page asks for the client ID`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            webApp()
+
+            val body = authed.get("/admin/workspaces/$tenantSlug/applications/web-app/delete").bodyAsText()
+
+            assertTrue(body.contains("name=\"confirmClientId\""))
+            assertTrue(body.contains("data-confirm-slug=\"web-app\""))
+            assertTrue(body.contains(EnglishStrings.APP_DELETE_EFFECT_TOKENS))
+        }
+
+    @Test
+    fun `a delete with the wrong client ID deletes nothing and says why`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            webApp()
+
+            val response =
+                authed.submitForm(
+                    "/admin/workspaces/$tenantSlug/applications/web-app/delete",
+                    Parameters.build { append("confirmClientId", "Web App") },
+                )
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertTrue(response.bodyAsText().contains(EnglishStrings.APP_DELETE_MISMATCH))
+            assertTrue(appRepo.findByClientId(tenantId, "web-app") != null)
+            assertEquals(0, auditLogPort.countOf(deleted))
+        }
+
+    @Test
+    fun `a delete with the exact client ID deletes the application and returns to the list`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            webApp()
+
+            val response =
+                authed.submitForm(
+                    "/admin/workspaces/$tenantSlug/applications/web-app/delete",
+                    Parameters.build { append("confirmClientId", "web-app") },
+                )
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            val location = response.headers["Location"]!!
+            assertEquals("/admin/workspaces/$tenantSlug/applications?saved=deleted", location)
+            assertEquals(null, appRepo.findByClientId(tenantId, "web-app"))
+            assertEquals(1, auditLogPort.countOf(deleted))
+            assertTrue(authed.get(location).bodyAsText().contains(EnglishStrings.TOAST_APP_DELETED))
+        }
+
+    @Test
+    fun `a built-in application can't be deleted from the console`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            webApp(clientId = "kotauth-portal")
+
+            val detail = authed.get("/admin/workspaces/$tenantSlug/applications/kotauth-portal").bodyAsText()
+            val response =
+                authed.submitForm(
+                    "/admin/workspaces/$tenantSlug/applications/kotauth-portal/delete",
+                    Parameters.build { append("confirmClientId", "kotauth-portal") },
+                )
+
+            assertFalse(detail.contains("href=\"/admin/workspaces/$tenantSlug/applications/kotauth-portal/delete\""))
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertTrue(appRepo.findByClientId(tenantId, "kotauth-portal") != null)
+            assertEquals(0, auditLogPort.countOf(deleted))
+        }
+
+    @Test
+    fun `another workspace's application is not found from this one`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            webApp(clientId = "master-app", tenant = masterTenant.id)
+            val base = "/admin/workspaces/$tenantSlug/applications/master-app"
+
+            assertEquals(HttpStatusCode.NotFound, authed.get(base).status)
+            assertEquals(HttpStatusCode.NotFound, authed.get("$base/delete").status)
+            assertEquals(
+                HttpStatusCode.NotFound,
+                authed
+                    .submitForm(
+                        "$base/redirect-uris",
+                        Parameters.build { append("uri", "https://x.test/cb") },
+                    ).status,
+            )
+            assertEquals(
+                HttpStatusCode.NotFound,
+                authed
+                    .submitForm(
+                        "$base/redirect-uris/remove",
+                        Parameters.build { append("uri", "https://app.acme.test/callback") },
+                    ).status,
+            )
+            assertEquals(
+                HttpStatusCode.NotFound,
+                authed.submitForm("$base/delete", Parameters.build { append("confirmClientId", "master-app") }).status,
+            )
+            assertTrue(appRepo.findByClientId(masterTenant.id, "master-app") != null)
+            assertEquals(0, auditLogPort.countOf(updated) + auditLogPort.countOf(deleted))
+        }
+
     // =========================================================================
     // Helpers
     // =========================================================================
@@ -702,7 +1132,7 @@ class AdminApplicationRoutesTest {
                     com.kauth.infrastructure.CachingClaimMapperService(
                         mapperRepository = com.kauth.fakes.FakeTenantClaimMapperRepository(),
                     ),
-                resourceServerService = ResourceServerService(fakeResourceServerRepo),
+                resourceServerService = ResourceServerService(fakeResourceServerRepo, auditLogPort),
             )
         }
     }

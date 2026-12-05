@@ -1,0 +1,85 @@
+/* frontend/css/pages/apis.css
+ *
+ * The APIs list and the API form.
+ *
+ * Components:
+ *   .api-list__*        — list cells: identifier under the name, "+N more", the "Any scope" note
+ *   .api-identifier     — the read-only audience identifier with its copy button
+ *   .scope-rows__*      — the scopes as rows (scope-rows.js builds the rows)
+ *   .scope-text         — the scopes textarea, the editor without JS
+ *   .api-used-by__name  — an application in the Used by card
+ */
+
+/* ── List ──────────────────────────────────────────────────────────────── */
+
+.api-list__count {
+  margin-left: var(--space-2);
+  font-size: var(--text-base);
+  font-weight: var(--weight-normal);
+  color: var(--color-muted);
+}
+
+.api-list__identifier {
+  display: block;
+  margin-top: 2px;
+}
+
+.api-list__more,
+.api-list__app-disabled,
+.api-list__none {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.api-list__note {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.api-list__any-scope { color: var(--color-amber); }
+
+/* ── Form ──────────────────────────────────────────────────────────────── */
+
+.api-identifier {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 30px;
+}
+
+.api-identifier__value {
+  font-family: var(--font-mono);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.scope-rows__head,
+.scope-rows__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 64px;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-1) var(--space-4);
+}
+
+.scope-rows__head {
+  padding-top: var(--space-3);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.scope-rows__head[hidden],
+[data-scope-mode][hidden] { display: none; }
+
+.scope-rows__list { padding-bottom: var(--space-2); }
+
+.scope-rows__field[aria-invalid="true"],
+.scope-text__field[aria-invalid="true"] { border-color: var(--color-red); }
+
+.scope-text { padding: var(--space-3) var(--space-4); }
+
+.api-used-by__name { color: var(--color-accent); }

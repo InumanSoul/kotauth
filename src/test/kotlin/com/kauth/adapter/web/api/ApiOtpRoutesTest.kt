@@ -652,7 +652,7 @@ class ApiOtpRoutesTest {
                         FakeWebhookDeliveryRepository(),
                         FakeWebhookSender(),
                     ),
-                resourceServerService = ResourceServerService(FakeResourceServerRepository()),
+                resourceServerService = ResourceServerService(FakeResourceServerRepository(), FakeAuditLogPort()),
                 webAuthnService =
                     WebAuthnService(
                         credentialRepository = FakeWebAuthnCredentialRepository(),

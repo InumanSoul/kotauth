@@ -453,7 +453,7 @@ class ApiRateLimitTest {
                         FakeWebhookDeliveryRepository(),
                         FakeWebhookSender(),
                     ),
-                resourceServerService = ResourceServerService(FakeResourceServerRepository()),
+                resourceServerService = ResourceServerService(FakeResourceServerRepository(), auditLogPort),
                 webAuthnService =
                     WebAuthnService(
                         credentialRepository = FakeWebAuthnCredentialRepository(),
