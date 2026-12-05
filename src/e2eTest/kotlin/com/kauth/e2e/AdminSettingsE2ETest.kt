@@ -201,6 +201,23 @@ class AdminSettingsE2ETest : E2ETestBase() {
     }
 
     @Test
+    fun `the zero notes show only while their field reads 0`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/authentication/passwords")
+
+        // Stylesheets are served here only if display is read from the browser, so check the computed style.
+        fun shown(name: String) =
+            page.locator("[data-zero-note=$name]").evaluate("e => getComputedStyle(e).display !== 'none'") as Boolean
+
+        listOf("passwordPolicyHistoryCount", "passwordPolicyMaxAgeDays").forEach { name ->
+            page.fill("input[name=$name]", "5")
+            assertFalse(shown(name), "$name note hidden at 5")
+            page.fill("input[name=$name]", "0")
+            assertTrue(shown(name), "$name note shown at 0")
+        }
+    }
+
+    @Test
     fun `the sentence users are told follows the password form`() {
         loginAsAdmin()
         navigateSafe("$baseUrl/admin/workspaces/settings-ws/authentication/passwords")
