@@ -17,6 +17,7 @@ import com.kauth.fakes.FakeTenantKeyRepository
 import com.kauth.fakes.FakeTenantRepository
 import com.kauth.fakes.FakeUserAttributeRepository
 import com.kauth.fakes.FakeUserRepository
+import org.junit.jupiter.api.assertAll
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -106,17 +107,24 @@ class BackupImportCheckTest {
         listOf(
             Case(
                 "access lifetime",
-                clean.withTenant {
-                    it.copy(tokenExpirySeconds = 30, refreshTokenExpirySeconds = 9000)
-                },
+                clean.withTenant { it.copy(tokenExpirySeconds = 30, refreshTokenExpirySeconds = 9000) },
                 "access token lifetime of 30",
             ),
-            Case("password length", clean.withSecurity { it.copy(passwordMinLength = 4) }, "password minimum length 4"),
+            Case(
+                "password length low",
+                clean.withSecurity { it.copy(passwordMinLength = 3) },
+                "password minimum length 3",
+            ),
+            Case(
+                "password length high",
+                clean.withSecurity { it.copy(passwordMinLength = 129) },
+                "password minimum length 129",
+            ),
             Case("mfa policy", clean.withSecurity { it.copy(mfaPolicy = "sometimes") }, "MFA policy 'sometimes'"),
             Case(
                 "lockout attempts",
-                clean.withSecurity { it.copy(lockoutMaxAttempts = 101) },
-                "lockout attempt limit 101",
+                clean.withSecurity { it.copy(lockoutMaxAttempts = -1) },
+                "lockout attempt limit -1",
             ),
             Case(
                 "lockout minutes",
@@ -125,17 +133,6 @@ class BackupImportCheckTest {
             ),
             Case("sessions", clean.withTenant { it.copy(maxConcurrentSessions = 0) }, "limit of 0 sessions"),
             Case("smtp port", clean.withTenant { it.copy(smtp = it.smtp.copy(port = 70000)) }, "SMTP port 70000"),
-            Case(
-                "bot key",
-                clean.withTenant {
-                    it.copy(
-                        botCheck =
-                            com.kauth.domain.model
-                                .BotCheckBackup(enabled = false, siteKey = "k".repeat(256)),
-                    )
-                },
-                "bot check site key",
-            ),
             Case(
                 "grant mismatch",
                 clean.copy(
@@ -151,19 +148,14 @@ class BackupImportCheckTest {
                 "Bearer-only",
             ),
             Case(
-                "no redirect",
-                clean.copy(applications = listOf(app(redirectUris = emptyList()))),
-                "needs a redirect URI",
+                "empty grants",
+                clean.copy(applications = listOf(app(grantTypes = emptyList()))),
+                "Select at least one grant type",
             ),
             Case(
                 "token override",
                 clean.copy(applications = listOf(app(tokenExpiryOverride = 30))),
                 "access token lifetime of 30 seconds is outside 60 to 86400",
-            ),
-            Case(
-                "audience",
-                clean.copy(applications = listOf(app(audience = "a".repeat(201)))),
-                "token audience is over 200",
             ),
             Case(
                 "api identifier",
@@ -189,10 +181,49 @@ class BackupImportCheckTest {
 
     @Test
     fun `each value that would break at runtime is refused with a line naming it`() {
-        refusedCases().forEach { case ->
-            val check = checkBackup(case.backup)
-            assertTrue(check.refused.any { case.expected in it }, "${case.name}: ${check.refused}")
-        }
+        assertAll(
+            refusedCases().map { case ->
+                {
+                    val check = checkBackup(case.backup)
+                    assertTrue(check.refused.any { case.expected in it }, "${case.name}: ${check.refused}")
+                }
+            },
+        )
+    }
+
+    @Test
+    fun `values an older version stored are kept with a line naming the value, never normalised`() {
+        val backup =
+            clean
+                .withSecurity {
+                    it.copy(
+                        passwordMinLength = 6,
+                        lockoutMaxAttempts = 500,
+                        lockoutDurationMinutes = 2000,
+                    )
+                }.withTenant { it.copy(maxConcurrentSessions = 500) }
+                .copy(
+                    applications =
+                        listOf(
+                            app(
+                                clientId = "m2m",
+                                accessType = "confidential",
+                                redirectUris = emptyList(),
+                                grantTypes = listOf("authorization_code"),
+                            ),
+                        ),
+                )
+        val check = checkBackup(backup)
+        assertEquals(emptyList(), check.refused)
+        assertAll(
+            listOf(
+                "Workspace: password minimum length 6 is under the current minimum of 8",
+                "Workspace: lockout attempt limit 500 is over the current maximum of 100",
+                "Workspace: lockout duration of 2000 minutes is over the current maximum of 1440",
+                "Workspace: the limit of 500 sessions per application is over the current maximum of 100",
+                "Application 'm2m': the authorization code grant has no redirect URI",
+            ).map { line -> { assertTrue(line in check.kept, "$line not in ${check.kept}") } },
+        )
     }
 
     @Test

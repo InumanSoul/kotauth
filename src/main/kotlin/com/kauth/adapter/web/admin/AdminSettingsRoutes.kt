@@ -24,6 +24,7 @@ import com.kauth.domain.service.AdminResult
 import com.kauth.domain.service.BotCheckSettingsService
 import com.kauth.domain.service.IdentityProviderProbeService
 import com.kauth.domain.service.IdentityProviderService
+import com.kauth.domain.service.SMTP_PORT_RANGE
 import com.kauth.domain.service.WorkspaceDeletionService
 import com.kauth.domain.service.WorkspaceSettingsService
 import io.ktor.http.HttpStatusCode
@@ -297,7 +298,7 @@ fun Route.adminSettingsRoutes(
                 fromName = params["smtpFromName"]?.trim().orEmpty(),
             )
         // A port that is not a valid port number is refused, never swapped for 587, enabled or not.
-        val port = values.port.toIntOrNull()?.takeIf { it in 1..65535 }
+        val port = values.port.toIntOrNull()?.takeIf { it in SMTP_PORT_RANGE }
         val failure: String? =
             if (port == null) {
                 EnglishStrings.EMAIL_DELIVERY_PORT_INVALID

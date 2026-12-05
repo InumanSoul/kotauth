@@ -274,11 +274,12 @@ internal fun importTenantPageImpl(
         }
     }
 
-/** What an import that kept legacy values shows in place of the toast: each kept value, then the workspace. */
+/** What an import that kept legacy values shows in place of the toast: the toast text, each kept value, then the workspace. */
 internal fun importResultPageImpl(
     allWorkspaces: List<WorkspaceStub>,
     loggedInAs: String,
     slug: String,
+    importedMessage: String,
     kept: List<String>,
 ): HTML.() -> Unit =
     {
@@ -299,6 +300,9 @@ internal fun importResultPageImpl(
                         }
                     },
                 )
+                notice(modifier = "notice--success", iconName = "check-circle") {
+                    span("notice__title") { +importedMessage }
+                }
                 notice(modifier = "notice--info", iconName = "info") {
                     span("notice__title") { +EnglishStrings.IMPORT_KEPT_HEADING }
                     ul { kept.forEach { li { +it } } }

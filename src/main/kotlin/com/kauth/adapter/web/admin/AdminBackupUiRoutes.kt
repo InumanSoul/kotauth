@@ -1,6 +1,7 @@
 package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.AppInfo
+import com.kauth.adapter.web.EnglishStrings
 import com.kauth.adapter.web.plugin.MaxRequestBodyBytesAttr
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
@@ -288,7 +289,17 @@ fun Route.adminBackupImportRoutes(
                 if (summary.kept.isNotEmpty()) {
                     return@post call.respondHtml(
                         HttpStatusCode.OK,
-                        importResultPageImpl(wsPairs, session.username, summary.newTenantSlug, summary.kept),
+                        importResultPageImpl(
+                            wsPairs,
+                            session.username,
+                            summary.newTenantSlug,
+                            EnglishStrings.toastBackupImported(
+                                rewrites = summary.usernameRewrites.size,
+                                newSubjects = summary.usersWithNewSubject,
+                                clearedImages = summary.clearedImageUrls.size,
+                            ),
+                            summary.kept,
+                        ),
                     )
                 }
                 call.respondRedirect(

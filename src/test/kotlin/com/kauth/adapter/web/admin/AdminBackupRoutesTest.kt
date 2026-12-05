@@ -448,6 +448,50 @@ class AdminBackupRoutesTest {
             assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
         }
 
+    private suspend fun importBody(
+        client: io.ktor.server.testing.ApplicationTestBuilder,
+        envelope: String,
+    ) = client.client.post("/admin/api/v1/tenants/import") {
+        bearerAuth(fullScopeKey)
+        contentType(ContentType.Application.Json)
+        setBody(
+            """{"envelope":"$envelope","passphrase":"this-is-a-strong-passphrase","newSlug":"acme-staging"}""",
+        )
+    }
+
+    @Test
+    fun `import returns 422 and writes nothing when the backup has a value this version refuses`() =
+        testApplication {
+            application { installTestApp() }
+            tenantRepo.update(tenantRepo.findBySlug("acme")!!.copy(tokenExpirySeconds = 30))
+            val envelope = exportEnvelope(client = this, key = fullScopeKey, slug = "acme")
+
+            val response = importBody(this, envelope)
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertTrue(
+                "The backup has values this version refuses" in response.bodyAsText(),
+                response.bodyAsText(),
+            )
+            assertEquals(null, tenantRepo.findBySlug("acme-staging"))
+        }
+
+    @Test
+    fun `import lists the legacy values it kept in the response`() =
+        testApplication {
+            application { installTestApp() }
+            tenantRepo.update(
+                tenantRepo.findBySlug("acme")!!.copy(tokenExpirySeconds = 3600, refreshTokenExpirySeconds = 3600),
+            )
+            val envelope = exportEnvelope(client = this, key = fullScopeKey, slug = "acme")
+
+            val response = importBody(this, envelope)
+
+            assertEquals(HttpStatusCode.Created, response.status)
+            val kept = Json.parseToJsonElement(response.bodyAsText()).jsonObject["kept"]!!.toString()
+            assertTrue("refresh token lifetime" in kept, kept)
+        }
+
     private suspend fun exportEnvelope(
         client: io.ktor.server.testing.ApplicationTestBuilder,
         key: String,

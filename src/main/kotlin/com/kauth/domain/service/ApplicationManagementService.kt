@@ -396,8 +396,10 @@ class ApplicationManagementService(
         redirectUris: List<String>,
         redirectUriRequired: String,
     ): AdminResult.Failure? =
-        grantProblem(accessType, grantTypes, redirectUris, redirectUriRequired)
-            ?.let { AdminResult.Failure(AdminError.Validation(it)) }
+        (
+            grantProblem(accessType, grantTypes)
+                ?: redirectUriMissingProblem(grantTypes, redirectUris, redirectUriRequired)
+        )?.let { AdminResult.Failure(AdminError.Validation(it)) }
 
     /** A launcher URL must be http(s) and share an origin with one of the redirect URIs. */
     private fun launcherFailure(
@@ -488,12 +490,10 @@ class ApplicationManagementService(
         }
 }
 
-/** Why [grantTypes] don't fit [accessType], or null when they do. [redirectUriRequired] is the message for a missing URI. */
+/** Why [grantTypes] don't fit [accessType], or null when they do. */
 internal fun grantProblem(
     accessType: AccessType,
     grantTypes: Set<GrantType>,
-    redirectUris: List<String>,
-    redirectUriRequired: String,
 ): String? =
     when {
         grantTypes.isEmpty() && accessType != AccessType.BEARER_ONLY ->
@@ -505,6 +505,12 @@ internal fun grantProblem(
         GrantType.CLIENT_CREDENTIALS in grantTypes && accessType != AccessType.CONFIDENTIAL ->
             "The client credentials grant requires a confidential application, " +
                 "because it authenticates with a client secret."
-        GrantType.AUTHORIZATION_CODE in grantTypes && redirectUris.isEmpty() -> redirectUriRequired
         else -> null
     }
+
+/** The authorization code grant needs a registered URI to bind to; [redirectUriRequired] is the message. */
+internal fun redirectUriMissingProblem(
+    grantTypes: Set<GrantType>,
+    redirectUris: List<String>,
+    redirectUriRequired: String,
+): String? = redirectUriRequired.takeIf { GrantType.AUTHORIZATION_CODE in grantTypes && redirectUris.isEmpty() }

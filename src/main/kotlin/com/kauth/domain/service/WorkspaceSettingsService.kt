@@ -468,6 +468,9 @@ internal const val MIN_ACCESS_TOKEN_SECONDS = 60L
 internal val LOCKOUT_ATTEMPTS_RANGE = 0..100
 internal val LOCKOUT_MINUTES_RANGE = 1..1440
 
+/** Valid TCP port numbers, for the SMTP port. */
+internal val SMTP_PORT_RANGE = 1..65_535
+
 private val WORKSPACE_IMAGE_SLOTS = listOf(AssetSlot.LOGO, AssetSlot.FAVICON, AssetSlot.LOGIN_BACKGROUND)
 
 const val APP_ICON_NOT_WORKSPACE_IMAGE = "Set an application's icon on that application's page."

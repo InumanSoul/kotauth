@@ -1329,9 +1329,9 @@ components:
         kept:
           type: array
           description: |
-            Legacy values the import kept as they were, one line each, such as a redirect URI or scope
-            the current rules would not accept, or a refresh lifetime that is not longer than the access
-            lifetime. The workspace works; each one asks for a fix the next time it is saved.
+            Legacy values the import kept as they were, one line each, such as a redirect URI, scope or
+            password minimum the current rules would not accept, or a refresh lifetime that is not longer
+            than the access lifetime. The workspace works; each one asks for a fix the next time it is saved.
           items: { type: string }
 
     BackupCounts:

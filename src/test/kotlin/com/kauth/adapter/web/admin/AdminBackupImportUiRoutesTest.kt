@@ -1,10 +1,12 @@
 package com.kauth.adapter.web.admin
 
+import com.kauth.adapter.web.EnglishStrings
 import com.kauth.adapter.web.plugin.requestBodySizeLimitPlugin
 import com.kauth.domain.model.BackupExportV1
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
+import com.kauth.domain.model.User
 import com.kauth.domain.service.BackupExporterService
 import com.kauth.domain.service.BackupImporterService
 import com.kauth.domain.service.BackupResult
@@ -57,6 +59,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /**
  * Regression coverage for the defect where an oversized multipart upload on the browser-based
@@ -199,7 +202,53 @@ class AdminBackupImportUiRoutesTest {
             assertNotNull(tenantKeys.findActiveKey(imported.id))
         }
 
-    private fun acmeEnvelopeWithoutKeys(): String {
+    @Test
+    fun `a console import that kept legacy values lists them next to the new-subject notice`() =
+        testApplication {
+            application { installTestApp(maxImportBodyBytes = TEST_IMPORT_MAX_BYTES) }
+            val client = createClient { install(HttpCookies) }
+            login(client)
+            userRepo.add(
+                User(
+                    id = null,
+                    tenantId = acme.id,
+                    username = "alice",
+                    email = "alice@acme.example.com",
+                    fullName = "Alice",
+                    passwordHash = "\$2a\$10\$AAAAAAAAAAAAAAAAAAAAAA",
+                ),
+            )
+            tenantRepo.update(
+                tenantRepo.findBySlug("acme")!!.copy(tokenExpirySeconds = 3600, refreshTokenExpirySeconds = 3600),
+            )
+
+            val response =
+                client.post("/admin/workspaces/import") {
+                    setBody(
+                        MultiPartFormDataContent(
+                            formData {
+                                append(
+                                    "envelope",
+                                    acmeEnvelopeWithoutKeys(dropSubjects = true).toByteArray(),
+                                    Headers.build {
+                                        append(HttpHeaders.ContentDisposition, "filename=\"backup.enc\"")
+                                    },
+                                )
+                                append("passphrase", PASSPHRASE)
+                                append("newSlug", "acme-staging")
+                            },
+                        ),
+                    )
+                }
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            val html = response.bodyAsText()
+            assertTrue(EnglishStrings.IMPORT_KEPT_HEADING in html, html)
+            assertTrue("refresh token lifetime" in html, html)
+            assertTrue("got a new sub" in html, html)
+        }
+
+    private fun acmeEnvelopeWithoutKeys(dropSubjects: Boolean = false): String {
         val export =
             BackupExporterService(
                 tenantRepository = tenantRepo,
@@ -214,7 +263,12 @@ class AdminBackupImportUiRoutesTest {
                 auditLogRepository = null,
             ).export("acme", ExportOptions(), kotauthVersion = "test", currentSchemaVersion = 38)
         val plaintext =
-            Json.encodeToString(BackupExportV1.serializer(), (export as BackupResult.Success).value)
+            Json.encodeToString(
+                BackupExportV1.serializer(),
+                (export as BackupResult.Success).value.let { backup ->
+                    if (dropSubjects) backup.copy(users = backup.users.map { it.copy(subject = null) }) else backup
+                },
+            )
         return crypto.encrypt(plaintext, PASSPHRASE.toCharArray())
     }
 

@@ -43,7 +43,7 @@ class AdminAccountService(
             if (smtpFromAddress.isNullOrBlank() || !smtpFromAddress.contains('@')) {
                 return AdminResult.Failure(AdminError.Validation("A valid from address is required."))
             }
-            if (smtpPort < 1 || smtpPort > 65535) {
+            if (smtpPort !in SMTP_PORT_RANGE) {
                 return AdminResult.Failure(AdminError.Validation("SMTP port must be between 1 and 65535."))
             }
         }

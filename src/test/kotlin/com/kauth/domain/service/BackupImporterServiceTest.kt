@@ -78,4 +78,32 @@ class BackupImporterServiceTest {
         assertContains(refused.message, "The backup has values this version refuses: ")
         assertFalse(tenants.existsBySlug("acme-restored"))
     }
+
+    @Test
+    fun `a v1_35 style backup with a short password minimum and loose lockout imports unchanged`() {
+        val backup =
+            cleanBackup()
+                .withSecurity { it.copy(passwordMinLength = 6, lockoutMaxAttempts = 500) }
+                .copy(
+                    applications =
+                        listOf(
+                            app(
+                                clientId = "m2m",
+                                accessType = "confidential",
+                                redirectUris = emptyList(),
+                                grantTypes = listOf("authorization_code"),
+                            ),
+                        ),
+                )
+
+        val result = importer().import(backup, "acme-restored", currentSchemaVersion = 1)
+
+        val summary = assertIs<BackupResult.Success<ImportSummary>>(result).value
+        assertContains(summary.kept, "Workspace: password minimum length 6 is under the current minimum of 8")
+        assertContains(summary.kept, "Workspace: lockout attempt limit 500 is over the current maximum of 100")
+        assertContains(summary.kept, "Application 'm2m': the authorization code grant has no redirect URI")
+        val stored = assertNotNull(tenants.findBySlug("acme-restored")).securityConfig
+        assertEquals(6, stored.passwordMinLength)
+        assertEquals(500, stored.lockoutMaxAttempts)
+    }
 }
