@@ -60,7 +60,7 @@ internal fun accountPortalPageImpl(
                             id = "portal-layout-heading"
                             +EnglishStrings.ACCOUNT_PORTAL_LAYOUT_SECTION
                         }
-                        p("edit-row__hint") { +EnglishStrings.ACCOUNT_PORTAL_LAYOUT_DESC }
+                        p("ov-card__intro") { +EnglishStrings.ACCOUNT_PORTAL_LAYOUT_DESC }
                         div("layout-choice-group") {
                             attributes["role"] = "radiogroup"
                             attributes["aria-labelledby"] = "portal-layout-heading"
@@ -81,7 +81,7 @@ internal fun accountPortalPageImpl(
                                 TABS_SKETCH,
                             )
                         }
-                        p("edit-row__hint") {
+                        p("ov-card__footer") {
                             +EnglishStrings.ACCOUNT_PORTAL_BRANDING_NOTE
                             a(href = "/admin/workspaces/$slug/settings/branding") { +EnglishStrings.ADMIN_NAV_BRANDING }
                             +"."
@@ -90,7 +90,7 @@ internal fun accountPortalPageImpl(
 
                     div("ov-card") {
                         h2("ov-card__section-label") { +EnglishStrings.ACCOUNT_PORTAL_SELF_SERVICE_SECTION }
-                        p("edit-row__hint") { +EnglishStrings.ACCOUNT_PORTAL_SELF_SERVICE_DESC }
+                        p("ov-card__intro") { +EnglishStrings.ACCOUNT_PORTAL_SELF_SERVICE_DESC }
                         switchRow(
                             name = "usernameChangeEnabled",
                             checked = usernameChange,

@@ -391,6 +391,22 @@ class AdminSignUpPasswordsTest {
         }
 
     @Test
+    fun `the bot check settings follow its switch, hidden but still posted while it is off`() =
+        adminTest { client ->
+            val wrapper = Regex("""<div data-show-when="botCheckEnabled"([^>]*)>""")
+            tenantRepo.update(stored().copy(registrationEnabled = true))
+            val off = client.get("$ws/authentication/sign-up").bodyAsText()
+            assertContains(wrapper.find(off)?.groupValues?.get(1) ?: error("no wrapper"), "hidden")
+            assertTrue(off.contains("name=\"botCheckSiteKey\""), "rendered, not removed")
+
+            tenantRepo.update(
+                stored().copy(botCheck = BotCheckConfig(enabled = true, siteKey = "site-1", secretKey = "secret-1")),
+            )
+            val on = client.get("$ws/authentication/sign-up").bodyAsText()
+            assertFalse((wrapper.find(on)?.groupValues?.get(1) ?: error("no wrapper")).contains("hidden"))
+        }
+
+    @Test
     fun `the form fields list follows the stored name format and the hint follows the open switch`() =
         adminTest { client ->
             val full = client.get("$ws/authentication/sign-up").bodyAsText()

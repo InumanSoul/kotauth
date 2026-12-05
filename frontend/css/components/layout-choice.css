@@ -26,6 +26,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
 }
 
 .layout-choice {

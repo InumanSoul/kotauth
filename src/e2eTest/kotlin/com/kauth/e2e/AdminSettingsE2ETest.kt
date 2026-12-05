@@ -295,13 +295,16 @@ class AdminSettingsE2ETest : E2ETestBase() {
         assertEquals("No unsaved changes", status.textContent())
         val opened = !open.isChecked
         if (opened) page.locator("label[for=switch-registrationEnabled]").click()
+        assertFalse(siteKey.isVisible, "the keys follow the bot check switch")
+        page.locator("label[for=switch-botCheckEnabled]").click()
         siteKey.fill("site-key-123")
-        assertEquals(if (opened) "2 unsaved changes" else "1 unsaved change", status.textContent())
+        assertEquals(if (opened) "3 unsaved changes" else "2 unsaved changes", status.textContent())
         assertFalse(isHidden(discard))
         assertFalse(isHidden(dot))
 
         discard.click()
         assertEquals("", siteKey.inputValue())
+        assertFalse(siteKey.isVisible, "Discard turns the switch back off and hides the keys again")
         assertEquals("No unsaved changes", status.textContent())
         assertTrue(isHidden(dot))
     }
