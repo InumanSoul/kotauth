@@ -145,7 +145,9 @@ with `method: passkey` and, on failure, a reason. A sign counter that went backw
   passkey left. So codes issued to someone who briefly held the account never survive into the
   owner's next passkey.
 - A user with codes from an authenticator app keeps them when adding a passkey. Starting an
-  authenticator app in the portal keeps a passkey user's codes and shows none. The authenticator
+  authenticator app in the portal keeps a passkey user's unused codes and shows none; a passkey
+  user with no unused codes, such as one whose passkey predates this decision, gets a new set,
+  shown once. The authenticator
   setup inside a sign-in replaces them once it is verified, and shows the new set once. A
   passkey-only challenge offers **Use a recovery code instead**; the code form already took one.
 - The account portal shows how many codes are left. A new set needs fresh proof of the user's own

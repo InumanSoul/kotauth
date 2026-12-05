@@ -219,6 +219,18 @@ class MfaRecoveryCodesTest {
     }
 
     @Test
+    fun `a passkey holder with no unused codes gets codes when starting an authenticator`() {
+        // A passkey added before passkeys issued codes left the user with none.
+        addPasskey()
+
+        val begun = svc.beginEnrollment(alice, workspace, "Acme") as MfaResult.Success<EnrollmentResponse>
+
+        assertEquals(MfaService.RECOVERY_CODE_COUNT, begun.value.recoveryCodes.size)
+        assertEquals(MfaService.RECOVERY_CODE_COUNT, svc.recoveryCodesLeft(alice, workspace))
+        assertTrue(stillWork(begun.value.recoveryCodes))
+    }
+
+    @Test
     fun `a passkey-only user signs in with a recovery code`() {
         addPasskey()
         val codes = assertNotNull(svc.recoveryCodesForFirstPasskey(alice, workspace))

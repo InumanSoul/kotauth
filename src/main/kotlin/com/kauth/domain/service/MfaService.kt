@@ -131,11 +131,11 @@ class MfaService(
                 ),
             )
 
-        // A passkey holder's codes already cover this account, so they stay and none are shown.
+        // A passkey holder's unused codes already cover this account, so they stay and none are shown.
+        val keepsPasskeyCodes =
+            hasPasskey(userId, tenantId) && mfaRepository.countUnusedRecoveryCodes(tenantId, userId) > 0
         val plaintextCodes =
-            if (withRecoveryCodes &&
-                !hasPasskey(userId, tenantId)
-            ) {
+            if (withRecoveryCodes && !keepsPasskeyCodes) {
                 replaceRecoveryCodes(userId, tenantId)
             } else {
                 emptyList()
