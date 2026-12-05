@@ -1,6 +1,7 @@
 package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.EnglishStrings
+import com.kauth.domain.model.BOT_CHECK_KEY_MAX_LENGTH
 import com.kauth.domain.model.BotCheckPatch
 import com.kauth.domain.model.BotCheckProvider
 import com.kauth.domain.model.EMAIL_OTP_LOCKOUT_THRESHOLD
@@ -170,6 +171,8 @@ private fun Route.signUpRoutes(
             when {
                 nameFormatRaw != null && nameFormat == null -> EnglishStrings.ADMIN_NAME_FORMAT_INVALID
                 botCheckPosted && provider == null -> EnglishStrings.ADMIN_BOT_CHECK_UNKNOWN_PROVIDER
+                botCheckPosted && botCheck.tooLong(params) ->
+                    EnglishStrings.ADMIN_BOT_CHECK_KEY_TOO_LONG.replace("{max}", "$BOT_CHECK_KEY_MAX_LENGTH")
                 botCheckPosted && botCheck.missingKeys(params, workspace) -> EnglishStrings.ADMIN_BOT_CHECK_NEEDS_KEYS
                 else -> null
             }
@@ -256,11 +259,13 @@ internal fun Route.signInMethodsRoutes(
     securityMethodsService: SecurityMethodsService?,
     identityProviderService: IdentityProviderService?,
     auditLogRepository: AuditLogRepository?,
+    mfaService: MfaService? = null,
 ) {
     suspend fun ApplicationCall.respondPage(
         status: HttpStatusCode = HttpStatusCode.OK,
         form: SignInMethodsForm? = null,
         error: String? = null,
+        confirmingPasskeyOff: Boolean = false,
     ) {
         val workspace = attributes[WorkspaceAttr]
         val query = request.queryParameters
@@ -278,6 +283,7 @@ internal fun Route.signInMethodsRoutes(
                 error = error,
                 saved = status == HttpStatusCode.OK && query["saved"] == "true",
                 toastMessage = if (status == HttpStatusCode.OK) signInMethodsToast(query) else null,
+                passkeyOff = PasskeyOffWarning(mfaService.passkeyOffImpact(workspace), confirmingPasskeyOff),
             ),
         )
     }
@@ -288,7 +294,13 @@ internal fun Route.signInMethodsRoutes(
     // refusal leaves the workspace exactly as it was.
     post("/sign-in-methods") {
         val workspace = call.attributes[WorkspaceAttr]
-        val form = SignInMethodsForm.parse(call.receiveParameters(), workspace)
+        val params = call.receiveParameters()
+        val form = SignInMethodsForm.parse(params, workspace)
+        // Turning passkeys off sends passkey-only users to authenticator setup: ask first, save nothing.
+        if (form.refusal == null && mfaService.needsPasskeyOffConfirm(workspace, form, params)) {
+            call.respondPage(HttpStatusCode.UnprocessableEntity, form, confirmingPasskeyOff = true)
+            return@post
+        }
         val result =
             form.refusal?.let { AdminResult.Failure(AdminError.Validation(it)) }
                 ?: workspaceSettingsService.updateWorkspaceSettings(workspace.slug, form.values, call.adminActor())
@@ -415,6 +427,10 @@ internal fun Route.adminMfaRoutes(
     }
 }
 
+private fun BotCheckFormValues.tooLong(params: Parameters): Boolean =
+    siteKey.length > BOT_CHECK_KEY_MAX_LENGTH ||
+        params[BotCheckFields.SECRET_KEY].orEmpty().trim().length > BOT_CHECK_KEY_MAX_LENGTH
+
 // Checked before any write, so a bot check that can't be turned on saves nothing at all.
 private fun BotCheckFormValues.missingKeys(
     params: Parameters,
@@ -422,4 +438,15 @@ private fun BotCheckFormValues.missingKeys(
 ): Boolean {
     val noSecret = params[BotCheckFields.SECRET_KEY].isNullOrBlank() && workspace.botCheck.secretKey.isNullOrBlank()
     return enabled && (siteKey.isBlank() || noSecret)
+}
+
+private fun MfaService?.passkeyOffImpact(workspace: Tenant): Int = this?.passkeyOffImpact(workspace) ?: 0
+
+private fun MfaService?.needsPasskeyOffConfirm(
+    workspace: Tenant,
+    form: SignInMethodsForm,
+    params: Parameters,
+): Boolean {
+    val turningOff = workspace.passkeysEnabled && !form.values.passkeysEnabled
+    return turningOff && params[PASSKEY_OFF_CONFIRM_FIELD] != "true" && passkeyOffImpact(workspace) > 0
 }

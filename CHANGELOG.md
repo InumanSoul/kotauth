@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Warning before turning passkeys off.** On a workspace that requires MFA, turning passkeys off
+  in Sign-in methods now says how many users have only a passkey as their second factor and would
+  be sent to authenticator setup at their next sign-in, and asks for **Turn off passkeys** before
+  saving. The Passkey row carries the same note while it applies, and the MFA page says how many
+  users hold a passkey that doesn't count while passkeys are off.
 - **Passkey step in the headless sign-in API.** When a user who signed in with an email code owes a
   second factor, `mfa_required` now lists `passkey` in `mfaRequirements` for users with a passkey
   while the workspace has passkeys on. `POST /auth/mfa/passkey/start` takes the `mfaToken` and
@@ -245,6 +250,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Bot check keys that are too long are refused before anything is saved.** A site key or secret
+  over 255 characters on the Sign-up page now fails the whole save, instead of saving the other
+  fields and then reporting the keys.
 - **An `mfaToken` answers once.** The code it is exchanged for spends it, so `/auth/verify-mfa` or
   the passkey step answers `401 invalid_mfa_token` to a second exchange, before any code or
   recovery code is checked. Before, the token could be exchanged again with another TOTP or

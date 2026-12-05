@@ -336,6 +336,41 @@ class AdminSignUpPasswordsTest {
         }
 
     @Test
+    fun `a 256-character bot check site key is refused and nothing is saved`() =
+        adminTest { client ->
+            val before = stored()
+            val response =
+                client.post("$ws/authentication/sign-up") {
+                    append("registrationEnabled", "true")
+                    append("botCheckEnabled", "true")
+                    append("botCheckProvider", "TURNSTILE")
+                    append("botCheckSiteKey", "k".repeat(256))
+                    append("botCheckSecretKey", "s")
+                }
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertContains(response.bodyAsText(), EnglishStrings.ADMIN_BOT_CHECK_KEY_TOO_LONG.replace("{max}", "255"))
+            assertEquals(before, stored())
+            assertEquals(0, auditLogPort.countOf(AuditEventType.ADMIN_TENANT_UPDATED))
+        }
+
+    @Test
+    fun `a 256-character bot check secret key is refused before the write`() =
+        adminTest { client ->
+            val before = stored()
+            val response =
+                client.post("$ws/authentication/sign-up") {
+                    append("registrationEnabled", "true")
+                    append("botCheckProvider", "TURNSTILE")
+                    append("botCheckSiteKey", "site")
+                    append("botCheckSecretKey", "s".repeat(256))
+                }
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertEquals(before, stored())
+        }
+
+    @Test
     fun `a typed secret with a site key, or a stored secret, lets the bot check turn on`() =
         adminTest { client ->
             val typed =

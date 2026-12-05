@@ -28,6 +28,7 @@ internal fun signInMethodsPageImpl(
     error: String? = null,
     saved: Boolean = false,
     toastMessage: String? = null,
+    passkeyOff: PasskeyOffWarning? = null,
 ): HTML.() -> Unit =
     {
         val slug = workspace.slug
@@ -82,7 +83,7 @@ internal fun signInMethodsPageImpl(
                     }
 
                     div {
-                        with(AuthMethodsGridView) { render(rows, slug, values, providers.count { it.enabled }) }
+                        with(AuthMethodsGridView) { render(rows, slug, values, providers.count { it.enabled }, passkeyOff) }
                     }
                 }
 

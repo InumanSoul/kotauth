@@ -88,6 +88,13 @@ internal fun mfaPageImpl(
         }
     }
 
+private fun uncountedPasskeysText(count: Int): String =
+    if (count == 1) {
+        EnglishStrings.MFA_PASSKEYS_UNCOUNTED_ONE
+    } else {
+        EnglishStrings.MFA_PASSKEYS_UNCOUNTED_MANY.replace("{count}", "$count")
+    }
+
 private fun FlowContent.mfaNotices(
     workspace: Tenant,
     impact: MfaPolicyImpact,
@@ -107,6 +114,17 @@ private fun FlowContent.mfaNotices(
             linkHref = "/admin/workspaces/${workspace.slug}/authentication/sign-in-methods",
             linkText = EnglishStrings.MFA_PASSKEYS_OFF_LINK,
         )
+        val uncounted = impact.users.count { impact.passkeyCount(it) > 0 }
+        if (uncounted > 0) {
+            notice(
+                title = EnglishStrings.MFA_PASSKEYS_OFF_TITLE,
+                description = uncountedPasskeysText(uncounted),
+                modifier = "notice--info",
+                iconName = "info",
+                linkHref = "/admin/workspaces/${workspace.slug}/authentication/sign-in-methods",
+                linkText = EnglishStrings.MFA_PASSKEYS_OFF_LINK,
+            )
+        }
     }
 }
 

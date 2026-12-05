@@ -33,6 +33,9 @@ class MfaPolicyImpact(
     /** The enabled users [policy] would send to set up a second factor at their next sign-in. */
     fun affected(policy: String): List<User> = users.filter { it.enabled && !isProtected(it) && covers(policy, it) }
 
+    /** The same workspace with its passkey method switched [on] or off. */
+    fun withPasskeysEnabled(on: Boolean) = MfaPolicyImpact(users, authenticatorSince, passkeyCounts, admins, on)
+
     /** How many users each policy in [MFA_POLICIES] would affect. */
     val counts: Map<String, Int> by lazy { MFA_POLICIES.associateWith { affected(it).size } }
 

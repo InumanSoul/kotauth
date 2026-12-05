@@ -2,6 +2,7 @@ package com.kauth.adapter.web.auth
 
 import com.kauth.domain.model.Group
 import com.kauth.domain.model.MfaEnrollment
+import com.kauth.domain.model.MfaRecoveryCode
 import com.kauth.domain.model.Role
 import com.kauth.domain.model.RoleScope
 import com.kauth.domain.model.SecurityConfig
@@ -116,6 +117,33 @@ class MfaPolicyImpactGateTest {
                 assertEquals(gated, counted, "policy $policy, passkeys on: $passkeysOn")
             }
         }
+    }
+
+    @Test
+    fun `the passkey-off count is what turning passkeys off adds to the gate, recovery codes or not`() {
+        seed()
+        // A passkey-only user holding recovery codes is still sent to setup: codes are not a factor.
+        mfa.replaceRecoveryCodes(
+            passkeyOnly,
+            listOf(MfaRecoveryCode(userId = passkeyOnly, tenantId = tenantId, codeHash = "h")),
+        )
+        MFA_POLICIES.forEach { policy ->
+            val on = workspace(policy, passkeysOn = true)
+            val off = workspace(policy, passkeysOn = false)
+
+            fun gated(tenant: Tenant) =
+                users
+                    .findByTenantId(tenantId, null)
+                    .filter { it.enabled }
+                    .filter { gate.stepFor(it.id!!, tenant, "app") == MfaStep.ENROLLMENT_REQUIRED }
+                    .toSet()
+
+            assertEquals((gated(off) - gated(on)).size, service.passkeyOffImpact(on), "policy $policy")
+            assertEquals(0, service.passkeyOffImpact(off), "already off, policy $policy")
+        }
+        assertEquals(2, service.passkeyOffImpact(workspace("required", passkeysOn = true)))
+        assertEquals(1, service.passkeyOffImpact(workspace("required_admins", passkeysOn = true)))
+        assertEquals(0, service.passkeyOffImpact(workspace("optional", passkeysOn = true)))
     }
 
     @Test

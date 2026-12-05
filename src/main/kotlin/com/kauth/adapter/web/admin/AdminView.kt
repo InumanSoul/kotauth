@@ -146,6 +146,7 @@ object AdminView {
         error: String? = null,
         saved: Boolean = false,
         toastMessage: String? = null,
+        passkeyOff: PasskeyOffWarning? = null,
     ): HTML.() -> Unit =
         signInMethodsPageImpl(
             workspace,
@@ -158,6 +159,7 @@ object AdminView {
             error,
             saved,
             toastMessage,
+            passkeyOff,
         )
 
     internal fun mfaPage(

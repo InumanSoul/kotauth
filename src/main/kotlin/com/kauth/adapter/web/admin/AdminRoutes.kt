@@ -567,6 +567,21 @@ fun Route.adminRoutes(
                     botCheckSettingsService = botCheckSettingsService,
                 )
 
+                // Sign-in methods lists the identity providers, so it takes their service.
+                route("/authentication") {
+                    signInMethodsRoutes(
+                        workspaceSettingsService,
+                        securityMethodsService,
+                        identityProviderService
+                            ?: identityProviderRepository?.let {
+                                com.kauth.domain.service
+                                    .IdentityProviderService(it, tenantRepository)
+                            },
+                        auditLogRepository,
+                        mfaService,
+                    )
+                }
+
                 adminLegacyRedirects()
 
                 adminAuthenticationRoutes(

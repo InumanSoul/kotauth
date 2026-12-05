@@ -1130,6 +1130,7 @@ object EnglishStrings {
     const val ADMIN_BOT_CHECK_FAIL_OPEN_DESC =
         "Off (recommended): sign-up waits until the provider answers. On: an outage lets sign-ups in unchecked."
     const val ADMIN_BOT_CHECK_UNKNOWN_PROVIDER = "Unknown bot check provider."
+    const val ADMIN_BOT_CHECK_KEY_TOO_LONG = "Bot check keys are at most {max} characters."
     const val ADMIN_BOT_CHECK_NEEDS_KEYS =
         "The bot check needs a site key and a secret key before it can be turned on."
 
@@ -1325,6 +1326,17 @@ object EnglishStrings {
     const val MFA_PASSKEYS_OFF_TITLE = "Passkey sign-in is off"
     const val MFA_PASSKEYS_OFF_DESC = "Turn it on in Sign-in methods to let users add a passkey."
     const val MFA_PASSKEYS_OFF_LINK = "Open sign-in methods"
+    const val MFA_PASSKEYS_UNCOUNTED_ONE =
+        "1 user has a passkey that doesn't count while passkeys are off on Sign-in methods."
+    const val MFA_PASSKEYS_UNCOUNTED_MANY =
+        "{count} users have a passkey that doesn't count while passkeys are off on Sign-in methods."
+    const val SIGN_IN_METHODS_PASSKEY_OFF_ONE =
+        "1 user has only a passkey as their second factor. " +
+            "Turning passkeys off sends them to authenticator setup at their next sign-in."
+    const val SIGN_IN_METHODS_PASSKEY_OFF_MANY =
+        "{count} users have only a passkey as their second factor. " +
+            "Turning passkeys off sends them to authenticator setup at their next sign-in."
+    const val SIGN_IN_METHODS_PASSKEY_OFF_CONFIRM = "Turn off passkeys"
     const val MFA_NOBODY_ENROLLED_TITLE = "Nobody has a second factor yet"
     const val MFA_NOBODY_ENROLLED_DESC =
         "Anyone the policy covers is asked to set up an authenticator app the next time they sign in."

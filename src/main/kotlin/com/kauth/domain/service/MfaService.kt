@@ -547,6 +547,16 @@ class MfaService(
             passkeysEnabled = tenant.passkeysEnabled,
         )
 
+    /**
+     * How many enabled users the workspace's policy protects through a passkey alone now, and would
+     * send to authenticator setup with passkeys off. Recovery codes are not a factor, so they change nothing.
+     */
+    fun passkeyOffImpact(tenant: Tenant): Int {
+        if (!tenant.passkeysEnabled || tenant.mfaPolicy == "optional") return 0
+        val now = policyImpact(tenant)
+        return now.withPasskeysEnabled(false).affected(tenant.mfaPolicy).size - now.affected(tenant.mfaPolicy).size
+    }
+
     // -----------------------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------------------

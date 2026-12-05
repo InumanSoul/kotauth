@@ -38,7 +38,6 @@ import io.ktor.server.response.respondRedirect
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
-import io.ktor.server.routing.route
 import io.ktor.server.sessions.get
 import io.ktor.server.sessions.sessions
 
@@ -682,11 +681,6 @@ fun Route.adminSettingsRoutes(
                 )
             }
         }
-    }
-
-    // Sign-in methods lists the identity providers, so it is wired here, beside their service.
-    route("/authentication") {
-        signInMethodsRoutes(workspaceSettingsService, securityMethodsService, idpService, auditLogRepository)
     }
 }
 
