@@ -73,10 +73,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **An MFA policy change is recorded in the audit log** as `ADMIN_SECURITY_CONFIG_UPDATED` with
   `field: mfaPolicy`, the old and new values (`from`, `to`) and the administrator who made it
   (`adminUserId`, `adminUsername`). Saving the same policy records nothing.
-- **Starting a passkey challenge is rate-limited per IP.** Passkey sign-in and the passkey second
-  factor allow 30 starts per minute per IP, shared across workspaces (`429` with `Retry-After`,
-  nothing stored). Past the limit the sign-in page's passkey autofill stays quiet and the password
-  form keeps working. See the rate limiting guide.
+- **Starting a passkey challenge is rate-limited.** Passkey sign-in allows 30 starts per minute per
+  IP, shared across workspaces; past the limit the sign-in page's passkey autofill stays quiet and
+  the password form keeps working. The passkey second factor has its own limit of 10 starts per 5
+  minutes for each pending user, so a busy shared IP can't block it. Both answer `429` with
+  `Retry-After` and store nothing. See the rate limiting guide.
 
 ### Changed
 

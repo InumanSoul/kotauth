@@ -82,14 +82,18 @@ so the counter doesn't catch that. As Keycloak keeps the challenge in its authen
   with `InvalidChallenge`. A failed or cancelled attempt spends its challenge too, so it starts
   again.
 - The hourly cleanup that purges expired sessions and email codes deletes expired challenges.
-- Starting a challenge is limited per IP, so an anonymous caller can't write rows without a bound:
-  `PASSKEY_START_LIMIT_PER_MINUTE` (30) starts per minute, shared by the sign-in and the
-  second-factor start, enforced by `WebAuthnService` before it stores anything, through the usual
-  limiter (Redis when configured, failing closed). The second-factor start needs a pending sign-in,
-  but one pending sign-in lasts 300 seconds and could start any number of challenges, so it takes
-  the same limit. The limit is generous because the sign-in page's autofill calls start on every
-  load. A limited start answers `429` and stores nothing; autofill then stays quiet and the password
-  form works as usual.
+- Starting a challenge is limited, so a caller can't write rows without a bound. Both limits are
+  enforced by `WebAuthnService` before it stores anything, through the usual limiter (Redis when
+  configured, failing closed), and a limited start answers `429` and stores nothing.
+  - The passkey sign-in start is anonymous, so it is limited per IP:
+    `PASSKEY_START_LIMIT_PER_MINUTE` (30) starts per minute (`passkey_start:{ip}`). The limit is
+    generous because the sign-in page's autofill calls start on every load; a limited autofill
+    stays quiet and the password form works as usual.
+  - The second-factor start needs a pending sign-in, but one pending sign-in lasts 300 seconds and
+    could start any number of challenges. It has its own limit keyed by the pending user and
+    workspace: `PASSKEY_SECOND_FACTOR_START_LIMIT` (10) starts per 5 minutes
+    (`passkey_2fa_start:{slug}:{userId}`). Keeping it out of the per-IP bucket means autofill on a
+    shared IP can't use up a signed-in user's second step.
 
 The same store backs the passkey sign-in (ADR-16). Its `KOTAUTH_PASSKEY_AUTH` cookie still ties
 the ceremony to the browser that started it, and the finish removes the answered challenge from

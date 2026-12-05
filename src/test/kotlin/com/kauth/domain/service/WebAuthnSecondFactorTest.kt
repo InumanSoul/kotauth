@@ -32,6 +32,8 @@ class WebAuthnSecondFactorTest {
     private val audit = FakeAuditLogPort()
     private val service =
         WebAuthnService(
+            secondFactorStartLimiter =
+                com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
             startLimiter = com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
             challenges = com.kauth.fakes.FakeWebAuthnChallengeRepository(),
             credentialRepository = credentials,
@@ -90,7 +92,7 @@ class WebAuthnSecondFactorTest {
         userId: UserId = alice,
         binding: String = pendingSignIn,
     ): String =
-        (service.startSecondFactor(userId, tenant, binding, "203.0.113.7") as WebAuthnResult.Success).value.challenge
+        (service.startSecondFactor(userId, tenant, binding) as WebAuthnResult.Success).value.challenge
 
     private fun finish(
         challenge: String = start(),
@@ -104,17 +106,41 @@ class WebAuthnSecondFactorTest {
         credential(alice, "alice-laptop")
         credential(bob, "bob-phone")
 
-        val result = service.startSecondFactor(alice, tenant, pendingSignIn, "203.0.113.7")
+        val result = service.startSecondFactor(alice, tenant, pendingSignIn)
 
         assertIs<WebAuthnResult.Success<AuthenticationOptions>>(result)
         assertEquals(listOf(listOf("alice-phone", "alice-laptop")), relyingParty.secondFactorAllowLists)
     }
 
     @Test
+    fun `the start limit counts each pending user on their own`() {
+        val limiter = com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1, windowSeconds = 300)
+        val limited =
+            WebAuthnService(
+                startLimiter = com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 0, windowSeconds = 60),
+                secondFactorStartLimiter = limiter,
+                challenges = com.kauth.fakes.FakeWebAuthnChallengeRepository(),
+                credentialRepository = credentials,
+                relyingParty = relyingParty,
+                secretKey = "test-secret-key-32-chars-minimum!!",
+                auditLog = audit,
+                userRepository = users,
+                clock = Clock.fixed(now, ZoneOffset.UTC),
+            )
+        credential(alice, "alice-phone")
+        credential(bob, "bob-phone")
+
+        assertIs<WebAuthnResult.Success<AuthenticationOptions>>(limited.startSecondFactor(alice, tenant, pendingSignIn))
+        assertIs<WebAuthnResult.Failure>(limited.startSecondFactor(alice, tenant, pendingSignIn))
+        assertIs<WebAuthnResult.Success<AuthenticationOptions>>(limited.startSecondFactor(bob, tenant, pendingSignIn))
+        assertEquals(0, limiter.remaining("acme:${alice.value}"))
+    }
+
+    @Test
     fun `no challenge for a user without a passkey`() {
         assertEquals(
             WebAuthnResult.Failure(WebAuthnError.CredentialNotFound),
-            service.startSecondFactor(alice, tenant, pendingSignIn, "203.0.113.7"),
+            service.startSecondFactor(alice, tenant, pendingSignIn),
         )
     }
 
@@ -123,7 +149,7 @@ class WebAuthnSecondFactorTest {
         credential(alice, FakeRelyingPartyAdapter.CANNED_CREDENTIAL_ID)
         assertEquals(
             WebAuthnResult.Failure(WebAuthnError.PasskeysDisabledForTenant),
-            service.startSecondFactor(alice, tenant.copy(passkeysEnabled = false), pendingSignIn, "203.0.113.7"),
+            service.startSecondFactor(alice, tenant.copy(passkeysEnabled = false), pendingSignIn),
         )
     }
 

@@ -39,8 +39,7 @@ internal fun Route.passkeySecondFactorRoutes(
         val pending =
             call.mfaPending(encryptionService, ctx.slug)?.takeUnless { it.isExpired() }
                 ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to NO_PENDING_SIGN_IN))
-        val ipAddress = call.request.origin.remoteAddress
-        when (val result = webAuthnService.startSecondFactor(pending.userId, tenant, pending.binding, ipAddress)) {
+        when (val result = webAuthnService.startSecondFactor(pending.userId, tenant, pending.binding)) {
             is WebAuthnResult.Success ->
                 call.respondText(
                     result.value.publicKeyOptionsJson,

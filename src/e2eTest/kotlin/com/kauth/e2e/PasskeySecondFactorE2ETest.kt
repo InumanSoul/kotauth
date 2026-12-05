@@ -190,6 +190,8 @@ class PasskeySecondFactorE2ETest {
                             mfaRateLimiter = limiter,
                             webAuthnService =
                                 WebAuthnService(
+                                    secondFactorStartLimiter =
+                                        com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
                                     startLimiter = startLimiter,
                                     challenges = com.kauth.fakes.FakeWebAuthnChallengeRepository(),
                                     credentialRepository = passkeys,

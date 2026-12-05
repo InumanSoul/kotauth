@@ -149,6 +149,7 @@ class PasskeySecondFactorTest {
     private fun ApplicationTestBuilder.setUp(
         mfaRateLimiter: InMemoryRateLimiter = limiter,
         startLimiter: InMemoryRateLimiter = limiter,
+        secondFactorStartLimiter: InMemoryRateLimiter = InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
     ) {
         challenges.clear()
         application {
@@ -198,6 +199,7 @@ class PasskeySecondFactorTest {
                     mfaRateLimiter = mfaRateLimiter,
                     webAuthnService =
                         WebAuthnService(
+                            secondFactorStartLimiter = secondFactorStartLimiter,
                             startLimiter = startLimiter,
                             challenges = challenges,
                             credentialRepository = passkeys,
@@ -500,9 +502,21 @@ class PasskeySecondFactorTest {
         }
 
     @Test
-    fun `starts past the per-IP limit answer 429 and store no challenge`() =
+    fun `with the per-IP passkey bucket exhausted the second-factor start still works`() =
         testApplication {
-            setUp(startLimiter = InMemoryRateLimiter(maxRequests = 1, windowSeconds = 60))
+            setUp(startLimiter = InMemoryRateLimiter(maxRequests = 0, windowSeconds = 60))
+            passkeyFor(alice.id!!)
+            val browser = browser()
+            browser.signInWithPassword()
+
+            assertEquals(HttpStatusCode.OK, browser.startPasskey().status)
+            assertEquals(1, challenges.all.size)
+        }
+
+    @Test
+    fun `starts past the per-user limit answer 429 and store no challenge`() =
+        testApplication {
+            setUp(secondFactorStartLimiter = InMemoryRateLimiter(maxRequests = 1, windowSeconds = 300))
             passkeyFor(alice.id!!)
             val browser = browser()
             browser.signInWithPassword()

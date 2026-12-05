@@ -1946,6 +1946,8 @@ class ScimGroupRoutesTest {
                 resourceServerService = ResourceServerService(FakeResourceServerRepository(), auditLogPort),
                 webAuthnService =
                     WebAuthnService(
+                        secondFactorStartLimiter =
+                            com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
                         startLimiter =
                             com.kauth.infrastructure.InMemoryRateLimiter(
                                 maxRequests = 1000,

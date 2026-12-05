@@ -26,8 +26,10 @@ class WebAuthnService(
     private val credentialRepository: WebAuthnCredentialRepository,
     private val relyingParty: RelyingPartyAdapter,
     private val challenges: WebAuthnChallengeRepository,
-    /** Per-IP limit on starting a challenge, so a caller can't store challenges without a bound. */
+    /** Per-IP limit on starting a sign-in challenge, so a caller can't store challenges without a bound. */
     private val startLimiter: RateLimiterPort,
+    /** Per pending user limit on starting a second-factor challenge, keyed `{slug}:{userId}`. */
+    private val secondFactorStartLimiter: RateLimiterPort,
     private val secretKey: String,
     private val auditLog: AuditLogPort,
     private val userRepository: UserRepository,
@@ -116,7 +118,7 @@ class WebAuthnService(
         ipAddress: String,
     ): WebAuthnResult<AuthenticationOptions> {
         if (!tenant.passkeysEnabled) return WebAuthnResult.Failure(WebAuthnError.PasskeysDisabledForTenant)
-        if (!startLimiter.isAllowed(ipAddress)) return startLimited()
+        if (!startLimiter.isAllowed(ipAddress)) return limited(startLimiter)
         val (optionsJson, challenge) = relyingParty.startAssertion()
         hold(challenge, tenant, WebAuthnChallengePurpose.SIGN_IN, userId = null, binding = null, optionsJson)
         return WebAuthnResult.Success(AuthenticationOptions(optionsJson, challenge))
@@ -215,11 +217,12 @@ class WebAuthnService(
         userId: UserId,
         tenant: Tenant,
         pendingSignIn: String,
-        ipAddress: String,
     ): WebAuthnResult<AuthenticationOptions> {
         if (!tenant.passkeysEnabled) return WebAuthnResult.Failure(WebAuthnError.PasskeysDisabledForTenant)
-        // A pending sign-in lasts 300 s and could start any number of challenges, so it shares the limit.
-        if (!startLimiter.isAllowed(ipAddress)) return startLimited()
+        // A pending sign-in lasts 300 s and could otherwise start any number of challenges.
+        if (!secondFactorStartLimiter.isAllowed("${tenant.slug}:${userId.value}")) {
+            return limited(secondFactorStartLimiter)
+        }
         val own = credentialRepository.findByUserId(userId, tenant.id)
         if (own.isEmpty()) return WebAuthnResult.Failure(WebAuthnError.CredentialNotFound)
         val (optionsJson, challenge) = relyingParty.startSecondFactorAssertion(own.map { it.credentialId })
@@ -278,8 +281,8 @@ class WebAuthnService(
         return WebAuthnResult.Success(AuthenticationOutcome(userId, stored, assertion.userVerified))
     }
 
-    private fun startLimited() =
-        WebAuthnResult.Failure(WebAuthnError.RateLimited(Duration.ofSeconds(startLimiter.windowSeconds)))
+    private fun limited(limiter: RateLimiterPort) =
+        WebAuthnResult.Failure(WebAuthnError.RateLimited(Duration.ofSeconds(limiter.windowSeconds)))
 
     /** Removes challenges past their lifetime; run by the periodic cleanup. */
     fun purgeExpiredChallenges(): Int = challenges.deleteExpired(Instant.now(clock))
@@ -437,10 +440,15 @@ class WebAuthnService(
 }
 
 /**
- * Passkey challenges one IP may start per minute, sign-in and second factor together. Autofill
- * starts one on every sign-in page load, hence well above the sign-in attempt limits.
+ * Passkey sign-in challenges one IP may start per minute. Autofill starts one on every sign-in
+ * page load, hence well above the sign-in attempt limits.
  */
 const val PASSKEY_START_LIMIT_PER_MINUTE = 30
+
+/** Second-factor passkey challenges one pending user may start in the window below. */
+const val PASSKEY_SECOND_FACTOR_START_LIMIT = 10
+
+const val PASSKEY_SECOND_FACTOR_START_WINDOW_SECONDS = 300L
 
 /** How long an assertion challenge can be answered: the ceremony's timeout and the MFA step's lifetime. */
 val WEBAUTHN_CHALLENGE_TTL: Duration = Duration.ofSeconds(300)

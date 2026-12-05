@@ -89,6 +89,8 @@ class WebAuthnServiceTest {
         val challenge = issueChallenge()
         val later =
             WebAuthnService(
+                secondFactorStartLimiter =
+                    com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
                 startLimiter = com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
                 credentialRepository = credRepo,
                 relyingParty = relyingParty,
@@ -116,6 +118,8 @@ class WebAuthnServiceTest {
         auditLog = FakeAuditLogPort()
         service =
             WebAuthnService(
+                secondFactorStartLimiter =
+                    com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
                 startLimiter = com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
                 challenges = challenges,
                 credentialRepository = credRepo,
