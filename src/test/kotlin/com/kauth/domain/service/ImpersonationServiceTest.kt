@@ -148,11 +148,13 @@ class ImpersonationServiceTest {
 
         val event = audit.events.single()
         assertEquals(AuditEventType.ADMIN_IMPERSONATION_STARTED, event.eventType)
-        assertEquals(admin.id, event.userId)
+        assertEquals(target.id, event.userId, "the subject is the impersonated user")
         assertEquals(customerTenant.id, event.tenantId)
         assertEquals(target.id!!.value.toString(), event.details["target_user_id"])
         assertEquals(target.username, event.details["target_username"])
-        assertEquals(admin.username, event.details["admin_username"])
+        assertEquals(admin.id!!.value.toString(), event.details["adminUserId"])
+        assertEquals(admin.username, event.details["adminUsername"])
+        assertNull(event.details["admin_username"])
         assertEquals(adminSession.id!!.value.toString(), event.details["admin_session_id"])
         val sessionId = (result as AdminResult.Success).value.impersonationSessionId
         assertEquals(sessionId.value.toString(), event.details["impersonation_session_id"])
@@ -284,6 +286,7 @@ class ImpersonationServiceTest {
         val result =
             service.stopImpersonation(
                 adminUserId = admin.id!!,
+                adminUsername = admin.username,
                 adminSessionId = adminSession.id!!,
                 impersonationSessionId = started.impersonationSessionId,
             )
@@ -291,7 +294,11 @@ class ImpersonationServiceTest {
         assertTrue(result is AdminResult.Success)
         val revoked = sessions.findById(started.impersonationSessionId)!!
         assertTrue(revoked.isRevoked)
-        assertEquals(AuditEventType.ADMIN_IMPERSONATION_ENDED, audit.events.single().eventType)
+        val event = audit.events.single()
+        assertEquals(AuditEventType.ADMIN_IMPERSONATION_ENDED, event.eventType)
+        assertEquals(target.id, event.userId, "the subject is the impersonated user")
+        assertEquals(admin.id!!.value.toString(), event.details["adminUserId"])
+        assertEquals(admin.username, event.details["adminUsername"])
     }
 
     @Test
@@ -329,6 +336,7 @@ class ImpersonationServiceTest {
 
         service.stopImpersonation(
             adminUserId = admin.id!!,
+            adminUsername = admin.username,
             adminSessionId = adminSession.id!!,
             impersonationSessionId = started.value.impersonationSessionId,
         )
@@ -387,6 +395,7 @@ class ImpersonationServiceTest {
         val result =
             service.stopImpersonation(
                 adminUserId = admin.id!!,
+                adminUsername = admin.username,
                 adminSessionId = otherAdminSession.id!!,
                 impersonationSessionId = started.impersonationSessionId,
             )
@@ -408,10 +417,22 @@ class ImpersonationServiceTest {
                 ) as AdminResult.Success
             ).value
 
-        val first = service.stopImpersonation(admin.id!!, adminSession.id!!, started.impersonationSessionId)
+        val first =
+            service.stopImpersonation(
+                admin.id!!,
+                admin.username,
+                adminSession.id!!,
+                started.impersonationSessionId,
+            )
         assertTrue(first is AdminResult.Success)
 
-        val second = service.stopImpersonation(admin.id!!, adminSession.id!!, started.impersonationSessionId)
+        val second =
+            service.stopImpersonation(
+                admin.id!!,
+                admin.username,
+                adminSession.id!!,
+                started.impersonationSessionId,
+            )
         assertTrue(second is AdminResult.Failure)
         assertTrue(second.error is AdminError.Validation)
     }

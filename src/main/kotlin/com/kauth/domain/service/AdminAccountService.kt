@@ -181,6 +181,7 @@ class AdminAccountService(
     fun unlockUser(
         userId: UserId,
         tenantId: TenantId,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         userRepository.findById(userId, tenantId)
             ?: return AdminResult.Failure(AdminError.NotFound("User not found."))
@@ -193,7 +194,7 @@ class AdminAccountService(
                 eventType = AuditEventType.ACCOUNT_UNLOCKED,
                 ipAddress = null,
                 userAgent = null,
-            ),
+            ).by(actor),
         )
         return AdminResult.Success(Unit)
     }

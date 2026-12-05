@@ -203,11 +203,11 @@ class FactorChangeNotificationTest {
 
     @Test
     fun `an admin reset of passkeys emails only when something was removed`() {
-        passkeys.adminResetAll(acme.id, alice.id!!, actorId = UserId(1))
+        passkeys.adminResetAll(acme.id, alice.id!!)
         assertTrue(changes().isEmpty())
 
         seedPasskey()
-        passkeys.adminResetAll(acme.id, alice.id!!, actorId = UserId(1))
+        passkeys.adminResetAll(acme.id, alice.id!!)
 
         assertEquals(listOf(FactorChange.PASSKEYS_RESET_BY_ADMIN), changes())
     }

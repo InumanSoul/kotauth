@@ -112,6 +112,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Impersonation events name the impersonated user as their subject.** `ADMIN_IMPERSONATION_STARTED`
+  and `ADMIN_IMPERSONATION_ENDED` now carry the user in `user_id`, so they show on the user's audit
+  tab, and the administrator under `adminUserId` and `adminUsername`, like other admin events.
+  They used to carry the administrator in `user_id`; `admin_username` is no longer written.
 - **The MFA page counts and lists users page by page.** Counts come from the database, and the
   users table shows 50 at a time with **Prev** and **Next**, keeping the **No second factor** or
   **Protected** filter.
@@ -270,7 +274,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Admin audit events record who acted.** Workspace settings, application, role, group, API, user,
   email-delivery, backup-import and MFA or passkey reset events from the console now carry the
   administrator and their address, as session revocation already did, including the API key on
-  REST calls (`apiKeyId` and `apiKeyName` in the event details).
+  REST calls (`apiKeyId` and `apiKeyName` in the event details). So do `PASSKEY_ADMIN_RESET_ALL`,
+  `ACCOUNT_UNLOCKED` and a resent invite's `USER_INVITE_SENT`, each with the user it was done to
+  as its subject; `PASSKEY_ADMIN_RESET_ALL` used to record the administrator there.
 - **Impersonation ends with its session.** An impersonation expires when its session does, and Revoke
   all also ends the impersonation started by the admins it revokes.
 - **Token lifetimes no longer reset silently.** Saving General with a lifetime that is empty or not

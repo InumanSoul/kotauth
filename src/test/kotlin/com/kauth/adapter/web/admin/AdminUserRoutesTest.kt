@@ -421,6 +421,38 @@ class AdminUserRoutesTest {
         }
 
     @Test
+    fun `recent impersonations name the admin from new and older events`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+            val user = addWorkspaceUser("bob")
+            val target = mapOf("target_user_id" to user.id!!.value.toString())
+
+            fun started(details: Map<String, String>) =
+                AuditEvent(
+                    tenantId = workspace.id,
+                    userId = user.id,
+                    clientId = null,
+                    eventType = AuditEventType.ADMIN_IMPERSONATION_STARTED,
+                    ipAddress = null,
+                    userAgent = null,
+                    details = target + details,
+                )
+            auditLogRepo.add(started(mapOf("admin_username" to "old-admin")))
+            auditLogRepo.add(started(mapOf("adminUserId" to "1", "adminUsername" to "new-admin")))
+
+            val body = authed.get("/admin/workspaces/acme/users/${user.id!!.value}").bodyAsText()
+
+            assertTrue(body.contains("old-admin"))
+            assertTrue(body.contains("new-admin"))
+        }
+
+    @Test
     fun `editing a user persists both name parts without touching the display name`() =
         testApplication {
             application { installTestApp() }
@@ -796,6 +828,9 @@ class AdminUserRoutesTest {
 
             assertTrue(response.headers["Location"]!!.endsWith("saved=invite_resent"), response.headers["Location"])
             assertEquals(crm.id, prTokens.all().single().applicationId)
+            val event = auditLogPort.events.single { it.eventType == AuditEventType.USER_INVITE_SENT }
+            assertEquals(invitee.id, event.userId)
+            assertEquals("admin", event.details["adminUsername"])
         }
 
     private fun recordJitProvisioning(

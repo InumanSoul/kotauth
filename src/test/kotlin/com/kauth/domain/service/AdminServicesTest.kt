@@ -730,11 +730,17 @@ class AdminServicesTest {
                     requiredActions = setOf(RequiredAction.SET_PASSWORD),
                 ),
             )
-        val result = userSvc.resendInvite(invitedUser.id!!, TenantId(1), "http://localhost:8080")
+        val actor = AdminActor(UserId(7), "root", ipAddress = "203.0.113.9", userAgent = "Browser")
+        val result = userSvc.resendInvite(invitedUser.id!!, TenantId(1), "http://localhost:8080", actor = actor)
         assertIs<AdminResult.Success<Unit>>(result)
         assertEquals(1, emailPort.sent.size)
         assertEquals("invite", emailPort.sent[0].type)
-        assertTrue(auditLog.hasEvent(AuditEventType.USER_INVITE_SENT))
+        val event = auditLog.events.single { it.eventType == AuditEventType.USER_INVITE_SENT }
+        assertEquals(invitedUser.id, event.userId, "the subject is the invitee")
+        assertEquals("resend", event.details["action"])
+        assertEquals("7", event.details["adminUserId"])
+        assertEquals("root", event.details["adminUsername"])
+        assertEquals("203.0.113.9", event.ipAddress)
     }
 
     private fun pendingInvitee(): User =
@@ -1556,11 +1562,16 @@ class AdminServicesTest {
     @Test
     fun `unlockUser - resets failed logins and emits ACCOUNT_UNLOCKED audit event`() {
         users.recordFailedLogin(UserId(10), 5, lockedUntil = null)
-        val result = accountSvc.unlockUser(userId = UserId(10), tenantId = TenantId(1))
+        val actor = AdminActor(UserId(7), "root", ipAddress = "203.0.113.9", userAgent = "Browser")
+        val result = accountSvc.unlockUser(userId = UserId(10), tenantId = TenantId(1), actor = actor)
         assertIs<AdminResult.Success<Unit>>(result)
         val fresh = users.findById(UserId(10), TenantId(1))!!
         assertEquals(0, fresh.failedLoginAttempts)
-        assertTrue(auditLog.hasEvent(AuditEventType.ACCOUNT_UNLOCKED))
+        val event = auditLog.events.single { it.eventType == AuditEventType.ACCOUNT_UNLOCKED }
+        assertEquals(UserId(10), event.userId, "the subject is the unlocked user")
+        assertEquals("7", event.details["adminUserId"])
+        assertEquals("root", event.details["adminUsername"])
+        assertEquals("203.0.113.9", event.ipAddress)
     }
 
     // =========================================================================

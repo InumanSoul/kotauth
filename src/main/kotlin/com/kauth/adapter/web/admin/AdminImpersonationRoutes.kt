@@ -130,6 +130,7 @@ fun Route.adminImpersonationStopRoute(impersonationService: ImpersonationService
         // ends nothing.
         impersonationService.stopImpersonation(
             adminUserId = UserId(session.userId),
+            adminUsername = session.username,
             adminSessionId = adminSessionId,
             impersonationSessionId = impersonationSessionId,
             ipAddress = call.request.origin.remoteAddress,
@@ -170,6 +171,7 @@ fun Route.portalImpersonationStopRoute(impersonationService: ImpersonationServic
 
         impersonationService.stopImpersonation(
             adminUserId = UserId(portal.impersonatorAdminUserId!!),
+            adminUsername = portal.impersonatorAdminUsername.orEmpty(),
             adminSessionId = adminSessionId,
             impersonationSessionId = impersonationSessionId,
             ipAddress = call.request.origin.remoteAddress,

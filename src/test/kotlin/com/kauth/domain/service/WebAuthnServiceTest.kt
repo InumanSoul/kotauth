@@ -1,5 +1,6 @@
 package com.kauth.domain.service
 
+import com.kauth.domain.model.AdminActor
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
@@ -613,10 +614,15 @@ class WebAuthnServiceTest {
             ),
         )
 
-        val result = service.adminResetAll(tenantId, userId, actorId)
+        val result = service.adminResetAll(tenantId, userId, AdminActor(actorId, "root", "10.0.0.1", "curl"))
         assertIs<WebAuthnResult.Success<Int>>(result)
         assertEquals(2, result.value)
         assertEquals(emptyList(), credRepo.findByUserId(userId, tenantId))
-        assertTrue(auditLog.hasEvent(AuditEventType.PASSKEY_ADMIN_RESET_ALL))
+        val event = auditLog.events.single { it.eventType == AuditEventType.PASSKEY_ADMIN_RESET_ALL }
+        assertEquals(userId, event.userId, "the subject is the user whose passkeys were reset")
+        assertEquals(actorId.value.toString(), event.details["adminUserId"])
+        assertEquals("root", event.details["adminUsername"])
+        assertEquals("10.0.0.1", event.ipAddress)
+        assertEquals("2", event.details["count"])
     }
 }

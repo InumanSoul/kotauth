@@ -442,14 +442,14 @@ class WebAuthnService(
     fun adminResetAll(
         tenantId: TenantId,
         userId: UserId,
-        actorId: UserId,
+        actor: AuditActor? = null,
     ): WebAuthnResult<Int> {
         val count = credentialRepository.deleteAllByUserId(userId, tenantId)
         mfaService?.dropRecoveryCodesIfUnprotected(userId, tenantId)
         auditLog.record(
             AuditEvent(
                 tenantId = tenantId,
-                userId = actorId,
+                userId = userId,
                 clientId = null,
                 eventType = AuditEventType.PASSKEY_ADMIN_RESET_ALL,
                 ipAddress = null,
@@ -459,7 +459,7 @@ class WebAuthnService(
                         "targetUser" to userId.value.toString(),
                         "count" to count.toString(),
                     ),
-            ),
+            ).by(actor),
         )
         if (count > 0) factorChangeNotifier?.notify(userId, tenantId, FactorChange.PASSKEYS_RESET_BY_ADMIN)
         return WebAuthnResult.Success(count)

@@ -125,7 +125,7 @@ class AdminUserService(
         )
 
         if (sendInvite && dispatchInvite && tenant.isSmtpReady) {
-            dispatchInviteEmail(user, tenant, baseUrl, inviteApplicationId)
+            dispatchInviteEmail(user, tenant, baseUrl, inviteApplicationId, actor)
         }
 
         return AdminResult.Success(user)
@@ -270,6 +270,7 @@ class AdminUserService(
         tenant: Tenant,
         baseUrl: String,
         applicationId: ApplicationId? = null,
+        actor: AuditActor? = null,
     ): Boolean =
         when (credentialFlowService.initiateInvite(user, tenant, baseUrl, applicationId)) {
             is SelfServiceResult.Success -> {
@@ -282,7 +283,7 @@ class AdminUserService(
                         ipAddress = null,
                         userAgent = null,
                         details = mapOf("username" to user.username),
-                    ),
+                    ).by(actor),
                 )
                 true
             }
@@ -295,6 +296,7 @@ class AdminUserService(
         baseUrl: String,
         // Null keeps the application the previous invite carried.
         applicationId: ApplicationId? = null,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         val tenant =
             tenantRepository.findById(tenantId)
@@ -322,7 +324,7 @@ class AdminUserService(
                         ipAddress = null,
                         userAgent = null,
                         details = mapOf("username" to user.username, "action" to "resend"),
-                    ),
+                    ).by(actor),
                 )
                 AdminResult.Success(Unit)
             }

@@ -218,7 +218,13 @@ internal fun Route.apiUserRoutes(
                     }
                 when (
                     val result =
-                        adminUserService.resendInvite(userId, tenantId, call.resolvedBaseUrl(), inviteAppId)
+                        adminUserService.resendInvite(
+                            userId,
+                            tenantId,
+                            call.resolvedBaseUrl(),
+                            inviteAppId,
+                            call.apiKeyActor(),
+                        )
                 ) {
                     is AdminResult.Success -> call.respond(HttpStatusCode.NoContent, "")
                     is AdminResult.Failure -> call.respondAdminError(result.error)

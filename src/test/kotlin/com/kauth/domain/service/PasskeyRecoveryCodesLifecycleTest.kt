@@ -127,7 +127,7 @@ class PasskeyRecoveryCodesLifecycleTest {
         addPasskey("cred-2")
         val old = assertNotNull(mfa.issueRecoveryCodes(alice, workspace) as? MfaResult.Success).value
 
-        webAuthn.adminResetAll(workspace, alice, actorId = UserId(1))
+        webAuthn.adminResetAll(workspace, alice)
         assertEquals(0, mfa.recoveryCodesLeft(alice, workspace))
 
         addPasskey("cred-3")

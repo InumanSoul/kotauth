@@ -273,7 +273,7 @@ fun Route.adminUserRoutes(
                         ?: return@post call.respond(HttpStatusCode.BadRequest)
                 val workspace = call.attributes[WorkspaceAttr]
                 val slug = workspace.slug
-                when (accountService.unlockUser(userId, workspace.id)) {
+                when (accountService.unlockUser(userId, workspace.id, call.adminActor())) {
                     is AdminResult.Success ->
                         call.respondRedirect("/admin/workspaces/$slug/users/${userId.value}?saved=unlocked")
                     is AdminResult.Failure ->
@@ -465,6 +465,7 @@ fun Route.adminUserRoutes(
                                 workspace.id,
                                 baseUrl,
                                 app.value,
+                                call.adminActor(),
                             )
                     }
                 when (resent) {
@@ -723,14 +724,13 @@ fun Route.adminUserRoutes(
                     val userId =
                         call.parameters.typedId("userId", ::UserId)
                             ?: return@post call.respond(HttpStatusCode.BadRequest)
-                    val actorId = UserId(ctx.session.userId)
                     if (!ctx.workspace.securityConfig.passwordLoginEnabled && !ctx.workspace.isSmtpReady) {
                         return@post call.respond(
                             HttpStatusCode.BadRequest,
                             mapOf("error" to "OperatorLockoutBlocked"),
                         )
                     }
-                    webAuthnService.adminResetAll(ctx.workspace.id, userId, actorId)
+                    webAuthnService.adminResetAll(ctx.workspace.id, userId, call.adminActor())
                     call.respondRedirect(
                         "/admin/workspaces/${ctx.slug}/users/${userId.value}?saved=passkeys_reset",
                     )

@@ -308,10 +308,10 @@ class AdminUserPasskeyRoutesTest {
                 credentialRepo.findByUserId(UserId(10), TenantId(2)).isEmpty(),
                 "All credentials should be deleted after reset-all",
             )
-            assertTrue(
-                auditLogPort.hasEvent(AuditEventType.PASSKEY_ADMIN_RESET_ALL),
-                "PASSKEY_ADMIN_RESET_ALL audit event should be emitted",
-            )
+            val event = auditLogPort.events.single { it.eventType == AuditEventType.PASSKEY_ADMIN_RESET_ALL }
+            assertEquals(UserId(10), event.userId, "the subject is the target user")
+            assertEquals("admin", event.details["adminUsername"])
+            assertTrue(event.details.containsKey("adminUserId"))
         }
 
     // =========================================================================
