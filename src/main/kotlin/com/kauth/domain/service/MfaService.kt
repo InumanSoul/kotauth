@@ -584,7 +584,9 @@ class MfaService(
         userId: UserId,
         tenantId: TenantId,
     ): Boolean =
-        mfaRepository.findEnrollmentByUserId(userId).let { it != null && it.verified && it.tenantId == tenantId }
+        mfaRepository.findEnrollmentByUserId(userId).let {
+            it != null && it.verified && it.enabled && it.tenantId == tenantId
+        }
 
     private fun hasPasskey(
         userId: UserId,

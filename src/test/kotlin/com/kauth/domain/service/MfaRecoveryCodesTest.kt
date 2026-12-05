@@ -219,6 +219,18 @@ class MfaRecoveryCodesTest {
     }
 
     @Test
+    fun `a first passkey issues codes when the authenticator app is verified but turned off`() {
+        enrollAuthenticator()
+        val enrollment = mfaRepo.findEnrollmentByUserId(alice)!!
+        mfaRepo.updateEnrollment(enrollment.copy(enabled = false))
+        addPasskey()
+
+        val codes = svc.recoveryCodesForFirstPasskey(alice, workspace)
+
+        assertEquals(MfaService.RECOVERY_CODE_COUNT, codes?.size)
+    }
+
+    @Test
     fun `a passkey holder with no unused codes gets codes when starting an authenticator`() {
         // A passkey added before passkeys issued codes left the user with none.
         addPasskey()
