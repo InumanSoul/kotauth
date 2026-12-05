@@ -32,6 +32,7 @@ class WebAuthnSecondFactorTest {
     private val audit = FakeAuditLogPort()
     private val service =
         WebAuthnService(
+            challenges = com.kauth.fakes.FakeWebAuthnChallengeRepository(),
             credentialRepository = credentials,
             relyingParty = relyingParty,
             secretKey = "test-secret-key-32-chars-minimum!!",
@@ -81,14 +82,19 @@ class WebAuthnSecondFactorTest {
         users.add(user(bob))
     }
 
-    private fun finish(userId: UserId = alice) =
-        service.finishSecondFactor(
-            userId = userId,
-            tenant = tenant,
-            assertionRequestJson = FakeRelyingPartyAdapter.CANNED_ASSERTION_REQUEST_JSON,
-            request = AuthenticationFinishRequest("{}"),
-            challengeIssuedAt = issuedAt,
-        )
+    /** The pending sign-in the challenge is bound to: its issue time. */
+    private val pendingSignIn = issuedAt.toEpochMilli().toString()
+
+    private fun start(
+        userId: UserId = alice,
+        binding: String = pendingSignIn,
+    ): String = (service.startSecondFactor(userId, tenant, binding) as WebAuthnResult.Success).value.challenge
+
+    private fun finish(
+        challenge: String = start(),
+        userId: UserId = alice,
+        binding: String = pendingSignIn,
+    ) = service.finishSecondFactor(userId, tenant, binding, challenge, AuthenticationFinishRequest("{}"))
 
     @Test
     fun `the challenge allows only the user's own credentials and requires user verification`() {
@@ -96,7 +102,7 @@ class WebAuthnSecondFactorTest {
         credential(alice, "alice-laptop")
         credential(bob, "bob-phone")
 
-        val result = service.startSecondFactor(alice, tenant)
+        val result = service.startSecondFactor(alice, tenant, pendingSignIn)
 
         assertIs<WebAuthnResult.Success<AuthenticationOptions>>(result)
         assertEquals(listOf(listOf("alice-phone", "alice-laptop")), relyingParty.secondFactorAllowLists)
@@ -106,7 +112,7 @@ class WebAuthnSecondFactorTest {
     fun `no challenge for a user without a passkey`() {
         assertEquals(
             WebAuthnResult.Failure(WebAuthnError.CredentialNotFound),
-            service.startSecondFactor(alice, tenant),
+            service.startSecondFactor(alice, tenant, pendingSignIn),
         )
     }
 
@@ -115,7 +121,7 @@ class WebAuthnSecondFactorTest {
         credential(alice, FakeRelyingPartyAdapter.CANNED_CREDENTIAL_ID)
         assertEquals(
             WebAuthnResult.Failure(WebAuthnError.PasskeysDisabledForTenant),
-            service.startSecondFactor(alice, tenant.copy(passkeysEnabled = false)),
+            service.startSecondFactor(alice, tenant.copy(passkeysEnabled = false), pendingSignIn),
         )
     }
 
@@ -135,6 +141,7 @@ class WebAuthnSecondFactorTest {
 
     @Test
     fun `another user's credential is refused and nothing is updated`() {
+        credential(alice, "alice-phone")
         credential(bob, FakeRelyingPartyAdapter.CANNED_CREDENTIAL_ID)
 
         val result = finish(userId = alice)
@@ -174,16 +181,43 @@ class WebAuthnSecondFactorTest {
     @Test
     fun `a challenge answered once cannot be answered again`() {
         credential(alice, FakeRelyingPartyAdapter.CANNED_CREDENTIAL_ID)
-        assertIs<WebAuthnResult.Success<AuthenticationOutcome>>(finish())
+        val challenge = start()
+        assertIs<WebAuthnResult.Success<AuthenticationOutcome>>(finish(challenge))
 
-        assertEquals(WebAuthnResult.Failure(WebAuthnError.InvalidChallenge), finish())
+        assertEquals(WebAuthnResult.Failure(WebAuthnError.InvalidChallenge), finish(challenge))
         assertTrue(audit.events.last().eventType == AuditEventType.MFA_CHALLENGE_FAILED)
     }
 
     @Test
-    fun `a credential used after the challenge was issued cannot answer it`() {
-        credential(alice, FakeRelyingPartyAdapter.CANNED_CREDENTIAL_ID, lastUsedAt = issuedAt.plusSeconds(1))
-        assertEquals(WebAuthnResult.Failure(WebAuthnError.InvalidChallenge), finish())
+    fun `a failed answer spends the challenge too`() {
+        credential(alice, FakeRelyingPartyAdapter.CANNED_CREDENTIAL_ID)
+        val challenge = start()
+        relyingParty.throwOnFinishAssertion = "cancelled"
+        assertIs<WebAuthnResult.Failure>(finish(challenge))
+
+        relyingParty.throwOnFinishAssertion = null
+        assertEquals(WebAuthnResult.Failure(WebAuthnError.InvalidChallenge), finish(challenge))
+    }
+
+    @Test
+    fun `a challenge answers only the pending sign-in and user it was issued for`() {
+        credential(alice, FakeRelyingPartyAdapter.CANNED_CREDENTIAL_ID)
+        credential(bob, "bob-phone")
+        val challenge = start()
+
+        assertEquals(WebAuthnResult.Failure(WebAuthnError.InvalidChallenge), finish(challenge, binding = "1"))
+        assertEquals(WebAuthnResult.Failure(WebAuthnError.InvalidChallenge), finish(challenge, userId = bob))
+        assertTrue(relyingParty.verifiedAssertionRequests.isEmpty(), "refused before verification")
+        assertIs<WebAuthnResult.Success<AuthenticationOutcome>>(finish(challenge))
+    }
+
+    @Test
+    fun `a challenge from a sign-in start cannot answer the second factor`() {
+        credential(alice, FakeRelyingPartyAdapter.CANNED_CREDENTIAL_ID)
+        relyingParty.nextAssertionChallenges.addLast("c2lnbi1pbg")
+        val signIn = (service.startAuthentication(tenant) as WebAuthnResult.Success).value.challenge
+
+        assertEquals(WebAuthnResult.Failure(WebAuthnError.InvalidChallenge), finish(signIn))
     }
 
     @Test
@@ -196,13 +230,14 @@ class WebAuthnSecondFactorTest {
     @Test
     fun `passkeys turned off between start and finish refuse the assertion`() {
         credential(alice, FakeRelyingPartyAdapter.CANNED_CREDENTIAL_ID)
+        val challenge = start()
         val result =
             service.finishSecondFactor(
                 userId = alice,
                 tenant = tenant.copy(passkeysEnabled = false),
-                assertionRequestJson = FakeRelyingPartyAdapter.CANNED_ASSERTION_REQUEST_JSON,
+                pendingSignIn = pendingSignIn,
+                challenge = challenge,
                 request = AuthenticationFinishRequest("{}"),
-                challengeIssuedAt = issuedAt,
             )
         assertEquals(WebAuthnResult.Failure(WebAuthnError.PasskeysDisabledForTenant), result)
     }

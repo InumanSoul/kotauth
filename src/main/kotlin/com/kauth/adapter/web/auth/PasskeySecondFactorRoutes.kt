@@ -1,7 +1,6 @@
 package com.kauth.adapter.web.auth
 
 import com.kauth.domain.model.AuthMethods
-import com.kauth.domain.model.UserId
 import com.kauth.domain.port.RateLimiterPort
 import com.kauth.domain.service.AuthenticationFinishRequest
 import com.kauth.domain.service.OAuthService
@@ -9,9 +8,7 @@ import com.kauth.domain.service.WebAuthnResult
 import com.kauth.domain.service.WebAuthnService
 import com.kauth.infrastructure.EncryptionService
 import io.ktor.http.ContentType
-import io.ktor.http.Cookie
 import io.ktor.http.HttpStatusCode
-import io.ktor.server.application.ApplicationCall
 import io.ktor.server.plugins.origin
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
@@ -20,22 +17,12 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import kotlinx.serialization.json.JsonObject
 import java.time.Instant
-import java.util.Base64
-
-private const val SECOND_FACTOR_COOKIE = "KOTAUTH_MFA_PASSKEY"
-
-// `userId|slug|issuedAtMillis|base64url(assertionRequestJson)`
-private const val SECOND_FACTOR_FIELD_COUNT = 4
-
-private class SecondFactorChallenge(
-    val issuedAt: Instant,
-    val assertionRequestJson: String,
-)
 
 /**
  * A passkey as the second factor of a sign-in waiting in the MFA-pending cookie (ADR-34). The
- * challenge allows only the pending user's own credentials, requires user verification, and lives
- * as long as the pending sign-in. Answers share the authenticator code's rate limit.
+ * challenge allows only the pending user's own credentials, requires user verification, and is
+ * held on the server bound to that pending sign-in until its one answer. Answers share the
+ * authenticator code's rate limit.
  */
 internal fun Route.passkeySecondFactorRoutes(
     webAuthnService: WebAuthnService,
@@ -47,18 +34,17 @@ internal fun Route.passkeySecondFactorRoutes(
 ) {
     post("/mfa-challenge/passkey/start") {
         val ctx = call.attributes[AuthTenantAttr]
-        val slug = ctx.slug
         val tenant = ctx.tenant ?: return@post call.respond(HttpStatusCode.NotFound)
         val pending =
-            call.mfaPending(encryptionService, slug)?.takeUnless { it.isExpired() }
-                ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "NoPendingSignIn"))
+            call.mfaPending(encryptionService, ctx.slug)?.takeUnless { it.isExpired() }
+                ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to NO_PENDING_SIGN_IN))
 
-        when (val result = webAuthnService.startSecondFactor(pending.userId, tenant)) {
-            is WebAuthnResult.Success -> {
-                val optionsJson = result.value.publicKeyOptionsJson
-                call.storeSecondFactorChallenge(pending.userId, slug, optionsJson, secure, encryptionService)
-                call.respondText(optionsJson, ContentType.Application.Json)
-            }
+        when (val result = webAuthnService.startSecondFactor(pending.userId, tenant, pending.binding)) {
+            is WebAuthnResult.Success ->
+                call.respondText(
+                    result.value.publicKeyOptionsJson,
+                    ContentType.Application.Json,
+                )
             is WebAuthnResult.Failure ->
                 call.respond(HttpStatusCode.BadRequest, mapOf("error" to result.error::class.simpleName))
         }
@@ -74,28 +60,24 @@ internal fun Route.passkeySecondFactorRoutes(
             call.response.headers.append("Retry-After", "60")
             return@post call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "RateLimited"))
         }
-
         val pending =
             call.mfaPending(encryptionService, slug)?.takeUnless { it.isExpired() }
-                ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "NoPendingSignIn"))
-        // One answer per challenge: a failed or cancelled attempt starts again.
-        val challenge = call.secondFactorChallenge(pending.userId, slug, encryptionService)
-        call.clearSecondFactorChallenge(slug, secure)
-        if (challenge == null) {
-            return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "InvalidChallenge"))
-        }
+                ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to NO_PENDING_SIGN_IN))
 
         val credential =
             call.receive<JsonObject>()["credential"]
                 ?: return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "MissingCredential"))
+        val challenge =
+            signedChallengeOf(credential)
+                ?: return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "InvalidChallenge"))
 
         val result =
             webAuthnService.finishSecondFactor(
                 userId = pending.userId,
                 tenant = tenant,
-                assertionRequestJson = challenge.assertionRequestJson,
+                pendingSignIn = pending.binding,
+                challenge = challenge,
                 request = AuthenticationFinishRequest(credential.toString()),
-                challengeIssuedAt = challenge.issuedAt,
             )
         if (result is WebAuthnResult.Failure) {
             return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to result.error::class.simpleName))
@@ -129,59 +111,5 @@ internal fun Route.passkeySecondFactorRoutes(
     }
 }
 
-private fun ApplicationCall.storeSecondFactorChallenge(
-    userId: UserId,
-    slug: String,
-    assertionRequestJson: String,
-    secure: Boolean,
-    encryptionService: EncryptionService,
-) {
-    val encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(assertionRequestJson.toByteArray())
-    writeSecondFactorCookie(
-        value = encryptionService.signCookie("${userId.value}|$slug|${System.currentTimeMillis()}|$encoded"),
-        maxAge = MFA_PENDING_TTL_SECONDS.toInt(),
-        slug = slug,
-        secure = secure,
-    )
-}
-
-/** The challenge started for [userId] in this workspace and not yet past the pending sign-in's lifetime. */
-private fun ApplicationCall.secondFactorChallenge(
-    userId: UserId,
-    slug: String,
-    encryptionService: EncryptionService,
-): SecondFactorChallenge? {
-    val raw = request.cookies[SECOND_FACTOR_COOKIE]?.takeIf { it.isNotBlank() } ?: return null
-    val parts = encryptionService.verifyCookie(raw)?.split("|") ?: return null
-    if (parts.size != SECOND_FACTOR_FIELD_COUNT || parts[0] != userId.value.toString() || parts[1] != slug) {
-        return null
-    }
-    val issuedAtMillis = parts[2].toLongOrNull() ?: return null
-    if (System.currentTimeMillis() - issuedAtMillis > MFA_PENDING_TTL_SECONDS * 1000) return null
-    val json = runCatching { String(Base64.getUrlDecoder().decode(parts[3])) }.getOrNull() ?: return null
-    return SecondFactorChallenge(Instant.ofEpochMilli(issuedAtMillis), json)
-}
-
-private fun ApplicationCall.clearSecondFactorChallenge(
-    slug: String,
-    secure: Boolean,
-) = writeSecondFactorCookie(value = "", maxAge = 0, slug = slug, secure = secure)
-
-private fun ApplicationCall.writeSecondFactorCookie(
-    value: String,
-    maxAge: Int,
-    slug: String,
-    secure: Boolean,
-) {
-    response.cookies.append(
-        Cookie(
-            name = SECOND_FACTOR_COOKIE,
-            value = value,
-            maxAge = maxAge,
-            path = "/t/$slug",
-            secure = secure,
-            httpOnly = true,
-            extensions = mapOf("SameSite" to "Strict"),
-        ),
-    )
-}
+/** The pending sign-in is missing or expired: the browser goes back to sign in again. */
+private const val NO_PENDING_SIGN_IN = "NoPendingSignIn"

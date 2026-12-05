@@ -176,6 +176,7 @@ class PasskeySecondFactorE2ETest {
                             mfaRateLimiter = limiter,
                             webAuthnService =
                                 WebAuthnService(
+                                    challenges = com.kauth.fakes.FakeWebAuthnChallengeRepository(),
                                     credentialRepository = passkeys,
                                     relyingParty = FakeRelyingPartyAdapter(),
                                     secretKey = "e2e-test-secret-key-32-chars-minimum",
@@ -345,5 +346,17 @@ class PasskeySecondFactorE2ETest {
         assertTrue(page.url().endsWith("/t/acme/mfa-challenge"))
         assertTrue(authCodes.all().isEmpty())
         assertTrue(callbacks.isEmpty())
+    }
+
+    @Test
+    fun `a pending sign-in that is gone sends the browser back to sign in`() {
+        signInWithPassword()
+        holdAlicesPasskey()
+        context.clearCookies(BrowserContext.ClearCookiesOptions().setName("KOTAUTH_MFA_PENDING"))
+
+        page.click("button:has-text('Confirm with your passkey')")
+
+        page.waitForURL("**/t/acme/authorize")
+        assertTrue(authCodes.all().isEmpty())
     }
 }

@@ -92,17 +92,17 @@ internal fun Route.passkeyAuthRoutes(
         val signedChallenge = signedChallengeOf(credential)
         // An unmatched challenge still goes to verification, which refuses it and records the failure.
         val assertionRequestJson = pending.lastOrNull { challengeOf(it) == signedChallenge } ?: pending.last()
+        // This browser's pending challenge is spent by this attempt, as the server's record is.
+        call.storePendingAssertionRequests(pending - assertionRequestJson, slug, secure, encryptionService)
+        val challenge =
+            challengeOf(assertionRequestJson)
+                ?: return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "InvalidChallenge"))
 
         when (
             val result =
-                webAuthnService.finishAuthentication(
-                    tenant,
-                    assertionRequestJson,
-                    AuthenticationFinishRequest(credentialJson),
-                )
+                webAuthnService.finishAuthentication(tenant, challenge, AuthenticationFinishRequest(credentialJson))
         ) {
             is WebAuthnResult.Success -> {
-                call.storePendingAssertionRequests(pending - assertionRequestJson, slug, secure, encryptionService)
                 val oauthParams = call.getAuthContext(encryptionService) ?: AuthView.OAuthParams()
                 if (oauthParams.isOAuthFlow) {
                     val redirectUrl =
@@ -205,7 +205,7 @@ private fun challengeOf(assertionRequestJson: String): String? =
     }.getOrNull()
 
 /** The challenge inside the credential's clientDataJSON, which is what the authenticator signed. */
-private fun signedChallengeOf(credential: JsonElement): String? =
+internal fun signedChallengeOf(credential: JsonElement): String? =
     runCatching {
         val clientDataB64 =
             credential.jsonObject["response"]

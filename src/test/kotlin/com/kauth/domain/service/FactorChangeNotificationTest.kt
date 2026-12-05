@@ -62,6 +62,7 @@ class FactorChangeNotificationTest {
     private val mfa = MfaService(mfaRepo, users, tenants, hasher, auditLog, factorChangeNotifier = notifier)
     private val passkeys =
         WebAuthnService(
+            challenges = com.kauth.fakes.FakeWebAuthnChallengeRepository(),
             credentialRepository = credRepo,
             relyingParty = FakeRelyingPartyAdapter(),
             secretKey = "test-secret-key-32-chars-minimum!!",

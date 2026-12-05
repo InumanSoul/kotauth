@@ -67,13 +67,18 @@ private class MfaCodeChallenge(
         val slug = ctx.slug
         val code = call.receiveParameters()["code"]?.trim() ?: ""
         val pending = call.mfaPending(encryptionService, slug)
-        val factor = pageFactor(pending, ctx)
+        val factor by lazy { pageFactor(pending, ctx) }
         val refuse: suspend (HttpStatusCode, String) -> Unit = { status, message ->
             call.respondHtml(status, AuthView.mfaChallengePage(slug, ctx.viewContext, error = message, factor = factor))
         }
 
         if (!mfaRateLimiter.isAllowed(mfaRateLimitKey(call.request.origin.remoteAddress, slug))) {
-            return refuse(HttpStatusCode.TooManyRequests, "Too many attempts. Please wait a few minutes and try again.")
+            // No lookups while limited. The passkey shares this budget, so only the code form is shown.
+            val message = "Too many attempts. Please wait a few minutes and try again."
+            return call.respondHtml(
+                HttpStatusCode.TooManyRequests,
+                AuthView.mfaChallengePage(slug, ctx.viewContext, error = message, factor = SecondFactor.AUTHENTICATOR),
+            )
         }
         if (pending == null || mfaService == null) return call.respondRedirect("/t/$slug/authorize")
         if (pending.isExpired()) {

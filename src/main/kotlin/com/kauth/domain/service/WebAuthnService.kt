@@ -7,19 +7,24 @@ import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
+import com.kauth.domain.model.WebAuthnChallenge
+import com.kauth.domain.model.WebAuthnChallengePurpose
 import com.kauth.domain.model.WebAuthnCredential
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.RelyingPartyAdapter
 import com.kauth.domain.port.TenantRepository
 import com.kauth.domain.port.UserRepository
+import com.kauth.domain.port.WebAuthnChallengeRepository
 import com.kauth.domain.port.WebAuthnCredentialRepository
 import java.security.MessageDigest
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 
 class WebAuthnService(
     private val credentialRepository: WebAuthnCredentialRepository,
     private val relyingParty: RelyingPartyAdapter,
+    private val challenges: WebAuthnChallengeRepository,
     private val secretKey: String,
     private val auditLog: AuditLogPort,
     private val userRepository: UserRepository,
@@ -106,6 +111,7 @@ class WebAuthnService(
     fun startAuthentication(tenant: Tenant): WebAuthnResult<AuthenticationOptions> {
         if (!tenant.passkeysEnabled) return WebAuthnResult.Failure(WebAuthnError.PasskeysDisabledForTenant)
         val (optionsJson, challenge) = relyingParty.startAssertion()
+        hold(challenge, tenant, WebAuthnChallengePurpose.SIGN_IN, userId = null, binding = null, optionsJson)
         return WebAuthnResult.Success(AuthenticationOptions(optionsJson, challenge))
     }
 
@@ -115,17 +121,36 @@ class WebAuthnService(
      * during cryptographic verification — no pre-fetch needed here.
      * After verification, the credential is looked up by credentialId for tenant
      * match enforcement, user resolution, and sign-counter update.
+     *
+     * [challenge] is the one [startAuthentication] issued. It is consumed before verification, so
+     * it answers at most one finish, whatever the outcome.
      */
     fun finishAuthentication(
         tenant: Tenant,
-        assertionRequestJson: String,
+        challenge: String,
         request: AuthenticationFinishRequest,
     ): WebAuthnResult<AuthenticationOutcome> {
         if (!tenant.passkeysEnabled) return WebAuthnResult.Failure(WebAuthnError.PasskeysDisabledForTenant)
+        val held =
+            consume(challenge, tenant, WebAuthnChallengePurpose.SIGN_IN, userId = null, binding = null)
+                ?: run {
+                    auditLog.record(
+                        AuditEvent(
+                            tenantId = tenant.id,
+                            userId = null,
+                            clientId = null,
+                            eventType = AuditEventType.PASSKEY_AUTH_FAILED,
+                            ipAddress = null,
+                            userAgent = null,
+                            details = mapOf("reason" to UNKNOWN_CHALLENGE),
+                        ),
+                    )
+                    return WebAuthnResult.Failure(WebAuthnError.InvalidChallenge)
+                }
 
         val assertion =
             try {
-                relyingParty.finishAssertion(assertionRequestJson, request.credentialJson, tenant.publicBaseUrl)
+                relyingParty.finishAssertion(held.requestJson, request.credentialJson, tenant.publicBaseUrl)
             } catch (e: Exception) {
                 auditLog.record(
                     AuditEvent(
@@ -182,34 +207,39 @@ class WebAuthnService(
     fun startSecondFactor(
         userId: UserId,
         tenant: Tenant,
+        pendingSignIn: String,
     ): WebAuthnResult<AuthenticationOptions> {
         if (!tenant.passkeysEnabled) return WebAuthnResult.Failure(WebAuthnError.PasskeysDisabledForTenant)
         val own = credentialRepository.findByUserId(userId, tenant.id)
         if (own.isEmpty()) return WebAuthnResult.Failure(WebAuthnError.CredentialNotFound)
         val (optionsJson, challenge) = relyingParty.startSecondFactorAssertion(own.map { it.credentialId })
+        hold(challenge, tenant, WebAuthnChallengePurpose.SECOND_FACTOR, userId, pendingSignIn, optionsJson)
         return WebAuthnResult.Success(AuthenticationOptions(optionsJson, challenge))
     }
 
     /**
-     * Verifies the second-factor assertion started by [startSecondFactor] at [challengeIssuedAt].
-     * It passes only for one of [userId]'s own credentials, with user verification, that has not
-     * been used since the challenge was issued, so an answered challenge cannot be answered again.
+     * Verifies the answer to a [startSecondFactor] challenge. [challenge] must have been issued for
+     * [userId]'s [pendingSignIn] and is consumed before verification, so it answers at most once.
+     * It passes only for one of [userId]'s own credentials, with user verification.
      */
     fun finishSecondFactor(
         userId: UserId,
         tenant: Tenant,
-        assertionRequestJson: String,
+        pendingSignIn: String,
+        challenge: String,
         request: AuthenticationFinishRequest,
-        challengeIssuedAt: Instant,
     ): WebAuthnResult<AuthenticationOutcome> {
         if (!tenant.passkeysEnabled) return WebAuthnResult.Failure(WebAuthnError.PasskeysDisabledForTenant)
         val failed = { error: WebAuthnError, reason: String ->
             recordSecondFactorFailure(tenant.id, userId, reason)
             WebAuthnResult.Failure(error)
         }
+        val held =
+            consume(challenge, tenant, WebAuthnChallengePurpose.SECOND_FACTOR, userId, pendingSignIn)
+                ?: return failed(WebAuthnError.InvalidChallenge, UNKNOWN_CHALLENGE)
         val assertion =
             try {
-                relyingParty.finishAssertion(assertionRequestJson, request.credentialJson, tenant.publicBaseUrl)
+                relyingParty.finishAssertion(held.requestJson, request.credentialJson, tenant.publicBaseUrl)
             } catch (e: Exception) {
                 val reason = e.message ?: "verification failed"
                 return failed(WebAuthnError.VerificationFailed(reason), reason)
@@ -219,9 +249,6 @@ class WebAuthnService(
             return failed(WebAuthnError.CredentialNotFound, "not the user's credential")
         }
         if (!assertion.userVerified) return failed(WebAuthnError.UserVerificationRequired, "no user verification")
-        if (stored.lastUsedAt?.isBefore(challengeIssuedAt) == false) {
-            return failed(WebAuthnError.InvalidChallenge, "challenge already answered")
-        }
         counterReplay(stored, assertion.newSignCounter, tenant.id)?.let { return it }
         val user = userRepository.findById(userId, tenant.id)
         if (user == null || !user.enabled) return failed(WebAuthnError.UserDisabled, "user disabled")
@@ -240,6 +267,39 @@ class WebAuthnService(
         )
         return WebAuthnResult.Success(AuthenticationOutcome(userId, stored, assertion.userVerified))
     }
+
+    /** Removes challenges past their lifetime; run by the periodic cleanup. */
+    fun purgeExpiredChallenges(): Int = challenges.deleteExpired(Instant.now(clock))
+
+    private fun hold(
+        challenge: String,
+        tenant: Tenant,
+        purpose: WebAuthnChallengePurpose,
+        userId: UserId?,
+        binding: String?,
+        requestJson: String,
+    ) {
+        challenges.save(
+            WebAuthnChallenge(
+                challengeHash = challengeHash(challenge),
+                tenantId = tenant.id,
+                purpose = purpose,
+                userId = userId,
+                binding = binding,
+                requestJson = requestJson,
+                expiresAt = Instant.now(clock).plus(WEBAUTHN_CHALLENGE_TTL),
+            ),
+        )
+    }
+
+    private fun consume(
+        challenge: String,
+        tenant: Tenant,
+        purpose: WebAuthnChallengePurpose,
+        userId: UserId?,
+        binding: String?,
+    ): WebAuthnChallenge? =
+        challenges.consume(challengeHash(challenge), tenant.id, purpose, userId, binding, Instant.now(clock))
 
     private fun recordSecondFactorFailure(
         tenantId: TenantId,
@@ -362,6 +422,18 @@ class WebAuthnService(
         return WebAuthnResult.Success(count)
     }
 }
+
+/** How long an assertion challenge can be answered: the ceremony's timeout and the MFA step's lifetime. */
+val WEBAUTHN_CHALLENGE_TTL: Duration = Duration.ofSeconds(300)
+
+private const val UNKNOWN_CHALLENGE = "unknown, expired or already used challenge"
+
+/** The stored key of a challenge: SHA-256 of its base64url form, without padding. */
+internal fun challengeHash(challenge: String): String =
+    MessageDigest
+        .getInstance("SHA-256")
+        .digest(challenge.trimEnd('=').toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
 
 sealed class WebAuthnResult<out T> {
     data class Success<T>(

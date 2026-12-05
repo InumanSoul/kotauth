@@ -192,6 +192,7 @@ class PasskeySecondFactorTest {
                     mfaRateLimiter = mfaRateLimiter,
                     webAuthnService =
                         WebAuthnService(
+                            challenges = com.kauth.fakes.FakeWebAuthnChallengeRepository(),
                             credentialRepository = passkeys,
                             relyingParty = relyingParty,
                             secretKey = "test-secret-key-32-chars-minimum-len",
@@ -264,11 +265,19 @@ class PasskeySecondFactorTest {
 
     private suspend fun Browser.startPasskey() = postJson("/t/acme/mfa-challenge/passkey/start", "{}")
 
-    private suspend fun Browser.finishPasskey() =
-        postJson(
-            "/t/acme/mfa-challenge/passkey/finish",
-            """{"credential":{"type":"public-key","id":"${FakeRelyingPartyAdapter.CANNED_CREDENTIAL_ID}"}}""",
-        )
+    /** An assertion whose clientDataJSON signs [challenge], the fake relying party's by default. */
+    private suspend fun Browser.finishPasskey(
+        challenge: String = FakeRelyingPartyAdapter.CANNED_CHALLENGE,
+        path: String = "/t/acme/mfa-challenge/passkey/finish",
+    ): HttpResponse {
+        val clientData =
+            java.util.Base64
+                .getUrlEncoder()
+                .withoutPadding()
+                .encodeToString("""{"type":"webauthn.get","challenge":"$challenge"}""".toByteArray())
+        val id = FakeRelyingPartyAdapter.CANNED_CREDENTIAL_ID
+        return postJson(path, """{"credential":{"id":"$id","response":{"clientDataJSON":"$clientData"}}}""")
+    }
 
     private fun HttpResponse.json() =
         Json.parseToJsonElement(kotlinx.coroutines.runBlocking { bodyAsText() }).jsonObject
@@ -484,15 +493,40 @@ class PasskeySecondFactorTest {
         }
 
     @Test
-    fun `answers share the authenticator code's rate limit`() =
+    fun `wrong codes and passkey answers spend one shared budget`() =
         testApplication {
-            setUp(mfaRateLimiter = InMemoryRateLimiter(maxRequests = 0, windowSeconds = 60))
+            setUp(mfaRateLimiter = InMemoryRateLimiter(maxRequests = 3, windowSeconds = 60))
+            enrollAuthenticator()
             passkeyFor(alice.id!!)
             val browser = browser()
             browser.signInWithPassword()
-            browser.startPasskey()
 
-            assertEquals(HttpStatusCode.TooManyRequests, browser.finishPasskey().status)
+            repeat(3) {
+                assertEquals(
+                    HttpStatusCode.Unauthorized,
+                    browser.post("/t/acme/mfa-challenge", mapOf("code" to "000000")).status,
+                )
+            }
+            browser.startPasskey()
+            val finish = browser.finishPasskey()
+
+            assertEquals(HttpStatusCode.TooManyRequests, finish.status)
+            assertEquals("RateLimited", finish.json()["error"]!!.jsonPrimitive.content)
+            assertTrue(authCodes.all().isEmpty())
+        }
+
+    @Test
+    fun `a pending sign-in from another workspace cannot start or finish a passkey step`() =
+        testApplication {
+            tenants.add(acme.copy(id = TenantId(2), slug = "globex"))
+            setUp()
+            passkeyFor(alice.id!!)
+            val browser = browser()
+            browser.cookies[MFA_PENDING_COOKIE] =
+                encryptionService.signCookie("10|globex|${System.currentTimeMillis()}|pwd")
+
+            assertEquals(HttpStatusCode.Unauthorized, browser.startPasskey().status)
+            assertEquals(HttpStatusCode.Unauthorized, browser.finishPasskey().status)
             assertTrue(authCodes.all().isEmpty())
         }
 

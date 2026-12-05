@@ -227,6 +227,9 @@ internal data class MfaPending(
 ) {
     fun isExpired(nowMillis: Long = System.currentTimeMillis()): Boolean =
         nowMillis - issuedAtMillis > MFA_PENDING_TTL_SECONDS * 1000
+
+    /** Ties a passkey challenge to this one pending sign-in: the moment it was issued. */
+    val binding: String get() = issuedAtMillis.toString()
 }
 
 /**

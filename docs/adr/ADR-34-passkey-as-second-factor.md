@@ -62,17 +62,30 @@ credential belongs to that user in that workspace and that the assertion is user
 reuses the passkey sign-in's verification, sign-counter check and cloned-credential removal.
 
 **The step is bound to the MFA-pending cookie.** Both endpoints need a valid, unexpired
-`KOTAUTH_MFA_PENDING` for the workspace. The challenge lives in its own signed cookie,
-`KOTAUTH_MFA_PASSKEY` (HttpOnly, `SameSite=Strict`, scoped to `/t/{slug}`). That cookie names the
-pending user and has the pending cookie's 300-second lifetime. Finish refuses a challenge minted
-for another pending user. Each finish clears the challenge, whatever the outcome, so a failed or
-cancelled attempt starts again. A success clears the pending cookie too.
+`KOTAUTH_MFA_PENDING` for the workspace. A success clears it.
 
-**A challenge can be answered once.** A stateless challenge cookie could be replayed with a
-captured assertion. Synced passkeys usually report a sign counter of zero, so the counter doesn't
-catch that. The finish therefore refuses a credential whose `lastUsedAt` is at or after the moment
-the challenge was issued. A successful answer moves `lastUsedAt` forward, so the same challenge
-can't succeed twice, without adding a server-side nonce store.
+**The server holds each challenge until its one answer.** A challenge kept only in a cookie can
+be replayed with a captured assertion, and synced passkeys usually report a sign counter of zero,
+so the counter doesn't catch that. As Keycloak keeps the challenge in its authentication session,
+`WebAuthnService` stores every assertion challenge it issues through `WebAuthnChallengeRepository`
+(table `webauthn_challenges`):
+
+- The key is the SHA-256 of the challenge, never the challenge. The row holds the workspace, the
+  purpose (`SIGN_IN` or `SECOND_FACTOR`), the request options, and an expiry 300 seconds out,
+  the ceremony's timeout. Times come from the domain `Clock`.
+- A second-factor challenge is bound to the pending user and to the pending sign-in: the
+  pending cookie's issue time. It answers that one pending sign-in only.
+- The finish reads the challenge the authenticator signed from `clientDataJSON` and consumes it
+  before verification with one conditional `DELETE ... RETURNING` that matches the hash, the
+  workspace, the purpose, the user, the binding and an unexpired expiry. Of any number of
+  concurrent finishes, exactly one gets the row; every other, and every later one, is refused
+  with `InvalidChallenge`. A failed or cancelled attempt spends its challenge too, so it starts
+  again.
+- The hourly cleanup that purges expired sessions and email codes deletes expired challenges.
+
+The same store backs the passkey sign-in (ADR-16). Its `KOTAUTH_PASSKEY_AUTH` cookie still ties
+the ceremony to the browser that started it, and the finish removes the answered challenge from
+it, but the server's record decides whether the challenge can be answered.
 
 **`amr` names both factors.** On success the code carries the first factor's `amr` plus `swk`
 (synced) or `hwk` (device-bound) and `mfa`, through `AuthMethods.withPasskeySecondFactor`. So
@@ -112,8 +125,8 @@ with `method: passkey` and, on failure, a reason. A sign counter that went backw
 - A passkey that cannot do user verification (an old U2F-only key) can't answer the step.
 - The headless email-code API (`/auth/verify-otp`) can't run a WebAuthn ceremony. There, a
   passkey-only user is treated as having no second factor: `mfa_enrollment_required` when the
-  workspace requires MFA, and a code for the email code alone when it doesn't, as before. Its MFA gate is built without the
-  passkey step.
-- The `lastUsedAt` check depends on the replicas' clocks agreeing to within the time between a
-  challenge and its answer. Skew beyond that weakens only the replay check; allow-listing, UV,
-  the pending cookie and the sign counter still apply.
+  workspace requires MFA, and a code for the email code alone when it doesn't, as before. Its
+  MFA gate is built without the passkey step.
+- Every passkey ceremony writes one row and deletes it. All replicas share it through Postgres,
+  so a challenge started on one replica can be answered on another, and only once.
+- A passkey sign-in started before the upgrade has no server record and must be started again.

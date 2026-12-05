@@ -154,7 +154,7 @@ fun main(args: Array<String> = emptyArray()) {
             module(services, appInfo, config, startTime, versionCheckService)
         }
 
-    // Background cleanup: purge expired sessions and email codes every hour
+    // Background cleanup: purge expired sessions, email codes and passkey challenges every hour
     services.applicationScope.launch {
         while (isActive) {
             delay(1.hours)
@@ -166,6 +166,10 @@ fun main(args: Array<String> = emptyArray()) {
                 val otpRows = services.emailOtpService.purgeExpired()
                 if (otpRows > 0) {
                     startupLog.info("Email code cleanup: deleted {} expired rows", otpRows)
+                }
+                val challengeRows = services.webAuthnService.purgeExpiredChallenges()
+                if (challengeRows > 0) {
+                    startupLog.info("Passkey challenge cleanup: deleted {} expired rows", challengeRows)
                 }
             } catch (e: Exception) {
                 startupLog.warn("Session cleanup failed: {}", e.message)

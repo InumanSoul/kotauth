@@ -491,6 +491,7 @@ class AdminUserDirectoryRoutesTest {
                     CachingClaimMapperService(mapperRepository = FakeTenantClaimMapperRepository()),
                 webAuthnService =
                     WebAuthnService(
+                        challenges = com.kauth.fakes.FakeWebAuthnChallengeRepository(),
                         credentialRepository = passkeys,
                         relyingParty = FakeRelyingPartyAdapter(),
                         secretKey = "test-secret-key",

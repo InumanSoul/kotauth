@@ -458,6 +458,7 @@ class ApiRbacRoutesTest {
                 resourceServerService = ResourceServerService(FakeResourceServerRepository(), auditLogPort),
                 webAuthnService =
                     WebAuthnService(
+                        challenges = com.kauth.fakes.FakeWebAuthnChallengeRepository(),
                         credentialRepository = FakeWebAuthnCredentialRepository(),
                         relyingParty = FakeRelyingPartyAdapter(),
                         secretKey = "test-secret-key-32chars-long-xxxx",

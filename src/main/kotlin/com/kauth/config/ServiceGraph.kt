@@ -29,6 +29,7 @@ import com.kauth.adapter.persistence.PostgresTenantRepository
 import com.kauth.adapter.persistence.PostgresThemeRepository
 import com.kauth.adapter.persistence.PostgresUserAttributeRepository
 import com.kauth.adapter.persistence.PostgresUserRepository
+import com.kauth.adapter.persistence.PostgresWebAuthnChallengeRepository
 import com.kauth.adapter.persistence.PostgresWebAuthnCredentialRepository
 import com.kauth.adapter.persistence.PostgresWebhookDeliveryRepository
 import com.kauth.adapter.persistence.PostgresWebhookEndpointRepository
@@ -671,6 +672,7 @@ data class ServiceGraph(
             val webAuthnService =
                 WebAuthnService(
                     credentialRepository = webAuthnCredentialRepository,
+                    challenges = PostgresWebAuthnChallengeRepository(),
                     userRepository = userRepository,
                     tenantRepository = tenantRepository,
                     relyingParty = relyingPartyAdapter,

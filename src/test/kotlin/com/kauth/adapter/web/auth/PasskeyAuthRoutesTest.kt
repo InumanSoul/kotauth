@@ -105,6 +105,7 @@ class PasskeyAuthRoutesTest {
 
     private fun buildWebAuthnService() =
         WebAuthnService(
+            challenges = com.kauth.fakes.FakeWebAuthnChallengeRepository(),
             credentialRepository = credentialRepo,
             relyingParty = relyingParty,
             secretKey = "test-secret-key-32chars-long-xxxx",
@@ -332,10 +333,10 @@ class PasskeyAuthRoutesTest {
         }
 
     @Test
-    fun `a challenge cookie from before several could be pending is still accepted`() =
+    fun `a signed challenge cookie the server holds no record of is refused`() =
         testApplication {
             application(appBlock())
-            val legacy =
+            val forged =
                 encryptionService.signCookie(
                     java.util.Base64
                         .getUrlEncoder()
@@ -345,12 +346,48 @@ class PasskeyAuthRoutesTest {
 
             val response =
                 client.post("/t/acme/passkeys/authenticate/finish") {
-                    header(HttpHeaders.Cookie, "KOTAUTH_PASSKEY_AUTH=$legacy")
+                    header(HttpHeaders.Cookie, "KOTAUTH_PASSKEY_AUTH=$forged")
                     contentType(ContentType.Application.Json)
                     setBody(credentialSigning(FakeRelyingPartyAdapter.CANNED_CHALLENGE))
                 }
 
-            assertEquals(HttpStatusCode.OK, response.status)
+            assertEquals(HttpStatusCode.BadRequest, response.status)
+            assertTrue(relyingParty.verifiedAssertionRequests.isEmpty())
+        }
+
+    @Test
+    fun `a replayed finish with the same cookie and assertion is refused`() =
+        testApplication {
+            application(appBlock())
+            val start = client.post("/t/acme/passkeys/authenticate/start")
+            val cookie =
+                start.headers
+                    .getAll(HttpHeaders.SetCookie)!!
+                    .single { it.startsWith("KOTAUTH_PASSKEY_AUTH=") }
+                    .substringBefore(';')
+            val finish = {
+                kotlinx.coroutines.runBlocking {
+                    client.post("/t/acme/passkeys/authenticate/finish") {
+                        header(HttpHeaders.Cookie, cookie)
+                        contentType(ContentType.Application.Json)
+                        setBody(credentialSigning(FakeRelyingPartyAdapter.CANNED_CHALLENGE))
+                    }
+                }
+            }
+
+            assertEquals(HttpStatusCode.OK, finish().status)
+            val replay = finish()
+
+            assertEquals(HttpStatusCode.BadRequest, replay.status)
+            assertEquals(
+                "InvalidChallenge",
+                Json
+                    .parseToJsonElement(replay.bodyAsText())
+                    .jsonObject["error"]
+                    ?.jsonPrimitive
+                    ?.content,
+            )
+            assertEquals(1, relyingParty.verifiedAssertionRequests.size, "the replay never reached verification")
         }
 
     @Test

@@ -128,6 +128,7 @@
   // An Error carrying the server's error type, when the response names one.
   async function serverError(resp, message) {
     const err = new Error(message);
+    err.status = resp.status;
     try {
       const body = await resp.json();
       if (body && body.error) err.serverType = body.error;
@@ -237,6 +238,7 @@
       errorVerification:   scriptEl.getAttribute('data-passkey-error-verification')      || 'Your device could not be verified. Try a different passkey.',
       errorAlreadyEnrolled: scriptEl.getAttribute('data-passkey-error-already-enrolled') || 'That passkey is already registered on this account.',
       errorUnsupported:    scriptEl.getAttribute('data-passkey-error-unsupported')       || 'This browser doesn’t support passkeys.',
+      errorRateLimited:    scriptEl.getAttribute('data-passkey-error-rate-limited')      || 'Too many attempts. Please wait a few minutes and try again.',
     };
 
     if (mode === 'login' && base) {
@@ -259,6 +261,7 @@
     }
 
     if (mode === 'second-factor' && base) {
+      var restart = scriptEl.getAttribute('data-passkey-restart');
       document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('.passkey-confirm-btn').forEach(function (btn) {
           btn.addEventListener('click', async function (e) {
@@ -268,7 +271,16 @@
             try {
               await Kotauth.passkeys.confirmWithPasskey(base);
             } catch (err) {
-              showError(err && err.serverType ? resolveErrorMessage(err.serverType, strings) : classifyException(err, strings));
+              // The pending sign-in expired or is gone: start again, as the code form does.
+              if (err && err.serverType === 'NoPendingSignIn' && restart) {
+                window.location.assign(restart);
+                return;
+              }
+              if (err && err.status === 429) {
+                showError(strings.errorRateLimited);
+              } else {
+                showError(err && err.serverType ? resolveErrorMessage(err.serverType, strings) : classifyException(err, strings));
+              }
               btn.disabled = false;
             }
           });

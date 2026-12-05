@@ -159,6 +159,7 @@ object AuthPageKeys {
             "MFA_ENROLL_TITLE",
             "MFA_ENROLL_VERIFY_BUTTON",
             "MFA_PASSKEY_BUTTON",
+            "MFA_ENROLL_TOO_MANY_ATTEMPTS",
             "MFA_PASSKEY_SUBTITLE",
             "MFA_SUBTITLE",
             "MFA_TAGLINE",

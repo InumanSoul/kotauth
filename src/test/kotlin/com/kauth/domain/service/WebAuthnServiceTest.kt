@@ -55,6 +55,54 @@ class WebAuthnServiceTest {
     private lateinit var auditLog: FakeAuditLogPort
     private lateinit var service: WebAuthnService
 
+    private val challenges = com.kauth.fakes.FakeWebAuthnChallengeRepository()
+
+    /** A sign-in challenge issued by the service, as the start endpoint would. */
+    private fun issueChallenge(): String {
+        val started = service.startAuthentication(tenant.copy(passkeysEnabled = true))
+        return (started as WebAuthnResult.Success).value.challenge
+    }
+
+    private fun finishWith(challenge: String) =
+        service.finishAuthentication(tenant, challenge, AuthenticationFinishRequest(credentialJson = "{}"))
+
+    @Test
+    fun `a sign-in challenge answers one finish only`() {
+        seedCredential(signCounter = 0L)
+        val challenge = issueChallenge()
+
+        assertIs<WebAuthnResult.Success<AuthenticationOutcome>>(finishWith(challenge))
+        assertEquals(WebAuthnResult.Failure(WebAuthnError.InvalidChallenge), finishWith(challenge))
+        assertTrue(auditLog.hasEvent(AuditEventType.PASSKEY_AUTH_FAILED))
+    }
+
+    @Test
+    fun `a challenge the server never issued is refused before verification`() {
+        seedCredential(signCounter = 0L)
+        assertEquals(WebAuthnResult.Failure(WebAuthnError.InvalidChallenge), finishWith("bm90LWlzc3VlZA"))
+        assertTrue(relyingParty.verifiedAssertionRequests.isEmpty())
+    }
+
+    @Test
+    fun `a sign-in challenge expires with the ceremony`() {
+        seedCredential(signCounter = 0L)
+        val challenge = issueChallenge()
+        val later =
+            WebAuthnService(
+                credentialRepository = credRepo,
+                relyingParty = relyingParty,
+                challenges = challenges,
+                secretKey = "test-secret-key-32-chars-minimum!!",
+                auditLog = auditLog,
+                userRepository = userRepo,
+                clock = Clock.offset(fixedClock, WEBAUTHN_CHALLENGE_TTL),
+            )
+        assertEquals(
+            WebAuthnResult.Failure(WebAuthnError.InvalidChallenge),
+            later.finishAuthentication(tenant, challenge, AuthenticationFinishRequest(credentialJson = "{}")),
+        )
+    }
+
     private val fixedClock: Clock = Clock.fixed(Instant.parse("2026-07-02T12:00:00Z"), ZoneOffset.UTC)
 
     @BeforeTest
@@ -67,6 +115,7 @@ class WebAuthnServiceTest {
         auditLog = FakeAuditLogPort()
         service =
             WebAuthnService(
+                challenges = challenges,
                 credentialRepository = credRepo,
                 relyingParty = relyingParty,
                 secretKey = "test-secret-key-32-chars-minimum!!",
@@ -266,7 +315,7 @@ class WebAuthnServiceTest {
         val result =
             service.finishAuthentication(
                 tenant = tenant,
-                assertionRequestJson = FakeRelyingPartyAdapter.CANNED_ASSERTION_REQUEST_JSON,
+                challenge = issueChallenge(),
                 request = AuthenticationFinishRequest(credentialJson = "{}"),
             )
         assertIs<WebAuthnResult.Success<AuthenticationOutcome>>(result)
@@ -299,7 +348,7 @@ class WebAuthnServiceTest {
         val result =
             service.finishAuthentication(
                 tenant = tenant,
-                assertionRequestJson = FakeRelyingPartyAdapter.CANNED_ASSERTION_REQUEST_JSON,
+                challenge = issueChallenge(),
                 request = AuthenticationFinishRequest(credentialJson = "{}"),
             )
         assertIs<WebAuthnResult.Failure>(result)
@@ -312,7 +361,7 @@ class WebAuthnServiceTest {
         val result =
             service.finishAuthentication(
                 tenant = tenant,
-                assertionRequestJson = FakeRelyingPartyAdapter.CANNED_ASSERTION_REQUEST_JSON,
+                challenge = issueChallenge(),
                 request = AuthenticationFinishRequest(credentialJson = "{}"),
             )
         assertIs<WebAuthnResult.Failure>(result)
@@ -335,7 +384,7 @@ class WebAuthnServiceTest {
         val result =
             service.finishAuthentication(
                 tenant = tenant,
-                assertionRequestJson = FakeRelyingPartyAdapter.CANNED_ASSERTION_REQUEST_JSON,
+                challenge = issueChallenge(),
                 request = AuthenticationFinishRequest(credentialJson = "{}"),
             )
         assertIs<WebAuthnResult.Failure>(result)
@@ -352,7 +401,7 @@ class WebAuthnServiceTest {
         val result =
             service.finishAuthentication(
                 tenant = tenant,
-                assertionRequestJson = FakeRelyingPartyAdapter.CANNED_ASSERTION_REQUEST_JSON,
+                challenge = issueChallenge(),
                 request = AuthenticationFinishRequest(credentialJson = "{}"),
             )
         assertIs<WebAuthnResult.Failure>(result)
@@ -381,7 +430,7 @@ class WebAuthnServiceTest {
         val result =
             service.finishAuthentication(
                 tenant = tenant, // TenantId(1) vs stored TenantId(99)
-                assertionRequestJson = FakeRelyingPartyAdapter.CANNED_ASSERTION_REQUEST_JSON,
+                challenge = issueChallenge(),
                 request = AuthenticationFinishRequest(credentialJson = "{}"),
             )
         assertIs<WebAuthnResult.Failure>(result)
@@ -395,7 +444,7 @@ class WebAuthnServiceTest {
         val result =
             service.finishAuthentication(
                 tenant = tenant,
-                assertionRequestJson = FakeRelyingPartyAdapter.CANNED_ASSERTION_REQUEST_JSON,
+                challenge = issueChallenge(),
                 request = AuthenticationFinishRequest(credentialJson = "{}"),
             )
         assertIs<WebAuthnResult.Failure>(result)
@@ -407,7 +456,7 @@ class WebAuthnServiceTest {
         val result =
             service.finishAuthentication(
                 tenant = tenant.copy(passkeysEnabled = false),
-                assertionRequestJson = FakeRelyingPartyAdapter.CANNED_ASSERTION_REQUEST_JSON,
+                challenge = issueChallenge(),
                 request = AuthenticationFinishRequest(credentialJson = "{}"),
             )
         assertIs<WebAuthnResult.Failure>(result)
@@ -484,7 +533,7 @@ class WebAuthnServiceTest {
         val result =
             service.finishAuthentication(
                 tenant = tenant,
-                assertionRequestJson = FakeRelyingPartyAdapter.CANNED_ASSERTION_REQUEST_JSON,
+                challenge = issueChallenge(),
                 request = AuthenticationFinishRequest(credentialJson = "{}"),
             )
         assertIs<WebAuthnResult.Success<AuthenticationOutcome>>(result)

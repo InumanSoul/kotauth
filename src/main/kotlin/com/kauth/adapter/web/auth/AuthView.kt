@@ -1699,6 +1699,8 @@ object AuthView {
                         attributes["crossorigin"] = "anonymous"
                         attributes["data-passkey-base"] = "/t/$tenantSlug/mfa-challenge/passkey"
                         attributes["data-passkey-mode"] = "second-factor"
+                        attributes["data-passkey-restart"] = "/t/$tenantSlug/authorize"
+                        attributes["data-passkey-error-rate-limited"] = ctx.t("MFA_ENROLL_TOO_MANY_ATTEMPTS")
                         attributes["data-passkey-error-generic"] = ctx.t("PASSKEY_ERROR_GENERIC")
                         attributes["data-passkey-error-cancelled"] = ctx.t("PASSKEY_ERROR_CANCELLED")
                         attributes["data-passkey-error-verification"] = ctx.t("PASSKEY_ERROR_VERIFICATION")
