@@ -11,6 +11,6 @@ internal fun ApplicationCall.apiKeyActor(key: ApiKey = attributes[ApiKeyAttr]): 
     ApiKeyActor(
         apiKeyId = key.id!!,
         name = key.name,
-        ipAddress = request.origin.remoteHost,
+        ipAddress = request.origin.remoteAddress,
         userAgent = request.headers[HttpHeaders.UserAgent],
     )

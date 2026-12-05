@@ -405,6 +405,10 @@ class ApiPasskeyRoutesTest {
 
             assertEquals(HttpStatusCode.NoContent, response.status)
             assertTrue(auditLogPort.hasEvent(AuditEventType.PASSKEY_REVOKED))
+            val event = auditLogPort.events.single { it.eventType == AuditEventType.PASSKEY_ADMIN_REVOKED }
+            assertEquals(UserId(10), event.userId)
+            assertEquals(credential.id.toString(), event.details["credentialId"])
+            assertTrue(event.details["apiKeyName"] != null && event.details["apiKeyId"] != null)
         }
 
     // -------------------------------------------------------------------------

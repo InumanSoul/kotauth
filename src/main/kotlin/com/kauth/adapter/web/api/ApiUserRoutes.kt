@@ -289,7 +289,7 @@ internal fun Route.apiUserRoutes(
                         return@delete
                     }
                     is AdminResult.Success -> {
-                        mfaService.disableMfa(userId, tenantId, byAdmin = true)
+                        mfaService.disableMfa(userId, tenantId, byAdmin = true, actor = call.apiKeyActor())
                         call.respond(HttpStatusCode.NoContent, "")
                     }
                 }

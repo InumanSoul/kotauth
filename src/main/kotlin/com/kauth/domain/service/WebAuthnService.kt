@@ -1,5 +1,6 @@
 package com.kauth.domain.service
 
+import com.kauth.domain.model.AuditActor
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.FactorChange
@@ -10,6 +11,7 @@ import com.kauth.domain.model.UserId
 import com.kauth.domain.model.WebAuthnChallenge
 import com.kauth.domain.model.WebAuthnChallengePurpose
 import com.kauth.domain.model.WebAuthnCredential
+import com.kauth.domain.model.by
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.RateLimiterPort
 import com.kauth.domain.port.RelyingPartyAdapter
@@ -385,6 +387,7 @@ class WebAuthnService(
         credentialPk: Long,
         tenantId: TenantId,
         byAdmin: Boolean = false,
+        actor: AuditActor? = null,
     ): WebAuthnResult<Unit> {
         val tenant = tenantRepository?.findById(tenantId)
         if (tenant != null && !tenant.securityConfig.passwordLoginEnabled) {
@@ -405,6 +408,23 @@ class WebAuthnService(
                     details = mapOf("credentialId" to credentialPk.toString()),
                 ),
             )
+            if (actor != null) {
+                auditLog.record(
+                    AuditEvent(
+                        tenantId = tenantId,
+                        userId = userId,
+                        clientId = null,
+                        eventType = AuditEventType.PASSKEY_ADMIN_REVOKED,
+                        ipAddress = null,
+                        userAgent = null,
+                        details =
+                            mapOf(
+                                "targetUser" to userId.value.toString(),
+                                "credentialId" to credentialPk.toString(),
+                            ),
+                    ).by(actor),
+                )
+            }
             val change = if (byAdmin) FactorChange.PASSKEY_REMOVED_BY_ADMIN else FactorChange.PASSKEY_REMOVED
             factorChangeNotifier?.notify(userId, tenantId, change)
             WebAuthnResult.Success(Unit)

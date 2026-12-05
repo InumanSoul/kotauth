@@ -1,5 +1,6 @@
 package com.kauth.domain.service
 
+import com.kauth.domain.model.AuditActor
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.FactorChange
@@ -11,6 +12,7 @@ import com.kauth.domain.model.SecondFactor
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.UserId
+import com.kauth.domain.model.by
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.MfaRepository
 import com.kauth.domain.port.PasswordHasher
@@ -430,6 +432,7 @@ class MfaService(
         ipAddress: String? = null,
         userAgent: String? = null,
         byAdmin: Boolean = false,
+        actor: AuditActor? = null,
     ): MfaResult<Unit> {
         val user =
             userRepository.findById(userId, tenantId)
@@ -450,6 +453,19 @@ class MfaService(
                 userAgent = userAgent,
             ),
         )
+        if (actor != null && hadActiveFactor) {
+            auditLog.record(
+                AuditEvent(
+                    tenantId = tenantId,
+                    userId = userId,
+                    clientId = null,
+                    eventType = AuditEventType.MFA_ADMIN_RESET,
+                    ipAddress = null,
+                    userAgent = null,
+                    details = mapOf("targetUser" to userId.value.toString()),
+                ).by(actor),
+            )
+        }
         if (hadActiveFactor) {
             val change = if (byAdmin) FactorChange.TOTP_RESET_BY_ADMIN else FactorChange.TOTP_REMOVED
             factorChangeNotifier?.notify(userId, tenantId, change)

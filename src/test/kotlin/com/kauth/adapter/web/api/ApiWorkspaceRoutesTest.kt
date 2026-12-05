@@ -45,11 +45,13 @@ import com.kauth.infrastructure.ApiKeyPrincipal
 import com.kauth.infrastructure.CachingClaimMapperService
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.patch
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
@@ -70,6 +72,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -620,6 +623,7 @@ class ApiWorkspaceRoutesTest {
             ) = client.request("/t/acme/api/v1$path") {
                 this.method = method
                 bearerAuth(key.rawKey)
+                header(HttpHeaders.UserAgent, "provisioner/1.0")
                 contentType(ContentType.Application.Json)
                 setBody(body)
             }
@@ -673,7 +677,32 @@ class ApiWorkspaceRoutesTest {
             adminEvents.forEach { event ->
                 assertEquals("Provisioning", event.details["apiKeyName"], "${event.eventType}")
                 assertEquals(key.apiKey.id.toString(), event.details["apiKeyId"], "${event.eventType}")
+                assertEquals("provisioner/1.0", event.userAgent, "${event.eventType}")
+                assertNotNull(event.ipAddress, "${event.eventType}")
             }
+
+            val other =
+                apiKeyService.create(
+                    tenantId = TenantId(1),
+                    name = "Other",
+                    scopes = listOf(ApiScope.ROLES_WRITE),
+                ) as ApiKeyResult.Success
+            auditLogPort.clear()
+            val secondCall =
+                client.request("/t/acme/api/v1/roles") {
+                    method = io.ktor.http.HttpMethod.Post
+                    bearerAuth(other.value.rawKey)
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"name":"viewer"}""")
+                }
+            assertTrue(secondCall.status.isSuccess())
+            val secondEvent = auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_ROLE_CREATED }
+            assertEquals("Other", secondEvent.details["apiKeyName"])
+            assertEquals(
+                other.value.apiKey.id
+                    .toString(),
+                secondEvent.details["apiKeyId"],
+            )
             val everything = adminEvents.flatMap { it.details.values }.joinToString("\n")
             assertFalse(everything.contains(key.rawKey))
             assertFalse(everything.contains(key.apiKey.keyHash))

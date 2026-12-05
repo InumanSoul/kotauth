@@ -1,6 +1,7 @@
 package com.kauth.adapter.web.api
 
 import com.kauth.domain.model.ApiScope
+import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.MfaEnrollment
 import com.kauth.domain.model.Session
 import com.kauth.domain.model.Tenant
@@ -65,6 +66,8 @@ import java.time.Instant
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -329,6 +332,11 @@ class ApiUserStateTest {
             val updated = userRepo.findById(userId, TenantId(1))
             assertEquals(false, updated?.mfaEnabled)
             assertEquals(null, mfaRepo.findEnrollmentByUserId(userId, "TOTP"))
+            val event = auditLogPort.events.single { it.eventType == AuditEventType.MFA_ADMIN_RESET }
+            assertEquals(userId, event.userId)
+            assertEquals("Test Key", event.details["apiKeyName"])
+            assertEquals(userId.value.toString(), event.details["targetUser"])
+            assertNotNull(event.ipAddress)
         }
 
     @Test
@@ -343,6 +351,7 @@ class ApiUserStateTest {
                 }
 
             assertEquals(HttpStatusCode.NoContent, response.status)
+            assertFalse(auditLogPort.hasEvent(AuditEventType.MFA_ADMIN_RESET), "nothing changed")
         }
 
     @Test
