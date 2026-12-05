@@ -87,12 +87,23 @@ class MfaGateTest {
     }
 
     @Test
-    fun `a user with only a passkey is challenged under every policy, not sent to set up an app`() {
+    fun `a passkey-only user is asked for the passkey only when a second factor is required`() {
         givePasskeyToAlice()
+        assertEquals(MfaStep.CHALLENGE, gate.stepFor(alice, workspace("required"), "spa-app"))
+        assertEquals(MfaStep.PROCEED, gate.stepFor(alice, workspace("optional"), "spa-app"))
+        assertEquals(MfaStep.CHALLENGE, gate.stepFor(alice, workspace("optional"), "spa-app", true))
+        assertEquals(MfaStep.PROCEED, gate.stepFor(alice, workspace("required_admins"), "spa-app"))
+        makeAliceAdmin()
+        assertEquals(MfaStep.CHALLENGE, gate.stepFor(alice, workspace("required_admins"), "spa-app"))
+    }
+
+    @Test
+    fun `a user with both is challenged under every policy, like an authenticator user`() {
+        givePasskeyToAlice()
+        enrollAlice()
         listOf("optional", "required", "required_admins").forEach { policy ->
             assertEquals(MfaStep.CHALLENGE, gate.stepFor(alice, workspace(policy), "spa-app"), policy)
         }
-        assertEquals(MfaStep.CHALLENGE, gate.stepFor(alice, workspace("optional"), "spa-app", true))
     }
 
     @Test

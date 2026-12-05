@@ -53,9 +53,9 @@ Passkey authentication inherently satisfies MFA per FIDO2 (device possession + u
 
 ## A passkey as the second factor
 
-While the workspace has passkeys on, a passkey also answers the MFA step of a sign-in that started with something else: a password, an email code, an email link or an identity provider. Like an authenticator app, it is asked for under every MFA policy once the user has one.
+While the workspace has passkeys on, a passkey also satisfies the MFA requirement of a sign-in that started with something else: a password, an email code, an email link or an identity provider. A passkey-only user is asked for it only when the sign-in needs a second factor: policy `required`, `required_admins` for an admin, or an application asking for multi-factor through `acr_values`. Otherwise they sign in as before. A user with an authenticator app is challenged as always.
 
-- A user with only a passkey sees **Confirm with your passkey** on the challenge page. They are not sent to set up an authenticator app.
+- A user with only a passkey, where a second factor is needed, sees **Confirm with your passkey** on the challenge page. They are not sent to set up an authenticator app.
 - A user with both sees the code form and **Use a passkey instead**.
 - The browser is asked only for that user's own passkeys, with user verification (PIN or biometric) required. Another user's passkey, or one that doesn't verify the user, is refused.
 - The step lives as long as the pending sign-in (five minutes) and shares the authenticator code's rate limit. A failed or cancelled attempt issues nothing and leaves the user on the challenge.

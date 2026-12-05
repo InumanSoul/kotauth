@@ -336,6 +336,42 @@ class PasskeySecondFactorTest {
         }
 
     @Test
+    fun `under an optional policy a passkey-only user's password sign-in owes nothing, as before`() =
+        testApplication {
+            tenants.update(acme.copy(securityConfig = SecurityConfig(mfaPolicy = "optional")))
+            setUp()
+            passkeyFor(alice.id!!)
+
+            val response = browser().signInWithPassword()
+
+            assertTrue(response.headers["Location"].orEmpty().startsWith("https://app.example.com/callback?code="))
+            assertEquals(listOf("pwd"), issuedAmr())
+        }
+
+    @Test
+    fun `under an optional policy a client asking for multi-factor gets the passkey step`() =
+        testApplication {
+            tenants.update(acme.copy(securityConfig = SecurityConfig(mfaPolicy = "optional")))
+            setUp()
+            passkeyFor(alice.id!!)
+            val browser = browser()
+            browser.cookies.remove("KOTAUTH_AUTH_CONTEXT")
+            val multiFactor = "&acr_values=" + java.net.URLEncoder.encode(AuthMethods.ACR_MULTI_FACTOR, "UTF-8")
+            assertEquals(HttpStatusCode.OK, browser.get(authorizeUrl + multiFactor).status)
+
+            assertEquals("/t/acme/mfa-challenge", browser.signInWithPassword().headers["Location"])
+            assertTrue(authCodes.all().isEmpty())
+            browser.startPasskey()
+            assertEquals(HttpStatusCode.OK, browser.finishPasskey().status)
+            assertEquals(listOf("pwd", "swk", "mfa"), issuedAmr())
+        }
+
+    private val authorizeUrl =
+        "/t/acme/authorize?response_type=code&client_id=spa-app" +
+            "&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback&scope=openid" +
+            "&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256"
+
+    @Test
     fun `another user's credential is refused and no code is issued`() =
         testApplication {
             setUp()

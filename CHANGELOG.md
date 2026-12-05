@@ -50,23 +50,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   refused, records nothing. API events carry the API's identifier and its scope count; an
   application's events carry its client ID and the APIs added or removed. Never a secret.
 
-- **A passkey answers the MFA step.** A user with a passkey but no authenticator app who signs in
-  with a password, an email code, an email link or an identity provider is asked to **Confirm with
-  your passkey** instead of being sent to set up an authenticator app. A password alone still never
+- **A passkey satisfies the MFA requirement.** When a sign-in needs a second factor (the workspace
+  requires MFA for the user, or the application asks for multi-factor through `acr_values`), a
+  user with a passkey but no authenticator app who signs in with a password, an email code, an
+  email link or an identity provider is asked to **Confirm with your passkey** instead of being
+  sent to set up an authenticator app. Where no second factor is needed, they sign in as before. A password alone still never
   completes the sign-in. A user with both sees the code form and **Use a passkey instead**. The
   passkey must be one of the user's own and must verify the user (PIN or biometric). The step
   lives as long as the pending sign-in and shares the code's rate limit. The code carries the first
   factor's `amr` plus `swk` or `hwk` and `mfa`. Successes and failures are recorded as
   `MFA_CHALLENGE_SUCCESS` and `MFA_CHALLENGE_FAILED` with `method: passkey`. This applies only
-  while the workspace has passkeys on; with them off, nothing changes. See ADR-34.
+  while the workspace has passkeys on; with them off, nothing changes. The headless email-code API
+  can't ask for a passkey, so there a passkey-only user is still treated as having no second
+  factor. See ADR-34.
 
 ### Changed
 
-- **A passkey now counts as a second factor under every MFA policy**, as an authenticator app
-  already did. In an `optional` workspace, a user with a passkey who signs in another way is asked
-  for it, and silent authentication on a single-factor session needs interaction for them. The
-  headless email-code API can't ask for a passkey, so there a passkey-only user is treated as
-  having no second factor, as before.
 - **Sign-up is redesigned.** The page opens with one switch, **Let people create their own account**,
   whose hint follows it. While it is off, the email code sign-up, the bot check and the new
   **What the form asks for** list are hidden; **Name fields** and **Verify the email address** stay,

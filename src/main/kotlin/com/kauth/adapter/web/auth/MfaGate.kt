@@ -51,7 +51,11 @@ internal class MfaGate(
         tenant: Tenant,
     ): Boolean = emailConfirmation?.hasConfirmed(userId, tenant) != false
 
-    /** [multiFactorRequested] is a client asking for a multi-factor sign-in through `acr_values`. */
+    /**
+     * [multiFactorRequested] is a client asking for a multi-factor sign-in through `acr_values`.
+     * An authenticator app is always challenged. A passkey alone is asked for only when this
+     * sign-in requires a second factor: it satisfies the requirement, it doesn't create one (ADR-34).
+     */
     fun stepFor(
         userId: UserId,
         tenant: Tenant,
@@ -59,17 +63,30 @@ internal class MfaGate(
         multiFactorRequested: Boolean = false,
     ): MfaStep {
         val service = mfaService ?: return MfaStep.PROCEED
-        if (secondFactorFor(userId, tenant).isEnrolled) return MfaStep.CHALLENGE
-        if (multiFactorRequested) return MfaStep.ENROLLMENT_REQUIRED
+        val factor = secondFactorFor(userId, tenant)
+        if (factor.acceptsCode) return MfaStep.CHALLENGE
+        val required = multiFactorRequested || policyRequires(service, userId, tenant)
+        return when {
+            !required -> MfaStep.PROCEED
+            factor.acceptsPasskey -> MfaStep.CHALLENGE
+            else -> MfaStep.ENROLLMENT_REQUIRED
+        }
+    }
+
+    private fun policyRequires(
+        service: MfaService,
+        userId: UserId,
+        tenant: Tenant,
+    ): Boolean {
         val policy = tenant.mfaPolicy
-        if (policy == "optional") return MfaStep.PROCEED
+        if (policy == "optional") return false
         val roles =
             if (policy == "required_admins") {
                 roleRepository?.resolveEffectiveRoles(userId, tenant.id).orEmpty()
             } else {
                 emptyList()
             }
-        return if (service.isMfaRequired(policy, roles)) MfaStep.ENROLLMENT_REQUIRED else MfaStep.PROCEED
+        return service.isMfaRequired(policy, roles)
     }
 
     /** The second factors [userId] can answer this caller's challenge with. */

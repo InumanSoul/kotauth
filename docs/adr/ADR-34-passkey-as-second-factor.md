@@ -28,10 +28,21 @@ How others do it:
 `MfaService.secondFactorFor(userId, tenant)` returns `AUTHENTICATOR`, `PASSKEY`, `BOTH` or `NONE`.
 A verified, enabled authenticator app in the workspace counts. So does at least one passkey in
 the workspace, but only while `Tenant.passkeysEnabled` is on. The method is pure domain code with
-no HTTP, so other callers such as an MFA impact count can use it. The MFA gate asks it: any second
-factor means `CHALLENGE`, and none means `ENROLLMENT_REQUIRED` only when the policy or
-`acr_values` requires one. With passkeys off, a passkey-only user is treated as having nothing, as
-before this ADR.
+no HTTP, so other callers such as an MFA impact count can use it.
+
+**A passkey satisfies the requirement; it doesn't create one.** The MFA gate asks
+`secondFactorFor` and decides:
+
+| User has | MFA required for this sign-in | Not required |
+|---|---|---|
+| Authenticator app (alone or with a passkey) | Challenge | Challenge, as before |
+| Passkey only | Passkey step | Proceed, as before |
+| Nothing | Set up an authenticator app | Proceed |
+
+"Required" means policy `required`, policy `required_admins` for a user holding `admin`, or
+`acr_values` asking for multi-factor (ADR-24). So under `optional` a passkey-only user's password
+sign-in and silent SSO behave exactly as before. With passkeys off, a passkey-only user is
+treated as having nothing, as before this ADR.
 
 **The step is a second step, never a skip.** A password alone never completes a sign-in that owes
 the second factor. The challenge page asks for whatever the user can answer with:
@@ -90,13 +101,14 @@ with `method: passkey` and, on failure, a reason. A sign counter that went backw
 
 ## Consequences
 
-- A user with a passkey is now challenged after a password, email code, email link or identity
-  provider sign-in under every MFA policy, like a user with an authenticator app. In an `optional`
-  workspace this is stricter than before. Silent auth on a single-factor SSO session for such a
-  user now needs interaction, as ADR-24 describes for authenticator users.
+- Only sign-ins that already owed a second factor change: a passkey-only user is asked for their
+  passkey where they used to be sent to set up an authenticator app. Under `optional`, nothing
+  changes for them unless a client asks for multi-factor through `acr_values`. Enrolling a passkey
+  never makes later sign-ins stricter, unlike enrolling an authenticator app.
 - A user who loses every passkey has no recovery codes for this step. An administrator removes
   their passkeys (**Reset all** on the user's page, or `reset-admin-passkeys`), and their next
-  sign-in follows the policy as for any user without a second factor.
+  sign-in follows the policy as for any user without a second factor. This bites only where a
+  second factor is required.
 - A passkey that cannot do user verification (an old U2F-only key) can't answer the step.
 - The headless email-code API (`/auth/verify-otp`) can't run a WebAuthn ceremony. There, a
   passkey-only user is treated as having no second factor: `mfa_enrollment_required` when the
