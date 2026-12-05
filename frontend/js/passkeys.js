@@ -250,7 +250,7 @@
             try {
               await Kotauth.passkeys.signInWithPasskey(base);
             } catch (err) {
-              showError(classifyException(err, strings));
+              showError(err && err.status === 429 ? strings.errorRateLimited : classifyException(err, strings));
               // Put autofill back, so the username field still offers passkeys after a failed press.
               Kotauth.passkeys.startConditionalMediation(base);
             }

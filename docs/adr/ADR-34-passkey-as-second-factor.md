@@ -82,6 +82,14 @@ so the counter doesn't catch that. As Keycloak keeps the challenge in its authen
   with `InvalidChallenge`. A failed or cancelled attempt spends its challenge too, so it starts
   again.
 - The hourly cleanup that purges expired sessions and email codes deletes expired challenges.
+- Starting a challenge is limited per IP, so an anonymous caller can't write rows without a bound:
+  `PASSKEY_START_LIMIT_PER_MINUTE` (30) starts per minute, shared by the sign-in and the
+  second-factor start, enforced by `WebAuthnService` before it stores anything, through the usual
+  limiter (Redis when configured, failing closed). The second-factor start needs a pending sign-in,
+  but one pending sign-in lasts 300 seconds and could start any number of challenges, so it takes
+  the same limit. The limit is generous because the sign-in page's autofill calls start on every
+  load. A limited start answers `429` and stores nothing; autofill then stays quiet and the password
+  form works as usual.
 
 The same store backs the passkey sign-in (ADR-16). Its `KOTAUTH_PASSKEY_AUTH` cookie still ties
 the ceremony to the browser that started it, and the finish removes the answered challenge from

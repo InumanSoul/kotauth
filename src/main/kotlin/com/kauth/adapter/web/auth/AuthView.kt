@@ -209,6 +209,7 @@ object AuthView {
                         attributes["crossorigin"] = "anonymous"
                         attributes["data-passkey-base"] = "/t/$tenantSlug/passkeys"
                         attributes["data-passkey-mode"] = "login"
+                        attributes["data-passkey-error-rate-limited"] = ctx.t("LOGIN_TOO_MANY_ATTEMPTS")
                         attributes["data-passkey-error-generic"] = ctx.t("PASSKEY_ERROR_GENERIC")
                         attributes["data-passkey-error-cancelled"] = ctx.t("PASSKEY_ERROR_CANCELLED")
                         attributes["data-passkey-error-verification"] = ctx.t("PASSKEY_ERROR_VERIFICATION")

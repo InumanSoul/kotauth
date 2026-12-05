@@ -53,18 +53,14 @@ internal fun Route.passkeyAuthRoutes(
         val slug = ctx.slug
         val tenant = ctx.tenant ?: return@post call.respond(HttpStatusCode.NotFound)
 
-        when (val result = webAuthnService.startAuthentication(tenant)) {
+        when (val result = webAuthnService.startAuthentication(tenant, call.request.origin.remoteAddress)) {
             is WebAuthnResult.Success -> {
                 val optionsJson = result.value.publicKeyOptionsJson
                 val pending = call.pendingAssertionRequests(encryptionService) + optionsJson
                 call.storePendingAssertionRequests(pending, slug, secure, encryptionService)
                 call.respondText(optionsJson, ContentType.Application.Json)
             }
-            is WebAuthnResult.Failure ->
-                call.respond(
-                    HttpStatusCode.BadRequest,
-                    mapOf("error" to result.error::class.simpleName),
-                )
+            is WebAuthnResult.Failure -> call.respondStartFailure(result.error)
         }
     }
 

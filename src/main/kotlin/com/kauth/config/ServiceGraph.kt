@@ -98,6 +98,7 @@ import com.kauth.domain.service.LauncherService
 import com.kauth.domain.service.MfaService
 import com.kauth.domain.service.OAuthService
 import com.kauth.domain.service.OidcTokenValidator
+import com.kauth.domain.service.PASSKEY_START_LIMIT_PER_MINUTE
 import com.kauth.domain.service.ResourceServerService
 import com.kauth.domain.service.RoleGroupService
 import com.kauth.domain.service.SecurityMethodsService
@@ -673,6 +674,12 @@ data class ServiceGraph(
                 WebAuthnService(
                     credentialRepository = webAuthnCredentialRepository,
                     challenges = PostgresWebAuthnChallengeRepository(),
+                    startLimiter =
+                        buildRateLimiter(
+                            max = PASSKEY_START_LIMIT_PER_MINUTE,
+                            windowSecs = 60,
+                            prefix = "passkey_start",
+                        ),
                     userRepository = userRepository,
                     tenantRepository = tenantRepository,
                     relyingParty = relyingPartyAdapter,

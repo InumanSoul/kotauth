@@ -93,6 +93,20 @@ class PasskeySecondFactorE2ETest {
         private val tokenPort = FakeTokenPort()
         private val limiter = InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60)
 
+        /** The passkey start limiter, closed by a test to act as if this IP were past its limit. */
+        @Volatile private var startsAllowed = true
+        private val startLimiter =
+            object : com.kauth.domain.port.RateLimiterPort {
+                override val maxRequests = 30
+                override val windowSeconds = 60L
+
+                override fun isAllowed(key: String) = startsAllowed
+
+                override fun remaining(key: String) = if (startsAllowed) maxRequests else 0
+
+                override fun reset(key: String) = Unit
+            }
+
         private val tenant =
             Tenant(
                 id = TenantId(1),
@@ -176,6 +190,7 @@ class PasskeySecondFactorE2ETest {
                             mfaRateLimiter = limiter,
                             webAuthnService =
                                 WebAuthnService(
+                                    startLimiter = startLimiter,
                                     challenges = com.kauth.fakes.FakeWebAuthnChallengeRepository(),
                                     credentialRepository = passkeys,
                                     relyingParty = FakeRelyingPartyAdapter(),
@@ -211,6 +226,7 @@ class PasskeySecondFactorE2ETest {
 
     @BeforeEach
     fun open() {
+        startsAllowed = true
         tenants.clear()
         users.clear()
         apps.clear()
@@ -358,5 +374,22 @@ class PasskeySecondFactorE2ETest {
 
         page.waitForURL("**/t/acme/authorize")
         assertTrue(authCodes.all().isEmpty())
+    }
+
+    @Test
+    fun `a limited passkey start leaves the sign-in page quiet and the password working`() {
+        startsAllowed = false
+        val limited =
+            page.waitForResponse({ it.url().endsWith("/passkeys/authenticate/start") }) {
+                page.navigate("$baseUrl$AUTHORIZE_PATH", Page.NavigateOptions().setWaitUntil(WaitUntilState.LOAD))
+            }
+        assertEquals(429, limited.status())
+        assertTrue(page.locator("#passkey-error").isHidden, "autofill fails quietly")
+
+        page.fill("#username", "alice")
+        page.fill("#password", "correct-horse")
+        page.click("button:has-text('Sign In')")
+
+        page.waitForURL("**/t/acme/mfa-challenge")
     }
 }

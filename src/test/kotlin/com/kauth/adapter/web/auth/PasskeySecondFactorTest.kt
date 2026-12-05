@@ -144,7 +144,13 @@ class PasskeySecondFactorTest {
         )
     }
 
-    private fun ApplicationTestBuilder.setUp(mfaRateLimiter: InMemoryRateLimiter = limiter) {
+    private val challenges = com.kauth.fakes.FakeWebAuthnChallengeRepository()
+
+    private fun ApplicationTestBuilder.setUp(
+        mfaRateLimiter: InMemoryRateLimiter = limiter,
+        startLimiter: InMemoryRateLimiter = limiter,
+    ) {
+        challenges.clear()
         application {
             install(ContentNegotiation) { json() }
             routing {
@@ -192,7 +198,8 @@ class PasskeySecondFactorTest {
                     mfaRateLimiter = mfaRateLimiter,
                     webAuthnService =
                         WebAuthnService(
-                            challenges = com.kauth.fakes.FakeWebAuthnChallengeRepository(),
+                            startLimiter = startLimiter,
+                            challenges = challenges,
                             credentialRepository = passkeys,
                             relyingParty = relyingParty,
                             secretKey = "test-secret-key-32-chars-minimum-len",
@@ -490,6 +497,22 @@ class PasskeySecondFactorTest {
             assertEquals(HttpStatusCode.BadRequest, replay.status)
             assertEquals("InvalidChallenge", replay.json()["error"]!!.jsonPrimitive.content)
             assertEquals(1, authCodes.all().size, "No second code")
+        }
+
+    @Test
+    fun `starts past the per-IP limit answer 429 and store no challenge`() =
+        testApplication {
+            setUp(startLimiter = InMemoryRateLimiter(maxRequests = 1, windowSeconds = 60))
+            passkeyFor(alice.id!!)
+            val browser = browser()
+            browser.signInWithPassword()
+            assertEquals(HttpStatusCode.OK, browser.startPasskey().status)
+
+            val limited = browser.startPasskey()
+
+            assertEquals(HttpStatusCode.TooManyRequests, limited.status)
+            assertEquals("RateLimited", limited.json()["error"]!!.jsonPrimitive.content)
+            assertEquals(1, challenges.all.size, "the limited start stored nothing")
         }
 
     @Test

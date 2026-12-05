@@ -4,6 +4,7 @@ import com.kauth.domain.model.AuthMethods
 import com.kauth.domain.port.RateLimiterPort
 import com.kauth.domain.service.AuthenticationFinishRequest
 import com.kauth.domain.service.OAuthService
+import com.kauth.domain.service.WebAuthnError
 import com.kauth.domain.service.WebAuthnResult
 import com.kauth.domain.service.WebAuthnService
 import com.kauth.infrastructure.EncryptionService
@@ -38,15 +39,14 @@ internal fun Route.passkeySecondFactorRoutes(
         val pending =
             call.mfaPending(encryptionService, ctx.slug)?.takeUnless { it.isExpired() }
                 ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to NO_PENDING_SIGN_IN))
-
-        when (val result = webAuthnService.startSecondFactor(pending.userId, tenant, pending.binding)) {
+        val ipAddress = call.request.origin.remoteAddress
+        when (val result = webAuthnService.startSecondFactor(pending.userId, tenant, pending.binding, ipAddress)) {
             is WebAuthnResult.Success ->
                 call.respondText(
                     result.value.publicKeyOptionsJson,
                     ContentType.Application.Json,
                 )
-            is WebAuthnResult.Failure ->
-                call.respond(HttpStatusCode.BadRequest, mapOf("error" to result.error::class.simpleName))
+            is WebAuthnResult.Failure -> call.respondStartFailure(result.error)
         }
     }
 
@@ -109,6 +109,15 @@ internal fun Route.passkeySecondFactorRoutes(
             ) ?: return@post
         call.respond(HttpStatusCode.OK, mapOf("redirect_url" to redirectUrl))
     }
+}
+
+/** A refused passkey start. Past the per-IP start limit it is a 429, and nothing was stored. */
+internal suspend fun io.ktor.server.application.ApplicationCall.respondStartFailure(error: WebAuthnError) {
+    if (error is WebAuthnError.RateLimited) {
+        response.headers.append("Retry-After", error.retryAfter.seconds.toString())
+        return respond(HttpStatusCode.TooManyRequests, mapOf("error" to "RateLimited"))
+    }
+    respond(HttpStatusCode.BadRequest, mapOf("error" to error::class.simpleName))
 }
 
 /** The pending sign-in is missing or expired: the browser goes back to sign in again. */

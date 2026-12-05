@@ -222,7 +222,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   captured answer can't be replayed, even with a synced passkey whose sign counter stays at zero.
   A challenge also expires with the 300-second ceremony, and a second-factor challenge answers only
   the pending sign-in it was issued for. A passkey sign-in started before the upgrade must be
-  started again.
+  started again. Starting a passkey challenge, for sign-in or as a second factor, is limited to
+  30 per minute per IP (`429` with `Retry-After`, nothing stored); past the limit the sign-in
+  page's passkey autofill stays quiet and the password form keeps working.
 
 ### Migrations
 

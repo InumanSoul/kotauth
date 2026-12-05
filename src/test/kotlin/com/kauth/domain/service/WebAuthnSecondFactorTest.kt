@@ -32,6 +32,7 @@ class WebAuthnSecondFactorTest {
     private val audit = FakeAuditLogPort()
     private val service =
         WebAuthnService(
+            startLimiter = com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
             challenges = com.kauth.fakes.FakeWebAuthnChallengeRepository(),
             credentialRepository = credentials,
             relyingParty = relyingParty,
@@ -88,7 +89,8 @@ class WebAuthnSecondFactorTest {
     private fun start(
         userId: UserId = alice,
         binding: String = pendingSignIn,
-    ): String = (service.startSecondFactor(userId, tenant, binding) as WebAuthnResult.Success).value.challenge
+    ): String =
+        (service.startSecondFactor(userId, tenant, binding, "203.0.113.7") as WebAuthnResult.Success).value.challenge
 
     private fun finish(
         challenge: String = start(),
@@ -102,7 +104,7 @@ class WebAuthnSecondFactorTest {
         credential(alice, "alice-laptop")
         credential(bob, "bob-phone")
 
-        val result = service.startSecondFactor(alice, tenant, pendingSignIn)
+        val result = service.startSecondFactor(alice, tenant, pendingSignIn, "203.0.113.7")
 
         assertIs<WebAuthnResult.Success<AuthenticationOptions>>(result)
         assertEquals(listOf(listOf("alice-phone", "alice-laptop")), relyingParty.secondFactorAllowLists)
@@ -112,7 +114,7 @@ class WebAuthnSecondFactorTest {
     fun `no challenge for a user without a passkey`() {
         assertEquals(
             WebAuthnResult.Failure(WebAuthnError.CredentialNotFound),
-            service.startSecondFactor(alice, tenant, pendingSignIn),
+            service.startSecondFactor(alice, tenant, pendingSignIn, "203.0.113.7"),
         )
     }
 
@@ -121,7 +123,7 @@ class WebAuthnSecondFactorTest {
         credential(alice, FakeRelyingPartyAdapter.CANNED_CREDENTIAL_ID)
         assertEquals(
             WebAuthnResult.Failure(WebAuthnError.PasskeysDisabledForTenant),
-            service.startSecondFactor(alice, tenant.copy(passkeysEnabled = false), pendingSignIn),
+            service.startSecondFactor(alice, tenant.copy(passkeysEnabled = false), pendingSignIn, "203.0.113.7"),
         )
     }
 
@@ -215,7 +217,7 @@ class WebAuthnSecondFactorTest {
     fun `a challenge from a sign-in start cannot answer the second factor`() {
         credential(alice, FakeRelyingPartyAdapter.CANNED_CREDENTIAL_ID)
         relyingParty.nextAssertionChallenges.addLast("c2lnbi1pbg")
-        val signIn = (service.startAuthentication(tenant) as WebAuthnResult.Success).value.challenge
+        val signIn = (service.startAuthentication(tenant, "203.0.113.7") as WebAuthnResult.Success).value.challenge
 
         assertEquals(WebAuthnResult.Failure(WebAuthnError.InvalidChallenge), finish(signIn))
     }

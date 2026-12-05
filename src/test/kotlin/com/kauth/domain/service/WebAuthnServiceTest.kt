@@ -59,7 +59,7 @@ class WebAuthnServiceTest {
 
     /** A sign-in challenge issued by the service, as the start endpoint would. */
     private fun issueChallenge(): String {
-        val started = service.startAuthentication(tenant.copy(passkeysEnabled = true))
+        val started = service.startAuthentication(tenant.copy(passkeysEnabled = true), "203.0.113.7")
         return (started as WebAuthnResult.Success).value.challenge
     }
 
@@ -89,6 +89,7 @@ class WebAuthnServiceTest {
         val challenge = issueChallenge()
         val later =
             WebAuthnService(
+                startLimiter = com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
                 credentialRepository = credRepo,
                 relyingParty = relyingParty,
                 challenges = challenges,
@@ -115,6 +116,7 @@ class WebAuthnServiceTest {
         auditLog = FakeAuditLogPort()
         service =
             WebAuthnService(
+                startLimiter = com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
                 challenges = challenges,
                 credentialRepository = credRepo,
                 relyingParty = relyingParty,
@@ -262,7 +264,7 @@ class WebAuthnServiceTest {
 
     @Test
     fun `startAuthentication returns options`() {
-        val result = service.startAuthentication(tenant)
+        val result = service.startAuthentication(tenant, "203.0.113.7")
         assertIs<WebAuthnResult.Success<AuthenticationOptions>>(result)
         assertTrue(result.value.challenge.isNotBlank())
         assertTrue(result.value.publicKeyOptionsJson.isNotBlank())
@@ -270,7 +272,7 @@ class WebAuthnServiceTest {
 
     @Test
     fun `startAuthentication fails when passkeys disabled`() {
-        val result = service.startAuthentication(tenant.copy(passkeysEnabled = false))
+        val result = service.startAuthentication(tenant.copy(passkeysEnabled = false), "203.0.113.7")
         assertIs<WebAuthnResult.Failure>(result)
         assertEquals(WebAuthnError.PasskeysDisabledForTenant, result.error)
     }

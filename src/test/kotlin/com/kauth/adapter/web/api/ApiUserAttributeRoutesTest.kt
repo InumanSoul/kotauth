@@ -421,6 +421,11 @@ class ApiUserAttributeRoutesTest {
                 resourceServerService = ResourceServerService(FakeResourceServerRepository(), FakeAuditLogPort()),
                 webAuthnService =
                     WebAuthnService(
+                        startLimiter =
+                            com.kauth.infrastructure.InMemoryRateLimiter(
+                                maxRequests = 1000,
+                                windowSeconds = 60,
+                            ),
                         challenges = com.kauth.fakes.FakeWebAuthnChallengeRepository(),
                         credentialRepository = FakeWebAuthnCredentialRepository(),
                         relyingParty = FakeRelyingPartyAdapter(),
