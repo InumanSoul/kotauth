@@ -1,7 +1,7 @@
 package com.kauth.domain.service
 
-import com.kauth.domain.model.AdminActor
 import com.kauth.domain.model.AssetSlot
+import com.kauth.domain.model.AuditActor
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.EMAIL_LOGO_ASSET_MESSAGE
@@ -18,6 +18,7 @@ import com.kauth.domain.model.TenantTheme
 import com.kauth.domain.model.WorkspaceSettingsUpdate
 import com.kauth.domain.model.assetPath
 import com.kauth.domain.model.assetPathRefusal
+import com.kauth.domain.model.by
 import com.kauth.domain.model.isAssetPath
 import com.kauth.domain.port.AssetStore
 import com.kauth.domain.port.AuditLogPort
@@ -47,6 +48,7 @@ class WorkspaceSettingsService(
         issuerUrl: String?,
         registrationEnabled: Boolean = true,
         emailVerificationRequired: Boolean = false,
+        actor: AuditActor? = null,
     ): AdminResult<Tenant> {
         if (slug.isBlank()) {
             return AdminResult.Failure(AdminError.Validation("Slug is required."))
@@ -82,7 +84,7 @@ class WorkspaceSettingsService(
                         "registrationEnabled" to registrationEnabled.toString(),
                         "emailVerificationRequired" to emailVerificationRequired.toString(),
                     ),
-            ),
+            ).by(actor),
         )
         return AdminResult.Success(tenant)
     }
@@ -91,7 +93,7 @@ class WorkspaceSettingsService(
     fun updateWorkspaceSettings(
         slug: String,
         update: WorkspaceSettingsUpdate,
-        actor: AdminActor? = null,
+        actor: AuditActor? = null,
     ): AdminResult<Tenant> {
         val tenant =
             tenantRepository.findBySlug(slug)
@@ -114,6 +116,7 @@ class WorkspaceSettingsService(
     fun updateTheme(
         slug: String,
         theme: TenantTheme,
+        actor: AuditActor? = null,
     ): AdminResult<TenantTheme> {
         val repo =
             themeRepository
@@ -140,7 +143,7 @@ class WorkspaceSettingsService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("slug" to slug, "action" to "theme_updated"),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(saved)
@@ -151,6 +154,7 @@ class WorkspaceSettingsService(
         slug: String,
         slot: AssetSlot,
         url: String?,
+        actor: AuditActor? = null,
     ): AdminResult<TenantTheme> {
         if (slot !in WORKSPACE_IMAGE_SLOTS) {
             return AdminResult.Failure(AdminError.Validation(APP_ICON_NOT_WORKSPACE_IMAGE))
@@ -165,12 +169,13 @@ class WorkspaceSettingsService(
                 AssetSlot.FAVICON -> current.copy(faviconUrl = url)
                 else -> current.copy(loginBackgroundUrl = url)
             }
-        return updateTheme(slug, updated)
+        return updateTheme(slug, updated, actor)
     }
 
     fun updateEmailBranding(
         slug: String,
         branding: TenantEmailBranding,
+        actor: AuditActor? = null,
     ): AdminResult<TenantEmailBranding> {
         val repo = emailBrandingRepository ?: return AdminResult.Success(branding)
         val tenant =
@@ -212,7 +217,7 @@ class WorkspaceSettingsService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("slug" to slug, "action" to "email_branding_updated"),
-            ),
+            ).by(actor),
         )
         return AdminResult.Success(saved)
     }
@@ -220,6 +225,7 @@ class WorkspaceSettingsService(
     fun updatePortalLayout(
         slug: String,
         layout: PortalLayout,
+        actor: AuditActor? = null,
     ): AdminResult<PortalConfig> {
         val repo =
             portalConfigRepository
@@ -239,7 +245,7 @@ class WorkspaceSettingsService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("slug" to slug, "action" to "portal_layout_updated", "layout" to layout.name),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(saved)
@@ -360,7 +366,7 @@ class WorkspaceSettingsService(
     private fun recordWorkspaceSettingsAudit(
         before: Tenant,
         update: WorkspaceSettingsUpdate,
-        actor: AdminActor?,
+        actor: AuditActor?,
     ) {
         auditLog.record(
             AuditEvent(
@@ -371,7 +377,7 @@ class WorkspaceSettingsService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("slug" to before.slug, "displayName" to update.displayName),
-            ),
+            ).by(actor),
         )
 
         if (before.securityConfig.passwordLoginEnabled != update.passwordLoginEnabled) {
@@ -388,7 +394,7 @@ class WorkspaceSettingsService(
                             "field" to "passwordLoginEnabled",
                             "value" to update.passwordLoginEnabled.toString(),
                         ),
-                ),
+                ).by(actor),
             )
         }
 
@@ -399,12 +405,10 @@ class WorkspaceSettingsService(
                     userId = null,
                     clientId = null,
                     eventType = AuditEventType.ADMIN_SECURITY_CONFIG_UPDATED,
-                    ipAddress = actor?.ipAddress,
-                    userAgent = actor?.userAgent,
-                    details =
-                        actor?.auditDetails.orEmpty() +
-                            mapOf("field" to "mfaPolicy", "from" to before.mfaPolicy, "to" to update.mfaPolicy),
-                ),
+                    ipAddress = null,
+                    userAgent = null,
+                    details = mapOf("field" to "mfaPolicy", "from" to before.mfaPolicy, "to" to update.mfaPolicy),
+                ).by(actor),
             )
         }
     }

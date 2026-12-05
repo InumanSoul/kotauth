@@ -5,6 +5,7 @@ import com.kauth.adapter.web.plugin.MaxRequestBodyBytesAttr
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.BackupExportV1
+import com.kauth.domain.model.by
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.BackupDecryptResult
 import com.kauth.domain.port.BackupDecryptionError
@@ -366,6 +367,6 @@ private fun AuditLogPort.recordConsoleImport(
                         summary.usernameRewrites.joinToString("; ") { "${it.from} -> ${it.to}" },
                     "clearedImageUrls" to summary.clearedImageUrls.joinToString("; "),
                 ),
-        ),
+        ).by(call.adminActor()),
     )
 }

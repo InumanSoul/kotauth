@@ -1,10 +1,12 @@
 package com.kauth.domain.service
 
+import com.kauth.domain.model.AuditActor
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.UserId
+import com.kauth.domain.model.by
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.TenantRepository
 import com.kauth.domain.port.UserRepository
@@ -15,6 +17,7 @@ class AdminAccountService(
     private val auditLog: AuditLogPort,
     private val credentialFlowService: CredentialFlowService,
 ) {
+    @Suppress("LongParameterList")
     fun updateSmtpConfig(
         slug: String,
         smtpHost: String?,
@@ -25,6 +28,7 @@ class AdminAccountService(
         smtpFromName: String?,
         smtpTlsEnabled: Boolean,
         smtpEnabled: Boolean,
+        actor: AuditActor? = null,
     ): AdminResult<Tenant> {
         val tenant =
             tenantRepository.findBySlug(slug)
@@ -67,7 +71,7 @@ class AdminAccountService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("slug" to slug, "smtpEnabled" to smtpEnabled.toString()),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(updated)
@@ -77,6 +81,7 @@ class AdminAccountService(
         userId: UserId,
         tenantId: TenantId,
         baseUrl: String,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         val tenant =
             tenantRepository.findById(tenantId)
@@ -111,7 +116,7 @@ class AdminAccountService(
                         ipAddress = null,
                         userAgent = null,
                         details = mapOf("username" to user.username, "method" to "email"),
-                    ),
+                    ).by(actor),
                 )
                 AdminResult.Success(Unit)
             }
@@ -129,6 +134,7 @@ class AdminAccountService(
     fun setTemporaryPassword(
         userId: UserId,
         tenantId: TenantId,
+        actor: AuditActor? = null,
     ): AdminResult<String> {
         val tenant =
             tenantRepository.findById(tenantId)
@@ -153,7 +159,7 @@ class AdminAccountService(
                         ipAddress = null,
                         userAgent = null,
                         details = mapOf("username" to user.username),
-                    ),
+                    ).by(actor),
                 )
                 AdminResult.Success(result.value)
             }

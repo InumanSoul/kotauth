@@ -4,6 +4,7 @@ import com.kauth.domain.model.AccessType
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AssetSlot
+import com.kauth.domain.model.AuditActor
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.FOREIGN_ASSET_MESSAGE
@@ -12,6 +13,7 @@ import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.absoluteAssetUrl
 import com.kauth.domain.model.assetPath
 import com.kauth.domain.model.assetPathRefusal
+import com.kauth.domain.model.by
 import com.kauth.domain.model.isAssetPath
 import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.AssetStore
@@ -86,6 +88,7 @@ class ApplicationManagementService(
         brandColor: String? = null,
         launcherUrl: String? = null,
         iconUrl: String? = null,
+        actor: AuditActor? = null,
     ): AdminResult<CreatedApplication> {
         if (clientId.isBlank()) {
             return AdminResult.Failure(AdminError.Validation("Client ID is required."))
@@ -151,7 +154,7 @@ class ApplicationManagementService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("clientId" to created.clientId),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(CreatedApplication(created, secret))
@@ -161,6 +164,7 @@ class ApplicationManagementService(
      * A null argument keeps the stored value. For [tokenExpiryOverride], 0 clears it; for the
      * string fields that may be absent, blank clears them.
      */
+    @Suppress("CyclomaticComplexMethod")
     fun updateApplication(
         appId: ApplicationId,
         tenantId: TenantId,
@@ -178,6 +182,7 @@ class ApplicationManagementService(
         consentRequired: Boolean? = null,
         loginTagline: String? = null,
         brandColor: String? = null,
+        actor: AuditActor? = null,
     ): AdminResult<Application> {
         val app =
             applicationRepository.findById(appId)
@@ -263,7 +268,7 @@ class ApplicationManagementService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("clientId" to app.clientId),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(updated)
@@ -273,6 +278,7 @@ class ApplicationManagementService(
         appId: ApplicationId,
         tenantId: TenantId,
         enabled: Boolean,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         val app =
             applicationRepository.findById(appId)
@@ -294,7 +300,7 @@ class ApplicationManagementService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("clientId" to app.clientId, "enabled" to enabled.toString()),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(Unit)
@@ -303,6 +309,7 @@ class ApplicationManagementService(
     fun regenerateClientSecret(
         appId: ApplicationId,
         tenantId: TenantId,
+        actor: AuditActor? = null,
     ): AdminResult<String> {
         val app =
             applicationRepository.findById(appId)
@@ -324,7 +331,7 @@ class ApplicationManagementService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("clientId" to app.clientId),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(secret)
@@ -333,6 +340,7 @@ class ApplicationManagementService(
     fun deleteApplication(
         appId: ApplicationId,
         tenantId: TenantId,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         val app =
             applicationRepository.findById(appId)
@@ -365,7 +373,7 @@ class ApplicationManagementService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("clientId" to app.clientId),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(Unit)

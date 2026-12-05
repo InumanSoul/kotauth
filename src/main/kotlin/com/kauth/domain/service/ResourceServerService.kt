@@ -2,12 +2,14 @@ package com.kauth.domain.service
 
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
+import com.kauth.domain.model.AuditActor
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.AuthorizedApplication
 import com.kauth.domain.model.ResourceServer
 import com.kauth.domain.model.ResourceServerId
 import com.kauth.domain.model.TenantId
+import com.kauth.domain.model.by
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.ResourceAuthorizationError
 import com.kauth.domain.port.ResourceServerRepository
@@ -49,6 +51,7 @@ class ResourceServerService(
         description: String?,
         scopes: List<String> = emptyList(),
         scopeDescriptions: Map<String, String> = emptyMap(),
+        actor: AuditActor? = null,
     ): ResourceServerResult<ResourceServer> {
         val trimmedIdentifier = identifier.trim()
         val trimmedName = name.trim()
@@ -69,7 +72,7 @@ class ResourceServerService(
                 scopes,
                 describedScopes(scopes, scopeDescriptions),
             )
-        recordApiEvent(AuditEventType.ADMIN_API_CREATED, created)
+        recordApiEvent(AuditEventType.ADMIN_API_CREATED, created, actor)
         return ResourceServerResult.Success(created)
     }
 
@@ -81,6 +84,7 @@ class ResourceServerService(
         scopes: List<String> = emptyList(),
         /** Null keeps the stored descriptions of the scopes that remain. */
         scopeDescriptions: Map<String, String>? = null,
+        actor: AuditActor? = null,
     ): ResourceServerResult<ResourceServer> {
         val trimmedName = name.trim()
         if (trimmedName.isBlank()) return ResourceServerResult.Failure(ResourceServerError.InvalidName)
@@ -98,7 +102,7 @@ class ResourceServerService(
                 describedScopes(scopes, scopeDescriptions ?: existing.scopeDescriptions),
             )
         if (updated.copy(createdAt = existing.createdAt) != existing) {
-            recordApiEvent(AuditEventType.ADMIN_API_UPDATED, updated)
+            recordApiEvent(AuditEventType.ADMIN_API_UPDATED, updated, actor)
         }
         return ResourceServerResult.Success(updated)
     }
@@ -131,6 +135,7 @@ class ResourceServerService(
         tenantId: TenantId,
         id: ResourceServerId,
         enabled: Boolean,
+        actor: AuditActor? = null,
     ): ResourceServerResult<Unit> {
         val existing =
             repo.findById(tenantId, id)
@@ -140,6 +145,7 @@ class ResourceServerService(
         recordApiEvent(
             if (enabled) AuditEventType.ADMIN_API_ENABLED else AuditEventType.ADMIN_API_DISABLED,
             existing,
+            actor,
         )
         return ResourceServerResult.Success(Unit)
     }
@@ -147,12 +153,13 @@ class ResourceServerService(
     fun delete(
         tenantId: TenantId,
         id: ResourceServerId,
+        actor: AuditActor? = null,
     ): ResourceServerResult<Unit> {
         val existing =
             repo.findById(tenantId, id)
                 ?: return ResourceServerResult.Failure(ResourceServerError.NotFound)
         repo.delete(tenantId, id)
-        recordApiEvent(AuditEventType.ADMIN_API_DELETED, existing)
+        recordApiEvent(AuditEventType.ADMIN_API_DELETED, existing, actor)
         return ResourceServerResult.Success(Unit)
     }
 
@@ -161,6 +168,7 @@ class ResourceServerService(
     fun setAuthorized(
         app: Application,
         resourceServerIds: List<ResourceServerId>,
+        actor: AuditActor? = null,
     ): ResourceServerResult<Unit> {
         val before = repo.listAuthorizedFor(app.id).map { it.identifier }.toSet()
         repo.setAuthorizedResources(app.id, resourceServerIds)?.let { return it.toResult() }
@@ -173,6 +181,7 @@ class ResourceServerService(
                     "added" to (after - before).auditList(),
                     "removed" to (before - after).auditList(),
                 ),
+                actor,
             )
         }
         return ResourceServerResult.Success(Unit)
@@ -186,6 +195,7 @@ class ResourceServerService(
         app: Application,
         resourceServerId: ResourceServerId,
         scopes: Set<String>,
+        actor: AuditActor? = null,
     ): ResourceServerResult<Unit> {
         val api =
             repo.findById(app.tenantId, resourceServerId)
@@ -195,7 +205,7 @@ class ResourceServerService(
         // An authorized API with no allowed scopes has no entry at all.
         if ((before ?: emptySet()) != scopes) {
             // A console save that adds an API and narrows its scopes records both events.
-            recordClientApisEvent(app, mapOf("identifier" to api.identifier, "scopes" to scopes.size.toString()))
+            recordClientApisEvent(app, mapOf("identifier" to api.identifier, "scopes" to scopes.size.toString()), actor)
         }
         return ResourceServerResult.Success(Unit)
     }
@@ -208,6 +218,7 @@ class ResourceServerService(
     private fun recordApiEvent(
         type: AuditEventType,
         api: ResourceServer,
+        actor: AuditActor?,
     ) = auditLog.record(
         AuditEvent(
             tenantId = api.tenantId,
@@ -217,12 +228,13 @@ class ResourceServerService(
             ipAddress = null,
             userAgent = null,
             details = mapOf("identifier" to api.identifier, "scopes" to api.scopes.size.toString()),
-        ),
+        ).by(actor),
     )
 
     private fun recordClientApisEvent(
         app: Application,
         details: Map<String, String>,
+        actor: AuditActor?,
     ) = auditLog.record(
         AuditEvent(
             tenantId = app.tenantId,
@@ -232,7 +244,7 @@ class ResourceServerService(
             ipAddress = null,
             userAgent = null,
             details = mapOf("clientId" to app.clientId) + details,
-        ),
+        ).by(actor),
     )
 
     private fun ResourceAuthorizationError.toResult(): ResourceServerResult<Unit> =

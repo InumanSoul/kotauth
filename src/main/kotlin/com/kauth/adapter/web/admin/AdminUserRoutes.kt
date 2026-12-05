@@ -9,6 +9,7 @@ import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.UserId
 import com.kauth.domain.model.UserStatusFilter
+import com.kauth.domain.model.by
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.AuditLogRepository
 import com.kauth.domain.port.SessionRepository
@@ -184,6 +185,7 @@ fun Route.adminUserRoutes(
                             familyName = familyName,
                             dispatchInvite = false,
                             inviteApplicationId = app.value,
+                            actor = call.adminActor(),
                         )
                 }
             when (result) {
@@ -291,7 +293,7 @@ fun Route.adminUserRoutes(
                         is AdminResult.Failure -> return@post call.respond(HttpStatusCode.NotFound)
                     }
                 val toastKey = if (user.enabled) "disabled" else "enabled"
-                when (adminUserService.toggleUserEnabled(userId, workspace.id)) {
+                when (adminUserService.toggleUserEnabled(userId, workspace.id, call.adminActor())) {
                     is AdminResult.Success ->
                         call.respondRedirect(
                             "/admin/workspaces/$slug/users/${userId.value}?saved=$toastKey",
@@ -334,6 +336,7 @@ fun Route.adminUserRoutes(
                         givenName = givenName,
                         familyName = familyName,
                         username = username,
+                        actor = call.adminActor(),
                     )
                 when (result) {
                     is AdminResult.Success -> {
@@ -414,7 +417,7 @@ fun Route.adminUserRoutes(
                 val workspace = call.attributes[WorkspaceAttr]
                 val slug = workspace.slug
                 val baseUrl = call.resolvedBaseUrl()
-                when (accountService.sendPasswordResetEmail(userId, workspace.id, baseUrl)) {
+                when (accountService.sendPasswordResetEmail(userId, workspace.id, baseUrl, call.adminActor())) {
                     is AdminResult.Success ->
                         call.respondRedirect("/admin/workspaces/$slug/users/${userId.value}?saved=reset_email_sent")
                     is AdminResult.Failure ->
@@ -432,7 +435,7 @@ fun Route.adminUserRoutes(
                 val workspace = call.attributes[WorkspaceAttr]
                 val slug = workspace.slug
                 val baseUrl = call.resolvedBaseUrl()
-                when (val result = accountService.setTemporaryPassword(userId, workspace.id)) {
+                when (val result = accountService.setTemporaryPassword(userId, workspace.id, call.adminActor())) {
                     is AdminResult.Success -> {
                         val changeUrl = "${workspace.publicPrefix(baseUrl)}/change-password?token=${result.value}"
                         flash.put(call, tempPasswordFlashPurpose(slug, userId), session.username, changeUrl)
@@ -693,7 +696,7 @@ fun Route.adminUserRoutes(
                                             "targetUser" to userId.value.toString(),
                                             "credentialId" to credId.toString(),
                                         ),
-                                ),
+                                ).by(call.adminActor()),
                             )
                             call.respondRedirect(
                                 "/admin/workspaces/${ctx.slug}/users/${userId.value}?saved=passkey_revoked",
@@ -758,7 +761,7 @@ fun Route.adminUserRoutes(
                             ipAddress = call.request.origin.remoteAddress,
                             userAgent = null,
                             details = mapOf("targetUser" to userId.value.toString()),
-                        ),
+                        ).by(call.adminActor()),
                     )
                     call.respondRedirect(
                         "/admin/workspaces/${ctx.slug}/users/${userId.value}?saved=mfa_reset",

@@ -215,7 +215,15 @@ class AdminResourceServerRoutesTest {
             val stored = fakeResourceServerRepo.findByIdentifier(tenantId, "https://api.example.com")
             assertEquals(listOf("read:invoices", "write:invoices"), stored?.scopes)
             val event = auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_API_CREATED }
-            assertEquals(mapOf("identifier" to "https://api.example.com", "scopes" to "2"), event.details)
+            assertEquals(
+                mapOf(
+                    "adminUserId" to "1",
+                    "adminUsername" to "admin",
+                    "identifier" to "https://api.example.com",
+                    "scopes" to "2",
+                ),
+                event.details,
+            )
         }
 
     @Test

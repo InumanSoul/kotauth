@@ -2,6 +2,7 @@ package com.kauth.domain.service
 
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
+import com.kauth.domain.model.AuditActor
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.RequiredAction
@@ -11,6 +12,7 @@ import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
 import com.kauth.domain.model.UserStatusFilter
 import com.kauth.domain.model.UserSubject
+import com.kauth.domain.model.by
 import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.EmailPort
@@ -64,6 +66,7 @@ class AdminUserService(
         dispatchInvite: Boolean = true,
         // The application the invitee returns to after accepting; null sends them to the account portal.
         inviteApplicationId: ApplicationId? = null,
+        actor: AuditActor? = null,
     ): AdminResult<User> {
         val tenant =
             tenantRepository.findById(tenantId)
@@ -118,7 +121,7 @@ class AdminUserService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("username" to resolvedUsername, "invite" to sendInvite.toString()),
-            ),
+            ).by(actor),
         )
 
         if (sendInvite && dispatchInvite && tenant.isSmtpReady) {
@@ -377,16 +380,18 @@ class AdminUserService(
     fun toggleUserEnabled(
         userId: UserId,
         tenantId: TenantId,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         val user =
             userRepository.findById(userId, tenantId)
                 ?: return AdminResult.Failure(AdminError.NotFound("User ${userId.value} not found."))
-        return setUserEnabled(userId, tenantId, !user.enabled)
+        return setUserEnabled(userId, tenantId, !user.enabled, actor)
     }
 
     fun sendTestEmail(
         tenantId: TenantId,
         recipientEmail: String,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         val tenant =
             tenantRepository.findById(tenantId)
@@ -412,7 +417,7 @@ class AdminUserService(
                     ipAddress = null,
                     userAgent = null,
                     details = mapOf("recipient" to recipientEmail),
-                ),
+                ).by(actor),
             )
             AdminResult.Success(Unit)
         } catch (e: Exception) {
@@ -426,6 +431,7 @@ class AdminUserService(
         email: String? = null,
         fullName: String? = null,
         username: String? = null,
+        actor: AuditActor? = null,
     ): AdminResult<User> {
         val user =
             userRepository.findById(userId, tenantId)
@@ -461,7 +467,7 @@ class AdminUserService(
                 ipAddress = null,
                 userAgent = null,
                 details = usernameChangeAuditDetails(user, resolvedUsername),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(updated)
@@ -484,6 +490,7 @@ class AdminUserService(
         givenName: String?,
         familyName: String?,
         username: String? = null,
+        actor: AuditActor? = null,
     ): AdminResult<User> {
         val user =
             userRepository.findById(userId, tenantId)
@@ -524,7 +531,7 @@ class AdminUserService(
                 ipAddress = null,
                 userAgent = null,
                 details = usernameChangeAuditDetails(user, resolvedUsername),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(updated)
@@ -589,6 +596,7 @@ class AdminUserService(
         userId: UserId,
         tenantId: TenantId,
         enabled: Boolean,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         val user =
             userRepository.findById(userId, tenantId)
@@ -605,7 +613,7 @@ class AdminUserService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("username" to user.username, "enabled" to enabled.toString()),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(Unit)

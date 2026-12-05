@@ -103,7 +103,14 @@ fun Route.adminAuthenticationRoutes(
                 else -> raw.toIntOrNull() ?: -1
             }
         val values = WorkspaceSettingsUpdate.from(workspace).copy(maxConcurrentSessions = limit)
-        when (val result = workspaceSettingsService.updateWorkspaceSettings(workspace.slug, values)) {
+        when (
+            val result =
+                workspaceSettingsService.updateWorkspaceSettings(
+                    workspace.slug,
+                    values,
+                    call.adminActor(),
+                )
+        ) {
             is AdminResult.Success -> call.respondRedirect("/admin/workspaces/${workspace.slug}/sessions?saved=true")
             is AdminResult.Failure ->
                 call.respondSessionsPage(
@@ -285,7 +292,7 @@ internal fun Route.signInMethodsRoutes(
         val form = SignInMethodsForm.parse(call.receiveParameters(), workspace)
         val result =
             form.refusal?.let { AdminResult.Failure(AdminError.Validation(it)) }
-                ?: workspaceSettingsService.updateWorkspaceSettings(workspace.slug, form.values)
+                ?: workspaceSettingsService.updateWorkspaceSettings(workspace.slug, form.values, call.adminActor())
         when (result) {
             is AdminResult.Success ->
                 call.respondRedirect("/admin/workspaces/${workspace.slug}/authentication/sign-in-methods?saved=true")

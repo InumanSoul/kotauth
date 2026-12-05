@@ -215,6 +215,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Admin audit events record who acted.** Workspace settings, application, role, group, API, user,
+  email-delivery, backup-import and MFA or passkey reset events from the console now carry the
+  administrator and their address, as session revocation already did.
 - **Impersonation ends with its session.** An impersonation expires when its session does, and Revoke
   all also ends the impersonation started by the admins it revokes.
 - **Token lifetimes no longer reset silently.** Saving General with a lifetime that is empty or not

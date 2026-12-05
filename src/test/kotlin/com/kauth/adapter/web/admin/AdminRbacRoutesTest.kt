@@ -2,6 +2,7 @@ package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.AppInfo
 import com.kauth.adapter.web.EnglishStrings
+import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.Group
 import com.kauth.domain.model.Role
 import com.kauth.domain.model.RoleScope
@@ -316,6 +317,36 @@ class AdminRbacRoutesTest {
             )
             assertNotNull(roleRepo.findById(foreign.id!!))
             assertEquals(listOf(child.id), roleRepo.findChildRoleIds(foreign.id!!))
+        }
+
+    @Test
+    fun `the console passes its admin as actor on role and group events`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+            val member = workspaceUser(30, "dana")
+            val group = groupRepo.add(Group(tenantId = workspace.id, name = "Engineering"))
+
+            client.post("/admin/workspaces/acme/roles", "name" to "editor", "scope" to "tenant")
+            client.post("/admin/workspaces/acme/groups", "name" to "Platform")
+            client.post(
+                "/admin/workspaces/acme/groups/${group.id!!.value}/add-member",
+                "userId" to member.id!!.value.toString(),
+            )
+
+            val recorded =
+                auditLogPort.events.filter {
+                    it.eventType in
+                        setOf(
+                            AuditEventType.ADMIN_ROLE_CREATED,
+                            AuditEventType.ADMIN_GROUP_CREATED,
+                            AuditEventType.ADMIN_GROUP_MEMBER_ADDED,
+                        )
+                }
+            assertEquals(3, recorded.size)
+            recorded.forEach { assertEquals("admin", it.details["adminUsername"], "${it.eventType}") }
+            assertEquals(member.id, recorded.single { it.eventType == AuditEventType.ADMIN_GROUP_MEMBER_ADDED }.userId)
         }
 
     private fun editFormValue(

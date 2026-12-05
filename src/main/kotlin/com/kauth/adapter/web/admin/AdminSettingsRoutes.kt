@@ -153,7 +153,15 @@ fun Route.adminSettingsRoutes(
             WorkspaceSettingsUpdate.from(workspace).copy(usernameChangeEnabled = usernameChange),
             savedUrl = "/admin/workspaces/${workspace.slug}/settings/account-portal?saved=true",
             refusal = EnglishStrings.ACCOUNT_PORTAL_LAYOUT_INVALID.takeIf { layoutRaw != null && layout == null },
-            afterSave = { layout?.let { workspaceSettingsService.updatePortalLayout(workspace.slug, it) } },
+            afterSave = {
+                layout?.let {
+                    workspaceSettingsService.updatePortalLayout(
+                        workspace.slug,
+                        it,
+                        call.adminActor(),
+                    )
+                }
+            },
         ) { error ->
             AdminView.accountPortalPage(
                 workspace,
@@ -305,6 +313,7 @@ fun Route.adminSettingsRoutes(
                         smtpFromName = values.fromName.takeIf { it.isNotBlank() },
                         smtpTlsEnabled = values.tls,
                         smtpEnabled = values.enabled,
+                        actor = call.adminActor(),
                     ) as? AdminResult.Failure
                 )?.error?.message
             }
@@ -336,7 +345,7 @@ fun Route.adminSettingsRoutes(
                 ) as? AdminResult.Success
             )?.value
         val recipientEmail = adminUser?.email ?: "${session.username}@localhost"
-        when (val result = adminUserService.sendTestEmail(workspace.id, recipientEmail)) {
+        when (val result = adminUserService.sendTestEmail(workspace.id, recipientEmail, call.adminActor())) {
             is AdminResult.Success ->
                 call.respondRedirect("/admin/workspaces/$slug/settings/email?saved=test_sent")
             is AdminResult.Failure -> {
@@ -628,7 +637,7 @@ fun Route.adminSettingsRoutes(
                 // A checkbox: absent from the form means off.
                 showSignInApp = params["themeShowSignInApp"] == "true",
             )
-        when (val result = workspaceSettingsService.updateTheme(slug, theme)) {
+        when (val result = workspaceSettingsService.updateTheme(slug, theme, call.adminActor())) {
             is AdminResult.Success -> {
                 val existingBranding = workspace.emailBranding
                 val emailBrandingResult =
@@ -640,6 +649,7 @@ fun Route.adminSettingsRoutes(
                             tenantId = workspace.id,
                             supportEmail = params["emailSupportEmail"]?.trim()?.takeIf { it.isNotBlank() },
                         ),
+                        call.adminActor(),
                     )
                 if (emailBrandingResult is AdminResult.Failure) {
                     val wsPairs = call.attributes[WsPairsAttr]
