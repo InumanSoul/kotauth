@@ -47,5 +47,8 @@ interface MfaRepository {
 
     fun markRecoveryCodeUsed(codeId: Int)
 
-    fun deleteRecoveryCodesByUser(userId: UserId)
+    fun deleteRecoveryCodes(
+        tenantId: TenantId,
+        userId: UserId,
+    )
 }

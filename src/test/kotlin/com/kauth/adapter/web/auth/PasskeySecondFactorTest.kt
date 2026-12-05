@@ -636,7 +636,7 @@ class PasskeySecondFactorTest {
             setUp()
             passkeyFor(alice.id!!)
             val mfa = MfaService(mfaRepository, users, tenants, hasher, auditLog, passkeys = passkeys)
-            val codes = mfa.recoveryCodesForFirstPasskey(alice.id!!, acme.id)!!
+            val codes = mfa.recoveryCodes.forFirstPasskey(alice.id!!, acme.id)!!
             val browser = browser()
             browser.signInWithPassword()
 

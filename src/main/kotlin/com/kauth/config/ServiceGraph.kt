@@ -102,6 +102,7 @@ import com.kauth.domain.service.OidcTokenValidator
 import com.kauth.domain.service.PASSKEY_SECOND_FACTOR_START_LIMIT
 import com.kauth.domain.service.PASSKEY_SECOND_FACTOR_START_WINDOW_SECONDS
 import com.kauth.domain.service.PASSKEY_START_LIMIT_PER_MINUTE
+import com.kauth.domain.service.RecoveryCodeLifecycle
 import com.kauth.domain.service.ResourceServerService
 import com.kauth.domain.service.RoleGroupService
 import com.kauth.domain.service.SecurityMethodsService
@@ -589,6 +590,8 @@ data class ServiceGraph(
                     auditLog = auditLogAdapter,
                 )
             val webAuthnCredentialRepository: WebAuthnCredentialRepository = PostgresWebAuthnCredentialRepository()
+            val recoveryCodeLifecycle =
+                RecoveryCodeLifecycle(mfaRepository, passwordHasher, passkeys = webAuthnCredentialRepository)
             val mfaService =
                 MfaService(
                     mfaRepository = mfaRepository,
@@ -599,6 +602,7 @@ data class ServiceGraph(
                     factorChangeNotifier = factorChangeNotifier,
                     passkeys = webAuthnCredentialRepository,
                     overview = PostgresMfaOverviewQuery(),
+                    recoveryCodes = recoveryCodeLifecycle,
                 )
             val apiKeyService =
                 ApiKeyService(
@@ -697,7 +701,7 @@ data class ServiceGraph(
                     secretKey = config.secretKey,
                     auditLog = auditLogAdapter,
                     factorChangeNotifier = factorChangeNotifier,
-                    mfaService = mfaService,
+                    recoveryCodes = recoveryCodeLifecycle,
                 )
             val linkedIdentityService =
                 com.kauth.domain.service.LinkedIdentityService(

@@ -173,9 +173,14 @@ class PostgresMfaRepository(
             }
         }
 
-    override fun deleteRecoveryCodesByUser(userId: UserId): Unit =
+    override fun deleteRecoveryCodes(
+        tenantId: TenantId,
+        userId: UserId,
+    ): Unit =
         transaction {
-            MfaRecoveryCodesTable.deleteWhere { MfaRecoveryCodesTable.userId eq userId.value }
+            MfaRecoveryCodesTable.deleteWhere {
+                (MfaRecoveryCodesTable.tenantId eq tenantId.value) and (MfaRecoveryCodesTable.userId eq userId.value)
+            }
         }
 
     // -----------------------------------------------------------------------

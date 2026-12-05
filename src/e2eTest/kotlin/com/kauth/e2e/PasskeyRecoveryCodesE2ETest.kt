@@ -146,7 +146,7 @@ class PasskeyRecoveryCodesE2ETest {
                     secretKey = "e2e-test-secret-key-32-chars-minimum",
                     auditLog = auditLog,
                     userRepository = users,
-                    mfaService = mfaService,
+                    recoveryCodes = mfaService.recoveryCodes,
                 )
             server =
                 embeddedServer(Netty, port = port) {
@@ -354,7 +354,7 @@ class PasskeyRecoveryCodesE2ETest {
     @Test
     fun `a passkey user confirms with their passkey and gets a new set that replaces the old`() {
         holdAlicesPasskey()
-        val old = mfaService.recoveryCodesForFirstPasskey(alice.id!!, tenant.id)!!
+        val old = mfaService.recoveryCodes.forFirstPasskey(alice.id!!, tenant.id)!!
         page.navigate("$baseUrl/test-portal-login", Page.NavigateOptions().setWaitUntil(WaitUntilState.LOAD))
         page.navigate("$baseUrl/t/acme/account/mfa", Page.NavigateOptions().setWaitUntil(WaitUntilState.LOAD))
 
@@ -375,9 +375,33 @@ class PasskeyRecoveryCodesE2ETest {
     }
 
     @Test
+    fun `revoking a passkey while an authenticator remains retires the codes and points to a new set`() {
+        holdAlicesPasskey()
+        mfaService.recoveryCodes.forFirstPasskey(alice.id!!, tenant.id)
+        mfaRepository.saveEnrollment(
+            com.kauth.domain.model.MfaEnrollment(
+                userId = alice.id!!,
+                tenantId = tenant.id,
+                secret = "s",
+                verified = true,
+            ),
+        )
+        page.navigate("$baseUrl/test-portal-login", Page.NavigateOptions().setWaitUntil(WaitUntilState.LOAD))
+
+        page.click(".passkey-revoke-btn")
+        page.click("#confirm-dialog-ok")
+        page.waitForURL("**/t/acme/account/passkeys?notice=recovery-codes-revoked")
+
+        val notice = page.locator("#recovery-codes-revoked")
+        assertTrue(notice.innerText().contains("Your recovery codes stopped working when you removed a passkey."))
+        assertEquals("/t/acme/account/mfa#recovery-codes-card", notice.locator("a").getAttribute("href"))
+        assertEquals(0, mfaRepository.countUnusedRecoveryCodes(tenant.id, alice.id!!))
+    }
+
+    @Test
     fun `a limited check shows the rate-limit message`() {
         holdAlicesPasskey()
-        mfaService.recoveryCodesForFirstPasskey(alice.id!!, tenant.id)
+        mfaService.recoveryCodes.forFirstPasskey(alice.id!!, tenant.id)
         page.navigate("$baseUrl/test-portal-login", Page.NavigateOptions().setWaitUntil(WaitUntilState.LOAD))
         page.navigate("$baseUrl/t/acme/account/mfa", Page.NavigateOptions().setWaitUntil(WaitUntilState.LOAD))
         page.route("**/recovery-codes/passkey/start") { route ->

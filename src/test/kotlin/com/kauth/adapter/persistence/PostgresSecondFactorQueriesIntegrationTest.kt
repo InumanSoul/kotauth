@@ -174,6 +174,23 @@ class PostgresSecondFactorQueriesIntegrationTest {
         assertEquals(1, mfa.countUnusedRecoveryCodes(ws, bob))
     }
 
+    @Test
+    fun `deleting a user's recovery codes stays in the workspace named`() {
+        val ws = tenants.create("drop-ws", "Drop").id
+        val other = tenants.create("drop-other", "Other").id
+        val alice = user(ws, "alice")
+        val bob = user(ws, "bob")
+        mfa.replaceRecoveryCodes(alice, listOf(MfaRecoveryCode(userId = alice, tenantId = ws, codeHash = "a")))
+        mfa.replaceRecoveryCodes(bob, listOf(MfaRecoveryCode(userId = bob, tenantId = ws, codeHash = "b")))
+
+        mfa.deleteRecoveryCodes(other, alice)
+        assertEquals(1, mfa.countUnusedRecoveryCodes(ws, alice), "Another workspace deletes nothing")
+
+        mfa.deleteRecoveryCodes(ws, alice)
+        assertEquals(0, mfa.countUnusedRecoveryCodes(ws, alice))
+        assertEquals(1, mfa.countUnusedRecoveryCodes(ws, bob))
+    }
+
     private fun user(
         tenantId: TenantId,
         username: String,

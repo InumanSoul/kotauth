@@ -938,6 +938,7 @@ object PortalView {
         ctx: ViewContext,
         layout: PortalLayout = PortalLayout.SIDEBAR,
         credentials: List<WebAuthnCredential>,
+        recoveryCodesRevoked: Boolean = false,
     ): HTML.() -> Unit = {
         head {
             portalPageHead("${ctx.t("PORTAL_NAV_PASSKEYS")} — ${ctx.workspaceName}", ctx.theme, layout)
@@ -948,6 +949,17 @@ object PortalView {
                 div(classes = "page-header") {
                     h1(classes = "page-header__title") { +ctx.t("PORTAL_PASSKEYS_TITLE") }
                     p(classes = "page-header__subtitle") { +ctx.t("PORTAL_PASSKEYS_INTRO") }
+                }
+
+                if (recoveryCodesRevoked) {
+                    div(classes = "alert alert-warning") {
+                        id = "recovery-codes-revoked"
+                        attributes["role"] = "status"
+                        +"${ctx.t("PORTAL_PASSKEYS_CODES_REVOKED")} "
+                        a(href = "/t/$slug/account/mfa#recovery-codes-card") {
+                            +ctx.t("PORTAL_PASSKEYS_CODES_REVOKED_LINK")
+                        }
+                    }
                 }
 
                 div(classes = "portal-section") {

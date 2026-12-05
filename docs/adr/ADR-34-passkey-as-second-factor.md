@@ -139,11 +139,15 @@ with `method: passkey` and, on failure, a reason. A sign counter that went backw
 - An impersonating administrator can't change the user's factors. In the account portal, adding
   or revoking a passkey and setting up, confirming or removing an authenticator app answer `403`,
   as changing the password and deleting the account do, and their buttons show disabled.
-- Codes are deleted when the user's last second factor goes:
-  the last passkey revoked by the user, an administrator or the API, **Reset all** or
-  `reset-admin-passkeys`, a passkey removed as cloned, or the authenticator app removed with no
-  passkey left. So codes issued to someone who briefly held the account never survive into the
-  owner's next passkey.
+- Codes are deleted on any passkey removal, whether or not another factor remains: a passkey
+  revoked by the user, an administrator or the API, **Reset all** or `reset-admin-passkeys`, or a
+  passkey removed as cloned. Someone who registered a passkey through a stolen portal session got
+  a code set with it, and those codes would otherwise outlive the passkey once the owner had added
+  an authenticator app. Revoking needs no fresh proof, so no new set is shown then: the portal
+  points the user to **Generate new codes**, which does. The revoke, reset and cloned-key events
+  carry `recoveryCodesRevoked`, a count. Removing the authenticator app deletes the codes only
+  when no passkey is left, so codes never outlive the last factor either. A removal that removes
+  nothing, such as another user's or another workspace's credential, deletes no codes.
 - A user with codes from an authenticator app keeps them when adding a passkey. Starting an
   authenticator app in the portal keeps a passkey user's unused codes and shows none; a passkey
   user with no unused codes, such as one whose passkey predates this decision, gets a new set,

@@ -107,6 +107,16 @@ class ApiPasskeyRoutesTest {
 
     private val apiKeyService = ApiKeyService(apiKeyRepository = apiKeyRepo, tenantRepository = tenantRepo)
 
+    private val mfaService =
+        MfaService(
+            mfaRepository = mfaRepo,
+            userRepository = userRepo,
+            tenantRepository = tenantRepo,
+            passwordHasher = hasher,
+            auditLog = auditLogPort,
+            passkeys = credentialRepo,
+        )
+
     private val webAuthnService =
         WebAuthnService(
             secondFactorStartLimiter =
@@ -119,6 +129,7 @@ class ApiPasskeyRoutesTest {
             auditLog = auditLogPort,
             userRepository = userRepo,
             tenantRepository = tenantRepo,
+            recoveryCodes = mfaService.recoveryCodes,
         )
 
     private val accountSelfService =
@@ -156,15 +167,6 @@ class ApiPasskeyRoutesTest {
             usernameGenerator =
                 com.kauth.domain.service
                     .UsernameGenerator(userRepo),
-        )
-
-    private val mfaService =
-        MfaService(
-            mfaRepository = mfaRepo,
-            userRepository = userRepo,
-            tenantRepository = tenantRepo,
-            passwordHasher = hasher,
-            auditLog = auditLogPort,
         )
 
     private val applicationManagementService =
@@ -336,6 +338,30 @@ class ApiPasskeyRoutesTest {
 
             assertEquals(HttpStatusCode.NoContent, response.status)
             assertEquals(null, credentialRepo.findById(credential.id!!))
+        }
+
+    @Test
+    fun `DELETE passkeys id deletes the codes of a user who keeps an authenticator app`() =
+        testApplication {
+            application { installTestApp() }
+            val userId = UserId(10)
+            val credential = seedCredential(userId)
+            mfaRepo.saveEnrollment(
+                com.kauth.domain.model.MfaEnrollment(
+                    userId = userId,
+                    tenantId = TenantId(1),
+                    secret = "s",
+                    verified = true,
+                ),
+            )
+            mfaService.issueRecoveryCodes(userId, TenantId(1))
+            assertEquals(MfaService.RECOVERY_CODE_COUNT, mfaService.recoveryCodesLeft(userId, TenantId(1)))
+
+            val response =
+                client.delete("/t/acme/api/v1/passkeys/${credential.id}") { bearerAuth(rawApiKey) }
+
+            assertEquals(HttpStatusCode.NoContent, response.status)
+            assertEquals(0, mfaService.recoveryCodesLeft(userId, TenantId(1)))
         }
 
     @Test

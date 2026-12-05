@@ -462,6 +462,8 @@
   "PORTAL_PASSKEYS_INTRO": "Inicia sesión sin contraseña con la biometría de tu dispositivo o una llave física.",
   "PORTAL_PASSKEYS_ADD_BUTTON": "Agregar una llave de acceso",
   "PORTAL_PASSKEYS_EMPTY_STATE": "Todavía no tienes llaves de acceso registradas.",
+  "PORTAL_PASSKEYS_CODES_REVOKED": "Tus códigos de recuperación dejaron de funcionar al quitar una llave de acceso.",
+  "PORTAL_PASSKEYS_CODES_REVOKED_LINK": "Genera un conjunto nuevo.",
   "PORTAL_PASSKEYS_ADDED_ON": "Agregada",
   "PORTAL_PASSKEYS_LAST_USED": "Último uso",
   "PORTAL_PASSKEYS_RENAME": "Cambiar nombre",

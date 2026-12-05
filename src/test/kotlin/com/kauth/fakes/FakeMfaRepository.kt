@@ -84,7 +84,10 @@ class FakeMfaRepository : MfaRepository {
         if (idx >= 0) recoveryCodes[idx] = recoveryCodes[idx].copy(usedAt = Instant.now())
     }
 
-    override fun deleteRecoveryCodesByUser(userId: UserId) {
-        recoveryCodes.removeAll { it.userId == userId }
+    override fun deleteRecoveryCodes(
+        tenantId: TenantId,
+        userId: UserId,
+    ) {
+        recoveryCodes.removeAll { it.tenantId == tenantId && it.userId == userId }
     }
 }

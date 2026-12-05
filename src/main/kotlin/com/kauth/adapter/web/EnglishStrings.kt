@@ -396,6 +396,8 @@ object EnglishStrings {
 
     const val PORTAL_PASSKEYS_ADD_BUTTON = "Add a passkey"
     const val PORTAL_PASSKEYS_EMPTY_STATE = "You have no passkeys enrolled yet."
+    const val PORTAL_PASSKEYS_CODES_REVOKED = "Your recovery codes stopped working when you removed a passkey."
+    const val PORTAL_PASSKEYS_CODES_REVOKED_LINK = "Generate a new set."
     const val PORTAL_PASSKEYS_ADDED_ON = "Added"
     const val PORTAL_PASSKEYS_LAST_USED = "Last used"
     const val PORTAL_PASSKEYS_RENAME = "Rename"

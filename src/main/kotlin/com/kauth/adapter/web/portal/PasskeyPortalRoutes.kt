@@ -152,7 +152,12 @@ fun Route.passkeyPortalRoutes(
                     ?: return@post call.respond(HttpStatusCode.BadRequest, mapOf("error" to "InvalidId"))
             val result = webAuthnService.revoke(UserId(session.userId), id, TenantId(session.tenantId))
             when (result) {
-                is WebAuthnResult.Success -> call.respond(HttpStatusCode.NoContent)
+                is WebAuthnResult.Success ->
+                    if (result.value > 0) {
+                        call.respond(mapOf("recovery_codes_revoked" to result.value))
+                    } else {
+                        call.respond(HttpStatusCode.NoContent)
+                    }
                 is WebAuthnResult.Failure ->
                     if (result.error is WebAuthnError.CannotRevokeLast) {
                         call.respond(
@@ -248,7 +253,7 @@ fun Route.passkeyRegistrationFinishRoute(
                     )
                     // Shown once, here: the user's first second factor.
                     val codes =
-                        mfaService.recoveryCodesForFirstPasskey(UserId(session.userId), TenantId(session.tenantId))
+                        mfaService.recoveryCodes.forFirstPasskey(UserId(session.userId), TenantId(session.tenantId))
                     call.respond(
                         HttpStatusCode.Created,
                         buildJsonObject {

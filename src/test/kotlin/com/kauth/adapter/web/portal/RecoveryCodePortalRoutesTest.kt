@@ -296,7 +296,7 @@ class RecoveryCodePortalRoutesTest {
         testApplication {
             setUp()
             addPasskey()
-            mfaService.recoveryCodesForFirstPasskey(alice, tenant.id)
+            mfaService.recoveryCodes.forFirstPasskey(alice, tenant.id)
             val before = mfaRepo.findUnusedRecoveryCodes(alice)
             val first = signedIn(portalSessionId = 1)
             val second = signedIn(portalSessionId = 2)

@@ -95,7 +95,7 @@ class PasskeyPortalRoutesTest {
             secretKey = "test-secret-key-32chars-long-xxxx",
             auditLog = auditLog,
             userRepository = userRepo,
-            mfaService = mfaService,
+            recoveryCodes = mfaService.recoveryCodes,
         )
 
     @BeforeTest
@@ -262,7 +262,7 @@ class PasskeyPortalRoutesTest {
 
             val attackerCodes = codesOf(register(authed))
             val first = credentialRepo.findByUserId(user.id!!, tenant.id).single()
-            assertEquals(HttpStatusCode.NoContent, authed.post("/t/acme/passkeys/${first.id}/revoke").status)
+            assertEquals(HttpStatusCode.OK, authed.post("/t/acme/passkeys/${first.id}/revoke").status)
             assertEquals(0, mfaService.recoveryCodesLeft(user.id!!, tenant.id), "No passkey left, no codes")
 
             val victimCodes = codesOf(register(authed))
@@ -545,7 +545,8 @@ class PasskeyPortalRoutesTest {
             // Revoke it
             val revokeResponse = authed.post("/t/acme/passkeys/$credId/revoke")
 
-            assertEquals(HttpStatusCode.NoContent, revokeResponse.status)
+            assertEquals(HttpStatusCode.OK, revokeResponse.status, "The codes it came with are revoked too")
+            assertEquals("""{"recovery_codes_revoked":8}""", revokeResponse.bodyAsText())
 
             // Verify list is empty
             val listResponse = authed.get("/t/acme/passkeys")

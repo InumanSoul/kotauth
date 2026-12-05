@@ -432,7 +432,14 @@
           btn.addEventListener('click', function () {
             var id = btn.getAttribute('data-passkey-id');
             fetch(base + '/' + id + '/revoke', { method: 'POST', credentials: 'include' })
-              .then(function () { window.location.reload(); })
+              .then(function (res) { return res.status === 200 ? res.json() : null; })
+              .then(function (body) {
+                if (body && body.recovery_codes_revoked > 0) {
+                  window.location.search = '?notice=recovery-codes-revoked';
+                } else {
+                  window.location.reload();
+                }
+              })
               .catch(function (err) { showError(classifyException(err, strings)); });
           });
         });

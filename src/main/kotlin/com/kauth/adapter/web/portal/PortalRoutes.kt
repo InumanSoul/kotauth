@@ -833,6 +833,12 @@ fun Route.portalRoutes(
                 } else {
                     emptyList()
                 }
+            // The query only asks; the notice shows while a factor remains and no code is left.
+            val codesRevoked =
+                call.request.queryParameters["notice"] == "recovery-codes-revoked" &&
+                    mfaService != null &&
+                    mfaService.secondFactorFor(UserId(session.userId), tenant).isEnrolled &&
+                    mfaService.recoveryCodesLeft(UserId(session.userId), tenant.id) == 0
             call.respondHtml(
                 HttpStatusCode.OK,
                 PortalView.passkeysPage(
@@ -841,6 +847,7 @@ fun Route.portalRoutes(
                     ctx = call.portalViewContext(tenant),
                     layout = tenant.portalConfig.layout,
                     credentials = credentials,
+                    recoveryCodesRevoked = codesRevoked,
                 ),
             )
         }

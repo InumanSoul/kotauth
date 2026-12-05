@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Recovery codes for passkey users.** A passkey that is a user's first second factor now comes
   with 8 recovery codes, shown once in the account portal, whatever the MFA policy. Codes are
   deleted when the user's last second factor goes.
+  Removing any passkey also deletes them, so codes that came with someone else's passkey stop
+  working.
   A passkey-only user can sign in with one through **Use a recovery code instead** on the
   challenge page. The portal's two-factor page shows how many codes are left, and **Generate new
   codes** replaces them after a fresh check with the user's authenticator app or passkey, recorded

@@ -185,16 +185,34 @@ class AdminUserPasskeyRoutesTest {
             secretKey = "test-secret-key-32chars-long-xxxx",
             auditLog = auditLogPort,
             userRepository = userRepo,
+            recoveryCodes = mfaService.recoveryCodes,
         )
 
-    private fun buildMfaService() =
+    private val mfaService =
         MfaService(
             mfaRepository = mfaRepo,
             userRepository = userRepo,
             tenantRepository = tenantRepo,
             passwordHasher = hasher,
             auditLog = auditLogPort,
+            passkeys = credentialRepo,
         )
+
+    private fun buildMfaService() = mfaService
+
+    /** Alice keeps an authenticator app and holds a full set of recovery codes. */
+    private fun giveAliceAnAuthenticatorAndCodes() {
+        mfaRepo.saveEnrollment(
+            com.kauth.domain.model.MfaEnrollment(
+                userId = UserId(10),
+                tenantId = TenantId(2),
+                secret = "s",
+                verified = true,
+            ),
+        )
+        mfaService.issueRecoveryCodes(UserId(10), TenantId(2))
+        assertEquals(MfaService.RECOVERY_CODE_COUNT, mfaService.recoveryCodesLeft(UserId(10), TenantId(2)))
+    }
 
     @BeforeTest
     fun setup() {
@@ -312,6 +330,52 @@ class AdminUserPasskeyRoutesTest {
             assertEquals(UserId(10), event.userId, "the subject is the target user")
             assertEquals("admin", event.details["adminUsername"])
             assertTrue(event.details.containsKey("adminUserId"))
+        }
+
+    @Test
+    fun `an admin passkey revoke deletes the codes of a user who keeps an authenticator app`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+            val cred = seedPasskey()
+            giveAliceAnAuthenticatorAndCodes()
+
+            val response =
+                authed.submitForm(
+                    url = "/admin/workspaces/acme/users/10/passkeys/${cred.id}/revoke",
+                    formParameters = Parameters.build {},
+                )
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertEquals(0, mfaService.recoveryCodesLeft(UserId(10), TenantId(2)))
+        }
+
+    @Test
+    fun `an admin passkey reset-all deletes the codes of a user who keeps an authenticator app`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+            seedPasskey()
+            giveAliceAnAuthenticatorAndCodes()
+
+            val response =
+                authed.submitForm(
+                    url = "/admin/workspaces/acme/users/10/passkeys/reset-all",
+                    formParameters = Parameters.build {},
+                )
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertEquals(0, mfaService.recoveryCodesLeft(UserId(10), TenantId(2)))
         }
 
     // =========================================================================
