@@ -25,6 +25,7 @@ import com.kauth.domain.service.CredentialFlowService
 import com.kauth.domain.service.IdentifierCollisionCheck
 import com.kauth.domain.service.RoleGroupService
 import com.kauth.domain.service.UserAttributeService
+import com.kauth.domain.service.UsernameChangeService
 import com.kauth.domain.service.UsernameGenerator
 import com.kauth.domain.service.WorkspaceSettingsService
 import com.kauth.fakes.FakeApplicationRepository
@@ -518,6 +519,25 @@ class AdminSignUpPasswordsTest {
             assertEquals(ACCOUNT_PORTAL_FIELDS, formFieldNames(html, ACCOUNT_PORTAL_FORM_ID))
             assertContains(html, "/t/acme/account")
             assertContains(html, """<a href="$ws/settings" class="breadcrumb__link">Settings</a>""")
+        }
+
+    @Test
+    fun `the portal layout is two real radios in layout choice cards and the cooldown is the constant`() =
+        adminTest { client ->
+            val html = client.get("$ws/settings/account-portal").bodyAsText()
+
+            val radios = Regex("""<input[^>]*type="radio"[^>]*>""").findAll(html).map { it.value }.toList()
+            assertEquals(2, radios.size)
+            assertTrue(radios.all { it.contains("""name="portalLayout"""") && it.contains("layout-choice__input") })
+            assertEquals(2, Regex("""<label class="layout-choice">""").findAll(html).count())
+            assertEquals(
+                2,
+                Regex("<svg").findAll(html.substringAfter("layout-choice-group").substringBefore("</form>")).count(),
+            )
+            assertContains(html, "once every ${UsernameChangeService.COOLDOWN.toDays()} days")
+            assertContains(html, EnglishStrings.ACCOUNT_PORTAL_COPY)
+            assertContains(html, EnglishStrings.ACCOUNT_PORTAL_OPEN)
+            assertFalse(html.contains(" style="), "no inline styles")
         }
 
     @Test

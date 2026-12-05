@@ -267,34 +267,49 @@ fun Route.adminSettingsRoutes(
         val workspace = call.attributes[WorkspaceAttr]
         val slug = workspace.slug
         val params = call.receiveParameters()
-        when (
-            val result =
-                accountService.updateSmtpConfig(
-                    slug = slug,
-                    smtpHost = params["smtpHost"]?.trim()?.takeIf { it.isNotBlank() },
-                    smtpPort = params["smtpPort"]?.toIntOrNull() ?: 587,
-                    smtpUsername = params["smtpUsername"]?.trim()?.takeIf { it.isNotBlank() },
-                    smtpPassword = params["smtpPassword"]?.takeIf { it.isNotBlank() },
-                    smtpFromAddress = params["smtpFromAddress"]?.trim()?.takeIf { it.isNotBlank() },
-                    smtpFromName = params["smtpFromName"]?.trim()?.takeIf { it.isNotBlank() },
-                    smtpTlsEnabled = params["smtpTlsEnabled"] == "true",
-                    smtpEnabled = params["smtpEnabled"] == "true",
-                )
-        ) {
-            is AdminResult.Success ->
-                call.respondRedirect("/admin/workspaces/$slug/settings/email?saved=true")
-            is AdminResult.Failure -> {
-                val wsPairs = call.attributes[WsPairsAttr]
-                call.respondHtml(
-                    HttpStatusCode.UnprocessableEntity,
-                    AdminView.smtpSettingsPage(
-                        workspace,
-                        wsPairs,
-                        session.username,
-                        error = result.error.message,
-                    ),
-                )
+        val values =
+            SmtpFormValues(
+                enabled = params.switch("smtpEnabled"),
+                host = params["smtpHost"]?.trim().orEmpty(),
+                port = params["smtpPort"]?.trim().orEmpty(),
+                tls = params.switch("smtpTlsEnabled"),
+                username = params["smtpUsername"]?.trim().orEmpty(),
+                fromAddress = params["smtpFromAddress"]?.trim().orEmpty(),
+                fromName = params["smtpFromName"]?.trim().orEmpty(),
+            )
+        // A port that is not a number is refused, never swapped for 587.
+        val port = values.port.toIntOrNull()
+        val failure: String? =
+            if (port == null) {
+                EnglishStrings.EMAIL_DELIVERY_PORT_INVALID
+            } else {
+                (
+                    accountService.updateSmtpConfig(
+                        slug = slug,
+                        smtpHost = values.host.takeIf { it.isNotBlank() },
+                        smtpPort = port,
+                        smtpUsername = values.username.takeIf { it.isNotBlank() },
+                        smtpPassword = params["smtpPassword"]?.takeIf { it.isNotBlank() },
+                        smtpFromAddress = values.fromAddress.takeIf { it.isNotBlank() },
+                        smtpFromName = values.fromName.takeIf { it.isNotBlank() },
+                        smtpTlsEnabled = values.tls,
+                        smtpEnabled = values.enabled,
+                    ) as? AdminResult.Failure
+                )?.error?.message
             }
+        if (failure == null) {
+            call.respondRedirect("/admin/workspaces/$slug/settings/email?saved=true")
+        } else {
+            call.respondHtml(
+                HttpStatusCode.UnprocessableEntity,
+                AdminView.smtpSettingsPage(
+                    workspace,
+                    call.attributes[WsPairsAttr],
+                    session.username,
+                    error = failure,
+                    values = values,
+                ),
+            )
         }
     }
 

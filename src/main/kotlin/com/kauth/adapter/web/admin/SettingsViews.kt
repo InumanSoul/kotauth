@@ -16,6 +16,7 @@ internal fun smtpSettingsPageImpl(
     loggedInAs: String,
     error: String? = null,
     savedParam: String? = null,
+    values: SmtpFormValues = SmtpFormValues.from(workspace),
 ): HTML.() -> Unit =
     {
         val slug = workspace.slug
@@ -71,7 +72,7 @@ internal fun smtpSettingsPageImpl(
                 div("ov-card") {
                     switchRow(
                         name = "smtpEnabled",
-                        checked = workspace.smtpEnabled,
+                        checked = values.enabled,
                         label = EnglishStrings.EMAIL_DELIVERY_ENABLE,
                         description = EnglishStrings.EMAIL_DELIVERY_ENABLE_HINT,
                     )
@@ -89,7 +90,7 @@ internal fun smtpSettingsPageImpl(
                             this.id = "field-smtpHost"
                             classes = setOf("edit-row__field")
                             placeholder = "smtp.example.com"
-                            value = workspace.smtpHost ?: ""
+                            value = values.host
                         }
                     }
                     div("edit-row") {
@@ -104,14 +105,14 @@ internal fun smtpSettingsPageImpl(
                                 placeholder = "587"
                                 attributes["min"] = "1"
                                 attributes["max"] = "65535"
-                                value = workspace.smtpPort.toString()
+                                value = values.port
                             }
                             div("edit-row__hint") { +EnglishStrings.EMAIL_DELIVERY_PORT_HINT }
                         }
                     }
                     switchRow(
                         name = "smtpTlsEnabled",
-                        checked = workspace.smtpTlsEnabled,
+                        checked = values.tls,
                         label = EnglishStrings.EMAIL_DELIVERY_TLS,
                     )
                 }
@@ -129,7 +130,7 @@ internal fun smtpSettingsPageImpl(
                             classes = setOf("edit-row__field")
                             placeholder = "user@example.com"
                             attributes["autocomplete"] = "off"
-                            value = workspace.smtpUsername ?: ""
+                            value = values.username
                         }
                     }
                     div("edit-row") {
@@ -167,7 +168,7 @@ internal fun smtpSettingsPageImpl(
                             this.id = "field-smtpFromAddress"
                             classes = setOf("edit-row__field")
                             placeholder = "noreply@example.com"
-                            value = workspace.smtpFromAddress ?: ""
+                            value = values.fromAddress
                         }
                     }
                     div("edit-row") {
@@ -179,7 +180,7 @@ internal fun smtpSettingsPageImpl(
                             this.id = "field-smtpFromName"
                             classes = setOf("edit-row__field")
                             placeholder = workspace.displayName
-                            value = workspace.smtpFromName ?: ""
+                            value = values.fromName
                         }
                     }
                 }

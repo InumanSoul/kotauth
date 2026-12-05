@@ -439,6 +439,65 @@ class AdminSettingsTest {
             assertEquals("/admin/workspaces/acme/settings/email?saved=true", response.headers["Location"])
         }
 
+    @Test
+    fun `a refused email delivery save keeps what was typed and never echoes the password`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val response =
+                authed.submitForm(
+                    url = "/admin/workspaces/acme/settings/email",
+                    formParameters =
+                        Parameters.build {
+                            append("smtpHost", "mail.typed.test")
+                            append("smtpPort", "2525")
+                            append("smtpUsername", "typed-user")
+                            append("smtpPassword", "typed-secret-pw")
+                            append("smtpFromAddress", "not-an-address")
+                            append("smtpFromName", "Typed Name")
+                            append("smtpEnabled", "true")
+                        },
+                )
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            val body = response.bodyAsText()
+            assertTrue(body.contains("mail.typed.test"))
+            assertTrue(body.contains("2525"))
+            assertTrue(body.contains("typed-user"))
+            assertTrue(body.contains("Typed Name"))
+            assertTrue(body.contains("not-an-address"))
+            assertTrue(!body.contains("typed-secret-pw"), "the SMTP password is write-only")
+        }
+
+    @Test
+    fun `a bad SMTP port is refused with 422 and is not defaulted to 587`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            for (bad in listOf("abc", "")) {
+                val response =
+                    authed.submitForm(
+                        url = "/admin/workspaces/acme/settings/email",
+                        formParameters =
+                            Parameters.build {
+                                append("smtpHost", "smtp.example.com")
+                                append("smtpPort", bad)
+                                append("smtpFromAddress", "no-reply@acme.dev")
+                                append("smtpEnabled", "true")
+                            },
+                    )
+
+                assertEquals(HttpStatusCode.UnprocessableEntity, response.status, "port '$bad'")
+                val body = response.bodyAsText()
+                assertTrue(body.contains(com.kauth.adapter.web.EnglishStrings.EMAIL_DELIVERY_PORT_INVALID))
+                assertTrue(!body.contains("""value="587""""), "the port is not defaulted")
+            }
+        }
+
     // =========================================================================
     // Unsaved changes: save bar and sidebar dot
     // =========================================================================

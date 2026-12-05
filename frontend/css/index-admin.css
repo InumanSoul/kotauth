@@ -39,6 +39,7 @@
 @import "./components/toggle.css";
 @import "./components/check-row.css";
 @import "./components/radio-row.css";
+@import "./components/layout-choice.css";
 @import "./components/chip-grid.css";
 @import "./components/demo-banner.css";
 @import "./components/htmx.css";

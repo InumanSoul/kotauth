@@ -3,6 +3,7 @@ package com.kauth.adapter.web.admin
 import com.kauth.adapter.web.EnglishStrings
 import com.kauth.domain.model.PortalLayout
 import com.kauth.domain.model.Tenant
+import com.kauth.domain.service.UsernameChangeService
 import kotlinx.html.*
 
 internal const val ACCOUNT_PORTAL_FORM_ID = "account-portal-form"
@@ -57,20 +58,22 @@ internal fun accountPortalPageImpl(
                     div("ov-card") {
                         h2("ov-card__section-label") { +EnglishStrings.ACCOUNT_PORTAL_LAYOUT_SECTION }
                         p("edit-row__hint") { +EnglishStrings.ACCOUNT_PORTAL_LAYOUT_DESC }
-                        div("radio-group") {
-                            radioRow(
+                        div("layout-choice-group") {
+                            layoutChoice(
                                 "portalLayout",
                                 PortalLayout.SIDEBAR.name,
                                 layout == PortalLayout.SIDEBAR,
                                 EnglishStrings.ACCOUNT_PORTAL_LAYOUT_SIDEBAR,
                                 EnglishStrings.ACCOUNT_PORTAL_LAYOUT_SIDEBAR_DESC,
+                                SIDEBAR_SKETCH,
                             )
-                            radioRow(
+                            layoutChoice(
                                 "portalLayout",
                                 PortalLayout.CENTERED.name,
                                 layout == PortalLayout.CENTERED,
                                 EnglishStrings.ACCOUNT_PORTAL_LAYOUT_TABS,
                                 EnglishStrings.ACCOUNT_PORTAL_LAYOUT_TABS_DESC,
+                                TABS_SKETCH,
                             )
                         }
                         p("edit-row__hint") {
@@ -87,7 +90,9 @@ internal fun accountPortalPageImpl(
                             name = "usernameChangeEnabled",
                             checked = usernameChange,
                             label = EnglishStrings.ADMIN_USERNAME_CHANGE_LABEL,
-                            description = EnglishStrings.ADMIN_USERNAME_CHANGE_DESC,
+                            description =
+                                EnglishStrings.ADMIN_USERNAME_CHANGE_DESC
+                                    .replace("{days}", UsernameChangeService.COOLDOWN.toDays().toString()),
                         )
                     }
                 }
@@ -97,10 +102,15 @@ internal fun accountPortalPageImpl(
                     div("ov-card__row") {
                         span("ov-card__value") {
                             span("ov-card__value--mono") { +portalUrl }
-                            copyBtn(portalUrl)
                         }
                     }
                     div("ov-card__actions") {
+                        button(classes = "btn btn--ghost btn--sm") {
+                            type = ButtonType.button
+                            attributes["data-copy"] = portalUrl
+                            attributes["data-copied-label"] = EnglishStrings.ACCOUNT_PORTAL_COPIED
+                            +EnglishStrings.ACCOUNT_PORTAL_COPY
+                        }
                         a(href = portalUrl, classes = "btn btn--ghost btn--sm") {
                             target = "_blank"
                             rel = "noopener"
@@ -111,3 +121,19 @@ internal fun accountPortalPageImpl(
             }
         }
     }
+
+private const val SKETCH_OPEN =
+    """<svg viewBox="0 0 160 100" role="img" aria-hidden="true" focusable="false" fill="none" """ +
+        """stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="158" height="98" rx="3"/>"""
+
+private const val SIDEBAR_SKETCH =
+    SKETCH_OPEN +
+        """<path d="M40 1v98"/><rect x="8" y="12" width="24" height="5" opacity=".5"/>""" +
+        """<rect x="8" y="24" width="24" height="5" opacity=".5"/><rect x="8" y="36" width="24" height="5" opacity=".5"/>""" +
+        """<rect x="52" y="12" width="96" height="10" opacity=".5"/><rect x="52" y="32" width="96" height="56" opacity=".3"/></svg>"""
+
+private const val TABS_SKETCH =
+    SKETCH_OPEN +
+        """<path d="M1 20h158"/><rect x="40" y="8" width="20" height="5" opacity=".5"/>""" +
+        """<rect x="70" y="8" width="20" height="5" opacity=".5"/><rect x="100" y="8" width="20" height="5" opacity=".5"/>""" +
+        """<rect x="30" y="30" width="100" height="58" opacity=".3"/></svg>"""

@@ -20,7 +20,7 @@ internal fun claimMappersListPageImpl(
         val slug = workspace.slug
 
         adminShell(
-            pageTitle = "Claim mappers · ${workspace.displayName}",
+            pageTitle = "${EnglishStrings.ADMIN_NAV_CLAIM_MAPPERS} · ${workspace.displayName}",
             activeRail = Rail.SETTINGS,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -34,15 +34,13 @@ internal fun claimMappersListPageImpl(
                 adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
-                    "Settings" to "/admin/workspaces/$slug/settings",
-                    title = "Claim mappers",
-                    subtitle =
-                        "Control which user attributes appear as claims in access and ID tokens. " +
-                            "Changes take effect on the next token issuance.",
+                    EnglishStrings.ADMIN_RAIL_SETTINGS to "/admin/workspaces/$slug/settings",
+                    title = EnglishStrings.ADMIN_NAV_CLAIM_MAPPERS,
+                    subtitle = EnglishStrings.CLAIM_MAPPERS_SUBTITLE,
                     actions = {
                         primaryLink(
                             "/admin/workspaces/$slug/settings/claim-mappers/new",
-                            "Create mapper",
+                            EnglishStrings.CLAIM_MAPPERS_CREATE,
                             "plus",
                         )
                     },
@@ -53,44 +51,44 @@ internal fun claimMappersListPageImpl(
                 }
 
                 if (mappers.isEmpty()) {
-                    div("ov-card") {
-                        emptyLine(EnglishStrings.EMPTY_CLAIM_MAPPERS)
-                    }
+                    emptyLine(EnglishStrings.EMPTY_CLAIM_MAPPERS)
                 } else {
-                    div("ov-card") {
-                        h2("ov-card__section-label") { +"Configured mappers" }
-                        table("data-table") {
-                            thead {
-                                tr {
-                                    th { +"Attribute key" }
-                                    th { +"Claim name" }
-                                    th { style = "width:120px;"; +"Access token" }
-                                    th { style = "width:120px;"; +"ID token" }
-                                    th { style = "width:80px;" }
-                                }
+                    scrollingDataTable {
+                        thead {
+                            tr {
+                                th { +EnglishStrings.CLAIM_MAPPERS_COL_ATTRIBUTE }
+                                th { +EnglishStrings.CLAIM_MAPPERS_COL_CLAIM }
+                                th(classes = "data-table__col--flag") { +EnglishStrings.CLAIM_MAPPERS_COL_ACCESS }
+                                th(classes = "data-table__col--flag") { +EnglishStrings.CLAIM_MAPPERS_COL_ID }
+                                th(classes = "data-table__col--actions") {}
                             }
-                            tbody {
-                                mappers.forEach { mapper ->
-                                    tr {
-                                        td {
-                                            span("data-table__meta") { +mapper.attributeKey }
-                                        }
-                                        td { +mapper.claimName }
-                                        td { includedMark(mapper.includeInAccess) }
-                                        td { includedMark(mapper.includeInId) }
-                                        td {
-                                            div {
-                                                postButton(
-                                                    action =
-                                                        "/admin/workspaces/$slug/settings/claim-mappers/" +
-                                                            "${mapper.attributeKey}/delete",
-                                                    label = "Delete",
-                                                    btnClass = "btn btn--danger-text btn--sm",
-                                                    confirmMessage =
-                                                        "Delete mapper for '${mapper.attributeKey}'? The " +
-                                                            "'${mapper.claimName}' claim will stop appearing in tokens.",
-                                                )
-                                            }
+                        }
+                        tbody {
+                            mappers.forEach { mapper ->
+                                tr {
+                                    td {
+                                        a(
+                                            href = "/admin/workspaces/$slug/settings/claim-mappers/" +
+                                                "${mapper.attributeKey}/edit",
+                                            classes = "data-table__name",
+                                        ) { +mapper.attributeKey }
+                                    }
+                                    td { +mapper.claimName }
+                                    td { includedMark(mapper.includeInAccess) }
+                                    td { includedMark(mapper.includeInId) }
+                                    td("data-table__actions") {
+                                        div {
+                                            postButton(
+                                                action =
+                                                    "/admin/workspaces/$slug/settings/claim-mappers/" +
+                                                        "${mapper.attributeKey}/delete",
+                                                label = EnglishStrings.CLAIM_MAPPERS_DELETE,
+                                                btnClass = "btn btn--danger-text btn--sm",
+                                                confirmMessage =
+                                                    EnglishStrings.CLAIM_MAPPERS_DELETE_CONFIRM
+                                                        .replace("{attribute}", mapper.attributeKey)
+                                                        .replace("{claim}", mapper.claimName),
+                                            )
                                         }
                                     }
                                 }
@@ -116,7 +114,7 @@ internal fun claimMapperFormPageImpl(
         val isEdit = prefill != null
 
         adminShell(
-            pageTitle = "${if (isEdit) "Edit mapper" else "Create mapper"} · ${workspace.displayName}",
+            pageTitle = "${if (isEdit) EnglishStrings.CLAIM_MAPPERS_EDIT else EnglishStrings.CLAIM_MAPPERS_CREATE} · ${workspace.displayName}",
             activeRail = Rail.SETTINGS,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -129,10 +127,10 @@ internal fun claimMapperFormPageImpl(
                 adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
-                    "Settings" to "/admin/workspaces/$slug/settings",
-                    "Claim mappers" to "/admin/workspaces/$slug/settings/claim-mappers",
-                    title = if (isEdit) "Edit mapper" else "Create mapper",
-                    subtitle = "Project a user attribute into JWT claims under a custom name.",
+                    EnglishStrings.ADMIN_RAIL_SETTINGS to "/admin/workspaces/$slug/settings",
+                    EnglishStrings.ADMIN_NAV_CLAIM_MAPPERS to "/admin/workspaces/$slug/settings/claim-mappers",
+                    title = if (isEdit) EnglishStrings.CLAIM_MAPPERS_EDIT else EnglishStrings.CLAIM_MAPPERS_CREATE,
+                    subtitle = EnglishStrings.CLAIM_MAPPERS_FORM_SUBTITLE,
                     sticky = true,
                     actions = {
                         if (isEdit) {
@@ -140,7 +138,7 @@ internal fun claimMapperFormPageImpl(
                         } else {
                             button(type = ButtonType.submit, classes = "btn btn--primary") {
                                 attributes["form"] = "claim-mapper-form"
-                                +"Create mapper"
+                                +EnglishStrings.CLAIM_MAPPERS_CREATE
                             }
                         }
                     },
@@ -165,12 +163,12 @@ internal fun claimMapperFormPageImpl(
 
                     // ── Mapper details ──────────────────────────────────
                     div("ov-card") {
-                        h2("ov-card__section-label") { +"Mapper details" }
+                        h2("ov-card__section-label") { +EnglishStrings.CLAIM_MAPPERS_DETAILS_SECTION }
 
                         div("edit-row") {
                             label("edit-row__label") {
                                 htmlFor = "field-attributeKey"
-                                +"Attribute key"
+                                +EnglishStrings.CLAIM_MAPPERS_COL_ATTRIBUTE
                             }
                             div {
                                 input(type = InputType.text, name = "attributeKey") {
@@ -183,7 +181,7 @@ internal fun claimMapperFormPageImpl(
                                     if (isEdit) readonly = true
                                 }
                                 div("edit-row__hint") {
-                                    +"Must match exactly the key set on users via the attributes API."
+                                    +EnglishStrings.CLAIM_MAPPERS_ATTRIBUTE_HINT
                                 }
                             }
                         }
@@ -191,7 +189,7 @@ internal fun claimMapperFormPageImpl(
                         div("edit-row") {
                             label("edit-row__label") {
                                 htmlFor = "field-claimName"
-                                +"Claim name"
+                                +EnglishStrings.CLAIM_MAPPERS_COL_CLAIM
                             }
                             div {
                                 input(type = InputType.text, name = "claimName") {
@@ -203,8 +201,7 @@ internal fun claimMapperFormPageImpl(
                                     value = prefill?.claimName ?: ""
                                 }
                                 div("edit-row__hint") {
-                                    +"Avoid reserved OIDC names (sub, iss, aud, exp, iat, email, etc.). "
-                                    +"Prefix with 'custom:' to prevent collisions."
+                                    +EnglishStrings.CLAIM_MAPPERS_CLAIM_HINT
                                 }
                             }
                         }
@@ -212,20 +209,20 @@ internal fun claimMapperFormPageImpl(
 
                     // ── Token visibility (toggle-row for each) ──────────
                     div("ov-card") {
-                        h2("ov-card__section-label") { +"Token visibility" }
+                        h2("ov-card__section-label") { +EnglishStrings.CLAIM_MAPPERS_VISIBILITY_SECTION }
 
                         switchRow(
                             name = "includeInAccess",
                             checked = prefill?.includeInAccess != false,
-                            label = "Access token",
-                            description = "Include this claim in the short-lived bearer token sent with API requests.",
+                            label = EnglishStrings.CLAIM_MAPPERS_COL_ACCESS,
+                            description = EnglishStrings.CLAIM_MAPPERS_ACCESS_DESC,
                         )
 
                         switchRow(
                             name = "includeInId",
                             checked = prefill?.includeInId == true,
-                            label = "ID token",
-                            description = "Include this claim in the OIDC id_token consumed by clients to display user info.",
+                            label = EnglishStrings.CLAIM_MAPPERS_COL_ID,
+                            description = EnglishStrings.CLAIM_MAPPERS_ID_DESC,
                         )
                     }
                 }
@@ -241,10 +238,10 @@ internal fun claimMapperFormPageImpl(
  */
 private fun TD.includedMark(value: Boolean) {
     if (value) {
-        span("included-mark") { inlineSvgIcon("check-circle", "Included") }
+        span("included-mark") { inlineSvgIcon("check-circle", EnglishStrings.CLAIM_MAPPERS_INCLUDED) }
     } else {
         span("data-table__meta") {
-            attributes["aria-label"] = "Not included"
+            attributes["aria-label"] = EnglishStrings.CLAIM_MAPPERS_NOT_INCLUDED
             +"\u2014"
         }
     }

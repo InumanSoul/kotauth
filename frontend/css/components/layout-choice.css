@@ -1,0 +1,96 @@
+/* frontend/css/components/layout-choice.css
+ *
+ * Large thumbnail radio cards for choosing one layout.
+ * The radio is a real input inside its label, hidden visually but still focusable;
+ * the ring comes from :checked and :focus-visible, never from script.
+ *
+ * .layout-choice-group      — responsive grid of choices
+ * .layout-choice            — the label wrapping the radio
+ * .layout-choice__input     — the radio (visually hidden)
+ * .layout-choice__figure    — frame holding an inline SVG sketch
+ * .layout-choice__title     — name of the layout
+ * .layout-choice__desc      — "Best when…" copy
+ *
+ * Usage:
+ *   <div class="layout-choice-group">
+ *     <label class="layout-choice">
+ *       <input class="layout-choice__input" type="radio" name="portalLayout" value="SIDEBAR">
+ *       <span class="layout-choice__figure"><svg>…</svg></span>
+ *       <span class="layout-choice__title">Sidebar</span>
+ *       <span class="layout-choice__desc">Best when…</span>
+ *     </label>
+ *   </div>
+ */
+
+.layout-choice-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-4);
+}
+
+.layout-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 0.5px solid var(--color-border-md);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color 0.12s, box-shadow 0.12s, background 0.12s;
+  /* Reset global label rule (components/form.css) */
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: inherit;
+  font-weight: normal;
+  color: inherit;
+  margin-bottom: 0;
+}
+
+.layout-choice:hover { background: var(--color-row-hover); }
+
+.layout-choice:has(.layout-choice__input:checked) {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
+}
+
+.layout-choice:has(.layout-choice__input:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.layout-choice__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  border: 0;
+  white-space: nowrap;
+}
+
+.layout-choice__figure {
+  display: block;
+  color: var(--color-subtle);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.layout-choice__figure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.layout-choice__title {
+  font-size: 13px;
+  color: var(--color-text);
+}
+
+.layout-choice__desc {
+  font-size: 11px;
+  color: var(--color-subtle);
+  line-height: 1.5;
+}

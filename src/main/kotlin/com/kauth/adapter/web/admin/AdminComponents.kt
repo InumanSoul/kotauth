@@ -488,6 +488,29 @@ fun FlowContent.switchControl(
     }
 }
 
+/**
+ * One choice in a `.layout-choice-group`: a real radio inside its label, a sketch of the layout
+ * ([sketchSvg] is trusted markup from the caller, never user input), a title and "Best when" copy.
+ */
+fun FlowContent.layoutChoice(
+    name: String,
+    value: String,
+    checked: Boolean,
+    title: String,
+    description: String,
+    sketchSvg: String,
+) {
+    label("layout-choice") {
+        input(type = InputType.radio, name = name, classes = "layout-choice__input") {
+            this.value = value
+            this.checked = checked
+        }
+        span("layout-choice__figure") { unsafe { +sketchSvg } }
+        span("layout-choice__title") { +title }
+        span("layout-choice__desc") { +description }
+    }
+}
+
 /** A setting that turns one feature on or off: title and optional description, switch on the right. */
 fun FlowContent.switchRow(
     name: String,

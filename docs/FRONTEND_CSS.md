@@ -88,6 +88,7 @@ project-root/
 │       │   ├── toggle.css             ← .toggle switch component (BEM)
 │       │   ├── check-row.css          ← .check-row checkbox row (BEM)
 │       │   ├── radio-row.css          ← .radio-row radio button row (BEM)
+│       │   ├── layout-choice.css      ← .layout-choice thumbnail radio cards
 │       │   ├── chip-grid.css          ← .chip-grid, .scope-chip multi-select chips (BEM)
 │       │   └── demo-banner.css        ← .demo-banner fixed top bar (both bundles)
 │       │
@@ -374,6 +375,7 @@ Most existing classes in the admin console use a single-dash modifier convention
 | `components/toggle.css` | Admin | `.toggle` switch component |
 | `components/check-row.css` | Admin | `.check-row` labeled checkbox with global rule resets |
 | `components/radio-row.css` | Admin | `.radio-row` labeled radio with global rule resets |
+| `components/layout-choice.css` | Admin | `.layout-choice` thumbnail radio cards; ring through `:checked`, no JS |
 | `components/chip-grid.css` | Admin | `.chip-grid`, `.scope-chip` multi-select chip grid |
 | `components/demo-banner.css` | Both | `.demo-banner` sticky top bar for demo mode; scoped `.badge` + layout offsets for `.shell` and `.portal-shell` |
 | `pages/workspace-overview.css` | Admin | Workspace overview page |
@@ -742,6 +744,7 @@ link keeps the search term typed since the page loaded. Sessions uses the same s
 | `.toggle` | `toggle.css` | On/off switch (label + track + thumb); render with `switchControl` / `switchRow` |
 | `.check-row` | `check-row.css` | Labeled checkbox with description |
 | `.radio-row` | `radio-row.css` | Labeled radio button with description |
+| `.layout-choice` | `layout-choice.css` | Thumbnail radio card with an inline SVG sketch and "Best when" copy |
 | `.notice` | `notice.css` | Alert banner (`--success`, `--error`) |
 | `.segmented` | `segmented.css` | Row of links showing one list several ways (All / Active / Disabled) |
 | `.setup-steps` | `directory-detail.css` | Numbered setup steps in a card (`__step` with `id="step-N"`, `__num`, `__title`, `__hint`, `__form`), a status line under them (`__status`) |

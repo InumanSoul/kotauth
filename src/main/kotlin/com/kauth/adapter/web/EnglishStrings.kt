@@ -974,6 +974,87 @@ object EnglishStrings {
     const val ADMIN_NAV_BRANDING = "Branding"
     const val ADMIN_NAV_ACCOUNT_PORTAL = "Account portal"
     const val ADMIN_NAV_EMAIL = "Email delivery"
+
+    // Admin — Signing keys
+    const val SIGNING_KEYS_SUBTITLE = "RS256 key pairs used to sign JWTs for this workspace."
+    const val SIGNING_KEYS_ROTATE = "Rotate signing key"
+    const val SIGNING_KEYS_ROTATE_CONFIRM =
+        "Generate a new signing key? The current key will remain active for verification until manually retired."
+    const val SIGNING_KEYS_COL_KEY_ID = "Key ID"
+    const val SIGNING_KEYS_ACTIVE = "Active"
+    const val SIGNING_KEYS_VERIFICATION_ONLY = "Verification only"
+    const val SIGNING_KEYS_RETIRED = "Retired"
+    const val SIGNING_KEYS_RETIRE = "Retire"
+    const val SIGNING_KEYS_RETIRE_CONFIRM =
+        "Retire this key? Active sessions and tokens signed by it will immediately stop working. " +
+            "This cannot be undone."
+
+    // Admin — API keys
+    const val API_KEYS_SUBTITLE = "Machine-to-machine authentication."
+    const val API_KEYS_CREATE = "Create API key"
+    const val API_KEYS_CREATED = "API key created."
+    const val API_KEYS_COPY = "Copy"
+    const val API_KEYS_COL_PREFIX = "Prefix"
+    const val API_KEYS_COL_SCOPES = "Scopes"
+    const val API_KEYS_COL_LAST_USED = "Last used"
+    const val API_KEYS_NEVER = "Never"
+    const val API_KEYS_BOOTSTRAPPED = "Bootstrapped"
+    const val API_KEYS_ACTIVE = "Active"
+    const val API_KEYS_REVOKED = "Revoked"
+    const val API_KEYS_ENV_MANAGED = "Env-managed"
+    const val API_KEYS_ENV_MANAGED_HINT = "Managed via KAUTH_BOOTSTRAP_API_KEYS. Edit the env var to rotate or revoke."
+    const val API_KEYS_ENV_MANAGED_ICON = "Bootstrap key information"
+    const val API_KEYS_REVOKE = "Revoke"
+    const val API_KEYS_REVOKE_CONFIRM = "Revoke this API key? This cannot be undone."
+    const val API_KEYS_DELETE = "Delete"
+    const val API_KEYS_DELETE_CONFIRM = "Delete this key? It is already revoked, so nothing that uses it will change."
+    const val API_KEYS_DETAILS_SECTION = "Key details"
+    const val API_KEYS_NAME = "Name"
+    const val API_KEYS_NAME_PLACEHOLDER = "e.g. CI/CD pipeline"
+    const val API_KEYS_NAME_HINT = "A descriptive label to identify this key."
+    const val API_KEYS_EXPIRY = "Expiry"
+    const val API_KEYS_EXPIRY_HINT = "Leave blank for keys that never expire."
+    const val API_KEYS_SCOPES_SECTION = "Scopes"
+    const val API_KEYS_SCOPES_PROMPT = "Select permissions for this key"
+    const val API_KEYS_SCOPES_COUNT = "{selected} / {total} selected"
+    const val API_KEYS_SCOPES_ALL = "All"
+    const val API_KEYS_SCOPES_NONE = "None"
+    const val TOAST_API_KEY_REVOKED = "API key revoked."
+    const val TOAST_API_KEY_DELETED = "API key deleted."
+
+    // Admin — Claim mappers
+    const val CLAIM_MAPPERS_SUBTITLE =
+        "Control which user attributes appear as claims in access and ID tokens. " +
+            "Changes take effect on the next token issuance."
+    const val CLAIM_MAPPERS_CREATE = "Create mapper"
+    const val CLAIM_MAPPERS_EDIT = "Edit mapper"
+    const val CLAIM_MAPPERS_COL_ATTRIBUTE = "Attribute key"
+    const val CLAIM_MAPPERS_COL_CLAIM = "Claim name"
+    const val CLAIM_MAPPERS_COL_ACCESS = "Access token"
+    const val CLAIM_MAPPERS_COL_ID = "ID token"
+    const val CLAIM_MAPPERS_DELETE = "Delete"
+    const val CLAIM_MAPPERS_DELETE_CONFIRM =
+        "Delete the mapper for '{attribute}'? The '{claim}' claim will stop appearing in tokens."
+    const val CLAIM_MAPPERS_INCLUDED = "Included"
+    const val CLAIM_MAPPERS_NOT_INCLUDED = "Not included"
+    const val CLAIM_MAPPERS_FORM_SUBTITLE = "Project a user attribute into JWT claims under a custom name."
+    const val CLAIM_MAPPERS_DETAILS_SECTION = "Mapper details"
+    const val CLAIM_MAPPERS_ATTRIBUTE_HINT = "Must match exactly the key set on users via the attributes API."
+    const val CLAIM_MAPPERS_CLAIM_HINT =
+        "Avoid reserved OIDC names (sub, iss, aud, exp, iat, email, etc.). " +
+            "Prefix with 'custom:' to prevent collisions."
+    const val CLAIM_MAPPERS_VISIBILITY_SECTION = "Token visibility"
+    const val CLAIM_MAPPERS_ACCESS_DESC =
+        "Include this claim in the short-lived bearer token sent with API requests."
+    const val CLAIM_MAPPERS_ID_DESC =
+        "Include this claim in the OIDC id_token consumed by clients to display user info."
+
+    // Admin — Backup and import
+    const val BACKUP_OPTIONAL_SECTION = "Optional"
+    const val BACKUP_SLUG_LABEL = "Workspace slug"
+    const val IMPORT_SOURCE_SECTION = "Source"
+    const val IMPORT_DESTINATION_SECTION = "Destination"
+
     const val ADMIN_NAV_SIGNING_KEYS = "Signing keys"
     const val ADMIN_NAV_API_KEYS = "API keys"
     const val ADMIN_NAV_WEBHOOKS = "Webhooks"
@@ -991,6 +1072,7 @@ object EnglishStrings {
     const val EMAIL_DELIVERY_SERVER = "Server"
     const val EMAIL_DELIVERY_HOST = "Host"
     const val EMAIL_DELIVERY_PORT = "Port"
+    const val EMAIL_DELIVERY_PORT_INVALID = "The SMTP port must be a number between 1 and 65535."
     const val EMAIL_DELIVERY_PORT_HINT = "Common: 25 (SMTP), 465 (SMTPS), 587 (STARTTLS)."
     const val EMAIL_DELIVERY_TLS = "Enable TLS / STARTTLS"
     const val EMAIL_DELIVERY_AUTH = "Authentication"
@@ -1018,7 +1100,7 @@ object EnglishStrings {
     // Admin — Account portal: self-service username change
     const val ADMIN_USERNAME_CHANGE_LABEL = "Username"
     const val ADMIN_USERNAME_CHANGE_DESC =
-        "Adds an edit field to the profile page. A user can rename themselves once every 30 days. " +
+        "Adds an edit field to the profile page. A user can rename themselves once every {days} days. " +
             "Their sessions stay signed in, and tokens issued afterwards carry the new preferred_username."
 
     // Admin — register-page bot check (Sign-up page)
@@ -1113,6 +1195,8 @@ object EnglishStrings {
         "Name, password, authenticator app, passkeys and sessions are always available."
     const val ACCOUNT_PORTAL_ADDRESS_SECTION = "Portal address"
     const val ACCOUNT_PORTAL_OPEN = "Open portal"
+    const val ACCOUNT_PORTAL_COPY = "Copy"
+    const val ACCOUNT_PORTAL_COPIED = "Copied"
     const val ACCOUNT_PORTAL_LAYOUT_INVALID = "Not a recognised portal layout."
 
     // Admin — Sessions page

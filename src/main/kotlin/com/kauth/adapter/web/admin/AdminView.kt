@@ -352,7 +352,8 @@ object AdminView {
         loggedInAs: String,
         error: String? = null,
         savedParam: String? = null,
-    ): HTML.() -> Unit = smtpSettingsPageImpl(workspace, allWorkspaces, loggedInAs, error, savedParam)
+        values: SmtpFormValues = SmtpFormValues.from(workspace),
+    ): HTML.() -> Unit = smtpSettingsPageImpl(workspace, allWorkspaces, loggedInAs, error, savedParam, values)
 
     // ── RBAC ────────────────────────────────────────────────────────────
 
@@ -427,7 +428,9 @@ object AdminView {
         loggedInAs: String,
         newKeyRaw: String? = null,
         error: String? = null,
-    ): HTML.() -> Unit = apiKeysListPageImpl(workspace, apiKeys, allWorkspaces, loggedInAs, newKeyRaw, error)
+        toastMessage: String? = null,
+    ): HTML.() -> Unit =
+        apiKeysListPageImpl(workspace, apiKeys, allWorkspaces, loggedInAs, newKeyRaw, error, toastMessage)
 
     fun createApiKeyPage(
         workspace: Tenant,
