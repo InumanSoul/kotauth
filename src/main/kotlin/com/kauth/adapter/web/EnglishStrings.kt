@@ -895,15 +895,14 @@ object EnglishStrings {
     const val WORKSPACE_DELETE_BUTTON = "Delete workspace"
     const val TOAST_WORKSPACE_DELETED = "Workspace deleted."
 
-    // Sign-in methods table columns.
-    const val AUTH_METHODS_TABLE_COL_METHOD = "Method"
-    const val AUTH_METHODS_TABLE_COL_ENABLED = "Enabled"
-
     // Sign-in methods page
     const val SIGN_IN_METHODS_PAGE_SUB = "How people sign in to this workspace's applications."
     const val SIGN_IN_FLOW_HINT = "Whether the sign-in page asks for the identifier on its own first."
     const val SIGN_IN_METHODS_SECTION = "Methods"
     const val SIGN_IN_METHODS_HINT = "Anyone enrolled in MFA is still challenged, whichever method they use."
+    const val SIGN_IN_METHODS_COUNT = "{count} of {total} on"
+    const val SIGN_IN_METHODS_NONE_ON = "Turn on at least one method, or nobody will be able to sign in."
+    const val SIGN_IN_METHODS_PROVIDERS_FOOTER = "Google, GitHub and any OpenID Connect provider are supported."
     const val SIGN_IN_METHODS_LINK_TTL_LABEL = "Link expiry"
     const val SIGN_IN_METHODS_LINK_TTL_HINT =
         "Minutes a sign-in link stays valid after it is sent, from {min} to {max}. " +
@@ -1151,9 +1150,10 @@ object EnglishStrings {
     const val ADMIN_SIGNIN_IDENTIFIER_SECTION = "What users type to identify themselves"
     const val ADMIN_SIGNIN_IDENTIFIER_HINT = "Applies to every method below that asks for an identifier."
     const val ADMIN_SIGNIN_IDENTIFIER_USERNAME_LABEL = "Username"
-    const val ADMIN_SIGNIN_IDENTIFIER_USERNAME_DESC = "Users sign in with their username. This is the default."
+    const val ADMIN_SIGNIN_IDENTIFIER_USERNAME_DESC = "Users sign in with their username."
     const val ADMIN_SIGNIN_IDENTIFIER_EMAIL_LABEL = "Email address"
-    const val ADMIN_SIGNIN_IDENTIFIER_EMAIL_DESC = "Users sign in with their email address."
+    const val ADMIN_SIGNIN_IDENTIFIER_EMAIL_DESC =
+        "Users sign in with their email. The username field is hidden at sign-up."
     const val ADMIN_SIGNIN_IDENTIFIER_EITHER_LABEL = "Username or email"
     const val ADMIN_SIGNIN_IDENTIFIER_EITHER_DESC =
         "Either works. If a value matches one account's username and another's email, " +
@@ -2037,8 +2037,6 @@ object EnglishStrings {
         "This is the user's only way to sign in. After unlinking, they can't sign in until you set a " +
             "temporary password or send a reset email. Unlink anyway?"
 
-    const val IDP_COL_PROVIDER = "Provider"
-    const val IDP_COL_STATUS = "Status"
     const val IDP_BUILT_IN = "Built-in adapter"
     const val IDP_JIT_OFF = "JIT off"
     const val IDP_STATUS_ENABLED = "Enabled"

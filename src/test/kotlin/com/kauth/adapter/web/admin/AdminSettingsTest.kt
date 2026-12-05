@@ -1575,7 +1575,7 @@ class AdminSettingsTest {
 
             // One grey badge for both states told the operator a configured-but-off provider had
             // never been set up, which is the opposite of the action it needs.
-            assertContains(body, EnglishStrings.IDP_STATUS_DISABLED)
+            assertContains(body, "data-provider=\"oriana\"")
             assertFalse(
                 EnglishStrings.IDP_STATUS_NOT_CONFIGURED in body,
                 "A stored provider has been configured, whatever its switch says",

@@ -257,7 +257,7 @@ class AuthMethodsGridTest {
     private val page = "/admin/workspaces/acme/authentication/sign-in-methods"
 
     @Test
-    fun `GET sign-in-methods page returns 200 and renders method-table`() =
+    fun `GET sign-in-methods page returns 200 and renders the methods card`() =
         testApplication {
             val ws = workspaceWith()
             application { installTestApp(ws) }
@@ -267,11 +267,11 @@ class AuthMethodsGridTest {
             val response = authed.get(page)
 
             assertEquals(HttpStatusCode.OK, response.status)
-            assertContains(response.bodyAsText(), "method-table")
+            assertContains(response.bodyAsText(), "data-method-guard")
         }
 
     @Test
-    fun `each toggleable method is a switch posting the browser default value`() =
+    fun `each toggleable method is a labelled switch the sign-in hold can see`() =
         testApplication {
             val ws = workspaceWith()
             application { installTestApp(ws) }
@@ -283,9 +283,10 @@ class AuthMethodsGridTest {
             val tag = body.substring(body.lastIndexOf("<input", at), body.indexOf(">", at) + 1)
 
             assertContains(tag, "role=\"switch\"")
-            assertContains(tag, "aria-label=\"Password\"")
-            // The route reads "on"; a value attribute would change what the form posts.
-            assertFalse(tag.contains("value="))
+            assertContains(tag, "data-method-switch")
+            assertTrue(
+                Regex("""<label[^>]*for="switch-enabled_password"[^>]*>\s*Password\s*</label>""").containsMatchIn(body),
+            )
         }
 
     @Test
@@ -354,14 +355,24 @@ class AuthMethodsGridTest {
 
             val base = "/admin/workspaces/acme/settings/identity-providers"
             for (key in listOf("google", "oriana")) {
-                val row = providers.substringAfter("data-provider=\"$key\"").substringBefore("</tr>")
+                val row = providers.substringAfter("data-provider=\"$key\"").substringBefore("</form>")
                 assertContains(row, "href=\"$base/$key\" class=\"btn btn--ghost btn--sm\">Configure</a>")
                 assertContains(row, "action=\"$base/$key/enabled\"")
                 assertContains(row, "name=\"from\" value=\"sign-in-methods\"")
+                assertContains(row, "data-autosubmit")
             }
-            assertContains(providers.substringAfter("data-provider=\"oriana\"").substringBefore("</tr>"), "Disabled")
+            assertTrue(switchTag(providers, "google").contains("checked"))
+            assertFalse(switchTag(providers, "oriana").contains("checked"), "a disabled provider's switch is off")
             assertFalse(body.contains("EXTERNAL_IDP"), "brokered providers are listed, not counted")
         }
+
+    private fun switchTag(
+        providers: String,
+        key: String,
+    ): String {
+        val row = providers.substringAfter("data-provider=\"$key\"").substringBefore("</form>")
+        return Regex("""<input[^>]*name="switch"[^>]*>""").find(row)?.value ?: error("no switch for $key")
+    }
 
     @Test
     fun `adding a provider starts from the catalog in the providers section`() =
@@ -373,7 +384,11 @@ class AuthMethodsGridTest {
             idpRepo.seed(ws.id, provider = "github")
 
             val providers = authed.get(page).bodyAsText().substringAfter("id=\"providers\"")
-            val catalog = providers.substringAfter(">${EnglishStrings.SIGN_IN_METHODS_ADD_PROVIDER}<")
+            val catalog =
+                providers
+                    .substringAfter(
+                        ">${EnglishStrings.SIGN_IN_METHODS_ADD_PROVIDER}<",
+                    ).substringBefore("</details>")
 
             assertContains(catalog, "href=\"/admin/workspaces/acme/settings/identity-providers/new\"")
             assertContains(catalog, "href=\"/admin/workspaces/acme/settings/identity-providers/google\"")

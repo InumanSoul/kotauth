@@ -119,62 +119,15 @@ label.toggle-row__title { cursor: pointer; }
 
 .copy-field__btn:hover { color: var(--color-accent); }
 
-/* ── Auth Methods grid (v1.20.1) ──
- * The table is a .data-table; what stays here is only what is particular to this grid:
- * its two-line method cell. Its enabled control is the shared switch (components/toggle.css).
- * It used to be a parallel block whose `th` inherited no header styling at all. */
-.method-table__label { font-weight: var(--weight-medium); }
-.method-table__desc { font-size: var(--text-sm); color: var(--color-muted); margin-top: 2px; }
-/* A method's own setting (link expiry, code lockout) sits in a row under it, indented to read as its child. */
-.method-table__setting > td { padding: 0; }
-.method-table__setting .edit-row { padding-left: var(--space-8); border-bottom: none; }
+/* ── Sign-in methods ──
+ * A method is a switch row; its own setting (link expiry, code lockout) sits under it, indented to
+ * read as its child. A provider is the same row with Configure beside its switch. */
+.method-item + .method-item { border-top: 0.5px solid var(--color-border); }
+.method-item .toggle-row { border-bottom: none; }
+.method-item__setting .edit-row { padding-left: var(--space-8); border-bottom: none; }
+.provider-row__switch { display: flex; align-items: center; margin: 0; }
 .row-locked { display: inline-flex; gap: 4px; align-items: center; color: var(--color-amber); }
 .row-locked a { text-decoration: underline; }
-
-/* ── provider catalog ─────────────────────────────────────────────────── */
-/* The "add a provider" zone. Only ever a handful of tiles, so a grid of whole
- * targets rather than a list of links — the tile is the hit area, matching how
- * the rail and sidebar items already behave. */
-
-.provider-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: var(--space-3);
-  padding: var(--space-4);
-}
-
-.provider-tile {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
-  min-height: 88px;
-  padding: var(--space-4);
-  background: rgba(255, 255, 255, 0.02);
-  border: 0.5px solid var(--color-border-md);
-  text-decoration: none;
-  transition: border-color 0.12s, background 0.12s;
-}
-
-.provider-tile:hover {
-  border-color: var(--color-accent);
-  background: rgba(31, 188, 255, 0.06);
-  text-decoration: none;
-}
-
-.provider-tile:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
-.provider-tile__logo {
-  color: var(--color-muted);
-  margin-bottom: var(--space-1);
-}
-
-.provider-tile__logo svg { width: 20px; height: 20px; }
-.provider-tile__name { font-size: 13px; color: var(--color-text); }
-.provider-tile__hint { font-size: 11px; color: var(--color-subtle); }
 
 /* ── advanced-field disclosure ────────────────────────────────────────── */
 /* Collapsing on redirect is correct for an advanced section, which is why the

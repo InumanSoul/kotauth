@@ -27,6 +27,7 @@ const bundles = [
       src('admin/settings.js'),
       src('admin/update-check.js'),
       src('admin/scope-rows.js'),
+      src('admin/sign-in-methods.js'),
       src('admin/dirty-form.js'),
       src('admin/local-time.js'),
       src('admin/image-slot.js'),

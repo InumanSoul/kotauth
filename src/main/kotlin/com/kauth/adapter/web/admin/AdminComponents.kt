@@ -456,7 +456,8 @@ fun TR.rowChevronCell() {
 
 /**
  * A switch: a real checkbox with `role="switch"` inside its label, so the form posts without JS.
- * [value] null posts the browser default "on".
+ * [value] null posts the browser default "on". [inputAttrs] are extra attributes on the checkbox
+ * (data hooks for a page's script).
  */
 fun FlowContent.switchControl(
     name: String,
@@ -467,6 +468,7 @@ fun FlowContent.switchControl(
     inputId: String? = null,
     ariaLabel: String? = null,
     describedBy: String? = null,
+    inputAttrs: Map<String, String> = emptyMap(),
     visibleLabel: (LABEL.() -> Unit)? = null,
 ) {
     label("toggle") {
@@ -477,6 +479,7 @@ fun FlowContent.switchControl(
             if (form != null) attributes["form"] = form
             if (ariaLabel != null) attributes["aria-label"] = ariaLabel
             if (describedBy != null) attributes["aria-describedby"] = describedBy
+            attributes.putAll(inputAttrs)
             if (checked) this.checked = true
             if (disabled) this.disabled = true
         }
@@ -493,6 +496,7 @@ fun FlowContent.switchRow(
     description: String? = null,
     disabled: Boolean = false,
     form: String? = null,
+    inputAttrs: Map<String, String> = emptyMap(),
 ) {
     val inputId = "switch-${form?.let { "$it-" }.orEmpty()}$name"
     val descId = description?.let { "$inputId-desc" }
@@ -516,6 +520,7 @@ fun FlowContent.switchRow(
             disabled = disabled,
             inputId = inputId,
             describedBy = descId,
+            inputAttrs = inputAttrs,
         )
     }
 }

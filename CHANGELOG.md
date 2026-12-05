@@ -52,6 +52,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Sign-in methods is redesigned.** Each method is a switch row under an "N of 4 on" counter, with
+  the email link expiry and the email code lockout under their switches. When every method and
+  every identity provider is off, the page says so in red and holds Save; the server still refuses
+  the save. Identity providers are a list with **Configure** and a switch that saves at once, and
+  **Add provider** is a menu (Google, GitHub, OpenID Connect) instead of a grid of tiles.
 - **The application page is redesigned.** It opens with an overview of the application, then
   cards for redirect URIs, authorized APIs, sign-in and token settings, with the client secret
   and the application's status in side cards. The client secret is shown masked; **Regenerate**

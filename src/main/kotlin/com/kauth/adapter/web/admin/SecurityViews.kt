@@ -17,11 +17,12 @@ import kotlinx.html.*
 
 /**
  * The identity providers on the sign-in methods page: what is configured, each with a way to its own
- * page, and the catalog of what can be added.
+ * page and its own switch, and a menu of what can be added.
  *
  * Configuration lives on a per-provider route rather than expanded inline: the save idiom is
  * POST-redirect-GET, which would collapse an inline disclosure on every save. Each row carries a
- * recent-failure count, since a list that hides a broken provider is worse than none.
+ * recent-failure count, since a list that hides a broken provider is worse than none. A switch is
+ * its own write, so the rows sit outside the page's dirty form.
  */
 internal fun FlowContent.identityProvidersSection(
     slug: String,
@@ -30,89 +31,68 @@ internal fun FlowContent.identityProvidersSection(
 ) {
     val base = "/admin/workspaces/$slug/settings/identity-providers"
     val configured = providers.sortedBy { it.provider.value }
-    div("ov-card") {
+    div("ov-card ov-card--menu") {
         id = "providers"
-        h2("ov-card__section-label") { +EnglishStrings.SIGN_IN_METHODS_PROVIDERS_SECTION }
+        div("ov-card__section-label") {
+            h2("ov-card__title") { +EnglishStrings.SIGN_IN_METHODS_PROVIDERS_SECTION }
+            addProviderMenu(base, configured.map { it.provider }.toSet())
+        }
         p("ov-card__intro") { +EnglishStrings.SIGN_IN_METHODS_PROVIDERS_HINT }
         if (configured.isEmpty()) {
             emptyLine(EnglishStrings.SIGN_IN_METHODS_PROVIDERS_NONE)
         } else {
-            table("data-table") {
-                thead {
-                    tr {
-                        th { +EnglishStrings.IDP_COL_PROVIDER }
-                        th { +EnglishStrings.IDP_COL_STATUS }
-                        th { +"" }
-                    }
-                }
-                tbody {
-                    configured.forEach { provider ->
-                        providerRow(base, provider, failures[provider.provider].orEmpty())
-                    }
-                }
+            configured.forEach { provider ->
+                providerRow(base, provider, failures[provider.provider].orEmpty())
             }
         }
-
-        h3("ov-card__section-label") { +EnglishStrings.SIGN_IN_METHODS_ADD_PROVIDER }
-        div("provider-grid") {
-            // The reserved keys are a fixed set, so their tiles go straight to the provider's own
-            // page; once configured they are in the list above instead. Anything else needs a key.
-            val configuredKeys = configured.map { it.provider }.toSet()
-            if (ProviderKey.GOOGLE !in configuredKeys) {
-                providerTile(
-                    href = "$base/${ProviderKey.GOOGLE.value}",
-                    iconName = "google-logo",
-                    name = EnglishStrings.providerDisplayName(ProviderKey.GOOGLE),
-                    hint = EnglishStrings.IDP_TILE_OAUTH2_HINT,
-                )
-            }
-            if (ProviderKey.GITHUB !in configuredKeys) {
-                providerTile(
-                    href = "$base/${ProviderKey.GITHUB.value}",
-                    iconName = "github-logo",
-                    name = EnglishStrings.providerDisplayName(ProviderKey.GITHUB),
-                    hint = EnglishStrings.IDP_TILE_OAUTH2_HINT,
-                )
-            }
-            providerTile(
-                href = "$base/new",
-                // The same mark the sign-in page shows for every brokered provider.
-                iconName = "globe",
-                name = EnglishStrings.IDP_KIND_OIDC,
-                hint = EnglishStrings.IDP_TILE_OIDC_HINT,
-            )
-        }
+        p("ov-card__footer") { +EnglishStrings.SIGN_IN_METHODS_PROVIDERS_FOOTER }
     }
 }
 
-/** One configured provider: its name and what it is, its health and state, and its two actions. */
-private fun TBODY.providerRow(
+/**
+ * The reserved keys are a fixed set, so their items go straight to the provider's own page; once
+ * configured they are in the list instead. Anything else needs a key, which the add page asks for.
+ */
+private fun FlowContent.addProviderMenu(
+    base: String,
+    configuredKeys: Set<ProviderKey>,
+) {
+    dropdownMenu(EnglishStrings.SIGN_IN_METHODS_ADD_PROVIDER) {
+        listOf(ProviderKey.GOOGLE, ProviderKey.GITHUB)
+            .filter { it !in configuredKeys }
+            .forEach { key ->
+                link(
+                    "$base/${key.value}",
+                    EnglishStrings.providerDisplayName(key),
+                    hint = EnglishStrings.IDP_TILE_OAUTH2_HINT,
+                )
+            }
+        link("$base/new", EnglishStrings.IDP_KIND_OIDC, hint = EnglishStrings.IDP_TILE_OIDC_HINT)
+    }
+}
+
+/** One configured provider: its name and what it is, any recent failures, Configure, and its switch. */
+private fun FlowContent.providerRow(
     base: String,
     provider: IdentityProvider,
     failures: List<SignInFailureRow>,
 ) {
     val href = "$base/${provider.provider.value}"
-    tr {
+    val name = provider.displayName?.takeIf { it.isNotBlank() } ?: EnglishStrings.providerDisplayName(provider.provider)
+    div("toggle-row provider-row") {
         attributes["data-provider"] = provider.provider.value
-        td {
-            a(href, classes = "data-table__name") {
-                +(provider.displayName?.takeIf { it.isNotBlank() } ?: EnglishStrings.providerDisplayName(provider.provider))
+        div("toggle-row__body") {
+            span("toggle-row__title") {
+                +name
+                if (failures.isNotEmpty()) {
+                    +" "
+                    span("badge badge--danger") { +EnglishStrings.recentFailures(failures.size) }
+                }
             }
-            div("data-table__meta") { +providerSummary(provider) }
+            div("toggle-row__desc") { +providerSummary(provider) }
         }
-        td {
-            providerStatusBadge(provider)
-            if (failures.isNotEmpty()) {
-                +" "
-                span("badge badge--danger") { +EnglishStrings.recentFailures(failures.size) }
-            }
-        }
-        td {
-            div("data-table__actions") {
-                a(href, classes = "btn btn--ghost btn--sm") { +EnglishStrings.SIGN_IN_METHODS_CONFIGURE }
-                providerEnabledToggle("$href/enabled", provider, returnToSignInMethods = true)
-            }
-        }
+        a(href, classes = "btn btn--ghost btn--sm") { +EnglishStrings.SIGN_IN_METHODS_CONFIGURE }
+        providerEnabledSwitch("$href/enabled", provider, name)
     }
 }
 
@@ -128,11 +108,10 @@ private fun providerSummary(provider: IdentityProvider): String {
     return "${issuerHost ?: EnglishStrings.IDP_BUILT_IN} · $jit"
 }
 
-/** [returnToSignInMethods] brings the browser back to the list it was pressed in, not the provider's page. */
+/** The provider page's own Enable or Disable button; the sign-in methods list uses a switch instead. */
 private fun FlowContent.providerEnabledToggle(
     action: String,
     existing: IdentityProvider,
-    returnToSignInMethods: Boolean = false,
 ) {
     form(
         action = action,
@@ -140,10 +119,41 @@ private fun FlowContent.providerEnabledToggle(
         method = FormMethod.post,
     ) {
         hiddenInput(name = "enabled") { value = (!existing.enabled).toString() }
-        if (returnToSignInMethods) hiddenInput(name = "from") { value = "sign-in-methods" }
         button(type = ButtonType.submit) {
             classes = setOf("btn", "btn--ghost", "btn--sm")
             +(if (existing.enabled) EnglishStrings.IDP_DISABLE_ACTION else EnglishStrings.IDP_ENABLE_ACTION)
+        }
+    }
+}
+
+/**
+ * A switch that saves on its own: it posts the opposite of the stored state to [action] the moment
+ * it changes (settings.js, `data-autosubmit`). Without JS a visible button does the same.
+ */
+private fun FlowContent.providerEnabledSwitch(
+    action: String,
+    existing: IdentityProvider,
+    name: String,
+) {
+    form(
+        action = action,
+        encType = FormEncType.applicationXWwwFormUrlEncoded,
+        method = FormMethod.post,
+        classes = "provider-row__switch",
+    ) {
+        hiddenInput(name = "enabled") { value = (!existing.enabled).toString() }
+        hiddenInput(name = "from") { value = "sign-in-methods" }
+        switchControl(
+            name = "switch",
+            checked = existing.enabled,
+            value = null,
+            ariaLabel = name,
+            inputAttrs = mapOf("data-autosubmit" to ""),
+        )
+        noScript {
+            button(type = ButtonType.submit, classes = "btn btn--ghost btn--sm") {
+                +(if (existing.enabled) EnglishStrings.IDP_DISABLE_ACTION else EnglishStrings.IDP_ENABLE_ACTION)
+            }
         }
     }
 }
@@ -157,20 +167,6 @@ private fun FlowContent.providerStatusBadge(provider: IdentityProvider?) {
         provider == null -> span("badge badge--inactive") { +EnglishStrings.IDP_STATUS_NOT_CONFIGURED }
         provider.enabled -> span("badge badge--active") { +EnglishStrings.IDP_STATUS_ENABLED }
         else -> span("badge badge--warn") { +EnglishStrings.IDP_STATUS_DISABLED }
-    }
-}
-
-/** A whole-tile link in the "add a provider" grid. */
-private fun FlowContent.providerTile(
-    href: String,
-    iconName: String,
-    name: String,
-    hint: String,
-) {
-    a(href, classes = "provider-tile") {
-        span("provider-tile__logo") { inlineSvgIcon(iconName, name) }
-        span("provider-tile__name") { +name }
-        span("provider-tile__hint") { +hint }
     }
 }
 

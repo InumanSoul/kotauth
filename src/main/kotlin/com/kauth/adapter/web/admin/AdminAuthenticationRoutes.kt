@@ -190,6 +190,8 @@ private fun Route.passwordsRoutes(workspaceSettingsService: WorkspaceSettingsSer
     }
 }
 
+private val SWITCH_ON = setOf("true", "on")
+
 /** Authentication → Sign-in methods: identifier, flow and methods in one form; providers listed below. */
 internal fun Route.signInMethodsRoutes(
     workspaceSettingsService: WorkspaceSettingsService,
@@ -269,8 +271,8 @@ internal class SignInMethodsForm private constructor(
             val identifier = LoginIdentifierMode.parseOrNull(identifierRaw)
             val flowRaw = params["signInFlow"]
             val flow = SignInFlow.parseOrNull(flowRaw)
-            // No value attribute on the switches: the browser posts "on" for a checked one.
-            val methods = GRID_METHODS.associateWith { params["enabled_${it.name.lowercase()}"] == "on" }
+            // A checked switch posts "true" (switchRow) or the browser default "on".
+            val methods = GRID_METHODS.associateWith { params["enabled_${it.name.lowercase()}"] in SWITCH_ON }
 
             // An unparseable number is passed on as out of range so it is refused, not ignored.
             fun number(name: String) = params[name]?.trim()?.let { it.toIntOrNull() ?: -1 }

@@ -13,28 +13,36 @@ import kotlinx.html.*
 internal val GRID_METHODS = listOf(MethodKey.PASSWORD, MethodKey.PASSKEY, MethodKey.EMAIL_OTP, MethodKey.MAGIC_LINK)
 
 object AuthMethodsGridView {
-    /** [values] carries the email link expiry and the email code lockout, set under their method rows. */
+    /**
+     * [values] carries the email link expiry and the email code lockout, set under their method
+     * rows. [providersOn] is how many identity providers are enabled: with every switch off and none
+     * on, nobody could sign in, and sign-in-methods.js holds Save.
+     */
     fun DIV.render(
         rows: List<AuthMethodRow>,
         tenantSlug: String,
         values: WorkspaceSettingsUpdate,
+        providersOn: Int,
     ) {
         val methods = GRID_METHODS.mapNotNull { key -> rows.firstOrNull { it.key == key } }
         div("ov-card") {
-            h2("ov-card__section-label") { +EnglishStrings.SIGN_IN_METHODS_SECTION }
-            p("ov-card__intro") { +EnglishStrings.SIGN_IN_METHODS_HINT }
-            table("data-table method-table") {
-                thead {
-                    tr {
-                        th { +EnglishStrings.AUTH_METHODS_TABLE_COL_METHOD }
-                        th { +EnglishStrings.AUTH_METHODS_TABLE_COL_ENABLED }
-                    }
+            attributes["data-method-guard"] = ""
+            attributes["data-providers-on"] = providersOn.toString()
+            attributes["data-message"] = EnglishStrings.SIGN_IN_METHODS_NONE_ON
+            attributes["data-count-template"] = EnglishStrings.SIGN_IN_METHODS_COUNT
+            div("ov-card__section-label") {
+                h2("ov-card__title") { +EnglishStrings.SIGN_IN_METHODS_SECTION }
+                span("ov-card__count") {
+                    attributes["data-method-count"] = ""
+                    +countText(methods.count { it.enabled })
                 }
-                tbody {
-                    methods.forEach { row ->
-                        renderRow(row, tenantSlug)
-                        methodSetting(row.key, values)
-                    }
+            }
+            p("ov-card__intro") { +EnglishStrings.SIGN_IN_METHODS_HINT }
+            methods.forEach { row ->
+                div("method-item") {
+                    attributes["data-method-key"] = row.key.name
+                    renderRow(row, tenantSlug)
+                    methodSetting(row.key, values)
                 }
             }
             val passwordRow = rows.firstOrNull { it.key == MethodKey.PASSWORD }
@@ -46,63 +54,64 @@ object AuthMethodsGridView {
         }
     }
 
+    private fun countText(on: Int) =
+        EnglishStrings.SIGN_IN_METHODS_COUNT.replace("{count}", on.toString()).replace("{total}", GRID_METHODS.size.toString())
+
     /** The one number an email method has, in a row of its own under the method it tunes. */
-    private fun TBODY.methodSetting(key: MethodKey, values: WorkspaceSettingsUpdate) {
+    private fun DIV.methodSetting(
+        key: MethodKey,
+        values: WorkspaceSettingsUpdate,
+    ) {
         when (key) {
-            MethodKey.MAGIC_LINK -> settingRow {
-                numberRow(
-                    name = "magicLinkTokenTtlMinutes",
-                    label = EnglishStrings.SIGN_IN_METHODS_LINK_TTL_LABEL,
-                    value = values.magicLinkTokenTtlMinutes,
-                    min = MAGIC_LINK_TTL_MINUTES.first,
-                    max = MAGIC_LINK_TTL_MINUTES.last,
-                    hint = EnglishStrings.SIGN_IN_METHODS_LINK_TTL_HINT.withRange(MAGIC_LINK_TTL_MINUTES),
-                )
-            }
-            MethodKey.EMAIL_OTP -> settingRow {
-                numberRow(
-                    name = "emailOtpLockoutThreshold",
-                    label = EnglishStrings.SIGN_IN_METHODS_CODE_LOCKOUT_LABEL,
-                    value = values.emailOtpLockoutThreshold,
-                    min = EMAIL_OTP_LOCKOUT_THRESHOLD.first,
-                    max = EMAIL_OTP_LOCKOUT_THRESHOLD.last,
-                    hint = EnglishStrings.SIGN_IN_METHODS_CODE_LOCKOUT_HINT.withRange(EMAIL_OTP_LOCKOUT_THRESHOLD),
-                )
-            }
+            MethodKey.MAGIC_LINK ->
+                div("method-item__setting") {
+                    numberRow(
+                        name = "magicLinkTokenTtlMinutes",
+                        label = EnglishStrings.SIGN_IN_METHODS_LINK_TTL_LABEL,
+                        value = values.magicLinkTokenTtlMinutes,
+                        min = MAGIC_LINK_TTL_MINUTES.first,
+                        max = MAGIC_LINK_TTL_MINUTES.last,
+                        hint = EnglishStrings.SIGN_IN_METHODS_LINK_TTL_HINT.withRange(MAGIC_LINK_TTL_MINUTES),
+                    )
+                }
+            MethodKey.EMAIL_OTP ->
+                div("method-item__setting") {
+                    numberRow(
+                        name = "emailOtpLockoutThreshold",
+                        label = EnglishStrings.SIGN_IN_METHODS_CODE_LOCKOUT_LABEL,
+                        value = values.emailOtpLockoutThreshold,
+                        min = EMAIL_OTP_LOCKOUT_THRESHOLD.first,
+                        max = EMAIL_OTP_LOCKOUT_THRESHOLD.last,
+                        hint = EnglishStrings.SIGN_IN_METHODS_CODE_LOCKOUT_HINT.withRange(EMAIL_OTP_LOCKOUT_THRESHOLD),
+                    )
+                }
             else -> {}
         }
     }
 
-    private fun TBODY.settingRow(content: TD.() -> Unit) {
-        tr("method-table__setting") {
-            td {
-                colSpan = "2"
-                content()
-            }
-        }
-    }
-
-    private fun TBODY.renderRow(row: AuthMethodRow, tenantSlug: String) {
+    private fun DIV.renderRow(
+        row: AuthMethodRow,
+        tenantSlug: String,
+    ) {
         val label = EnglishStrings.byKey[row.labelKey] ?: row.labelKey
-        tr {
-            attributes["data-method-key"] = row.key.name
-            td("method-table__method") {
-                div("method-table__label") { +label }
-                methodDescription(row)?.let { div("method-table__desc") { +it } }
-            }
-            td("method-table__enabled") {
-                if (row.toggleable) {
-                    // No value attribute: the route reads the browser default "on".
-                    switchControl(
-                        name = "enabled_${row.key.name.lowercase()}",
-                        checked = row.enabled,
-                        value = null,
-                        ariaLabel = label,
-                    )
-                } else {
-                    // One requirement, stated once, in the cell where the control would be.
-                    row.requirements.firstOrNull()?.let { requirementNote(it, tenantSlug) }
+        val description = methodDescription(row)
+        if (row.toggleable) {
+            switchRow(
+                name = "enabled_${row.key.name.lowercase()}",
+                checked = row.enabled,
+                label = label,
+                description = description,
+                inputAttrs = mapOf("data-method-switch" to ""),
+            )
+        } else {
+            // One requirement, stated once, where the switch would be.
+            div("toggle-row") {
+                if (row.enabled) attributes["data-method-fixed-on"] = ""
+                div("toggle-row__body") {
+                    span("toggle-row__title") { +label }
+                    description?.let { div("toggle-row__desc") { +it } }
                 }
+                row.requirements.firstOrNull()?.let { requirementNote(it, tenantSlug) }
             }
         }
     }

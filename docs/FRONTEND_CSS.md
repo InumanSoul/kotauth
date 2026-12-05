@@ -626,7 +626,15 @@ value is kept instead of being replaced by the stored one.
 A switch turns one feature on or off. It is a real checkbox with `role="switch"` inside
 `label.toggle` (`.toggle__track`, `.toggle__thumb`), so the form posts the same field
 without JS. `switchRow(name, checked, label, description)` lays out title and
-description on the left and the switch on the right (`.toggle-row`).
+description on the left and the switch on the right (`.toggle-row`). Both take `inputAttrs`,
+extra attributes on the checkbox for a page's script: `data-autosubmit` makes `settings.js` submit
+the switch's own form on change (a provider's switch on Sign-in methods, with a `<noscript>`
+button as its no-JS fallback), and `data-method-switch` feeds `sign-in-methods.js`, which holds
+Save while every method and provider is off.
+
+A card whose header holds a `dropdownMenu` takes `.ov-card--menu` so the list is not clipped; the
+header is `div.ov-card__section-label` with an `h2.ov-card__title` and the menu or an
+`.ov-card__count`.
 
 Use a radio list to pick one of several options, and plain checkboxes for a list of
 requirements (password rules, roles).
