@@ -84,7 +84,8 @@
 
 /* ── State modifiers ─────────────────────────────────────────────────────── */
 
-.btn--disabled {
+.btn--disabled,
+.btn:disabled {
   opacity: 0.35 !important;
   cursor: not-allowed !important;
   pointer-events: none;

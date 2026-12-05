@@ -47,7 +47,15 @@ fun Route.adminResourceServerRoutes(service: ResourceServerService) {
         val (scopes, descriptions) = parseScopeLines(typed.scopesText)
         when (
             val result =
-                service.create(ctx.workspace.id, typed.identifier, typed.name, typed.description, scopes, descriptions)
+                service.create(
+                    ctx.workspace.id,
+                    typed.identifier,
+                    typed.name,
+                    typed.description,
+                    scopes,
+                    descriptions,
+                    call.adminActor(),
+                )
         ) {
             is ResourceServerResult.Success ->
                 call.respondRedirect("/admin/workspaces/${ctx.slug}/apis?saved=created")
@@ -68,7 +76,15 @@ fun Route.adminResourceServerRoutes(service: ResourceServerService) {
         val (scopes, descriptions) = parseScopeLines(typed.scopesText)
         when (
             val result =
-                service.update(ctx.workspace.id, api.id!!, typed.name, typed.description, scopes, descriptions)
+                service.update(
+                    ctx.workspace.id,
+                    api.id!!,
+                    typed.name,
+                    typed.description,
+                    scopes,
+                    descriptions,
+                    actor = call.adminActor(),
+                )
         ) {
             is ResourceServerResult.Success ->
                 call.respondRedirect("/admin/workspaces/${ctx.slug}/apis?saved=updated")
@@ -172,7 +188,7 @@ private class ApiPages(
     ) {
         val ctx = call.adminContext()
         val api = find(call) ?: return call.respond(HttpStatusCode.NotFound)
-        when (service.setEnabled(ctx.workspace.id, api.id!!, enabled)) {
+        when (service.setEnabled(ctx.workspace.id, api.id!!, enabled, call.adminActor())) {
             is ResourceServerResult.Success ->
                 call.respondRedirect(
                     "/admin/workspaces/${ctx.slug}/apis?saved=${if (enabled) "enabled" else "disabled"}",
@@ -196,7 +212,7 @@ private class ApiPages(
                 typed,
             )
         }
-        when (val result = service.delete(ctx.workspace.id, api.id!!)) {
+        when (val result = service.delete(ctx.workspace.id, api.id!!, call.adminActor())) {
             is ResourceServerResult.Success ->
                 call.respondRedirect("/admin/workspaces/${ctx.slug}/apis?saved=deleted")
             is ResourceServerResult.Failure ->

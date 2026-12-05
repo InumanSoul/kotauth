@@ -165,11 +165,90 @@ class AdminMfaPageTest : AuthenticationPageTestSupport() {
 
             client.get(page)
 
+            assertEquals(1, overviewQuery.countsCalls)
+            assertEquals(1, overviewQuery.pageCalls)
             assertEquals(0, mfaRepo.findEnrollmentByUserIdCalls)
-            assertEquals(1, mfaRepo.findActiveEnrollmentsCalls)
             assertEquals(0, passkeyRepo.findByUserIdCalls)
-            assertEquals(1, passkeyRepo.countCredentialsByUserCalls)
-            assertEquals(1, roleRepo.findUserIdsWithEffectiveRoleCalls)
+        }
+
+    @Test
+    fun `the page shows 50 users and a next link`() =
+        adminTest { client ->
+            (10..60).forEach { userRepo.add(user(it, workspaceId, "user$it")) }
+
+            val first = client.get(page).bodyAsText()
+            val second = client.get("$page?page=2").bodyAsText()
+
+            assertEquals(50, rowUsernames(first).size)
+            assertContains(first, """href="$page?page=2"""")
+            assertContains(first, "Page 1 of 2")
+            assertEquals(listOf("user60"), rowUsernames(second))
+            assertContains(second, """href="$page?page=1"""")
+            assertEquals(rowUsernames(second), rowUsernames(client.get("$page?page=9").bodyAsText()))
+        }
+
+    @Test
+    fun `a page number below 1 or not a number shows the first page`() =
+        adminTest { client ->
+            (10..60).forEach { userRepo.add(user(it, workspaceId, "user$it")) }
+            val first = rowUsernames(client.get(page).bodyAsText())
+
+            listOf("-1", "abc").forEach { asked ->
+                val html = client.get("$page?page=$asked").bodyAsText()
+                assertEquals(first, rowUsernames(html), "page=$asked")
+                assertContains(html, "Page 1 of 2")
+            }
+        }
+
+    @Test
+    fun `the pager keeps the filter`() =
+        adminTest { client ->
+            (10..61).forEach { userRepo.add(user(it, workspaceId, "user$it")) }
+            mfaRepo.saveEnrollment(
+                MfaEnrollment(userId = UserId(10), tenantId = workspaceId, secret = "s", verified = true),
+            )
+
+            val none = client.get("$page?f=none").bodyAsText()
+            val protected = client.get("$page?f=protected").bodyAsText()
+
+            assertEquals(50, rowUsernames(none).size)
+            assertContains(none, """href="$page?f=none&amp;page=2"""")
+            assertEquals(listOf("user61"), rowUsernames(client.get("$page?f=none&page=2").bodyAsText()))
+            assertEquals(listOf("user10"), rowUsernames(protected))
+            assertFalse(protected.contains("page=2"), "one page needs no pager")
+        }
+
+    @Test
+    fun `with passkeys off the notice counts enabled users whose only factor is a passkey`() =
+        adminTest { client ->
+            tenantRepo.update(stored().copy(passkeysEnabled = false))
+            userRepo.add(user(10, workspaceId, "alice"))
+            userRepo.add(user(11, workspaceId, "bob"))
+            userRepo.add(user(12, workspaceId, "carol").copy(enabled = false))
+            userRepo.add(user(13, workspaceId, "dave"))
+            (10..13).forEach { passkeyRepo.save(passkey(UserId(it), "key")) }
+            mfaRepo.saveEnrollment(
+                MfaEnrollment(userId = UserId(13), tenantId = workspaceId, secret = "s", verified = true),
+            )
+
+            val html = client.get(page).bodyAsText()
+
+            val count = EnglishStrings.MFA_PASSKEYS_ONLY_MANY.replace("{count}", "2")
+            assertContains(html, """<span class="notice__desc">$count ${EnglishStrings.MFA_PASSKEYS_OFF_DESC}</span>""")
+            assertEquals(1, Regex(EnglishStrings.MFA_PASSKEYS_OFF_TITLE).findAll(html).count(), "one notice")
+        }
+
+    @Test
+    fun `with passkeys off and nobody holding only a passkey the notice has no count`() =
+        adminTest { client ->
+            tenantRepo.update(stored().copy(passkeysEnabled = false))
+            userRepo.add(user(10, workspaceId, "alice").copy(enabled = false))
+            passkeyRepo.save(passkey(UserId(10), "key"))
+
+            val html = client.get(page).bodyAsText()
+
+            assertContains(html, EnglishStrings.MFA_PASSKEYS_OFF_DESC)
+            assertFalse(html.contains("only a passkey"))
         }
 
     @Test

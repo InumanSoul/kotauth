@@ -51,6 +51,17 @@ class PasskeyPortalRoutesTest {
     private val relyingParty = FakeRelyingPartyAdapter()
     private val auditLog = FakeAuditLogPort()
     private val hasher = FakePasswordHasher()
+    private val sessionRepo = com.kauth.fakes.FakeSessionRepository()
+    private val mfaRepo = com.kauth.fakes.FakeMfaRepository()
+    private val mfaService =
+        com.kauth.domain.service.MfaService(
+            mfaRepository = mfaRepo,
+            userRepository = userRepo,
+            tenantRepository = tenantRepo,
+            passwordHasher = hasher,
+            auditLog = auditLog,
+            passkeys = credentialRepo,
+        )
 
     private val tenant =
         Tenant(
@@ -84,6 +95,7 @@ class PasskeyPortalRoutesTest {
             secretKey = "test-secret-key-32chars-long-xxxx",
             auditLog = auditLog,
             userRepository = userRepo,
+            recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(mfaRepo, credentialRepo),
         )
 
     @BeforeTest
@@ -92,6 +104,7 @@ class PasskeyPortalRoutesTest {
         userRepo.clear()
         credentialRepo.clear()
         auditLog.clear()
+        mfaRepo.clear()
         relyingParty.queueRegistration()
         tenantRepo.add(tenant)
         userRepo.add(user)
@@ -184,6 +197,132 @@ class PasskeyPortalRoutesTest {
             assertEquals(HttpStatusCode.Created, finishResponse.status)
             val body = Json.parseToJsonElement(finishResponse.bodyAsText()).jsonObject
             assertEquals("My Passkey", body["name"]?.jsonPrimitive?.content)
+        }
+
+    @Test
+    fun `the first passkey issues 8 codes and the second issues none`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            loginAs(authed)
+            relyingParty.queueRegistration(
+                FakeRelyingPartyAdapter.DEFAULT_REGISTERED_CREDENTIAL.copy(credentialId = "c2Vjb25kLWNyZWRlbnRpYWw"),
+            )
+
+            suspend fun register(): kotlinx.serialization.json.JsonObject {
+                authed.post("/t/acme/passkeys/register/start")
+                val finish =
+                    authed.post("/t/acme/passkeys/register/finish") {
+                        contentType(ContentType.Application.Json)
+                        setBody("""{"credential":{"type":"public-key"},"name":"Key"}""")
+                    }
+                assertEquals(HttpStatusCode.Created, finish.status)
+                return Json.parseToJsonElement(finish.bodyAsText()).jsonObject
+            }
+
+            val first = register()
+            val second = register()
+
+            assertEquals(8, first["recovery_codes"]?.jsonArray?.size)
+            assertTrue(second["recovery_codes"] == null, "Only the first passkey shows codes")
+            assertEquals(8, mfaService.recoveryCodesLeft(user.id!!, tenant.id))
+        }
+
+    private suspend fun register(client: io.ktor.client.HttpClient): kotlinx.serialization.json.JsonObject {
+        client.post("/t/acme/passkeys/register/start")
+        val finish =
+            client.post("/t/acme/passkeys/register/finish") {
+                contentType(ContentType.Application.Json)
+                setBody("""{"credential":{"type":"public-key"},"name":"Key"}""")
+            }
+        assertEquals(HttpStatusCode.Created, finish.status)
+        return Json.parseToJsonElement(finish.bodyAsText()).jsonObject
+    }
+
+    private fun codesOf(body: kotlinx.serialization.json.JsonObject) =
+        body["recovery_codes"]!!.jsonArray.map { it.jsonPrimitive.content }
+
+    @Test
+    fun `codes from a revoked passkey stop working once someone adds a passkey again`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            loginAs(authed)
+            relyingParty.queueRegistration(
+                FakeRelyingPartyAdapter.DEFAULT_REGISTERED_CREDENTIAL.copy(credentialId = "dmljdGltLWNyZWRlbnRpYWw"),
+            )
+
+            val attackerCodes = codesOf(register(authed))
+            val first = credentialRepo.findByUserId(user.id!!, tenant.id).single()
+            assertEquals(HttpStatusCode.OK, authed.post("/t/acme/passkeys/${first.id}/revoke").status)
+            assertEquals(0, mfaService.recoveryCodesLeft(user.id!!, tenant.id), "No passkey left, no codes")
+
+            val victimCodes = codesOf(register(authed))
+
+            assertEquals(8, victimCodes.size)
+            attackerCodes.forEach {
+                assertTrue(mfaService.verifyRecoveryCode(user.id!!, it) is com.kauth.domain.service.MfaResult.Failure)
+            }
+        }
+
+    @Test
+    fun `an impersonating admin can neither add nor revoke a passkey`() =
+        testApplication {
+            application { installTestApp() }
+            val owner =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            loginAs(owner)
+            register(owner)
+            val existing = credentialRepo.findByUserId(user.id!!, tenant.id).single()
+            val admin =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            admin.post("/test-portal-login-impersonating")
+
+            val start = admin.post("/t/acme/passkeys/register/start")
+            val finish =
+                admin.post("/t/acme/passkeys/register/finish") {
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"credential":{"type":"public-key"},"name":"Key"}""")
+                }
+            val revoke = admin.post("/t/acme/passkeys/${existing.id}/revoke")
+
+            listOf(start, finish, revoke).forEach {
+                assertEquals(HttpStatusCode.Forbidden, it.status)
+                val error = Json.parseToJsonElement(it.bodyAsText()).jsonObject["error"]
+                assertEquals("Impersonation", error?.jsonPrimitive?.content)
+            }
+            assertTrue(start.headers[HttpHeaders.SetCookie].orEmpty().isEmpty(), "No challenge cookie is set")
+            assertEquals(listOf(existing.id), credentialRepo.findByUserId(user.id!!, tenant.id).map { it.id })
+            assertEquals(8, mfaService.recoveryCodesLeft(user.id!!, tenant.id))
+        }
+
+    @Test
+    fun `an impersonation session past its expiry is refused`() =
+        testApplication {
+            application { installTestApp() }
+            val admin =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            admin.post("/test-portal-login-expired-impersonation")
+
+            assertEquals(HttpStatusCode.Unauthorized, admin.get("/t/acme/passkeys").status)
+            assertEquals(HttpStatusCode.Unauthorized, admin.post("/t/acme/passkeys/register/start").status)
         }
 
     @Test
@@ -406,7 +545,8 @@ class PasskeyPortalRoutesTest {
             // Revoke it
             val revokeResponse = authed.post("/t/acme/passkeys/$credId/revoke")
 
-            assertEquals(HttpStatusCode.NoContent, revokeResponse.status)
+            assertEquals(HttpStatusCode.OK, revokeResponse.status, "The codes it came with are revoked too")
+            assertEquals("""{"recovery_codes_revoked":8}""", revokeResponse.bodyAsText())
 
             // Verify list is empty
             val listResponse = authed.get("/t/acme/passkeys")
@@ -488,6 +628,52 @@ class PasskeyPortalRoutesTest {
                 )
                 call.respond(HttpStatusCode.OK, "session set")
             }
+            post("/test-portal-login-impersonating") {
+                call.sessions.set(
+                    PortalSession(
+                        userId = 10,
+                        tenantId = 1,
+                        tenantSlug = "acme",
+                        username = "alice",
+                        impersonatorAdminUserId = 1,
+                        impersonatorAdminUsername = "admin",
+                        impersonatorAdminSessionId = 99,
+                    ),
+                )
+                call.respond(HttpStatusCode.OK, "session set")
+            }
+            post("/test-portal-login-expired-impersonation") {
+                val row =
+                    sessionRepo.save(
+                        com.kauth.domain.model.Session(
+                            tenantId = TenantId(1),
+                            userId = UserId(10),
+                            clientId = null,
+                            accessTokenHash = "at-${System.nanoTime()}",
+                            refreshTokenHash = null,
+                            expiresAt =
+                                java.time.Instant
+                                    .now()
+                                    .minusSeconds(1),
+                            impersonatorSessionId =
+                                com.kauth.domain.model
+                                    .SessionId(99),
+                        ),
+                    )
+                call.sessions.set(
+                    PortalSession(
+                        userId = 10,
+                        tenantId = 1,
+                        tenantSlug = "acme",
+                        username = "alice",
+                        portalSessionId = row.id!!.value,
+                        impersonatorAdminUserId = 1,
+                        impersonatorAdminUsername = "admin",
+                        impersonatorAdminSessionId = 99,
+                    ),
+                )
+                call.respond(HttpStatusCode.OK, "session set")
+            }
             post("/test-portal-login-user-99") {
                 call.sessions.set(
                     PortalSession(
@@ -499,11 +685,21 @@ class PasskeyPortalRoutesTest {
                 )
                 call.respond(HttpStatusCode.OK, "session set")
             }
+            val webAuthn = buildWebAuthnService()
             passkeyPortalRoutes(
-                webAuthnService = buildWebAuthnService(),
+                webAuthnService = webAuthn,
                 encryptionService = encryptionService,
                 tenantRepository = tenantRepo,
                 userRepository = userRepo,
+                sessionRepository = sessionRepo,
+            )
+            passkeyRegistrationFinishRoute(
+                webAuthnService = webAuthn,
+                mfaService = mfaService,
+                encryptionService = encryptionService,
+                tenantRepository = tenantRepo,
+                userRepository = userRepo,
+                sessionRepository = sessionRepo,
             )
         }
     }

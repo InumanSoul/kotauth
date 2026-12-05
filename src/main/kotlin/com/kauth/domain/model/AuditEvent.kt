@@ -65,6 +65,12 @@ enum class AuditEventType {
     ADMIN_API_ENABLED,
     ADMIN_API_DISABLED,
     ADMIN_API_DELETED,
+
+    /** A management API key created, revoked, deleted or given a new SCIM dialect; `keyName` names it. */
+    ADMIN_API_KEY_CREATED,
+    ADMIN_API_KEY_REVOKED,
+    ADMIN_API_KEY_DELETED,
+    ADMIN_API_KEY_UPDATED,
     ADMIN_USER_CREATED,
 
     /** An image uploaded to a workspace or application branding slot; `slot` names it. */
@@ -124,6 +130,7 @@ enum class AuditEventType {
     MFA_CHALLENGE_SUCCESS,
     MFA_CHALLENGE_FAILED,
     MFA_RECOVERY_CODE_USED,
+    MFA_RECOVERY_CODES_REGENERATED,
     MFA_DISABLED,
     MFA_TOTP_LOCKOUT,
 

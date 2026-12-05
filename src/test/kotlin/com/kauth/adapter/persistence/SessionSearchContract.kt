@@ -70,6 +70,7 @@ abstract class SessionSearchContract {
         ip: String? = "198.51.100.7",
         createdAt: Instant = Instant.now(),
         expiresAt: Instant = Instant.now().plusSeconds(3600),
+        impersonatorSessionId: SessionId? = null,
     ): Session =
         sessions.save(
             Session(
@@ -81,6 +82,7 @@ abstract class SessionSearchContract {
                 ipAddress = ip,
                 createdAt = createdAt,
                 expiresAt = expiresAt,
+                impersonatorSessionId = impersonatorSessionId,
             ),
         )
 
@@ -226,5 +228,39 @@ abstract class SessionSearchContract {
         assertEquals("1", auditLog.events.single().details["sessionsRevoked"])
         assertNotNull(assertNotNull(sessions.findById(live.id!!)).revokedAt)
         assertNull(assertNotNull(sessions.findById(expired.id!!)).revokedAt, "an expired session is not stamped")
+    }
+
+    @Test
+    fun `revoke all on master also ends the impersonation sessions those admins started`() {
+        val master = newTenant("master-${unique()}")
+        val workspace = newTenant("ws-${unique()}")
+        val admin = user(master, "admin-${unique()}")
+        val target = user(workspace, "target-${unique()}")
+        val adminSession = session(master, admin, null)
+        val impersonation = session(workspace, target, null, impersonatorSessionId = adminSession.id)
+
+        val revoked = sessions.revokeAllForTenant(master, Instant.now(), exceptSessionId = null)
+
+        assertEquals(1, revoked, "the cascaded impersonation row is not counted")
+        assertNotNull(assertNotNull(sessions.findById(adminSession.id!!)).revokedAt)
+        assertNotNull(assertNotNull(sessions.findById(impersonation.id!!)).revokedAt)
+    }
+
+    @Test
+    fun `revoking an admin's sessions also ends every impersonation they started, and nobody else's`() {
+        val master = newTenant("master-${unique()}")
+        val workspace = newTenant("ws-${unique()}")
+        val admin = user(master, "admin-${unique()}")
+        val other = user(master, "other-${unique()}")
+        val target = user(workspace, "target-${unique()}")
+        val first = session(workspace, target, null, impersonatorSessionId = session(master, admin, null).id)
+        val second = session(workspace, target, null, impersonatorSessionId = session(master, admin, null).id)
+        val unrelated = session(workspace, target, null, impersonatorSessionId = session(master, other, null).id)
+
+        sessions.revokeAllForUser(master, admin, Instant.now())
+
+        assertNotNull(assertNotNull(sessions.findById(first.id!!)).revokedAt)
+        assertNotNull(assertNotNull(sessions.findById(second.id!!)).revokedAt)
+        assertNull(assertNotNull(sessions.findById(unrelated.id!!)).revokedAt)
     }
 }

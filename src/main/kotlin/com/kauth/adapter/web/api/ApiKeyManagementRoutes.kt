@@ -42,7 +42,16 @@ internal fun Route.apiKeyManagementRoutes(apiKeyService: ApiKeyService) {
                             "expiresAt must be an ISO-8601 instant (e.g. 2027-01-01T00:00:00Z).",
                         )
                 }
-            when (val result = apiKeyService.create(tenantId, body.name, body.scopes, expiresAt)) {
+            when (
+                val result =
+                    apiKeyService.create(
+                        tenantId,
+                        body.name,
+                        body.scopes,
+                        expiresAt,
+                        actor = call.apiKeyActor(),
+                    )
+            ) {
                 is ApiKeyResult.Success ->
                     call.respond(
                         HttpStatusCode.Created,
@@ -73,7 +82,7 @@ internal fun Route.apiKeyManagementRoutes(apiKeyService: ApiKeyService) {
                     "Bootstrap-provisioned keys can only be revoked via KAUTH_BOOTSTRAP_API_KEYS.",
                 )
             }
-            when (val result = apiKeyService.revoke(id, tenantId)) {
+            when (val result = apiKeyService.revoke(id, tenantId, call.apiKeyActor())) {
                 is ApiKeyResult.Success -> call.respond(HttpStatusCode.NoContent, "")
                 is ApiKeyResult.Failure -> call.respondApiKeyError(result.error)
             }

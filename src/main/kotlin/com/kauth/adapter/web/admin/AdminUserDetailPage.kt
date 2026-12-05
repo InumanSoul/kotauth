@@ -199,7 +199,9 @@ internal class UserDetailLoader(
             ?.take(5)
             ?.map {
                 ImpersonationRecord(
-                    adminUsername = it.details["admin_username"].orEmpty().ifBlank { "—" },
+                    // Events recorded before the actor moved to adminUsername carry admin_username.
+                    adminUsername =
+                        (it.details["adminUsername"] ?: it.details["admin_username"]).orEmpty().ifBlank { "—" },
                     startedAt = it.createdAt,
                 )
             }.orEmpty()

@@ -633,6 +633,7 @@ class ApiUserRoutesTest {
                 resourceServerService = ResourceServerService(FakeResourceServerRepository(), auditLogPort),
                 webAuthnService =
                     WebAuthnService(
+                        recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(),
                         secondFactorStartLimiter =
                             com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
                         startLimiter =

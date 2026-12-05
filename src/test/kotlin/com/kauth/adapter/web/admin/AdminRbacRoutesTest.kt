@@ -2,6 +2,7 @@ package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.AppInfo
 import com.kauth.adapter.web.EnglishStrings
+import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.Group
 import com.kauth.domain.model.Role
 import com.kauth.domain.model.RoleScope
@@ -316,6 +317,94 @@ class AdminRbacRoutesTest {
             )
             assertNotNull(roleRepo.findById(foreign.id!!))
             assertEquals(listOf(child.id), roleRepo.findChildRoleIds(foreign.id!!))
+        }
+
+    @Test
+    fun `the console passes its admin as actor on role and group events`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+            val member = workspaceUser(30, "dana")
+            val group = groupRepo.add(Group(tenantId = workspace.id, name = "Engineering"))
+
+            client.post("/admin/workspaces/acme/roles", "name" to "editor", "scope" to "tenant")
+            client.post("/admin/workspaces/acme/groups", "name" to "Platform")
+            client.post(
+                "/admin/workspaces/acme/groups/${group.id!!.value}/add-member",
+                "userId" to member.id!!.value.toString(),
+            )
+
+            val recorded =
+                auditLogPort.events.filter {
+                    it.eventType in
+                        setOf(
+                            AuditEventType.ADMIN_ROLE_CREATED,
+                            AuditEventType.ADMIN_GROUP_CREATED,
+                            AuditEventType.ADMIN_GROUP_MEMBER_ADDED,
+                        )
+                }
+            assertEquals(3, recorded.size)
+            recorded.forEach { assertEquals("admin", it.details["adminUsername"], "${it.eventType}") }
+            assertEquals(member.id, recorded.single { it.eventType == AuditEventType.ADMIN_GROUP_MEMBER_ADDED }.userId)
+        }
+
+    @Test
+    fun `creating a workspace from the console names the admin on the workspace and both default roles`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+
+            client.post("/admin/workspaces", "slug" to "newco", "displayName" to "New Co")
+
+            val created = auditLogPort.events.filter { it.eventType == AuditEventType.ADMIN_TENANT_CREATED }
+            val roles = auditLogPort.events.filter { it.eventType == AuditEventType.ADMIN_ROLE_CREATED }
+            assertEquals(1, created.size)
+            assertEquals(2, roles.size)
+            assertTrue((created + roles).all { it.details["adminUsername"] == "admin" })
+        }
+
+    @Test
+    fun `a console backup export records who exported it and never the passphrase`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+
+            val response =
+                client.post(
+                    "/admin/workspaces/acme/settings/backup",
+                    "passphrase" to "a-long-enough-passphrase",
+                    "confirmPassphrase" to "a-long-enough-passphrase",
+                    "confirmSlug" to "acme",
+                )
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            val event = auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_TENANT_EXPORTED }
+            assertEquals("admin", event.details["adminUsername"])
+            assertEquals("acme", event.details["sourceSlug"])
+            assertFalse(event.details.values.any { it.contains("a-long-enough-passphrase") })
+        }
+
+    @Test
+    fun `removing a role from a group records the admin and the console passes it`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+            val group = groupRepo.add(Group(tenantId = workspace.id, name = "Engineering"))
+            val role = workspaceRole("editor")
+            groupRepo.assignRoleToGroup(group.id!!, role.id!!)
+
+            client.post(
+                "/admin/workspaces/acme/groups/${group.id!!.value}/unassign-role",
+                "roleId" to role.id!!.value.toString(),
+            )
+
+            val event = auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_GROUP_ROLE_UNASSIGNED }
+            assertEquals("admin", event.details["adminUsername"])
+            assertEquals("editor", event.details["roleName"])
         }
 
     private fun editFormValue(
@@ -931,6 +1020,21 @@ class AdminRbacRoutesTest {
                 sessionRepository = sessionRepo,
                 auditLogRepository = auditLogRepo,
                 keyProvisioningService = keyProvisioningService,
+                auditLogPort = auditLogPort,
+                backupExporterService =
+                    com.kauth.domain.service.BackupExporterService(
+                        tenantRepository = tenantRepo,
+                        userRepository = userRepo,
+                        applicationRepository = appRepo,
+                        roleRepository = roleRepo,
+                        groupRepository = groupRepo,
+                        claimMapperRepository = FakeTenantClaimMapperRepository(),
+                        identityProviderRepository = com.kauth.fakes.FakeIdentityProviderRepository(),
+                        tenantKeyRepository = com.kauth.fakes.FakeTenantKeyRepository(),
+                        userAttributeRepository = FakeUserAttributeRepository(),
+                        auditLogRepository = null,
+                    ),
+                backupEncryptionPort = com.kauth.infrastructure.Pbkdf2AesGcmBackupEncryption(),
                 apiKeyService = ApiKeyService(apiKeyRepository = apiKeyRepo, tenantRepository = tenantRepo),
                 encryptionService = encryptionService,
                 roleRepository = roleRepo,

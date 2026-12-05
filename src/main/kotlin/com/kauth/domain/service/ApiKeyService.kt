@@ -2,8 +2,13 @@ package com.kauth.domain.service
 
 import com.kauth.domain.model.ApiKey
 import com.kauth.domain.model.ApiScope
+import com.kauth.domain.model.AuditActor
+import com.kauth.domain.model.AuditEvent
+import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.TenantId
+import com.kauth.domain.model.by
 import com.kauth.domain.port.ApiKeyRepository
+import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.TenantRepository
 import com.kauth.domain.util.SecureTokens
 import com.kauth.domain.util.sha256Hex
@@ -27,6 +32,7 @@ import java.time.Instant
 class ApiKeyService(
     private val apiKeyRepository: ApiKeyRepository,
     private val tenantRepository: TenantRepository,
+    private val auditLog: AuditLogPort? = null,
 ) {
     // =========================================================================
     // Key generation
@@ -51,6 +57,7 @@ class ApiKeyService(
         scopes: List<String>,
         expiresAt: Instant? = null,
         scimDialect: String = ApiKey.DEFAULT_SCIM_DIALECT,
+        actor: AuditActor? = null,
     ): ApiKeyResult<CreatedApiKey> {
         if (name.isBlank()) {
             return ApiKeyResult.Failure(ApiKeyError.Validation("API key name is required."))
@@ -101,6 +108,12 @@ class ApiKeyService(
                 ),
             )
 
+        record(
+            AuditEventType.ADMIN_API_KEY_CREATED,
+            saved,
+            actor,
+            mapOf("scopes" to saved.scopes.joinToString(",")),
+        )
         return ApiKeyResult.Success(CreatedApiKey(apiKey = saved, rawKey = rawKey))
     }
 
@@ -160,35 +173,65 @@ class ApiKeyService(
         id: Int,
         tenantId: TenantId,
         scimDialect: String,
+        actor: AuditActor? = null,
     ): ApiKeyResult<Unit> {
-        apiKeyRepository.findById(id, tenantId)
-            ?: return ApiKeyResult.Failure(ApiKeyError.NotFound("API key not found."))
-        apiKeyRepository.updateScimDialect(
-            id,
-            tenantId,
-            scimDialect.trim().ifBlank { ApiKey.DEFAULT_SCIM_DIALECT },
-        )
+        val existing =
+            apiKeyRepository.findById(id, tenantId)
+                ?: return ApiKeyResult.Failure(ApiKeyError.NotFound("API key not found."))
+        val dialect = scimDialect.trim().ifBlank { ApiKey.DEFAULT_SCIM_DIALECT }
+        apiKeyRepository.updateScimDialect(id, tenantId, dialect)
+        record(AuditEventType.ADMIN_API_KEY_UPDATED, existing, actor, mapOf("scimDialect" to dialect))
         return ApiKeyResult.Success(Unit)
     }
 
     fun revoke(
         id: Int,
         tenantId: TenantId,
+        actor: AuditActor? = null,
     ): ApiKeyResult<Unit> {
-        apiKeyRepository.findById(id, tenantId)
-            ?: return ApiKeyResult.Failure(ApiKeyError.NotFound("API key not found."))
+        val existing =
+            apiKeyRepository.findById(id, tenantId)
+                ?: return ApiKeyResult.Failure(ApiKeyError.NotFound("API key not found."))
         apiKeyRepository.revoke(id, tenantId)
+        record(AuditEventType.ADMIN_API_KEY_REVOKED, existing, actor)
         return ApiKeyResult.Success(Unit)
     }
 
     fun delete(
         id: Int,
         tenantId: TenantId,
+        actor: AuditActor? = null,
     ): ApiKeyResult<Unit> {
-        apiKeyRepository.findById(id, tenantId)
-            ?: return ApiKeyResult.Failure(ApiKeyError.NotFound("API key not found."))
+        val existing =
+            apiKeyRepository.findById(id, tenantId)
+                ?: return ApiKeyResult.Failure(ApiKeyError.NotFound("API key not found."))
         apiKeyRepository.delete(id, tenantId)
+        record(AuditEventType.ADMIN_API_KEY_DELETED, existing, actor)
         return ApiKeyResult.Success(Unit)
+    }
+
+    // The subject key goes under key*, apart from the calling key's apiKey* actor details.
+    // Never put the raw key or its hash in details; the prefix is already shown in the console.
+    private fun subjectDetails(key: ApiKey): Map<String, String> =
+        mapOf("keyId" to key.id.toString(), "keyName" to key.name, "keyPrefix" to key.keyPrefix)
+
+    private fun record(
+        type: AuditEventType,
+        key: ApiKey,
+        actor: AuditActor?,
+        extra: Map<String, String> = emptyMap(),
+    ) {
+        auditLog?.record(
+            AuditEvent(
+                tenantId = key.tenantId,
+                userId = null,
+                clientId = null,
+                eventType = type,
+                ipAddress = null,
+                userAgent = null,
+                details = subjectDetails(key) + extra,
+            ).by(actor),
+        )
     }
 }
 

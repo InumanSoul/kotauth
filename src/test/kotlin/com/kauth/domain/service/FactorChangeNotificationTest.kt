@@ -62,6 +62,7 @@ class FactorChangeNotificationTest {
     private val mfa = MfaService(mfaRepo, users, tenants, hasher, auditLog, factorChangeNotifier = notifier)
     private val passkeys =
         WebAuthnService(
+            recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(),
             secondFactorStartLimiter =
                 com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
             startLimiter = com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
@@ -203,11 +204,11 @@ class FactorChangeNotificationTest {
 
     @Test
     fun `an admin reset of passkeys emails only when something was removed`() {
-        passkeys.adminResetAll(acme.id, alice.id!!, actorId = UserId(1))
+        passkeys.adminResetAll(acme.id, alice.id!!)
         assertTrue(changes().isEmpty())
 
         seedPasskey()
-        passkeys.adminResetAll(acme.id, alice.id!!, actorId = UserId(1))
+        passkeys.adminResetAll(acme.id, alice.id!!)
 
         assertEquals(listOf(FactorChange.PASSKEYS_RESET_BY_ADMIN), changes())
     }

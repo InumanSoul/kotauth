@@ -14,6 +14,7 @@ import com.kauth.adapter.persistence.PostgresEmailOtpLockoutRepository
 import com.kauth.adapter.persistence.PostgresEmailVerificationTokenRepository
 import com.kauth.adapter.persistence.PostgresGroupRepository
 import com.kauth.adapter.persistence.PostgresIdentityProviderRepository
+import com.kauth.adapter.persistence.PostgresMfaOverviewQuery
 import com.kauth.adapter.persistence.PostgresMfaRepository
 import com.kauth.adapter.persistence.PostgresPasswordPolicyAdapter
 import com.kauth.adapter.persistence.PostgresPasswordResetTokenRepository
@@ -101,6 +102,7 @@ import com.kauth.domain.service.OidcTokenValidator
 import com.kauth.domain.service.PASSKEY_SECOND_FACTOR_START_LIMIT
 import com.kauth.domain.service.PASSKEY_SECOND_FACTOR_START_WINDOW_SECONDS
 import com.kauth.domain.service.PASSKEY_START_LIMIT_PER_MINUTE
+import com.kauth.domain.service.RecoveryCodeLifecycle
 import com.kauth.domain.service.ResourceServerService
 import com.kauth.domain.service.RoleGroupService
 import com.kauth.domain.service.SecurityMethodsService
@@ -472,7 +474,7 @@ data class ServiceGraph(
                     consentService = consentService,
                 )
             val apiKeyBootstrapService =
-                ApiKeyBootstrapService(apiKeyRepository, tenantRepository)
+                ApiKeyBootstrapService(apiKeyRepository, tenantRepository, auditLogAdapter)
             val accountService =
                 AdminAccountService(
                     tenantRepository = tenantRepository,
@@ -588,6 +590,8 @@ data class ServiceGraph(
                     auditLog = auditLogAdapter,
                 )
             val webAuthnCredentialRepository: WebAuthnCredentialRepository = PostgresWebAuthnCredentialRepository()
+            val recoveryCodeLifecycle =
+                RecoveryCodeLifecycle(mfaRepository, passwordHasher, passkeys = webAuthnCredentialRepository)
             val mfaService =
                 MfaService(
                     mfaRepository = mfaRepository,
@@ -597,12 +601,14 @@ data class ServiceGraph(
                     auditLog = auditLogAdapter,
                     factorChangeNotifier = factorChangeNotifier,
                     passkeys = webAuthnCredentialRepository,
-                    roles = roleRepository,
+                    overview = PostgresMfaOverviewQuery(),
+                    recoveryCodes = recoveryCodeLifecycle,
                 )
             val apiKeyService =
                 ApiKeyService(
                     apiKeyRepository = apiKeyRepository,
                     tenantRepository = tenantRepository,
+                    auditLog = auditLogAdapter,
                 )
             // One discovery cache and one JWKS cache for every tenant's OIDC provider; the
             // adapters the resolver builds per request share them.
@@ -695,6 +701,7 @@ data class ServiceGraph(
                     secretKey = config.secretKey,
                     auditLog = auditLogAdapter,
                     factorChangeNotifier = factorChangeNotifier,
+                    recoveryCodes = recoveryCodeLifecycle,
                 )
             val linkedIdentityService =
                 com.kauth.domain.service.LinkedIdentityService(

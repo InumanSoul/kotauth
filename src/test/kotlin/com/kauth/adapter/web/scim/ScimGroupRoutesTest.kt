@@ -4,6 +4,7 @@ import com.kauth.adapter.web.api.AlwaysAllowLimiter
 import com.kauth.adapter.web.api.apiRoutes
 import com.kauth.adapter.web.api.stubEmailOtpService
 import com.kauth.domain.model.ApiScope
+import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.Group
 import com.kauth.domain.model.GroupId
 import com.kauth.domain.model.RoleId
@@ -49,12 +50,14 @@ import com.kauth.infrastructure.CachingClaimMapperService
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
@@ -76,6 +79,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * Integration tests for `/Groups`, mounted at `/t/{tenantSlug}/scim/v2/Groups`.
@@ -207,6 +211,7 @@ class ScimGroupRoutesTest {
     private val jsonCodec = Json { ignoreUnknownKeys = true }
 
     private var scimKey: String = ""
+    private var scimKeyId: Int = 0
     private var noScimKey: String = ""
 
     @BeforeTest
@@ -226,14 +231,14 @@ class ScimGroupRoutesTest {
         tenantRepo.add(acme)
         tenantRepo.add(globex)
 
-        scimKey =
-            (
-                apiKeyService.create(
-                    tenantId = acme.id,
-                    name = "Provisioning Key",
-                    scopes = listOf(ApiScope.SCIM),
-                ) as ApiKeyResult.Success
-            ).value.rawKey
+        val created =
+            apiKeyService.create(
+                tenantId = acme.id,
+                name = "Provisioning Key",
+                scopes = listOf(ApiScope.SCIM),
+            ) as ApiKeyResult.Success
+        scimKey = created.value.rawKey
+        scimKeyId = created.value.apiKey.id!!
 
         noScimKey =
             (
@@ -244,6 +249,43 @@ class ScimGroupRoutesTest {
                 ) as ApiKeyResult.Success
             ).value.rawKey
     }
+
+    @Test
+    fun `SCIM writes record the scim key on their admin events`() =
+        testApplication {
+            application { installTestApp() }
+            val group = addGroup("Engineering")
+
+            val create =
+                client.post("/t/acme/scim/v2/Users") {
+                    bearerAuth(scimKey)
+                    header(HttpHeaders.UserAgent, "okta-scim/1.0")
+                    contentType(ContentType.Application.Json)
+                    setBody(
+                        """{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"],"userName":"ada",""" +
+                            """"emails":[{"value":"ada@example.com","primary":true}],"active":false}""",
+                    )
+                }
+            assertEquals(HttpStatusCode.Created, create.status, create.bodyAsText())
+            val delete =
+                client.delete(groupUrl(group.id!!.value)) {
+                    bearerAuth(scimKey)
+                    header(HttpHeaders.UserAgent, "okta-scim/1.0")
+                }
+            assertEquals(HttpStatusCode.NoContent, delete.status)
+
+            val adminEvents = auditLogPort.events.filter { it.eventType.name.startsWith("ADMIN_") }
+            val types = adminEvents.map { it.eventType }.toSet()
+            assertTrue(AuditEventType.ADMIN_USER_CREATED in types, "$types")
+            assertTrue(AuditEventType.ADMIN_USER_DISABLED in types, "$types")
+            assertTrue(AuditEventType.ADMIN_GROUP_DELETED in types, "$types")
+            adminEvents.forEach { event ->
+                assertEquals("Provisioning Key", event.details["apiKeyName"], "${event.eventType}")
+                assertEquals(scimKeyId.toString(), event.details["apiKeyId"], "${event.eventType}")
+                assertEquals("okta-scim/1.0", event.userAgent, "${event.eventType}")
+                assertNotNull(event.ipAddress, "${event.eventType}")
+            }
+        }
 
     private fun addUser(
         username: String,
@@ -1946,6 +1988,7 @@ class ScimGroupRoutesTest {
                 resourceServerService = ResourceServerService(FakeResourceServerRepository(), auditLogPort),
                 webAuthnService =
                     WebAuthnService(
+                        recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(),
                         secondFactorStartLimiter =
                             com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
                         startLimiter =

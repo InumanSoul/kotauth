@@ -1218,6 +1218,37 @@ components:
           type: string
           description: A 6-digit TOTP code, or one of the user's recovery codes.
 
+    PasskeyStartRequest:
+      type: object
+      required: [mfaToken]
+      properties:
+        mfaToken:
+          type: string
+          description: The token from the `mfa_required` answer of verify-otp.
+
+    PasskeyStartResponse:
+      type: object
+      required: [publicKey]
+      description: |
+        WebAuthn request options. Pass `publicKey` to `navigator.credentials.get()`. They allow
+        only the user's own passkeys and require user verification.
+      properties:
+        publicKey:
+          type: object
+          additionalProperties: true
+
+    PasskeyFinishRequest:
+      type: object
+      required: [mfaToken, credential]
+      properties:
+        mfaToken:
+          type: string
+          description: The same token the passkey step was started with.
+        credential:
+          type: object
+          additionalProperties: true
+          description: The `PublicKeyCredential` from `navigator.credentials.get()`, JSON-encoded.
+
     MfaRequiredProblem:
       type: object
       required: [type, title, status, detail, error, mfaToken, mfaRequirements, expiresAt]
@@ -1231,12 +1262,19 @@ components:
           enum: [mfa_required]
         mfaToken:
           type: string
-          description: Opaque, signed. Pass unchanged to verify-mfa.
+          description: |
+            Opaque, signed. Pass unchanged to verify-mfa or to the passkey step. It answers one
+            second factor: once a code has been issued for it, it is spent.
         mfaRequirements:
           type: array
+          description: |
+            What the user can answer with. `otp` and `recovery-code` when they have an
+            authenticator app; `passkey` when passkeys are on and they have one (answer at
+            `/auth/mfa/passkey/start` and `/finish`); `recovery-code` for a passkey-only user
+            while they hold unused codes.
           items:
             type: string
-            enum: [otp, recovery-code]
+            enum: [otp, passkey, recovery-code]
         expiresAt:
           type: string
           format: date-time
@@ -1325,6 +1363,13 @@ components:
         clearedImageUrls:
           type: array
           description: "Image links cleared because the backup did not include the uploaded image, as `field: url`."
+          items: { type: string }
+        kept:
+          type: array
+          description: |
+            Legacy values the import kept as they were, one line each, such as a redirect URI, scope or
+            password minimum the current rules would not accept, or a refresh lifetime that is not longer
+            than the access lifetime. The workspace works; each one asks for a fix the next time it is saved.
           items: { type: string }
 
     BackupCounts:
@@ -3272,12 +3317,16 @@ paths:
         tenant's lockout window. The account itself is never locked, and an
         unknown address answers exactly like a real one (ADR-30).
 
-        **Second factor.** When the user has TOTP enrolled, no authorization
+        **Second factor.** When the user owes a second factor, no authorization
         code is issued here. The response is `403` with `error: mfa_required`,
         an `mfaToken` (valid 5 minutes) and `mfaRequirements`; send the token
-        with a TOTP or recovery code to `/auth/verify-mfa` to get the code.
-        When the workspace requires MFA and the user has not enrolled, the
-        response is `403` with `mfa_enrollment_required`.
+        with a TOTP or recovery code to `/auth/verify-mfa`, or answer with a
+        passkey at `/auth/mfa/passkey/start` and `/finish`, to get the code.
+        A passkey counts as a second factor while the workspace has passkeys
+        on; a passkey-only user is asked for it only when the workspace
+        requires MFA (ADR-34). When the workspace requires MFA and the user
+        has no second factor, the response is `403` with
+        `mfa_enrollment_required`.
       tags: [Auth — Email OTP]
       security: [{ bearerAuth: [auth:verify-otp] }]
       requestBody:
@@ -3333,8 +3382,10 @@ paths:
         `/auth/verify-otp` and a TOTP code (6 digits) or a recovery code.
         On success, issues the same single-use authorization code
         `/auth/verify-otp` would have. The token is bound to the workspace
-        and the user and expires 5 minutes after issue. Attempts share the
-        user's TOTP lockout.
+        and the user, expires 5 minutes after issue, and is spent by the
+        code it is exchanged for. Attempts share the user's TOTP lockout and
+        the per-user MFA budget with the passkey step. A spent or expired
+        sign-in is refused before the code is checked, so no code is used up.
       tags: [Auth — Email OTP]
       security: [{ bearerAuth: [auth:verify-otp] }]
       requestBody:
@@ -3349,7 +3400,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/VerifyOtpResponse" }
         "401":
-          description: Missing API key, or the mfaToken is invalid, expired or for another workspace (`invalid_mfa_token`)
+          description: Missing API key, or the mfaToken is invalid, expired, spent or for another workspace (`invalid_mfa_token`)
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/ProblemDetail" }
@@ -3366,6 +3417,120 @@ paths:
               schema: { $ref: "#/components/schemas/ProblemDetail" }
         "429":
           description: Too many attempts, or TOTP locked (`mfa_locked`)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+
+  /auth/mfa/passkey/start:
+    post:
+      operationId: startOtpMfaPasskey
+      summary: Start a passkey as the second factor after an email OTP
+      description: |
+        Takes the `mfaToken` from a `403 mfa_required` answer whose
+        `mfaRequirements` lists `passkey`, and returns WebAuthn request options
+        for the user's own passkeys with user verification required. The
+        server holds the challenge, bound to this sign-in, until its one
+        answer at `/auth/mfa/passkey/finish`. Starts are limited per user
+        (10 per 5 minutes).
+      tags: [Auth — Email OTP]
+      security: [{ bearerAuth: [auth:verify-otp] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasskeyStartRequest" }
+      responses:
+        "200":
+          description: WebAuthn request options
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PasskeyStartResponse" }
+        "401":
+          description: Missing API key, or the mfaToken is invalid, expired, spent or for another workspace (`invalid_mfa_token`)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "403":
+          description: The API key lacks the scope, or passkeys are off in the workspace or the user has none (`passkey_not_allowed`)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "410":
+          description: The verified email challenge is too old to complete
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "422":
+          description: The passkey step could not be started for this user (`invalid_passkey`)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "429":
+          description: Too many starts for this user
+          headers:
+            Retry-After:
+              schema: { type: integer }
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+
+  /auth/mfa/passkey/finish:
+    post:
+      operationId: finishOtpMfaPasskey
+      summary: Complete the second factor with a passkey after an email OTP
+      description: |
+        Takes the `mfaToken` and the assertion answering a challenge from
+        `/auth/mfa/passkey/start` for the same token. The assertion must come
+        from one of the user's own passkeys, with user verification. The
+        challenge is spent by this answer, whatever the outcome. On success,
+        issues the same single-use authorization code `/auth/verify-mfa`
+        would, with `amr` naming the email code, the passkey (`swk` or `hwk`)
+        and `mfa`, and the mfaToken is spent. Answers share the per-user MFA
+        budget with `/auth/verify-mfa`.
+      tags: [Auth — Email OTP]
+      security: [{ bearerAuth: [auth:verify-otp] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PasskeyFinishRequest" }
+      responses:
+        "200":
+          description: Second factor verified; authorization code issued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VerifyOtpResponse" }
+        "400":
+          description: The credential carries no readable challenge (`invalid_credential`)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "401":
+          description: Missing API key, or the mfaToken is invalid, expired, spent or for another workspace (`invalid_mfa_token`)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "403":
+          description: The API key lacks the scope, or passkeys are off in the workspace or the user has none (`passkey_not_allowed`)
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "410":
+          description: The verified email challenge is too old to complete
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "422":
+          description: |
+            The assertion was refused: unknown or spent challenge, not the user's passkey,
+            no user verification, or a failed signature (`invalid_passkey`). Start again.
+            Also an originating client misconfigured, or a requested scope the client may
+            not receive (`invalid_scope`).
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/ProblemDetail" }
+        "429":
+          description: Too many MFA attempts for this user
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/ProblemDetail" }
@@ -3575,7 +3740,10 @@ paths:
         "422":
           description: |
             Wrong passphrase, malformed or unsupported envelope, a backup from a newer schema
-            than this server, or an invalid payload
+            than this server, an invalid payload, or values this version cannot run with (an access
+            lifetime under 60 seconds, a grant that does not fit its access type, an identity
+            provider URL that is not https, and similar). The detail lists every such value and
+            nothing is imported.
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/ProblemDetail" }

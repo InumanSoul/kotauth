@@ -138,6 +138,14 @@
         document.getElementById('setup-key').textContent = secretMatch[1];
       }
 
+      // A passkey holder keeps the codes they have, so setup shows none.
+      if (data.recovery_codes.length === 0) {
+        hideElement('mfa-codes-step');
+        showElement('mfa-step-2b');
+        // Two steps left, so no numbers: never "3." after "1.".
+        document.querySelectorAll('.mfa-step-number').forEach((number) => { number.hidden = true; });
+      }
+
       savedRecoveryCodes = data.recovery_codes;
       const codesGrid = document.getElementById('recovery-codes');
       codesGrid.innerHTML = '';

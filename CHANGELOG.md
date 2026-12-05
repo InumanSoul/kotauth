@@ -11,6 +11,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Warning before turning passkeys off.** On a workspace that requires MFA, turning passkeys off
+  in Sign-in methods now says how many users have only a passkey as their second factor and would
+  be sent to authenticator setup at their next sign-in, and asks for **Turn off passkeys** before
+  saving. The Passkey row carries the same note while it applies, and with passkeys off the MFA
+  page's notice says how many enabled users have only a passkey as a second factor.
+- **Passkey step in the headless sign-in API.** When a user who signed in with an email code owes a
+  second factor, `mfa_required` now lists `passkey` in `mfaRequirements` for users with a passkey
+  while the workspace has passkeys on. `POST /auth/mfa/passkey/start` takes the `mfaToken` and
+  returns WebAuthn request options for the user's own passkeys with user verification required;
+  `POST /auth/mfa/passkey/finish` takes the token and the assertion and returns the same code as
+  `/auth/verify-mfa`, with `amr` naming the passkey and `mfa`. Both need `auth:verify-otp`. A
+  passkey-only user on a workspace that requires MFA is asked for their passkey here instead of
+  getting `mfa_enrollment_required`. `recovery-code` is listed for a passkey-only user only while
+  they hold unused codes.
+- **Recovery codes for passkey users.** A passkey that is a user's first second factor now comes
+  with 8 recovery codes, shown once in the account portal, whatever the MFA policy. Removing a
+  passkey or the authenticator app deletes the recovery codes; generate a new set from the account
+  portal. After revoking a passkey there, a user who still has a second factor sees a notice that
+  links to it, and the revoke, reset and cloned-key events record `recoveryCodesRevoked`, a count.
+  A passkey-only user can sign in with one through **Use a recovery code instead** on the
+  challenge page. The portal's two-factor page shows how many codes are left, and **Generate new
+  codes** replaces them after a fresh check with the user's authenticator app or passkey, recorded
+  as `MFA_RECOVERY_CODES_REGENERATED`, and limited per IP and per user. An impersonating
+  administrator can't see or replace them. A user who added a passkey before this release has no codes yet: they
+  can generate them from **Generate new codes** in the account portal, and starting an
+  authenticator app there gives them a set too.
+- **API key changes are audited.** Creating, revoking and deleting an API key, and changing its SCIM
+  dialect, now record `ADMIN_API_KEY_CREATED`, `ADMIN_API_KEY_REVOKED`, `ADMIN_API_KEY_DELETED` and
+  `ADMIN_API_KEY_UPDATED` with the administrator or key behind them. Keys provisioned from
+  `KAUTH_BOOTSTRAP_API_KEYS` record `source=bootstrap`. Events name the changed key under `keyId`,
+  `keyName` and `keyPrefix`, apart from the calling key's `apiKeyId` and `apiKeyName`, and never
+  carry the key or its hash.
 - **Upload the workspace logo, favicon, sign-in background and application icons.** Settings →
   Branding and Applications → Edit take a PNG, JPEG or WebP file, up to 5 MiB, next to the existing
   URL field. The server re-encodes it to a fixed size and strips its metadata: the logo fits
@@ -39,7 +71,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   identity provider's dialect), and paste both into the identity provider, with the name of the
   field each value goes in for Okta, Microsoft Entra ID and other SCIM clients. The key is shown
   once, right after it is created; reloading the page or going back does not show it again.
-
 - **Delete an application from the console.** **Delete application** on the application's page
   asks for its client ID before it deletes anything. The built-in applications stay undeletable.
 - **See which applications use an API.** The APIs list and an API's page show a **Used by**
@@ -49,7 +80,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (an application's authorized APIs or allowed scopes changed). A save that changes nothing, or is
   refused, records nothing. API events carry the API's identifier and its scope count; an
   application's events carry its client ID and the APIs added or removed. Never a secret.
-
 - **A passkey satisfies the MFA requirement.** When a sign-in needs a second factor (the workspace
   requires MFA for the user, or the application asks for multi-factor through `acr_values`), a user
   with a passkey but no authenticator app who signs in with a password, an email code, an email link
@@ -57,12 +87,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   an authenticator app. Where no second factor is needed, they sign in as before. A password alone
   still never completes the sign-in. A user with both sees the code form and **Use a passkey
   instead**. The passkey must be one of the user's own and must verify the user (PIN or biometric).
-  The step lives as long as the pending sign-in and shares the code's rate limit. The code carries
-  the first factor's `amr` plus `swk` or `hwk` and `mfa`. Successes and failures are recorded as
-  `MFA_CHALLENGE_SUCCESS` and `MFA_CHALLENGE_FAILED` with `method: passkey`. This applies only while
-  the workspace has passkeys on; with them off, nothing changes. The headless email-code API can't
-  ask for a passkey, so there a passkey-only user is still treated as having no second factor. See
-  ADR-34.
+  The step lives as long as the pending sign-in, and its answers share the code's rate limit. The
+  code carries the first factor's `amr` plus `swk` or `hwk` and `mfa`. Successes and failures are
+  recorded as `MFA_CHALLENGE_SUCCESS` and `MFA_CHALLENGE_FAILED` with `method: passkey`. This
+  applies only while the workspace has passkeys on; with them off, nothing changes. See ADR-34.
 - **Search every active session.** The filter on Authentication → Sessions matches user, email,
   application or IP address across all active sessions in the workspace, not only the ones on the
   page.
@@ -81,6 +109,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Impersonation events name the impersonated user as their subject.**
+  `ADMIN_IMPERSONATION_STARTED` and `ADMIN_IMPERSONATION_ENDED` now carry the user in `user_id`, so
+  they show on the user's audit tab, and the administrator under `adminUserId` and
+  `adminUsername`, like other admin events. They used to carry the administrator in `user_id`;
+  `admin_username` is no longer written.
+- **Backup import refuses values this version cannot run with, and lists legacy values it kept.** An
+  access lifetime under 60 seconds, a grant that does not fit its access type, an identity provider URL
+  that is not https, and similar are refused together before anything is written, each line naming the
+  object. Values an older version allowed (redirect URIs, scope names, equal token lifetimes, a
+  password minimum of 4 to 7, lockout or session limits above today's maximum, an authorization code
+  grant with no redirect URI, role names, user emails) are imported as they are and listed under
+  **Kept from the backup, fix when you can**, in the console, the CLI and the `kept` field of the
+  REST response.
 - **Sign-up is redesigned.** The page opens with one switch, **Let people create their own account**,
   whose hint follows it. While it is off, the email code sign-up, the bot check and the new
   **What the form asks for** list are hidden; **Name fields** and **Verify the email address** stay,
@@ -106,9 +147,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   every identity provider is off, the page says so in red and holds Save; the server still refuses
   the save. Identity providers are a list with **Configure** and a switch that saves at once, and
   **Add provider** is a menu (Google, GitHub, OpenID Connect) instead of a grid of tiles.
-- **MFA and passkeys is redesigned.** The users table can be filtered to **No second factor** or **Protected**, shows when each person
-  enrolled their authenticator app and how many passkeys they have, and each row opens the user.
-  The enrollment links copy with a **Copy** button.
+- **MFA and passkeys is redesigned.** The users table can be filtered to **No second factor** or
+  **Protected**, shows when each person enrolled their authenticator app and how many passkeys
+  they have, and each row opens the user. It shows 50 users at a time with **Prev** and **Next**,
+  keeping the filter, and the counts come from the database. The enrollment links copy with a
+  **Copy** button.
 - **Account portal and the other settings pages follow the same layout.** Account portal chooses
   the portal layout from two thumbnail cards (Sidebar or Tabs) with a copy button for the portal
   address. Email delivery, Signing keys, API keys, Claim mappers and Backup and import use the same
@@ -215,6 +258,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Revoking a passkey in the console is scoped to its workspace:** a user id from another
+  workspace no longer reaches that workspace's passkeys. Every console and REST route under
+  `/users/{userId}` now answers `404` for a user outside the route's workspace before doing
+  anything, so **Reset all** and **Reset** of the authenticator app write no audit row for them, and
+  `GET /users/{userId}/passkeys` no longer answers an empty list.
+- **An impersonating administrator can't change the user's sign-in factors.** In the account
+  portal, adding or revoking a passkey and setting up, confirming or removing an authenticator app
+  now answer `403` during impersonation, as changing the password and deleting the account do, and
+  their buttons show disabled.
+- **Bot check keys that are too long are refused before anything is saved.** A site key or secret
+  over 255 characters on the Sign-up page now fails the whole save, instead of saving the other
+  fields and then reporting the keys.
+- **An `mfaToken` answers once.** The code it is exchanged for spends it, so `/auth/verify-mfa` or
+  the passkey step answers `401 invalid_mfa_token` to a second exchange, before any code or
+  recovery code is checked. Before, the token could be exchanged again with another TOTP or
+  recovery code until it expired.
+- **Admin audit events record who acted.** Workspace settings, application, role, group, API, user,
+  email-delivery, backup-import and MFA or passkey reset events from the console now carry the
+  administrator and their address, as session revocation already did, including the API key on
+  REST calls (`apiKeyId` and `apiKeyName` in the event details). So do `ACCOUNT_UNLOCKED` and a
+  resent invite's `USER_INVITE_SENT`. Each names the user it was done to as its subject;
+  `PASSKEY_ADMIN_RESET_ALL` used to name the administrator there.
+- **Impersonation ends with its session.** An impersonation expires when its session does, and Revoke
+  all also ends the impersonation started by the admins it revokes.
 - **Token lifetimes no longer reset silently.** Saving General with a lifetime that is empty or not
   a whole number is refused with the reason and what you typed kept; before, it was replaced with
   3600 or 86400 seconds.
@@ -250,7 +317,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Turning an identity provider on or off from Sign-in methods no longer reports a save that
   failed; the provider's page opens with the reason, such as a missing client secret.
 - Signing in to an application with an existing sign-in now checks the account again. A user disabled since gets the sign-in page (or `login_required` for `prompt=none`) instead of a code the application could not exchange, and a deleted one no longer causes a server error. Their sign-in cookie is cleared. No authorization code is issued to a missing or disabled user on any path.
-
 - **A passkey challenge can be answered once.** Each passkey sign-in and passkey second-factor
   challenge is now held on the server until its answer. The finish consumes it in one step, so a
   captured answer can't be replayed, even with a synced passkey whose sign counter stays at zero.

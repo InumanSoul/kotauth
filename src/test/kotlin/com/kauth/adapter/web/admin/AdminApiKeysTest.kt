@@ -2,6 +2,7 @@ package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.AppInfo
 import com.kauth.domain.model.ApiScope
+import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
@@ -76,6 +77,7 @@ class AdminApiKeysTest {
         ApiKeyService(
             apiKeyRepository = apiKeyRepo,
             tenantRepository = tenantRepo,
+            auditLog = auditLogPort,
         )
 
     private val masterTenant =
@@ -224,6 +226,9 @@ class AdminApiKeysTest {
             assertEquals(HttpStatusCode.OK, response.status)
             val body = response.bodyAsText()
             assertTrue(body.contains("kauth_"), "Response must show the raw API key")
+            val event = auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_API_KEY_CREATED }
+            assertEquals("Test Key", event.details["keyName"])
+            assertEquals(adminUser.username, event.details["adminUsername"])
         }
 
     @Test
@@ -276,6 +281,14 @@ class AdminApiKeysTest {
 
             assertEquals(HttpStatusCode.Found, response.status)
             assertEquals("/admin/workspaces/acme/settings/api-keys?saved=revoked", response.headers["Location"])
+            assertEquals(
+                adminUser.username,
+                auditLogPort.events
+                    .single {
+                        it.eventType ==
+                            AuditEventType.ADMIN_API_KEY_REVOKED
+                    }.details["adminUsername"],
+            )
             val page = authed.get("/admin/workspaces/acme/settings/api-keys?saved=revoked").bodyAsText()
             assertTrue(page.contains(com.kauth.adapter.web.EnglishStrings.TOAST_API_KEY_REVOKED))
         }
@@ -302,6 +315,14 @@ class AdminApiKeysTest {
 
             assertEquals(HttpStatusCode.Found, response.status)
             assertEquals("/admin/workspaces/acme/settings/api-keys?saved=deleted", response.headers["Location"])
+            assertEquals(
+                adminUser.username,
+                auditLogPort.events
+                    .single {
+                        it.eventType ==
+                            AuditEventType.ADMIN_API_KEY_DELETED
+                    }.details["adminUsername"],
+            )
             val page = authed.get("/admin/workspaces/acme/settings/api-keys?saved=deleted").bodyAsText()
             assertTrue(page.contains(com.kauth.adapter.web.EnglishStrings.TOAST_API_KEY_DELETED))
         }

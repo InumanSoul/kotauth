@@ -175,6 +175,7 @@ class BackupExportImportTest {
                     accessType = AccessType.PUBLIC,
                     enabled = true,
                     redirectUris = listOf("https://app.acme.example.com/cb"),
+                    grantTypes = setOf(GrantType.AUTHORIZATION_CODE),
                 ),
             )
 
@@ -954,7 +955,7 @@ class BackupExportImportTest {
 
     @Test
     fun `import preserves an explicit empty grant types list for a bearer-only client`() {
-        val backup = backupWithClient(accessType = "public", grantTypes = emptyList())
+        val backup = backupWithClient(accessType = "bearer_only", grantTypes = emptyList())
 
         val r = importer().import(backup, newSlug = "acme-bearer-only", currentSchemaVersion = 38)
         val summary = (r as BackupResult.Success).value

@@ -1,5 +1,6 @@
 package com.kauth.domain.service
 
+import com.kauth.domain.model.AdminActor
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.Session
@@ -7,6 +8,7 @@ import com.kauth.domain.model.SessionId
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TokenResponse
 import com.kauth.domain.model.UserId
+import com.kauth.domain.model.by
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.SessionRepository
 import com.kauth.domain.port.TenantRepository
@@ -121,20 +123,19 @@ class ImpersonationService(
         auditLog.record(
             AuditEvent(
                 tenantId = tenant.id,
-                userId = adminUserId,
+                userId = target.id,
                 clientId = null,
                 eventType = AuditEventType.ADMIN_IMPERSONATION_STARTED,
-                ipAddress = ipAddress,
-                userAgent = userAgent,
+                ipAddress = null,
+                userAgent = null,
                 details =
                     mapOf(
                         "target_user_id" to target.id!!.value.toString(),
                         "target_username" to target.username,
-                        "admin_username" to adminUsername,
                         "admin_session_id" to adminSessionId.value.toString(),
                         "impersonation_session_id" to saved.id!!.value.toString(),
                     ),
-            ),
+            ).by(AdminActor(adminUserId, adminUsername, ipAddress, userAgent)),
         )
 
         return AdminResult.Success(
@@ -153,6 +154,7 @@ class ImpersonationService(
      */
     fun stopImpersonation(
         adminUserId: UserId,
+        adminUsername: String,
         adminSessionId: SessionId,
         impersonationSessionId: SessionId,
         ipAddress: String? = null,
@@ -173,18 +175,18 @@ class ImpersonationService(
         auditLog.record(
             AuditEvent(
                 tenantId = session.tenantId,
-                userId = adminUserId,
+                userId = session.userId,
                 clientId = null,
                 eventType = AuditEventType.ADMIN_IMPERSONATION_ENDED,
-                ipAddress = ipAddress,
-                userAgent = userAgent,
+                ipAddress = null,
+                userAgent = null,
                 details =
                     mapOf(
                         "target_user_id" to (session.userId?.value?.toString() ?: ""),
                         "admin_session_id" to adminSessionId.value.toString(),
                         "impersonation_session_id" to impersonationSessionId.value.toString(),
                     ),
-            ),
+            ).by(AdminActor(adminUserId, adminUsername, ipAddress, userAgent)),
         )
 
         return AdminResult.Success(Unit)

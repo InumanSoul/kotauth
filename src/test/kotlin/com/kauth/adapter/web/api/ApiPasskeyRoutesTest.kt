@@ -107,6 +107,16 @@ class ApiPasskeyRoutesTest {
 
     private val apiKeyService = ApiKeyService(apiKeyRepository = apiKeyRepo, tenantRepository = tenantRepo)
 
+    private val mfaService =
+        MfaService(
+            mfaRepository = mfaRepo,
+            userRepository = userRepo,
+            tenantRepository = tenantRepo,
+            passwordHasher = hasher,
+            auditLog = auditLogPort,
+            passkeys = credentialRepo,
+        )
+
     private val webAuthnService =
         WebAuthnService(
             secondFactorStartLimiter =
@@ -119,6 +129,7 @@ class ApiPasskeyRoutesTest {
             auditLog = auditLogPort,
             userRepository = userRepo,
             tenantRepository = tenantRepo,
+            recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(mfaRepo, credentialRepo),
         )
 
     private val accountSelfService =
@@ -156,15 +167,6 @@ class ApiPasskeyRoutesTest {
             usernameGenerator =
                 com.kauth.domain.service
                     .UsernameGenerator(userRepo),
-        )
-
-    private val mfaService =
-        MfaService(
-            mfaRepository = mfaRepo,
-            userRepository = userRepo,
-            tenantRepository = tenantRepo,
-            passwordHasher = hasher,
-            auditLog = auditLogPort,
         )
 
     private val applicationManagementService =
@@ -223,6 +225,16 @@ class ApiPasskeyRoutesTest {
         credentialRepo.clear()
 
         tenantRepo.add(tenant)
+        userRepo.add(
+            com.kauth.domain.model.User(
+                id = UserId(10),
+                tenantId = TenantId(1),
+                username = "alice",
+                email = "alice@acme.dev",
+                fullName = "Alice",
+                passwordHash = "x",
+            ),
+        )
 
         rawApiKey =
             (
@@ -308,6 +320,27 @@ class ApiPasskeyRoutesTest {
         }
 
     @Test
+    fun `GET users userId passkeys answers 404 for a user of another workspace`() =
+        testApplication {
+            application { installTestApp() }
+            userRepo.add(
+                com.kauth.domain.model.User(
+                    id = UserId(99),
+                    tenantId = TenantId(2),
+                    username = "outsider",
+                    email = "outsider@globex.dev",
+                    fullName = "Outsider",
+                    passwordHash = "x",
+                ),
+            )
+            seedCredential(UserId(99), tenantId = TenantId(2))
+
+            val response = client.get("/t/acme/api/v1/users/99/passkeys") { bearerAuth(rawApiKey) }
+
+            assertEquals(HttpStatusCode.NotFound, response.status)
+        }
+
+    @Test
     fun `GET users userId passkeys does not expose publicKeyCose or signCounter`() =
         testApplication {
             application { installTestApp() }
@@ -336,6 +369,30 @@ class ApiPasskeyRoutesTest {
 
             assertEquals(HttpStatusCode.NoContent, response.status)
             assertEquals(null, credentialRepo.findById(credential.id!!))
+        }
+
+    @Test
+    fun `DELETE passkeys id deletes the codes of a user who keeps an authenticator app`() =
+        testApplication {
+            application { installTestApp() }
+            val userId = UserId(10)
+            val credential = seedCredential(userId)
+            mfaRepo.saveEnrollment(
+                com.kauth.domain.model.MfaEnrollment(
+                    userId = userId,
+                    tenantId = TenantId(1),
+                    secret = "s",
+                    verified = true,
+                ),
+            )
+            mfaService.issueRecoveryCodes(userId, TenantId(1))
+            assertEquals(MfaService.RECOVERY_CODE_COUNT, mfaService.recoveryCodesLeft(userId, TenantId(1)))
+
+            val response =
+                client.delete("/t/acme/api/v1/passkeys/${credential.id}") { bearerAuth(rawApiKey) }
+
+            assertEquals(HttpStatusCode.NoContent, response.status)
+            assertEquals(0, mfaService.recoveryCodesLeft(userId, TenantId(1)))
         }
 
     @Test
@@ -405,6 +462,10 @@ class ApiPasskeyRoutesTest {
 
             assertEquals(HttpStatusCode.NoContent, response.status)
             assertTrue(auditLogPort.hasEvent(AuditEventType.PASSKEY_REVOKED))
+            val event = auditLogPort.events.single { it.eventType == AuditEventType.PASSKEY_ADMIN_REVOKED }
+            assertEquals(UserId(10), event.userId)
+            assertEquals(credential.id.toString(), event.details["credentialId"])
+            assertTrue(event.details["apiKeyName"] != null && event.details["apiKeyId"] != null)
         }
 
     // -------------------------------------------------------------------------

@@ -273,3 +273,40 @@ internal fun importTenantPageImpl(
             }
         }
     }
+
+/** What an import that kept legacy values shows in place of the toast: the toast text, each kept value, then the workspace. */
+internal fun importResultPageImpl(
+    allWorkspaces: List<WorkspaceStub>,
+    loggedInAs: String,
+    slug: String,
+    importedMessage: String,
+    kept: List<String>,
+): HTML.() -> Unit =
+    {
+        adminShell(
+            pageTitle = EnglishStrings.IMPORT_RESULT_TITLE,
+            activeRail = Rail.OVERVIEW,
+            allWorkspaces = allWorkspaces,
+            loggedInAs = loggedInAs,
+        ) {
+            pageBody(PageKind.FORM) {
+                adminPage(
+                    "Workspaces" to "/admin",
+                    title = EnglishStrings.IMPORT_RESULT_TITLE,
+                    subtitle = EnglishStrings.IMPORT_RESULT_SUBTITLE,
+                    actions = {
+                        a("/admin/workspaces/$slug", classes = "btn btn--primary") {
+                            +EnglishStrings.IMPORT_RESULT_OPEN
+                        }
+                    },
+                )
+                notice(modifier = "notice--success", iconName = "check-circle") {
+                    span("notice__title") { +importedMessage }
+                }
+                notice(modifier = "notice--info", iconName = "info") {
+                    span("notice__title") { +EnglishStrings.IMPORT_KEPT_HEADING }
+                    ul { kept.forEach { li { +it } } }
+                }
+            }
+        }
+    }

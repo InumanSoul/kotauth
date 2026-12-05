@@ -4,10 +4,13 @@ import com.kauth.adapter.web.EnglishStrings
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.SignInFlow
+import com.kauth.domain.model.UserId
+import com.kauth.domain.model.WebAuthnCredential
 import com.kauth.domain.service.AdminError
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
+import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -165,6 +168,13 @@ class AdminSignInMethodsPageTest : AuthenticationPageTestSupport() {
                 stored(),
             )
             assertEquals(1, auditLogPort.countOf(AuditEventType.ADMIN_TENANT_UPDATED))
+            assertEquals(
+                "admin",
+                auditLogPort.events
+                    .single {
+                        it.eventType == AuditEventType.ADMIN_TENANT_UPDATED
+                    }.details["adminUsername"],
+            )
         }
 
     @Test
@@ -273,6 +283,9 @@ class AdminSignInMethodsPageTest : AuthenticationPageTestSupport() {
                 stored(),
             )
             assertEquals(1, auditLogPort.countOf(AuditEventType.ADMIN_TENANT_UPDATED))
+            val security = auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_SECURITY_CONFIG_UPDATED }
+            assertEquals("passwordLoginEnabled", security.details["field"])
+            assertEquals("admin", security.details["adminUsername"])
         }
 
     @Test
@@ -354,4 +367,95 @@ class AdminSignInMethodsPageTest : AuthenticationPageTestSupport() {
                 "emailOtpLockoutThreshold",
             )
     }
+
+    private fun passkeyOnlyUsers(count: Int) {
+        repeat(count) {
+            val id = 10 + it
+            userRepo.add(user(id, workspaceId, "pk$id"))
+            passkeyRepo.save(
+                WebAuthnCredential(
+                    userId = UserId(id),
+                    tenantId = workspaceId,
+                    credentialId = "cred-$id",
+                    publicKeyCose = ByteArray(4),
+                    signCounter = 0,
+                    aaguid = null,
+                    transports = emptyList(),
+                    name = "Phone",
+                    backupEligible = true,
+                    backupState = true,
+                    createdAt = Instant.now(),
+                    lastUsedAt = null,
+                ),
+            )
+        }
+    }
+
+    private val passkeyOffSentence =
+        EnglishStrings.SIGN_IN_METHODS_PASSKEY_OFF_MANY.replace("{count}", "2")
+
+    @Test
+    fun `turning passkeys off on a required workspace with passkey-only users asks first and saves nothing`() =
+        adminTest { client ->
+            val before = seedEverythingOn()
+            passkeyOnlyUsers(2)
+
+            val response =
+                client.post(page) {
+                    append("enabled_password", "true")
+                    append("loginIdentifierMode", "USERNAME")
+                }
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            val html = response.bodyAsText()
+            assertContains(html, passkeyOffSentence)
+            assertContains(html, EnglishStrings.SIGN_IN_METHODS_PASSKEY_OFF_CONFIRM)
+            assertTrue(Regex("""<button[^>]*name="confirmPasskeyOff"[^>]*value="true"""").containsMatchIn(html))
+            assertTrue(inputTag(html, "loginIdentifierMode", "USERNAME").contains("checked"))
+            assertEquals(before, stored())
+            assertEquals(0, auditLogPort.countOf(AuditEventType.ADMIN_TENANT_UPDATED))
+        }
+
+    @Test
+    fun `the passkey row shows the sentence as a note while passkeys are on and users depend on them`() =
+        adminTest { client ->
+            seedEverythingOn()
+            passkeyOnlyUsers(2)
+
+            val html = client.get(page).bodyAsText()
+
+            assertContains(html, passkeyOffSentence)
+            assertFalse(html.contains("confirmPasskeyOff"))
+        }
+
+    @Test
+    fun `the confirmed post saves and records the actor`() =
+        adminTest { client ->
+            seedEverythingOn()
+            passkeyOnlyUsers(2)
+
+            val response =
+                client.post(page) {
+                    append("enabled_password", "true")
+                    append("confirmPasskeyOff", "true")
+                }
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertFalse(stored().passkeysEnabled)
+            val event = auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_TENANT_UPDATED }
+            assertEquals("1", event.details["adminUserId"])
+        }
+
+    @Test
+    fun `on optional no confirmation is asked`() =
+        adminTest { client ->
+            seedEverythingOn()
+            tenantRepo.update(stored().copy(securityConfig = stored().securityConfig.copy(mfaPolicy = "optional")))
+            passkeyOnlyUsers(2)
+
+            val response = client.post(page) { append("enabled_password", "true") }
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertFalse(stored().passkeysEnabled)
+        }
 }

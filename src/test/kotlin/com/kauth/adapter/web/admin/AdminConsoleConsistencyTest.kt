@@ -3,7 +3,7 @@ package com.kauth.adapter.web.admin
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
-import com.kauth.domain.service.MfaPolicyImpact
+import com.kauth.domain.port.MfaCounts
 import kotlinx.html.html
 import kotlinx.html.stream.createHTML
 import java.io.File
@@ -79,7 +79,7 @@ class AdminConsoleConsistencyTest {
                     workspace,
                     emptyList(),
                     "admin",
-                    MfaPolicyImpact(emptyList(), emptyMap(), emptyMap(), emptySet(), passkeysEnabled = true),
+                    MfaPageData(MfaCounts.EMPTY, emptyList(), 0, MfaFilterTab.ALL, page = 1, totalPages = 1),
                     baseUrl = "https://auth.example.com/",
                 )()
             }

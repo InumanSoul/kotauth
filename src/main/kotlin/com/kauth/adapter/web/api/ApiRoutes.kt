@@ -6,6 +6,7 @@ import com.kauth.adapter.web.scim.ScimScopePlugin
 import com.kauth.adapter.web.scim.scimDiscoveryRoutes
 import com.kauth.adapter.web.scim.scimGroupRoutes
 import com.kauth.adapter.web.scim.scimUserRoutes
+import com.kauth.domain.model.UserId
 import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.AuditLogRepository
 import com.kauth.domain.port.GroupRepository
@@ -149,6 +150,23 @@ fun Route.apiRoutes(
             }
         }
 
+    // A user id outside the key's workspace answers 404 before any handler runs.
+    val userInWorkspacePlugin =
+        createRouteScopedPlugin("ApiUserInWorkspacePlugin") {
+            on(AuthenticationChecked) { call ->
+                if (call.response.isCommitted) return@on
+                val tenantId = call.attributes.getOrNull(TenantIdAttr) ?: return@on
+                val userId = call.parameters["userId"]?.toIntOrNull() ?: return@on
+                if (userRepository.findById(UserId(userId), tenantId) == null) {
+                    call.respondProblem(
+                        HttpStatusCode.NotFound,
+                        "User not found",
+                        "No user with id $userId in this workspace.",
+                    )
+                }
+            }
+        }
+
     // Shared with the SCIM /Users write path below — both trees write through the same API
     // keys and must share the same abuse-prevention budget, not just the REST one.
     val writeRateLimitPlugin =
@@ -200,6 +218,8 @@ fun Route.apiRoutes(
             install(writeRateLimitPlugin)
             install(readRateLimitPlugin)
 
+            // Every route below /users/{userId} shares this node, so the guard covers them all.
+            route("/users/{userId}") { install(userInWorkspacePlugin) }
             apiUserRoutes(
                 accountService,
                 adminUserService,
@@ -222,11 +242,12 @@ fun Route.apiRoutes(
                 otpEmailRateLimiter,
                 otpIpRateLimiter,
                 OtpApiMfa(
-                    gate = MfaGate(mfaService, roleRepository),
+                    gate = MfaGate(mfaService, roleRepository, passkeyStepAvailable = true),
                     mfaService = mfaService,
                     tenantRepository = tenantRepository,
                     encryptionService = encryptionService,
                     limiter = mfaRateLimiter,
+                    webAuthnService = webAuthnService,
                 ),
             )
             apiKeyManagementRoutes(apiKeyService)

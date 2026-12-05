@@ -24,6 +24,7 @@ import com.kauth.domain.service.AdminResult
 import com.kauth.domain.service.BotCheckSettingsService
 import com.kauth.domain.service.IdentityProviderProbeService
 import com.kauth.domain.service.IdentityProviderService
+import com.kauth.domain.service.SMTP_PORT_RANGE
 import com.kauth.domain.service.WorkspaceDeletionService
 import com.kauth.domain.service.WorkspaceSettingsService
 import io.ktor.http.HttpStatusCode
@@ -37,7 +38,6 @@ import io.ktor.server.response.respondRedirect
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
-import io.ktor.server.routing.route
 import io.ktor.server.sessions.get
 import io.ktor.server.sessions.sessions
 
@@ -153,7 +153,15 @@ fun Route.adminSettingsRoutes(
             WorkspaceSettingsUpdate.from(workspace).copy(usernameChangeEnabled = usernameChange),
             savedUrl = "/admin/workspaces/${workspace.slug}/settings/account-portal?saved=true",
             refusal = EnglishStrings.ACCOUNT_PORTAL_LAYOUT_INVALID.takeIf { layoutRaw != null && layout == null },
-            afterSave = { layout?.let { workspaceSettingsService.updatePortalLayout(workspace.slug, it) } },
+            afterSave = {
+                layout?.let {
+                    workspaceSettingsService.updatePortalLayout(
+                        workspace.slug,
+                        it,
+                        call.adminActor(),
+                    )
+                }
+            },
         ) { error ->
             AdminView.accountPortalPage(
                 workspace,
@@ -191,7 +199,7 @@ fun Route.adminSettingsRoutes(
                 if (providerRaw != null && provider == null) {
                     AdminResult.Failure(AdminError.Validation("Unknown bot check provider."))
                 } else {
-                    botCheckSettingsService.update(workspace.id, patch, actorUserId = UserId(session.userId))
+                    botCheckSettingsService.update(workspace.id, patch, actor = call.adminActor())
                 }
             when (result) {
                 is AdminResult.Success ->
@@ -289,7 +297,7 @@ fun Route.adminSettingsRoutes(
                 fromName = params["smtpFromName"]?.trim().orEmpty(),
             )
         // A port that is not a valid port number is refused, never swapped for 587, enabled or not.
-        val port = values.port.toIntOrNull()?.takeIf { it in 1..65535 }
+        val port = values.port.toIntOrNull()?.takeIf { it in SMTP_PORT_RANGE }
         val failure: String? =
             if (port == null) {
                 EnglishStrings.EMAIL_DELIVERY_PORT_INVALID
@@ -305,6 +313,7 @@ fun Route.adminSettingsRoutes(
                         smtpFromName = values.fromName.takeIf { it.isNotBlank() },
                         smtpTlsEnabled = values.tls,
                         smtpEnabled = values.enabled,
+                        actor = call.adminActor(),
                     ) as? AdminResult.Failure
                 )?.error?.message
             }
@@ -336,7 +345,7 @@ fun Route.adminSettingsRoutes(
                 ) as? AdminResult.Success
             )?.value
         val recipientEmail = adminUser?.email ?: "${session.username}@localhost"
-        when (val result = adminUserService.sendTestEmail(workspace.id, recipientEmail)) {
+        when (val result = adminUserService.sendTestEmail(workspace.id, recipientEmail, call.adminActor())) {
             is AdminResult.Success ->
                 call.respondRedirect("/admin/workspaces/$slug/settings/email?saved=test_sent")
             is AdminResult.Failure -> {
@@ -628,7 +637,7 @@ fun Route.adminSettingsRoutes(
                 // A checkbox: absent from the form means off.
                 showSignInApp = params["themeShowSignInApp"] == "true",
             )
-        when (val result = workspaceSettingsService.updateTheme(slug, theme)) {
+        when (val result = workspaceSettingsService.updateTheme(slug, theme, call.adminActor())) {
             is AdminResult.Success -> {
                 val existingBranding = workspace.emailBranding
                 val emailBrandingResult =
@@ -640,6 +649,7 @@ fun Route.adminSettingsRoutes(
                             tenantId = workspace.id,
                             supportEmail = params["emailSupportEmail"]?.trim()?.takeIf { it.isNotBlank() },
                         ),
+                        call.adminActor(),
                     )
                 if (emailBrandingResult is AdminResult.Failure) {
                     val wsPairs = call.attributes[WsPairsAttr]
@@ -671,11 +681,6 @@ fun Route.adminSettingsRoutes(
                 )
             }
         }
-    }
-
-    // Sign-in methods lists the identity providers, so it is wired here, beside their service.
-    route("/authentication") {
-        signInMethodsRoutes(workspaceSettingsService, securityMethodsService, idpService, auditLogRepository)
     }
 }
 

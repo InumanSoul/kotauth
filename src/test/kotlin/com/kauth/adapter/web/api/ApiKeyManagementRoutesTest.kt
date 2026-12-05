@@ -2,6 +2,7 @@ package com.kauth.adapter.web.api
 
 import com.kauth.domain.model.ApiKey
 import com.kauth.domain.model.ApiScope
+import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.SecurityConfig
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
@@ -103,7 +104,8 @@ class ApiKeyManagementRoutesTest {
             securityConfig = SecurityConfig(),
         )
 
-    private val apiKeyService = ApiKeyService(apiKeyRepository = apiKeyRepo, tenantRepository = tenantRepo)
+    private val apiKeyService =
+        ApiKeyService(apiKeyRepository = apiKeyRepo, tenantRepository = tenantRepo, auditLog = auditLogPort)
 
     private val accountSelfService =
         CredentialFlowService(
@@ -292,6 +294,18 @@ class ApiKeyManagementRoutesTest {
             // The following GET does not repeat the raw key.
             val listResponse = client.get("/t/acme/api/v1/api-keys") { bearerAuth(rawApiKey) }
             assertFalse(listResponse.bodyAsText().contains(newRawKey))
+
+            val event =
+                auditLogPort.events.single {
+                    it.eventType == AuditEventType.ADMIN_API_KEY_CREATED && it.details["keyName"] == "CI pipeline"
+                }
+            val caller = apiKeyRepo.all().single { it.name == "Test Key" }
+            val subject = apiKeyRepo.all().single { it.name == "CI pipeline" }
+            assertEquals(caller.id.toString(), event.details["apiKeyId"])
+            assertEquals("Test Key", event.details["apiKeyName"])
+            assertEquals(subject.id.toString(), event.details["keyId"])
+            assertEquals("CI pipeline", event.details["keyName"])
+            assertFalse(event.details.values.any { newRawKey in it })
         }
 
     @Test
@@ -411,6 +425,12 @@ class ApiKeyManagementRoutesTest {
             assertEquals(HttpStatusCode.NoContent, response.status)
             val stored = apiKeyRepo.findById(created.id!!, TenantId(1))
             assertFalse(stored!!.enabled)
+            val event = auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_API_KEY_REVOKED }
+            val caller = apiKeyRepo.all().single { it.name == "Test Key" }
+            assertEquals(caller.id.toString(), event.details["apiKeyId"])
+            assertEquals("Test Key", event.details["apiKeyName"])
+            assertEquals(created.id.toString(), event.details["keyId"])
+            assertEquals("To revoke", event.details["keyName"])
         }
 
     @Test
@@ -533,6 +553,7 @@ class ApiKeyManagementRoutesTest {
                 resourceServerService = ResourceServerService(FakeResourceServerRepository(), auditLogPort),
                 webAuthnService =
                     WebAuthnService(
+                        recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(),
                         secondFactorStartLimiter =
                             com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
                         startLimiter =

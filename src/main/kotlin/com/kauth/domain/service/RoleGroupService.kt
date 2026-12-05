@@ -1,6 +1,7 @@
 package com.kauth.domain.service
 
 import com.kauth.domain.model.ApplicationId
+import com.kauth.domain.model.AuditActor
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.Group
@@ -12,6 +13,7 @@ import com.kauth.domain.model.RoleScope
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
+import com.kauth.domain.model.by
 import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.GroupRepository
@@ -44,11 +46,12 @@ class RoleGroupService(
         description: String?,
         scope: RoleScope,
         clientId: ApplicationId?,
+        actor: AuditActor? = null,
     ): AdminResult<Role> {
         if (name.isBlank()) {
             return AdminResult.Failure(AdminError.Validation("Role name is required."))
         }
-        if (!name.matches(Regex("[a-zA-Z0-9._-]+"))) {
+        if (!name.matches(ROLE_NAME_PATTERN)) {
             return AdminResult.Failure(
                 AdminError.Validation("Role name may only contain letters, digits, dots, underscores, and hyphens."),
             )
@@ -93,7 +96,7 @@ class RoleGroupService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("roleName" to name, "scope" to scope.value),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(role)
@@ -104,6 +107,7 @@ class RoleGroupService(
         tenantId: TenantId,
         name: String,
         description: String?,
+        actor: AuditActor? = null,
     ): AdminResult<Role> {
         val role =
             roleRepository.findById(roleId)
@@ -114,7 +118,7 @@ class RoleGroupService(
         if (name.isBlank()) {
             return AdminResult.Failure(AdminError.Validation("Role name is required."))
         }
-        if (!name.matches(Regex("[a-zA-Z0-9._-]+"))) {
+        if (!name.matches(ROLE_NAME_PATTERN)) {
             return AdminResult.Failure(
                 AdminError.Validation("Role name may only contain letters, digits, dots, underscores, and hyphens."),
             )
@@ -144,7 +148,7 @@ class RoleGroupService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("roleId" to roleId.value.toString(), "roleName" to name),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(updated)
@@ -153,6 +157,7 @@ class RoleGroupService(
     fun deleteRole(
         roleId: RoleId,
         tenantId: TenantId,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         val role =
             roleRepository.findById(roleId)
@@ -172,7 +177,7 @@ class RoleGroupService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("roleName" to role.name),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(Unit)
@@ -270,6 +275,7 @@ class RoleGroupService(
         userId: UserId,
         roleId: RoleId,
         tenantId: TenantId,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         val user =
             userRepository.findById(userId, tenantId)
@@ -294,7 +300,7 @@ class RoleGroupService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("roleName" to role.name, "username" to user.username),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(Unit)
@@ -304,6 +310,7 @@ class RoleGroupService(
         userId: UserId,
         roleId: RoleId,
         tenantId: TenantId,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         val user =
             userRepository.findById(userId, tenantId)
@@ -327,7 +334,7 @@ class RoleGroupService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("roleName" to role.name, "username" to user.username),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(Unit)
@@ -421,6 +428,7 @@ class RoleGroupService(
         tenantId: TenantId,
         clientId: ApplicationId,
         roleIds: List<RoleId>,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         val app = applicationRepository.findById(clientId)
         if (app == null || app.tenantId != tenantId) {
@@ -456,7 +464,7 @@ class RoleGroupService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("change" to "default_roles", "count" to distinct.size.toString()),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(Unit)
@@ -471,6 +479,7 @@ class RoleGroupService(
         name: String,
         description: String?,
         parentGroupId: GroupId?,
+        actor: AuditActor? = null,
     ): AdminResult<Group> {
         if (name.isBlank()) {
             return AdminResult.Failure(AdminError.Validation("Group name is required."))
@@ -508,7 +517,7 @@ class RoleGroupService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("groupName" to name),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(group)
@@ -519,6 +528,7 @@ class RoleGroupService(
         tenantId: TenantId,
         name: String,
         description: String?,
+        actor: AuditActor? = null,
     ): AdminResult<Group> {
         val group =
             groupRepository.findById(groupId)
@@ -553,7 +563,7 @@ class RoleGroupService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("groupId" to groupId.value.toString(), "groupName" to name),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(updated)
@@ -562,6 +572,7 @@ class RoleGroupService(
     fun deleteGroup(
         groupId: GroupId,
         tenantId: TenantId,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         val group =
             groupRepository.findById(groupId)
@@ -593,7 +604,7 @@ class RoleGroupService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("groupName" to group.name),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(Unit)
@@ -609,6 +620,7 @@ class RoleGroupService(
         groupId: GroupId,
         roleId: RoleId,
         tenantId: TenantId,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         val group =
             groupRepository.findById(groupId)
@@ -632,7 +644,7 @@ class RoleGroupService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("groupName" to group.name, "roleName" to role.name),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(Unit)
@@ -642,6 +654,7 @@ class RoleGroupService(
         groupId: GroupId,
         roleId: RoleId,
         tenantId: TenantId,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         val group =
             groupRepository.findById(groupId)
@@ -650,7 +663,22 @@ class RoleGroupService(
             return AdminResult.Failure(AdminError.NotFound("Group not found in this workspace."))
         }
 
+        val assigned = roleId in groupRepository.findRoleIdsForGroup(groupId)
         groupRepository.unassignRoleFromGroup(groupId, roleId)
+        if (!assigned) return AdminResult.Success(Unit)
+
+        val role = roleRepository.findById(roleId)
+        auditLog.record(
+            AuditEvent(
+                tenantId = tenantId,
+                userId = null,
+                clientId = role?.clientId,
+                eventType = AuditEventType.ADMIN_GROUP_ROLE_UNASSIGNED,
+                ipAddress = null,
+                userAgent = null,
+                details = mapOf("groupName" to group.name, "roleName" to role?.name.orEmpty()),
+            ).by(actor),
+        )
         return AdminResult.Success(Unit)
     }
 
@@ -662,6 +690,7 @@ class RoleGroupService(
         userId: UserId,
         groupId: GroupId,
         tenantId: TenantId,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         val user =
             userRepository.findById(userId, tenantId)
@@ -685,7 +714,7 @@ class RoleGroupService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("groupName" to group.name, "username" to user.username),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(Unit)
@@ -695,6 +724,7 @@ class RoleGroupService(
         userId: UserId,
         groupId: GroupId,
         tenantId: TenantId,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         val user =
             userRepository.findById(userId, tenantId)
@@ -718,7 +748,7 @@ class RoleGroupService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("groupName" to group.name, "username" to user.username),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(Unit)
@@ -762,3 +792,6 @@ internal fun childGroupsBlockDeleteMessage(
     return "Group '$groupName' has ${children.size} subgroup(s): $listed. " +
         "Delete or reparent them before deleting this group."
 }
+
+/** The characters a role name may use. */
+internal val ROLE_NAME_PATTERN = Regex("[a-zA-Z0-9._-]+")

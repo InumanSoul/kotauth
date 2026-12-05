@@ -35,7 +35,7 @@ internal class MfaGate(
     private val mfaService: MfaService?,
     private val roleRepository: RoleRepository?,
     private val emailConfirmation: EmailConfirmationService? = null,
-    /** Whether this caller can ask for a passkey as the second factor; the headless API cannot. */
+    /** Whether this caller can ask for a passkey as the second factor. */
     private val passkeyStepAvailable: Boolean = false,
 ) {
     /** The user whose sign-in waits for their email to be confirmed, or null to go on. */

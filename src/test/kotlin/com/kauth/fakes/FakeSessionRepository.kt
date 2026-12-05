@@ -90,7 +90,10 @@ class FakeSessionRepository(
         exceptSessionId: SessionId?,
     ): Int {
         val active = store.values.filter { it.tenantId == tenantId && it.isActive && it.id != exceptSessionId }
-        active.forEach { store[it.id!!.value] = it.copy(revokedAt = revokedAt) }
+        active.forEach {
+            store[it.id!!.value] = it.copy(revokedAt = revokedAt)
+            cascadeImpersonatorChildren(it.id, revokedAt)
+        }
         return active.size
     }
 

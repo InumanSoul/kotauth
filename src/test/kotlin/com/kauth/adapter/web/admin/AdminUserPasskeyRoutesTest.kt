@@ -185,16 +185,34 @@ class AdminUserPasskeyRoutesTest {
             secretKey = "test-secret-key-32chars-long-xxxx",
             auditLog = auditLogPort,
             userRepository = userRepo,
+            recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(mfaRepo, credentialRepo),
         )
 
-    private fun buildMfaService() =
+    private val mfaService =
         MfaService(
             mfaRepository = mfaRepo,
             userRepository = userRepo,
             tenantRepository = tenantRepo,
             passwordHasher = hasher,
             auditLog = auditLogPort,
+            passkeys = credentialRepo,
         )
+
+    private fun buildMfaService() = mfaService
+
+    /** Alice keeps an authenticator app and holds a full set of recovery codes. */
+    private fun giveAliceAnAuthenticatorAndCodes() {
+        mfaRepo.saveEnrollment(
+            com.kauth.domain.model.MfaEnrollment(
+                userId = UserId(10),
+                tenantId = TenantId(2),
+                secret = "s",
+                verified = true,
+            ),
+        )
+        mfaService.issueRecoveryCodes(UserId(10), TenantId(2))
+        assertEquals(MfaService.RECOVERY_CODE_COUNT, mfaService.recoveryCodesLeft(UserId(10), TenantId(2)))
+    }
 
     @BeforeTest
     fun setup() {
@@ -274,10 +292,9 @@ class AdminUserPasskeyRoutesTest {
                 credentialRepo.findByUserId(UserId(10), TenantId(2)).isEmpty(),
                 "Credential should be deleted after revoke",
             )
-            assertTrue(
-                auditLogPort.hasEvent(AuditEventType.PASSKEY_ADMIN_REVOKED),
-                "PASSKEY_ADMIN_REVOKED audit event should be emitted",
-            )
+            val event = auditLogPort.events.single { it.eventType == AuditEventType.PASSKEY_ADMIN_REVOKED }
+            assertEquals(UserId(10), event.userId, "the subject is the target user")
+            assertEquals("admin", event.details["adminUsername"])
         }
 
     // =========================================================================
@@ -309,10 +326,99 @@ class AdminUserPasskeyRoutesTest {
                 credentialRepo.findByUserId(UserId(10), TenantId(2)).isEmpty(),
                 "All credentials should be deleted after reset-all",
             )
-            assertTrue(
-                auditLogPort.hasEvent(AuditEventType.PASSKEY_ADMIN_RESET_ALL),
-                "PASSKEY_ADMIN_RESET_ALL audit event should be emitted",
+            val event = auditLogPort.events.single { it.eventType == AuditEventType.PASSKEY_ADMIN_RESET_ALL }
+            assertEquals(UserId(10), event.userId, "the subject is the target user")
+            assertEquals("admin", event.details["adminUsername"])
+            assertTrue(event.details.containsKey("adminUserId"))
+        }
+
+    @Test
+    fun `an admin passkey revoke deletes the codes of a user who keeps an authenticator app`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+            val cred = seedPasskey()
+            giveAliceAnAuthenticatorAndCodes()
+
+            val response =
+                authed.submitForm(
+                    url = "/admin/workspaces/acme/users/10/passkeys/${cred.id}/revoke",
+                    formParameters = Parameters.build {},
+                )
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertEquals(0, mfaService.recoveryCodesLeft(UserId(10), TenantId(2)))
+        }
+
+    @Test
+    fun `an admin passkey reset-all deletes the codes of a user who keeps an authenticator app`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+            seedPasskey()
+            giveAliceAnAuthenticatorAndCodes()
+
+            val response =
+                authed.submitForm(
+                    url = "/admin/workspaces/acme/users/10/passkeys/reset-all",
+                    formParameters = Parameters.build {},
+                )
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertEquals(0, mfaService.recoveryCodesLeft(UserId(10), TenantId(2)))
+        }
+
+    @Test
+    fun `Reset all and MFA reset on a user of another workspace answer 404 and change nothing`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+            val outsider = UserId(20)
+            userRepo.add(alice.copy(id = outsider, tenantId = TenantId(1), username = "outsider"))
+            val acmeCopy = seedPasskey(outsider)
+            credentialRepo.delete(acmeCopy.id!!, outsider)
+            credentialRepo.save(acmeCopy.copy(id = null, tenantId = TenantId(1)))
+            mfaRepo.saveEnrollment(
+                com.kauth.domain.model.MfaEnrollment(
+                    userId = outsider,
+                    tenantId = TenantId(1),
+                    secret = "s",
+                    verified = true,
+                ),
             )
+            auditLogPort.clear()
+
+            val resetAll =
+                authed.submitForm(
+                    url = "/admin/workspaces/acme/users/20/passkeys/reset-all",
+                    formParameters = Parameters.build {},
+                )
+            val mfaReset =
+                authed.submitForm(
+                    url = "/admin/workspaces/acme/users/20/mfa/reset",
+                    formParameters = Parameters.build {},
+                )
+
+            assertEquals(HttpStatusCode.NotFound, resetAll.status)
+            assertEquals(HttpStatusCode.NotFound, mfaReset.status)
+            assertTrue(auditLogPort.events.isEmpty(), "No audit row: ${auditLogPort.events.map { it.eventType }}")
+            assertTrue(credentialRepo.findByUserId(outsider, TenantId(1)).isNotEmpty())
+            assertTrue(mfaRepo.findEnrollmentByUserId(outsider) != null)
         }
 
     // =========================================================================
@@ -337,10 +443,9 @@ class AdminUserPasskeyRoutesTest {
                 )
 
             assertEquals(HttpStatusCode.Found, response.status)
-            assertTrue(
-                auditLogPort.hasEvent(AuditEventType.MFA_ADMIN_RESET),
-                "MFA_ADMIN_RESET audit event should be emitted",
-            )
+            val event = auditLogPort.events.single { it.eventType == AuditEventType.MFA_ADMIN_RESET }
+            assertEquals(UserId(10), event.userId, "the subject is the target user")
+            assertEquals("admin", event.details["adminUsername"])
             // MfaService.disableMfa also emits MFA_DISABLED
             assertTrue(
                 auditLogPort.hasEvent(AuditEventType.MFA_DISABLED),

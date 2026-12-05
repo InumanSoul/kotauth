@@ -102,22 +102,15 @@ class PostgresSessionRepository : SessionRepository {
         revokedAt: Instant,
     ) = transaction {
         val ts = revokedAt.toOffsetDateTime()
-        val affectedIds =
-            SessionsTable
-                .select(SessionsTable.id)
-                .where {
-                    (SessionsTable.tenantId eq tenantId.value) and
-                        (SessionsTable.userId eq userId.value) and
-                        (SessionsTable.revokedAt.isNull())
-                }.map { it[SessionsTable.id] }
-        SessionsTable.update({
+        val usersLive = {
             (SessionsTable.tenantId eq tenantId.value) and
                 (SessionsTable.userId eq userId.value) and
                 (SessionsTable.revokedAt.isNull())
-        }) {
+        }
+        revokeImpersonationsOf(SessionsTable.select(SessionsTable.id).where { usersLive() }, ts)
+        SessionsTable.update({ usersLive() }) {
             it[SessionsTable.revokedAt] = ts
         }
-        affectedIds.forEach { revokeAllByImpersonator(SessionId(it), revokedAt) }
         Unit
     }
 
@@ -128,15 +121,16 @@ class PostgresSessionRepository : SessionRepository {
     ): Int =
         transaction {
             val ts = revokedAt.toOffsetDateTime()
-            SessionsTable.update({
-                val inTenant =
+            val inTenant = {
+                val live =
                     (SessionsTable.tenantId eq tenantId.value) and
                         (SessionsTable.revokedAt.isNull()) and
                         (SessionsTable.expiresAt greater ts)
-                if (exceptSessionId == null) inTenant else inTenant and (SessionsTable.id neq exceptSessionId.value)
-            }) {
-                it[SessionsTable.revokedAt] = ts
+                if (exceptSessionId == null) live else live and (SessionsTable.id neq exceptSessionId.value)
             }
+            // Impersonation sessions live in other workspaces; ending the admin ends them, but they are not counted.
+            revokeImpersonationsOf(SessionsTable.select(SessionsTable.id).where { inTenant() }, ts)
+            SessionsTable.update({ inTenant() }) { it[SessionsTable.revokedAt] = ts }
         }
 
     // One query: sessions joined to their user and application, both pinned to the same tenant.
@@ -320,6 +314,18 @@ class PostgresSessionRepository : SessionRepository {
                         (SessionsTable.expiresAt greater now)
                 }.map { it.toSession() }
         }
+
+    // One UPDATE for every impersonation started from [parents], run before the parents themselves are revoked.
+    private fun revokeImpersonationsOf(
+        parents: Query,
+        ts: OffsetDateTime,
+    ) {
+        SessionsTable.update({
+            (SessionsTable.impersonatorSessionId inSubQuery parents) and (SessionsTable.revokedAt.isNull())
+        }) {
+            it[SessionsTable.revokedAt] = ts
+        }
+    }
 
     override fun revokeAllByImpersonator(
         parentSessionId: SessionId,

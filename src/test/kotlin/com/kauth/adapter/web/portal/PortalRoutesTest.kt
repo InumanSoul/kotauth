@@ -5,7 +5,10 @@ import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuthorizationCode
 import com.kauth.domain.model.GrantType
+import com.kauth.domain.model.MfaEnrollment
 import com.kauth.domain.model.Role
+import com.kauth.domain.model.Session
+import com.kauth.domain.model.SessionId
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
@@ -14,12 +17,14 @@ import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
 import com.kauth.domain.model.WebAuthnCredential
 import com.kauth.domain.service.AccountSelfService
+import com.kauth.domain.service.MfaService
 import com.kauth.domain.service.OAuthService
 import com.kauth.domain.service.WebAuthnService
 import com.kauth.fakes.FakeApplicationRepository
 import com.kauth.fakes.FakeAuditLogPort
 import com.kauth.fakes.FakeAuthorizationCodeRepository
 import com.kauth.fakes.FakeEmailPort
+import com.kauth.fakes.FakeMfaRepository
 import com.kauth.fakes.FakePasswordHasher
 import com.kauth.fakes.FakeRelyingPartyAdapter
 import com.kauth.fakes.FakeSessionRepository
@@ -29,6 +34,7 @@ import com.kauth.fakes.FakeUserRepository
 import com.kauth.fakes.FakeWebAuthnCredentialRepository
 import com.kauth.infrastructure.EncryptionService
 import com.kauth.infrastructure.EnglishOnlyTranslation
+import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -54,6 +60,7 @@ import java.util.Base64
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -504,6 +511,7 @@ class PortalRoutesTest {
             )
             val webAuthnSvc =
                 WebAuthnService(
+                    recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(),
                     secondFactorStartLimiter =
                         com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
                     startLimiter = com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
@@ -757,6 +765,146 @@ class PortalRoutesTest {
                 "A UUID sub must still establish the portal session",
             )
         }
+
+    @Test
+    fun `an impersonation portal session past its row expiry is sent to sign-in`() =
+        testApplication {
+            val row = saveSessionRow(impersonatorSessionId = SessionId(999), expiresAt = Instant.now().minusSeconds(1))
+            application { installTestAppWithSessionRow(row) }
+
+            val response = signedInClient().get("/t/acme/account/profile")
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertTrue(response.headers["Location"]?.contains("/t/acme/account/login") == true)
+            assertFalse(response.bodyAsText().contains("alice"))
+        }
+
+    @Test
+    fun `an ordinary portal session past its row expiry still works`() =
+        testApplication {
+            val row = saveSessionRow(impersonatorSessionId = null, expiresAt = Instant.now().minusSeconds(1))
+            application { installTestAppWithSessionRow(row) }
+
+            assertEquals(HttpStatusCode.OK, signedInClient().get("/t/acme/account/profile").status)
+        }
+
+    @Test
+    fun `an impersonating admin can neither set up, confirm nor remove the authenticator app`() =
+        testApplication {
+            val mfaRepo = FakeMfaRepository()
+            val mfa = MfaService(mfaRepo, userRepo, tenantRepo, hasher, auditLogPort)
+            val enrolled =
+                mfaRepo.saveEnrollment(
+                    MfaEnrollment(
+                        userId = UserId(10),
+                        tenantId = TenantId(1),
+                        secret = "JBSWY3DPEHPK3PXP",
+                        verified = true,
+                        verifiedAt = Instant.now(),
+                    ),
+                )
+            val row = saveSessionRow(impersonatorSessionId = SessionId(999), expiresAt = Instant.now().plusSeconds(600))
+            application { installTestAppWithSessionRow(row, mfa) }
+            val admin = signedInClient()
+
+            val responses =
+                listOf(
+                    admin.submitForm("/t/acme/account/mfa/enroll", Parameters.Empty),
+                    admin.submitForm("/t/acme/account/mfa/verify", Parameters.build { append("code", "123456") }),
+                    admin.submitForm("/t/acme/account/mfa/disable", Parameters.Empty),
+                )
+
+            responses.forEach {
+                assertEquals(HttpStatusCode.Forbidden, it.status, it.call.request.url.encodedPath)
+                assertTrue(it.bodyAsText().contains("Impersonation"))
+            }
+            assertEquals(enrolled, mfaRepo.findEnrollmentByUserId(UserId(10)))
+            val page = admin.get("/t/acme/account/mfa").bodyAsText()
+            assertTrue(
+                Regex("<button(?=[^>]*data-action=\"show-disable-confirm\")(?=[^>]*disabled)").containsMatchIn(page),
+                "Remove is shown disabled to an impersonating admin",
+            )
+        }
+
+    @Test
+    fun `an impersonating admin sees the add passkey button disabled`() =
+        testApplication {
+            val row = saveSessionRow(impersonatorSessionId = SessionId(999), expiresAt = Instant.now().plusSeconds(600))
+            application { installTestAppWithSessionRow(row) }
+
+            val page = signedInClient().get("/t/acme/account/passkeys").bodyAsText()
+
+            assertTrue(Regex("<button(?=[^>]*id=\"add-passkey-btn\")(?=[^>]*disabled)").containsMatchIn(page))
+        }
+
+    private fun saveSessionRow(
+        impersonatorSessionId: SessionId?,
+        expiresAt: Instant,
+    ) = sessionRepo.save(
+        Session(
+            tenantId = TenantId(1),
+            userId = UserId(10),
+            clientId = null,
+            accessTokenHash = "at-${System.nanoTime()}",
+            refreshTokenHash = null,
+            expiresAt = expiresAt,
+            impersonatorSessionId = impersonatorSessionId,
+        ),
+    )
+
+    private suspend fun io.ktor.server.testing.ApplicationTestBuilder.signedInClient(): io.ktor.client.HttpClient {
+        val noFollow = createClient { followRedirects = false }
+        val cookie =
+            noFollow
+                .get("/t/acme/account/test-set-session")
+                .headers
+                .getAll("Set-Cookie")
+                ?.firstOrNull { it.startsWith("KOTAUTH_PORTAL=") }
+                ?.substringBefore(";")
+                ?: error("Session cookie not set")
+        return createClient {
+            followRedirects = false
+            defaultRequest { header("Cookie", cookie) }
+        }
+    }
+
+    private fun io.ktor.server.application.Application.installTestAppWithSessionRow(
+        row: Session,
+        mfaService: MfaService? = null,
+    ) {
+        install(ContentNegotiation) { json() }
+        install(Sessions) {
+            cookie<PortalSession>("KOTAUTH_PORTAL") {
+                transform(SessionTransportTransformerMessageAuthentication(ByteArray(32)))
+            }
+        }
+        routing {
+            get("/t/{slug}/account/test-set-session") {
+                val slug = call.parameters["slug"] ?: return@get call.respond(HttpStatusCode.BadRequest)
+                call.sessions.set(
+                    PortalSession(
+                        userId = 10,
+                        tenantId = 1,
+                        tenantSlug = slug,
+                        username = "alice",
+                        portalSessionId = row.id!!.value,
+                        impersonatorAdminUserId = row.impersonatorSessionId?.let { 1 },
+                        impersonatorAdminUsername = row.impersonatorSessionId?.let { "admin" },
+                        impersonatorAdminSessionId = row.impersonatorSessionId?.value,
+                    ),
+                )
+                call.respond(HttpStatusCode.OK, "ok")
+            }
+            portalRoutes(
+                accountSelfService = buildSelfService(),
+                tenantRepository = tenantRepo,
+                sessionRepository = sessionRepo,
+                mfaService = mfaService,
+                encryptionService = encryptionService,
+                translationPort = EnglishOnlyTranslation(),
+            )
+        }
+    }
 
     private fun io.ktor.server.application.Application.installTestAppWithSession() {
         install(ContentNegotiation) { json() }

@@ -2,6 +2,7 @@ package com.kauth.adapter.web.scim
 
 import com.kauth.adapter.web.admin.resolvedBaseUrl
 import com.kauth.adapter.web.api.TenantIdAttr
+import com.kauth.adapter.web.api.apiKeyActor
 import com.kauth.domain.model.Group
 import com.kauth.domain.model.GroupId
 import com.kauth.domain.model.TenantId
@@ -268,7 +269,7 @@ fun Route.scimGroupRoutes(
             call.groupIdParam() ?: return@delete call.respondScimError(HttpStatusCode.NotFound, "Group not found.")
         // Deletes through the service, never the repository: tenant scoping, the child-group
         // conflict and the audit record are then one rule shared with the admin UI and REST API.
-        when (val result = roleGroupService.deleteGroup(groupId, tenantId)) {
+        when (val result = roleGroupService.deleteGroup(groupId, tenantId, call.apiKeyActor())) {
             is AdminResult.Success -> call.respond(HttpStatusCode.NoContent)
             is AdminResult.Failure -> call.respondAdminError(result.error)
         }

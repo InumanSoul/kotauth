@@ -21,7 +21,9 @@ import com.kauth.adapter.web.plugin.requestBodySizeLimitPlugin
 import com.kauth.adapter.web.portal.PortalSession
 import com.kauth.adapter.web.portal.launcherRoutes
 import com.kauth.adapter.web.portal.passkeyPortalRoutes
+import com.kauth.adapter.web.portal.passkeyRegistrationFinishRoute
 import com.kauth.adapter.web.portal.portalRoutes
+import com.kauth.adapter.web.portal.recoveryCodePortalRoutes
 import com.kauth.adapter.web.scim.scimAuthError
 import com.kauth.adapter.web.versionCheckRoutes
 import com.kauth.adapter.web.webAuthnRelatedOriginsRoutes
@@ -539,6 +541,24 @@ fun Application.module(
             userRepository = s.userRepository,
             sessionRepository = s.sessionRepository,
             secure = config.baseUrl.startsWith("https://", ignoreCase = true),
+        )
+
+        passkeyRegistrationFinishRoute(
+            webAuthnService = s.webAuthnService,
+            mfaService = s.mfaService,
+            encryptionService = s.encryptionService,
+            tenantRepository = s.tenantRepository,
+            userRepository = s.userRepository,
+            sessionRepository = s.sessionRepository,
+            secure = config.baseUrl.startsWith("https://", ignoreCase = true),
+        )
+
+        recoveryCodePortalRoutes(
+            mfaService = s.mfaService,
+            webAuthnService = s.webAuthnService,
+            tenantRepository = s.tenantRepository,
+            sessionRepository = s.sessionRepository,
+            mfaRateLimiter = s.mfaRateLimiter,
         )
 
         assetRoutes(tenantRepository = s.tenantRepository, assetStore = s.assetStore)

@@ -1,5 +1,6 @@
 package com.kauth.domain.service
 
+import com.kauth.domain.model.AdminActor
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.FactorChange
 import com.kauth.domain.model.IdentityProvider
@@ -118,12 +119,20 @@ class LinkedIdentityServiceTest {
 
     @Test
     fun `an administrator can remove the last link, and the user is told it was an administrator`() {
-        val result = service.unlinkByAdmin(tenantId, userId, ProviderKey.GOOGLE, admin, ipAddress = null)
+        val result =
+            service.unlinkByAdmin(
+                tenantId,
+                userId,
+                ProviderKey.GOOGLE,
+                AdminActor(admin, "root"),
+                ipAddress = null,
+            )
 
         assertEquals(UnlinkResult.Unlinked, result)
         assertTrue(links.findByUserId(userId).isEmpty())
         val event = audit.events.single { it.eventType == AuditEventType.ADMIN_IDENTITY_UNLINKED }
-        assertEquals(admin, event.userId)
+        assertEquals(userId, event.userId)
+        assertEquals("root", event.details["adminUsername"])
         assertEquals("10", event.details["targetUser"])
         assertEquals(FactorChange.IDENTITY_UNLINKED_BY_ADMIN, emails.sent.single().change)
     }
@@ -133,7 +142,7 @@ class LinkedIdentityServiceTest {
         assertEquals(UnlinkResult.NotLinked, service.unlinkOwn(tenantId, userId, oriana, null))
         assertEquals(
             UnlinkResult.NotLinked,
-            service.unlinkByAdmin(TenantId(2), userId, ProviderKey.GOOGLE, admin, null),
+            service.unlinkByAdmin(TenantId(2), userId, ProviderKey.GOOGLE, AdminActor(admin, "root"), null),
         )
         assertEquals(1, links.findByUserId(userId).size)
         assertTrue(audit.events.isEmpty())

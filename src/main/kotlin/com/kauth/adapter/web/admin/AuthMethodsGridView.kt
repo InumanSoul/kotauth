@@ -12,6 +12,21 @@ import kotlinx.html.*
 /** The methods a person signs in with directly. Identity providers have their own section on the page. */
 internal val GRID_METHODS = listOf(MethodKey.PASSWORD, MethodKey.PASSKEY, MethodKey.EMAIL_OTP, MethodKey.MAGIC_LINK)
 
+internal const val PASSKEY_OFF_CONFIRM_FIELD = "confirmPasskeyOff"
+
+/** [count] users would be sent to authenticator setup by turning passkeys off; [confirming] asks the admin to say yes. */
+class PasskeyOffWarning(
+    val count: Int,
+    val confirming: Boolean,
+)
+
+internal fun passkeyOffText(count: Int): String =
+    if (count == 1) {
+        EnglishStrings.SIGN_IN_METHODS_PASSKEY_OFF_ONE
+    } else {
+        EnglishStrings.SIGN_IN_METHODS_PASSKEY_OFF_MANY.replace("{count}", "$count")
+    }
+
 object AuthMethodsGridView {
     /**
      * [values] carries the email link expiry and the email code lockout, set under their method
@@ -23,6 +38,7 @@ object AuthMethodsGridView {
         tenantSlug: String,
         values: WorkspaceSettingsUpdate,
         providersOn: Int,
+        passkeyOff: PasskeyOffWarning? = null,
     ) {
         val methods = GRID_METHODS.mapNotNull { key -> rows.firstOrNull { it.key == key } }
         div("ov-card") {
@@ -44,6 +60,9 @@ object AuthMethodsGridView {
                     attributes["data-method-key"] = row.key.name
                     renderRow(row, tenantSlug)
                     methodSetting(row.key, values)
+                    if (row.key == MethodKey.PASSKEY && passkeyOff != null && passkeyOff.count > 0) {
+                        passkeyOffNote(passkeyOff)
+                    }
                 }
             }
             val passwordRow = rows.firstOrNull { it.key == MethodKey.PASSWORD }
@@ -51,6 +70,23 @@ object AuthMethodsGridView {
                 notice(modifier = "notice--warn") {
                     span("notice__title") { +EnglishStrings.AUTH_METHODS_PASSWORD_OFF_WARNING }
                 }
+            }
+        }
+    }
+
+    /** A note under the Passkey row; once the admin has tried to turn it off, the form's own confirm button. */
+    private fun DIV.passkeyOffNote(warning: PasskeyOffWarning) {
+        if (!warning.confirming) {
+            p("edit-row__hint") { +passkeyOffText(warning.count) }
+            return
+        }
+        notice(modifier = "notice--warn") {
+            attributes["role"] = "alert"
+            span("notice__title") { +passkeyOffText(warning.count) }
+            // Submits the whole form with what was typed, so nothing the admin entered is lost.
+            button(type = ButtonType.submit, name = PASSKEY_OFF_CONFIRM_FIELD, classes = "btn btn--danger btn--sm") {
+                value = "true"
+                +EnglishStrings.SIGN_IN_METHODS_PASSKEY_OFF_CONFIRM
             }
         }
     }

@@ -6,6 +6,7 @@ import com.kauth.domain.model.AccessType
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEventType
+import com.kauth.domain.model.AuthMethods
 import com.kauth.domain.model.ResourceServer
 import com.kauth.domain.model.Role
 import com.kauth.domain.model.SecurityConfig
@@ -408,6 +409,48 @@ class EmailOtpServiceTest {
         val stored = authCodes.findByCode(result.authorizationCode)!!
         assertEquals(clientApp.id, stored.clientId)
         assertEquals(clientApp.redirectUris.first(), stored.redirectUri)
+    }
+
+    @Test
+    fun `a verified challenge is exchanged for one code only`() {
+        val (user, _) = seedChallenge(clientId = clientApp.clientId)
+        val service = newService()
+        service.verifyOtp(tenant.slug, "handle-1", "123456")
+
+        val first = service.issueAuthorizationCode(tenant.slug, "handle-1", user.id!!)
+        val second = service.issueAuthorizationCode(tenant.slug, "handle-1", user.id)
+
+        assertTrue(first is OtpCodeResult.Success)
+        assertEquals(OtpCodeResult.Failure(OtpError.InvalidOtp), second)
+        assertEquals(1, authCodes.all().size)
+    }
+
+    @Test
+    fun `exchangeable answers as issuance would, without spending anything`() {
+        val (user, _) = seedChallenge(clientId = clientApp.clientId)
+        val service = newService()
+        assertEquals(OtpError.InvalidOtp, service.exchangeable(tenant.slug, "handle-1", user.id!!))
+
+        service.verifyOtp(tenant.slug, "handle-1", "123456")
+        assertNull(service.exchangeable(tenant.slug, "handle-1", user.id))
+        assertNull(service.exchangeable(tenant.slug, "handle-1", user.id))
+        assertEquals(OtpError.InvalidOtp, service.exchangeable(tenant.slug, "handle-1", UserId(9999)))
+
+        service.issueAuthorizationCode(tenant.slug, "handle-1", user.id)
+        assertEquals(OtpError.InvalidOtp, service.exchangeable(tenant.slug, "handle-1", user.id))
+    }
+
+    @Test
+    fun `the code's amr carries the second factor the caller verified`() {
+        val (user, _) = seedChallenge(clientId = clientApp.clientId)
+        val service = newService()
+        service.verifyOtp(tenant.slug, "handle-1", "123456")
+
+        service.issueAuthorizationCode(tenant.slug, "handle-1", user.id!!) {
+            AuthMethods.withPasskeySecondFactor(it, synced = false)
+        }
+
+        assertEquals(listOf("otp", "hwk", "mfa"), authCodes.all().single().amr)
     }
 
     @Test

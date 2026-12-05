@@ -1,10 +1,13 @@
 package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.AppInfo
+import com.kauth.adapter.web.EnglishStrings
 import com.kauth.adapter.web.plugin.MaxRequestBodyBytesAttr
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.BackupExportV1
+import com.kauth.domain.model.Tenant
+import com.kauth.domain.model.by
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.BackupDecryptResult
 import com.kauth.domain.port.BackupDecryptionError
@@ -51,6 +54,7 @@ fun Route.adminBackupExportRoutes(
     backupEncryptionPort: BackupEncryptionPort,
     appInfo: AppInfo,
     currentSchemaVersion: Int,
+    auditLogPort: AuditLogPort? = null,
 ) {
     get("/settings/backup") {
         val session = call.sessions.get<AdminSession>()!!
@@ -126,6 +130,8 @@ fun Route.adminBackupExportRoutes(
             } finally {
                 passChars.fill(' ')
             }
+
+        auditLogPort?.recordConsoleExport(call, workspace, export.schemaVersion, includeSigningKeys, includeAuditLog)
 
         val filename = "${workspace.slug}-${export.exportedAt}.json.enc"
         call.response.headers.append(
@@ -280,6 +286,22 @@ fun Route.adminBackupImportRoutes(
             is BackupResult.Success -> {
                 val summary = result.value
                 auditLogPort?.recordConsoleImport(call, summary, export.schemaVersion, currentSchemaVersion)
+                if (summary.kept.isNotEmpty()) {
+                    return@post call.respondHtml(
+                        HttpStatusCode.OK,
+                        importResultPageImpl(
+                            wsPairs,
+                            session.username,
+                            summary.newTenantSlug,
+                            EnglishStrings.toastBackupImported(
+                                rewrites = summary.usernameRewrites.size,
+                                newSubjects = summary.usersWithNewSubject,
+                                clearedImages = summary.clearedImageUrls.size,
+                            ),
+                            summary.kept,
+                        ),
+                    )
+                }
                 call.respondRedirect(
                     "/admin/workspaces/${summary.newTenantSlug}?saved=imported" +
                         "&rewrites=${summary.usernameRewrites.size}&newsubjects=${summary.usersWithNewSubject}" +
@@ -317,6 +339,7 @@ private fun importErrorMessage(error: BackupError): String =
         is BackupError.SchemaTooNew -> error.message
         is BackupError.UnsupportedExportVersion -> error.message
         is BackupError.InvalidPayload -> error.message
+        is BackupError.Refused -> error.message
         is BackupError.WrongPassphrase -> error.message
         is BackupError.MalformedEnvelope -> error.message
         is BackupError.TenantNotFound -> error.message
@@ -361,11 +384,39 @@ private fun AuditLogPort.recordConsoleImport(
                     "applications" to summary.applications.toString(),
                     "resourceServers" to summary.resourceServers.toString(),
                     "usernameRewrites" to summary.usernameRewrites.size.toString(),
+                    "keptValues" to summary.kept.size.toString(),
                     "usersWithNewSubject" to summary.usersWithNewSubject.toString(),
                     "usernameRewriteDetail" to
                         summary.usernameRewrites.joinToString("; ") { "${it.from} -> ${it.to}" },
                     "clearedImageUrls" to summary.clearedImageUrls.joinToString("; "),
                 ),
-        ),
+        ).by(call.adminActor()),
+    )
+}
+
+/** The console's counterpart to the audit event the JSON export endpoint records; never the passphrase. */
+private fun AuditLogPort.recordConsoleExport(
+    call: ApplicationCall,
+    workspace: Tenant,
+    schemaVersion: Int,
+    includedSigningKeys: Boolean,
+    includedAuditLog: Boolean,
+) {
+    record(
+        AuditEvent(
+            tenantId = workspace.id,
+            userId = null,
+            clientId = null,
+            eventType = AuditEventType.ADMIN_TENANT_EXPORTED,
+            ipAddress = null,
+            userAgent = null,
+            details =
+                mapOf(
+                    "sourceSlug" to workspace.slug,
+                    "schemaVersion" to schemaVersion.toString(),
+                    "includedSigningKeys" to includedSigningKeys.toString(),
+                    "includedAuditLog" to includedAuditLog.toString(),
+                ),
+        ).by(call.adminActor()),
     )
 }

@@ -7,6 +7,7 @@ import com.kauth.domain.model.ApiScope
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEventType
+import com.kauth.domain.model.GrantType
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
@@ -119,6 +120,7 @@ class AdminBackupRoutesTest {
             accessType = AccessType.PUBLIC,
             enabled = true,
             redirectUris = listOf("https://acme.example.com/cb"),
+            grantTypes = setOf(GrantType.AUTHORIZATION_CODE),
         )
 
     private val acmeUser =
@@ -261,6 +263,9 @@ class AdminBackupRoutesTest {
                 }
             assertEquals(HttpStatusCode.OK, response.status)
             assertTrue(auditPort.hasEvent(AuditEventType.ADMIN_TENANT_EXPORTED))
+            val event = auditPort.events.single { it.eventType == AuditEventType.ADMIN_TENANT_EXPORTED }
+            assertEquals("export-only", event.details["apiKeyName"])
+            assertNotNull(event.details["apiKeyId"])
         }
 
     @Test
@@ -404,6 +409,8 @@ class AdminBackupRoutesTest {
             val newTenant = tenantRepo.findBySlug("acme-staging")
             assertNotNull(newTenant, "imported tenant must exist on the destination side")
             assertTrue(auditPort.hasEvent(AuditEventType.ADMIN_TENANT_IMPORTED))
+            val imported = auditPort.events.single { it.eventType == AuditEventType.ADMIN_TENANT_IMPORTED }
+            assertEquals("full-scope", imported.details["apiKeyName"])
             // The export carried no signing keys; the tenant must be able to sign tokens without a restart.
             assertEquals(1, tenantKeys.findAllKeys(newTenant.id).size)
             assertNotNull(tenantKeys.findActiveKey(newTenant.id))
@@ -439,6 +446,50 @@ class AdminBackupRoutesTest {
                 }
 
             assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+        }
+
+    private suspend fun importBody(
+        client: io.ktor.server.testing.ApplicationTestBuilder,
+        envelope: String,
+    ) = client.client.post("/admin/api/v1/tenants/import") {
+        bearerAuth(fullScopeKey)
+        contentType(ContentType.Application.Json)
+        setBody(
+            """{"envelope":"$envelope","passphrase":"this-is-a-strong-passphrase","newSlug":"acme-staging"}""",
+        )
+    }
+
+    @Test
+    fun `import returns 422 and writes nothing when the backup has a value this version refuses`() =
+        testApplication {
+            application { installTestApp() }
+            tenantRepo.update(tenantRepo.findBySlug("acme")!!.copy(tokenExpirySeconds = 30))
+            val envelope = exportEnvelope(client = this, key = fullScopeKey, slug = "acme")
+
+            val response = importBody(this, envelope)
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertTrue(
+                "The backup has values this version refuses" in response.bodyAsText(),
+                response.bodyAsText(),
+            )
+            assertEquals(null, tenantRepo.findBySlug("acme-staging"))
+        }
+
+    @Test
+    fun `import lists the legacy values it kept in the response`() =
+        testApplication {
+            application { installTestApp() }
+            tenantRepo.update(
+                tenantRepo.findBySlug("acme")!!.copy(tokenExpirySeconds = 3600, refreshTokenExpirySeconds = 3600),
+            )
+            val envelope = exportEnvelope(client = this, key = fullScopeKey, slug = "acme")
+
+            val response = importBody(this, envelope)
+
+            assertEquals(HttpStatusCode.Created, response.status)
+            val kept = Json.parseToJsonElement(response.bodyAsText()).jsonObject["kept"]!!.toString()
+            assertTrue("refresh token lifetime" in kept, kept)
         }
 
     private suspend fun exportEnvelope(

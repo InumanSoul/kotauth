@@ -1,5 +1,6 @@
 package com.kauth.adapter.web.admin
 
+import com.kauth.adapter.web.api.apiKeyActor
 import com.kauth.adapter.web.api.respondAdminError
 import com.kauth.adapter.web.api.respondProblem
 import com.kauth.adapter.web.api.toWorkspaceApiDto
@@ -69,6 +70,7 @@ fun Route.adminTenantRoutes(
                         issuerUrl = request.issuerUrl?.trim()?.takeIf { it.isNotBlank() },
                         registrationEnabled = request.registrationEnabled,
                         emailVerificationRequired = request.emailVerificationRequired,
+                        actor = call.apiKeyActor(masterKey),
                     )
                 when (result) {
                     is AdminResult.Success -> call.respond(HttpStatusCode.Created, result.value.toWorkspaceApiDto())

@@ -1,5 +1,6 @@
 package com.kauth.domain.service
 
+import com.kauth.domain.model.AuditActor
 import com.kauth.domain.model.RoleScope
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.port.TenantProvisioningPort
@@ -25,6 +26,7 @@ class WorkspaceCreationService(
         issuerUrl: String?,
         registrationEnabled: Boolean = true,
         emailVerificationRequired: Boolean = false,
+        actor: AuditActor? = null,
     ): AdminResult<Tenant> {
         val block = {
             val created =
@@ -34,17 +36,21 @@ class WorkspaceCreationService(
                     issuerUrl = issuerUrl,
                     registrationEnabled = registrationEnabled,
                     emailVerificationRequired = emailVerificationRequired,
+                    actor = actor,
                 )
-            if (created is AdminResult.Success) provisionDefaults(created.value)
+            if (created is AdminResult.Success) provisionDefaults(created.value, actor)
             created
         }
         return transactionRunner?.runInTransaction(block) ?: block()
     }
 
-    private fun provisionDefaults(tenant: Tenant) {
+    private fun provisionDefaults(
+        tenant: Tenant,
+        actor: AuditActor?,
+    ) {
         tenantProvisioning.provision(tenant)
         for ((name, description) in DEFAULT_ROLES) {
-            val role = roleGroupService.createRole(tenant.id, name, description, RoleScope.TENANT, null)
+            val role = roleGroupService.createRole(tenant.id, name, description, RoleScope.TENANT, null, actor)
             // A fresh workspace has no roles, so a failure here is a defect; throwing rolls the creation back.
             check(role is AdminResult.Success) {
                 "Default role '$name' could not be created: ${(role as AdminResult.Failure).error.message}"

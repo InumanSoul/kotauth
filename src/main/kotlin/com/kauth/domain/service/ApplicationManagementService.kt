@@ -4,6 +4,7 @@ import com.kauth.domain.model.AccessType
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AssetSlot
+import com.kauth.domain.model.AuditActor
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.FOREIGN_ASSET_MESSAGE
@@ -12,6 +13,7 @@ import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.absoluteAssetUrl
 import com.kauth.domain.model.assetPath
 import com.kauth.domain.model.assetPathRefusal
+import com.kauth.domain.model.by
 import com.kauth.domain.model.isAssetPath
 import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.AssetStore
@@ -30,7 +32,10 @@ data class CreatedApplication(
 )
 
 /** Bounds for a per-client access-token lifetime: one minute to one day. */
-private val TOKEN_EXPIRY_RANGE = 60..86_400
+internal val TOKEN_EXPIRY_RANGE = 60..86_400
+
+/** The longest token audience an application may carry. */
+internal const val MAX_AUDIENCE_LENGTH = 200
 
 private const val CREATE_REDIRECT_URI_REQUIRED =
     "At least one redirect URI is required. The authorization code flow needs a registered URI to bind to."
@@ -86,6 +91,7 @@ class ApplicationManagementService(
         brandColor: String? = null,
         launcherUrl: String? = null,
         iconUrl: String? = null,
+        actor: AuditActor? = null,
     ): AdminResult<CreatedApplication> {
         if (clientId.isBlank()) {
             return AdminResult.Failure(AdminError.Validation("Client ID is required."))
@@ -104,7 +110,7 @@ class ApplicationManagementService(
         grantFailure(resolvedAccessType, grantTypes, redirectUris, CREATE_REDIRECT_URI_REQUIRED)?.let { return it }
         redirectUriFailure(redirectUris)?.let { return it }
         val trimmedAudience = audience?.trim()?.takeIf { it.isNotBlank() }
-        if (trimmedAudience != null && trimmedAudience.length > 200) {
+        if (trimmedAudience != null && trimmedAudience.length > MAX_AUDIENCE_LENGTH) {
             return AdminResult.Failure(AdminError.Validation("Token audience must be 200 characters or fewer."))
         }
         brandingFailure(loginTagline.trimmedOrNull(), brandColor.trimmedOrNull())?.let { return it }
@@ -151,7 +157,7 @@ class ApplicationManagementService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("clientId" to created.clientId),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(CreatedApplication(created, secret))
@@ -161,6 +167,7 @@ class ApplicationManagementService(
      * A null argument keeps the stored value. For [tokenExpiryOverride], 0 clears it; for the
      * string fields that may be absent, blank clears them.
      */
+    @Suppress("CyclomaticComplexMethod")
     fun updateApplication(
         appId: ApplicationId,
         tenantId: TenantId,
@@ -178,6 +185,7 @@ class ApplicationManagementService(
         consentRequired: Boolean? = null,
         loginTagline: String? = null,
         brandColor: String? = null,
+        actor: AuditActor? = null,
     ): AdminResult<Application> {
         val app =
             applicationRepository.findById(appId)
@@ -216,7 +224,7 @@ class ApplicationManagementService(
             ?.let { return it }
         // Only URIs this update adds: one registered before the rule existed must not block every later save.
         redirectUriFailure(resolvedRedirectUris - app.redirectUris.toSet())?.let { return it }
-        if (resolvedAudience != null && resolvedAudience.length > 200) {
+        if (resolvedAudience != null && resolvedAudience.length > MAX_AUDIENCE_LENGTH) {
             return AdminResult.Failure(AdminError.Validation("Token audience must be 200 characters or fewer."))
         }
         if (tokenExpiryOverride != null && resolvedTokenExpiry != null && resolvedTokenExpiry !in TOKEN_EXPIRY_RANGE) {
@@ -263,7 +271,7 @@ class ApplicationManagementService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("clientId" to app.clientId),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(updated)
@@ -273,6 +281,7 @@ class ApplicationManagementService(
         appId: ApplicationId,
         tenantId: TenantId,
         enabled: Boolean,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         val app =
             applicationRepository.findById(appId)
@@ -294,7 +303,7 @@ class ApplicationManagementService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("clientId" to app.clientId, "enabled" to enabled.toString()),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(Unit)
@@ -303,6 +312,7 @@ class ApplicationManagementService(
     fun regenerateClientSecret(
         appId: ApplicationId,
         tenantId: TenantId,
+        actor: AuditActor? = null,
     ): AdminResult<String> {
         val app =
             applicationRepository.findById(appId)
@@ -324,7 +334,7 @@ class ApplicationManagementService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("clientId" to app.clientId),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(secret)
@@ -333,6 +343,7 @@ class ApplicationManagementService(
     fun deleteApplication(
         appId: ApplicationId,
         tenantId: TenantId,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         val app =
             applicationRepository.findById(appId)
@@ -365,7 +376,7 @@ class ApplicationManagementService(
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("clientId" to app.clientId),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(Unit)
@@ -384,23 +395,11 @@ class ApplicationManagementService(
         grantTypes: Set<GrantType>,
         redirectUris: List<String>,
         redirectUriRequired: String,
-    ): AdminResult.Failure? {
-        val problem =
-            when {
-                grantTypes.isEmpty() && accessType != AccessType.BEARER_ONLY ->
-                    "Select at least one grant type this application will use."
-                accessType == AccessType.BEARER_ONLY && grantTypes.isNotEmpty() ->
-                    "Bearer-only applications validate tokens and never initiate a flow, so they " +
-                        "cannot be registered for any grant type. Clear the selected grants, or change " +
-                        "the access type to public or confidential."
-                GrantType.CLIENT_CREDENTIALS in grantTypes && accessType != AccessType.CONFIDENTIAL ->
-                    "The client credentials grant requires a confidential application, " +
-                        "because it authenticates with a client secret."
-                GrantType.AUTHORIZATION_CODE in grantTypes && redirectUris.isEmpty() -> redirectUriRequired
-                else -> null
-            }
-        return problem?.let { AdminResult.Failure(AdminError.Validation(it)) }
-    }
+    ): AdminResult.Failure? =
+        (
+            grantProblem(accessType, grantTypes)
+                ?: redirectUriMissingProblem(grantTypes, redirectUris, redirectUriRequired)
+        )?.let { AdminResult.Failure(AdminError.Validation(it)) }
 
     /** A launcher URL must be http(s) and share an origin with one of the redirect URIs. */
     private fun launcherFailure(
@@ -490,3 +489,28 @@ class ApplicationManagementService(
             null
         }
 }
+
+/** Why [grantTypes] don't fit [accessType], or null when they do. */
+internal fun grantProblem(
+    accessType: AccessType,
+    grantTypes: Set<GrantType>,
+): String? =
+    when {
+        grantTypes.isEmpty() && accessType != AccessType.BEARER_ONLY ->
+            "Select at least one grant type this application will use."
+        accessType == AccessType.BEARER_ONLY && grantTypes.isNotEmpty() ->
+            "Bearer-only applications validate tokens and never initiate a flow, so they " +
+                "cannot be registered for any grant type. Clear the selected grants, or change " +
+                "the access type to public or confidential."
+        GrantType.CLIENT_CREDENTIALS in grantTypes && accessType != AccessType.CONFIDENTIAL ->
+            "The client credentials grant requires a confidential application, " +
+                "because it authenticates with a client secret."
+        else -> null
+    }
+
+/** The authorization code grant needs a registered URI to bind to; [redirectUriRequired] is the message. */
+internal fun redirectUriMissingProblem(
+    grantTypes: Set<GrantType>,
+    redirectUris: List<String>,
+    redirectUriRequired: String,
+): String? = redirectUriRequired.takeIf { GrantType.AUTHORIZATION_CODE in grantTypes && redirectUris.isEmpty() }

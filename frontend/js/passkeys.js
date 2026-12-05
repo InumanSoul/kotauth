@@ -148,6 +148,62 @@
     await assertWithPasskey(basePath + '/start', basePath + '/finish');
   }
 
+  // A user-verified assertion to the challenge [startUrl] hands out, serialized for a JSON post.
+  async function assertion(startUrl) {
+    const startResp = await fetch(startUrl, { method: 'POST', credentials: 'include' });
+    if (!startResp.ok) throw await serverError(startResp, 'start failed');
+    const options = decodeGetOptions(await startResp.json());
+    const credential = await navigator.credentials.get({ publicKey: options });
+    if (!credential) throw new Error('Passkey confirmation cancelled');
+    return serializeAssertion(credential);
+  }
+
+  // Shows recovery codes in [panel], once: fills its [data-codes-list] and wires its copy button.
+  function showRecoveryCodes(panel, codes) {
+    var list = panel.querySelector('[data-codes-list]');
+    list.textContent = '';
+    codes.forEach(function (code) {
+      var item;
+      if (list.tagName === 'UL') {
+        item = document.createElement('li');
+        var text = document.createElement('code');
+        text.textContent = code;
+        item.appendChild(text);
+      } else {
+        item = document.createElement('span');
+        item.className = 'recovery-code';
+        item.textContent = code;
+      }
+      list.appendChild(item);
+    });
+    var copy = panel.querySelector('[data-copy-codes]');
+    if (copy) {
+      copy.hidden = !navigator.clipboard;
+      var label = copy.textContent;
+      copy.onclick = function () {
+        navigator.clipboard.writeText(codes.join('\n')).then(function () {
+          copy.textContent = copy.getAttribute('data-copied-label') || label;
+          setTimeout(function () { copy.textContent = label; }, 2000);
+        });
+      };
+    }
+    var done = panel.querySelector('[data-codes-done]');
+    if (done) done.onclick = function () { window.location.reload(); };
+    panel.hidden = false;
+  }
+
+  // After a registration: the codes a first passkey comes with, or [otherwise] when there are none.
+  function afterEnrollment(result, otherwise) {
+    var codes = result && result.recovery_codes;
+    var panel = document.getElementById('passkey-codes-panel');
+    if (!codes || codes.length === 0 || !panel) {
+      otherwise();
+      return;
+    }
+    panel.querySelectorAll('[data-step="codes"]').forEach(function (step) { step.hidden = false; });
+    showRecoveryCodes(panel, codes);
+  }
+
   async function startConditionalMediation(basePath) {
     if (!window.PublicKeyCredential) return;
     if (typeof PublicKeyCredential.isConditionalMediationAvailable !== 'function') return;
@@ -222,6 +278,8 @@
     enrollPasskey,
     signInWithPasskey,
     confirmWithPasskey,
+    assertion,
+    showRecoveryCodes,
     startConditionalMediation,
     showError,
     clearError,
@@ -340,8 +398,8 @@
             openNameDialog(addTitle, '').then(function (name) {
               if (!name) return;
               clearError();
-              Kotauth.passkeys.enrollPasskey(base, name).then(function () {
-                window.location.reload();
+              Kotauth.passkeys.enrollPasskey(base, name).then(function (result) {
+                afterEnrollment(result, function () { window.location.reload(); });
               }).catch(function (err) {
                 showError(classifyException(err, strings));
               });
@@ -374,7 +432,14 @@
           btn.addEventListener('click', function () {
             var id = btn.getAttribute('data-passkey-id');
             fetch(base + '/' + id + '/revoke', { method: 'POST', credentials: 'include' })
-              .then(function () { window.location.reload(); })
+              .then(function (res) { return res.status === 200 ? res.json() : null; })
+              .then(function (body) {
+                if (body && body.recovery_codes_revoked > 0) {
+                  window.location.search = '?notice=recovery-codes-revoked';
+                } else {
+                  window.location.reload();
+                }
+              })
               .catch(function (err) { showError(classifyException(err, strings)); });
           });
         });
@@ -390,8 +455,13 @@
           enrollBtn.addEventListener('click', async function () {
             clearError();
             try {
-              await Kotauth.passkeys.enrollPasskey(base, defaultName);
-              window.location.assign(redirect);
+              var result = await Kotauth.passkeys.enrollPasskey(base, defaultName);
+              afterEnrollment(result, function () { window.location.assign(redirect); });
+              if (result && result.recovery_codes && result.recovery_codes.length) {
+                enrollBtn.hidden = true;
+                var skip = document.getElementById('passkey-skip');
+                if (skip) skip.hidden = true;
+              }
             } catch (err) {
               showError(classifyException(err, strings));
             }

@@ -65,6 +65,9 @@ class ApiOtpRoutesTest {
     private val resources = FakeResourceServerRepository()
     private val apiKeys = FakeApiKeyRepository()
     private val mfaRepository = com.kauth.fakes.FakeMfaRepository()
+    private val passkeys = FakeWebAuthnCredentialRepository()
+    private val relyingParty = FakeRelyingPartyAdapter()
+    private val webAuthnChallenges = com.kauth.fakes.FakeWebAuthnChallengeRepository()
     private val signer = com.kauth.infrastructure.EncryptionService("test-secret-key-32-chars-minimum-len")
     private val totpSecret =
         com.kauth.infrastructure.TotpUtil
@@ -102,6 +105,8 @@ class ApiOtpRoutesTest {
         resources.clear()
         apiKeys.clear()
         mfaRepository.clear()
+        passkeys.clear()
+        webAuthnChallenges.clear()
 
         val tenant =
             tenants.add(
@@ -466,7 +471,8 @@ class ApiOtpRoutesTest {
     fun `verify-mfa accepts a recovery code`() =
         testApplication {
             val alice = aliceWithTotp()
-            mfaRepository.saveRecoveryCodes(
+            mfaRepository.replaceRecoveryCodes(
+                alice.id!!,
                 listOf(
                     com.kauth.domain.model.MfaRecoveryCode(
                         userId = alice.id!!,
@@ -540,6 +546,473 @@ class ApiOtpRoutesTest {
             assertTrue(authCodes.all().isEmpty())
         }
 
+    // -- Passkey as the second factor (ADR-34) --------------------------------
+
+    private fun requireMfa() {
+        val acme = tenants.findBySlug("acme")!!
+        tenants.update(acme.copy(securityConfig = acme.securityConfig.copy(mfaPolicy = "required")))
+    }
+
+    private fun userWithPasskey(name: String): com.kauth.domain.model.User {
+        val tenantId = tenants.findBySlug("acme")!!.id
+        val user =
+            users.add(
+                com.kauth.domain.model.User(
+                    tenantId = tenantId,
+                    username = name,
+                    email = "$name@acme.test",
+                    fullName = name,
+                    passwordHash = "",
+                    emailVerified = true,
+                ),
+            )
+        passkeys.save(
+            com.kauth.domain.model.WebAuthnCredential(
+                userId = user.id!!,
+                tenantId = tenantId,
+                credentialId = FakeRelyingPartyAdapter.CANNED_CREDENTIAL_ID + name,
+                publicKeyCose = ByteArray(4),
+                signCounter = 0,
+                aaguid = null,
+                transports = emptyList(),
+                name = "Phone",
+                backupEligible = true,
+                backupState = true,
+                createdAt =
+                    java.time.Instant
+                        .now()
+                        .minusSeconds(3600),
+                lastUsedAt = null,
+            ),
+        )
+        return user
+    }
+
+    /** Signs [name] in with an email code and returns the `mfaToken` the second factor needs. */
+    private suspend fun ApplicationTestBuilder.mfaTokenFor(name: String): String {
+        client.post("/t/acme/api/v1/auth/send-otp") {
+            bearerAuth(sendKey)
+            contentType(ContentType.Application.Json)
+            setBody("""{"email":"$name@acme.test","originatingClientId":"acme-bff"}""")
+        }
+        val verify =
+            client.post("/t/acme/api/v1/auth/verify-otp") {
+                bearerAuth(verifyKey)
+                contentType(ContentType.Application.Json)
+                setBody(
+                    """{"challengeId":"${challenges.all().last().challengeId}","otp":"${email.otps.last().code}"}""",
+                )
+            }
+        assertEquals(HttpStatusCode.Forbidden, verify.status, verify.bodyAsText())
+        return mfaTokenFrom(verify.bodyAsText())
+    }
+
+    private suspend fun ApplicationTestBuilder.startPasskey(token: String) =
+        client.post("/t/acme/api/v1/auth/mfa/passkey/start") {
+            bearerAuth(verifyKey)
+            contentType(ContentType.Application.Json)
+            setBody("""{"mfaToken":"$token"}""")
+        }
+
+    /** An assertion whose clientDataJSON signs [challenge], the fake relying party's by default. */
+    private suspend fun ApplicationTestBuilder.finishPasskey(
+        token: String,
+        challenge: String = FakeRelyingPartyAdapter.CANNED_CHALLENGE,
+    ): HttpResponse {
+        val clientData =
+            java.util.Base64
+                .getUrlEncoder()
+                .withoutPadding()
+                .encodeToString("""{"type":"webauthn.get","challenge":"$challenge"}""".toByteArray())
+        val id = FakeRelyingPartyAdapter.CANNED_CREDENTIAL_ID
+        return client.post("/t/acme/api/v1/auth/mfa/passkey/finish") {
+            bearerAuth(verifyKey)
+            contentType(ContentType.Application.Json)
+            setBody("""{"mfaToken":"$token","credential":{"id":"$id","response":{"clientDataJSON":"$clientData"}}}""")
+        }
+    }
+
+    private fun queueAssertionFor(
+        name: String,
+        signCounter: Long = 1,
+    ) = relyingParty.queueAssertion(
+        FakeRelyingPartyAdapter.DEFAULT_ASSERTION_RESULT.copy(
+            credentialId = FakeRelyingPartyAdapter.CANNED_CREDENTIAL_ID + name,
+            newSignCounter = signCounter,
+        ),
+    )
+
+    @Test
+    fun `a passkey-only user on a required workspace gets mfa_required with passkey instead of enrollment_required`() =
+        testApplication {
+            requireMfa()
+            userWithPasskey("alice")
+            application { installApp(AlwaysAllowLimiter(), AlwaysAllowLimiter()) }
+
+            val verify = verifyEmailCode()
+
+            assertEquals(HttpStatusCode.Forbidden, verify.status)
+            val body = verify.bodyAsText()
+            assertTrue(""""error":"mfa_required"""" in body, body)
+            assertTrue(""""mfaRequirements":["passkey"]""" in body, body)
+            assertTrue(authCodes.all().isEmpty())
+        }
+
+    @Test
+    fun `a passkey-only user holding recovery codes is offered them too`() =
+        testApplication {
+            requireMfa()
+            val alice = userWithPasskey("alice")
+            mfaRepository.replaceRecoveryCodes(
+                alice.id!!,
+                listOf(
+                    com.kauth.domain.model.MfaRecoveryCode(
+                        userId = alice.id,
+                        tenantId = alice.tenantId,
+                        codeHash =
+                            com.kauth.fakes
+                                .FakePasswordHasher()
+                                .hash("recovery-code-one"),
+                    ),
+                ),
+            )
+            application { installApp(AlwaysAllowLimiter(), AlwaysAllowLimiter()) }
+
+            val body = verifyEmailCode().bodyAsText()
+
+            assertTrue(""""mfaRequirements":["passkey","recovery-code"]""" in body, body)
+        }
+
+    @Test
+    fun `a user with both factors is offered the code and the passkey`() =
+        testApplication {
+            val alice = aliceWithTotp()
+            passkeys.save(
+                com.kauth.domain.model.WebAuthnCredential(
+                    userId = alice.id!!,
+                    tenantId = alice.tenantId,
+                    credentialId = FakeRelyingPartyAdapter.CANNED_CREDENTIAL_ID,
+                    publicKeyCose = ByteArray(4),
+                    signCounter = 0,
+                    aaguid = null,
+                    transports = emptyList(),
+                    name = "Phone",
+                    backupEligible = false,
+                    backupState = false,
+                    createdAt = java.time.Instant.now(),
+                    lastUsedAt = null,
+                ),
+            )
+            application { installApp(AlwaysAllowLimiter(), AlwaysAllowLimiter()) }
+
+            val body = verifyEmailCode().bodyAsText()
+
+            assertTrue(""""mfaRequirements":["otp","passkey","recovery-code"]""" in body, body)
+        }
+
+    @Test
+    fun `start then finish issues a code with amr containing mfa`() =
+        testApplication {
+            requireMfa()
+            userWithPasskey("alice")
+            application { installApp(AlwaysAllowLimiter(), AlwaysAllowLimiter()) }
+            val token = mfaTokenFor("alice")
+
+            val start = startPasskey(token)
+            assertEquals(HttpStatusCode.OK, start.status, start.bodyAsText())
+            assertTrue(""""publicKey"""" in start.bodyAsText())
+            assertTrue(""""userVerification":"required"""" in start.bodyAsText())
+            val held = webAuthnChallenges.all.single()
+            assertEquals("api:${challenges.all().last().challengeId}", held.binding)
+
+            queueAssertionFor("alice")
+            val finish = finishPasskey(token)
+
+            assertEquals(HttpStatusCode.OK, finish.status, finish.bodyAsText())
+            assertTrue(""""authorizationCode"""" in finish.bodyAsText())
+            assertEquals(listOf("otp", "swk", "mfa"), authCodes.all().single().amr)
+        }
+
+    @Test
+    fun `an mfaToken for another user or workspace is refused and consumes nothing`() =
+        testApplication {
+            requireMfa()
+            val alice = userWithPasskey("alice")
+            userWithPasskey("bob")
+            application { installApp(AlwaysAllowLimiter(), AlwaysAllowLimiter()) }
+            val aliceToken = mfaTokenFor("alice")
+            val aliceChallengeId = challenges.all().last().challengeId
+            assertEquals(HttpStatusCode.OK, startPasskey(aliceToken).status)
+            val bobToken = mfaTokenFor("bob")
+            val otherWorkspace =
+                signer.signCookie(
+                    "otp-mfa|${tenants.findBySlug("acme")!!.id.value + 1}|${alice.id!!.value}|$aliceChallengeId|" +
+                        "${java.time.Instant.now().plusSeconds(300).epochSecond}",
+                )
+
+            val foreign = finishPasskey(otherWorkspace)
+            assertEquals(HttpStatusCode.Unauthorized, foreign.status)
+            assertTrue("invalid_mfa_token" in foreign.bodyAsText())
+            assertEquals(HttpStatusCode.Unauthorized, startPasskey(otherWorkspace).status)
+
+            queueAssertionFor("alice")
+            val asBob = finishPasskey(bobToken)
+            assertEquals(HttpStatusCode.UnprocessableEntity, asBob.status, asBob.bodyAsText())
+            assertTrue("invalid_passkey" in asBob.bodyAsText())
+
+            assertTrue(authCodes.all().isEmpty())
+            assertEquals(1, webAuthnChallenges.all.size, "Alice's challenge is still unanswered")
+            queueAssertionFor("alice")
+            assertEquals(HttpStatusCode.OK, finishPasskey(aliceToken).status)
+        }
+
+    @Test
+    fun `a finish answer replayed is refused`() =
+        testApplication {
+            requireMfa()
+            userWithPasskey("alice")
+            application { installApp(AlwaysAllowLimiter(), AlwaysAllowLimiter()) }
+            val token = mfaTokenFor("alice")
+            startPasskey(token)
+            relyingParty.throwOnFinishAssertion = "bad signature"
+            assertEquals(HttpStatusCode.UnprocessableEntity, finishPasskey(token).status)
+            relyingParty.throwOnFinishAssertion = null
+
+            queueAssertionFor("alice")
+            val replay = finishPasskey(token)
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, replay.status, replay.bodyAsText())
+            assertTrue("invalid_passkey" in replay.bodyAsText())
+            assertTrue(authCodes.all().isEmpty(), "The answered challenge answers nothing more")
+        }
+
+    @Test
+    fun `an mfaToken is spent by the code it was exchanged for`() =
+        testApplication {
+            requireMfa()
+            userWithPasskey("alice")
+            application { installApp(AlwaysAllowLimiter(), AlwaysAllowLimiter()) }
+            val token = mfaTokenFor("alice")
+            startPasskey(token)
+            queueAssertionFor("alice")
+            assertEquals(HttpStatusCode.OK, finishPasskey(token).status)
+
+            queueAssertionFor("alice", signCounter = 2)
+            val again = finishPasskey(token)
+
+            assertEquals(HttpStatusCode.Unauthorized, again.status, again.bodyAsText())
+            assertTrue("invalid_mfa_token" in again.bodyAsText())
+            assertEquals(1, authCodes.all().size, "No second code")
+        }
+
+    private fun recoveryCodeFor(user: com.kauth.domain.model.User) =
+        mfaRepository.replaceRecoveryCodes(
+            user.id!!,
+            listOf(
+                com.kauth.domain.model.MfaRecoveryCode(
+                    userId = user.id!!,
+                    tenantId = user.tenantId,
+                    codeHash =
+                        com.kauth.fakes
+                            .FakePasswordHasher()
+                            .hash("recovery-code-one"),
+                ),
+            ),
+        )
+
+    private fun mfaSuccesses() =
+        audit.events.count { it.eventType == com.kauth.domain.model.AuditEventType.MFA_CHALLENGE_SUCCESS }
+
+    @Test
+    fun `a recovery code sent with a spent token is refused and stays unused`() =
+        testApplication {
+            val alice = aliceWithTotp()
+            recoveryCodeFor(alice)
+            application { installApp(AlwaysAllowLimiter(), AlwaysAllowLimiter()) }
+            val token = mfaTokenFrom(verifyEmailCode().bodyAsText())
+            val code =
+                com.kauth.infrastructure.TotpUtil
+                    .generateCode(totpSecret)
+            assertEquals(HttpStatusCode.OK, verifyMfa(token, code).status)
+
+            val again = verifyMfa(token, "recovery-code-one")
+
+            assertEquals(HttpStatusCode.Unauthorized, again.status, again.bodyAsText())
+            assertTrue("invalid_mfa_token" in again.bodyAsText())
+            assertEquals(1, mfaRepository.countUnusedRecoveryCodes(alice.tenantId, alice.id!!))
+        }
+
+    @Test
+    fun `a passkey finish with a spent token is refused before the assertion is checked`() =
+        testApplication {
+            requireMfa()
+            userWithPasskey("alice")
+            application { installApp(AlwaysAllowLimiter(), AlwaysAllowLimiter()) }
+            val token = mfaTokenFor("alice")
+            startPasskey(token)
+            // A second challenge for the same sign-in, started before its token was spent.
+            relyingParty.nextAssertionChallenges.addLast("c2Vjb25kLWNoYWxsZW5nZQ")
+            startPasskey(token)
+            queueAssertionFor("alice")
+            assertEquals(HttpStatusCode.OK, finishPasskey(token).status)
+            val successes = mfaSuccesses()
+
+            queueAssertionFor("alice", signCounter = 2)
+            val again = finishPasskey(token, challenge = "c2Vjb25kLWNoYWxsZW5nZQ")
+
+            assertEquals(HttpStatusCode.Unauthorized, again.status, again.bodyAsText())
+            assertTrue("invalid_mfa_token" in again.bodyAsText())
+            assertEquals(successes, mfaSuccesses(), "No second factor was checked")
+            assertEquals(1, webAuthnChallenges.all.size, "The second challenge is still held")
+            assertEquals(1, authCodes.all().size)
+        }
+
+    @Test
+    fun `a passkey start with a spent token is refused and stores no challenge`() =
+        testApplication {
+            requireMfa()
+            userWithPasskey("alice")
+            application { installApp(AlwaysAllowLimiter(), AlwaysAllowLimiter()) }
+            val token = mfaTokenFor("alice")
+            startPasskey(token)
+            queueAssertionFor("alice")
+            assertEquals(HttpStatusCode.OK, finishPasskey(token).status)
+
+            val again = startPasskey(token)
+
+            assertEquals(HttpStatusCode.Unauthorized, again.status, again.bodyAsText())
+            assertTrue(webAuthnChallenges.all.isEmpty())
+        }
+
+    @Test
+    fun `a sign-in whose email code was verified too long ago is gone and spends no factor`() =
+        testApplication {
+            val alice = aliceWithTotp()
+            recoveryCodeFor(alice)
+            application { installApp(AlwaysAllowLimiter(), AlwaysAllowLimiter()) }
+            val token = mfaTokenFrom(verifyEmailCode().bodyAsText())
+            val verified = challenges.all().single()
+            challenges.markConsumed(
+                verified.id!!,
+                java.time.Instant
+                    .now()
+                    .minusSeconds(EmailOtpService.VERIFIED_CHALLENGE_TTL_SECONDS + 60),
+            )
+
+            val response = verifyMfa(token, "recovery-code-one")
+
+            assertEquals(HttpStatusCode.Gone, response.status, response.bodyAsText())
+            assertEquals(1, mfaRepository.countUnusedRecoveryCodes(alice.tenantId, alice.id!!))
+            assertTrue(authCodes.all().isEmpty())
+        }
+
+    @Test
+    fun `verify-mfa spends the mfaToken too`() =
+        testApplication {
+            val alice = aliceWithTotp()
+            mfaRepository.replaceRecoveryCodes(
+                alice.id!!,
+                listOf(
+                    com.kauth.domain.model.MfaRecoveryCode(
+                        userId = alice.id,
+                        tenantId = alice.tenantId,
+                        codeHash =
+                            com.kauth.fakes
+                                .FakePasswordHasher()
+                                .hash("recovery-code-one"),
+                    ),
+                ),
+            )
+            application { installApp(AlwaysAllowLimiter(), AlwaysAllowLimiter()) }
+            val token = mfaTokenFrom(verifyEmailCode().bodyAsText())
+            val code =
+                com.kauth.infrastructure.TotpUtil
+                    .generateCode(totpSecret)
+            assertEquals(HttpStatusCode.OK, verifyMfa(token, code).status)
+
+            val again = verifyMfa(token, "recovery-code-one")
+
+            assertEquals(HttpStatusCode.Unauthorized, again.status, again.bodyAsText())
+            assertTrue("invalid_mfa_token" in again.bodyAsText())
+            assertEquals(1, authCodes.all().size, "No second code")
+        }
+
+    @Test
+    fun `passkeys off answers passkey_not_allowed`() =
+        testApplication {
+            val alice = aliceWithTotp()
+            passkeys.save(
+                com.kauth.domain.model.WebAuthnCredential(
+                    userId = alice.id!!,
+                    tenantId = alice.tenantId,
+                    credentialId = FakeRelyingPartyAdapter.CANNED_CREDENTIAL_ID,
+                    publicKeyCose = ByteArray(4),
+                    signCounter = 0,
+                    aaguid = null,
+                    transports = emptyList(),
+                    name = "Phone",
+                    backupEligible = true,
+                    backupState = true,
+                    createdAt = java.time.Instant.now(),
+                    lastUsedAt = null,
+                ),
+            )
+            val acme = tenants.findBySlug("acme")!!
+            tenants.update(acme.copy(passkeysEnabled = false))
+            application { installApp(AlwaysAllowLimiter(), AlwaysAllowLimiter()) }
+            val verify = verifyEmailCode().bodyAsText()
+            assertTrue(""""mfaRequirements":["otp","recovery-code"]""" in verify, verify)
+            val token = mfaTokenFrom(verify)
+
+            val start = startPasskey(token)
+            assertEquals(HttpStatusCode.Forbidden, start.status)
+            assertTrue("passkey_not_allowed" in start.bodyAsText())
+            val finish = finishPasskey(token)
+            assertEquals(HttpStatusCode.Forbidden, finish.status)
+            assertTrue("passkey_not_allowed" in finish.bodyAsText())
+            assertTrue(webAuthnChallenges.all.isEmpty())
+            assertTrue(authCodes.all().isEmpty())
+        }
+
+    @Test
+    fun `a user without a passkey answers passkey_not_allowed`() =
+        testApplication {
+            aliceWithTotp()
+            application { installApp(AlwaysAllowLimiter(), AlwaysAllowLimiter()) }
+            val token = mfaTokenFrom(verifyEmailCode().bodyAsText())
+
+            val start = startPasskey(token)
+
+            assertEquals(HttpStatusCode.Forbidden, start.status)
+            assertTrue("passkey_not_allowed" in start.bodyAsText())
+        }
+
+    @Test
+    fun `a passkey answer past the per-user MFA budget answers 429 and spends nothing`() =
+        testApplication {
+            requireMfa()
+            userWithPasskey("alice")
+            val spent =
+                object : RateLimiterPort {
+                    override val maxRequests = 0
+                    override val windowSeconds = 60L
+
+                    override fun isAllowed(key: String) = !key.startsWith("mfa:api:")
+
+                    override fun remaining(key: String) = 0
+
+                    override fun reset(key: String) = Unit
+                }
+            application { installApp(AlwaysAllowLimiter(), AlwaysAllowLimiter(), mfaLimiter = spent) }
+            val token = mfaTokenFor("alice")
+
+            assertEquals(HttpStatusCode.OK, startPasskey(token).status)
+            queueAssertionFor("alice")
+            assertEquals(HttpStatusCode.TooManyRequests, finishPasskey(token).status)
+            assertEquals(1, webAuthnChallenges.all.size, "The challenge is still unanswered")
+            assertTrue(authCodes.all().isEmpty())
+        }
+
     private fun stubSelfService(audit: com.kauth.fakes.FakeAuditLogPort) =
         com.kauth.domain.service.CredentialFlowService(
             userRepository = users,
@@ -582,12 +1055,14 @@ class ApiOtpRoutesTest {
         tenantRepository = tenants,
         passwordHasher = com.kauth.fakes.FakePasswordHasher(),
         auditLog = audit,
+        passkeys = passkeys,
     )
 
     private fun io.ktor.server.application.Application.installApp(
         emailLimiter: RateLimiterPort,
         ipLimiter: RateLimiterPort,
         encryptionService: com.kauth.infrastructure.EncryptionService? = signer,
+        mfaLimiter: RateLimiterPort = AlwaysAllowLimiter(),
     ) {
         install(ContentNegotiation) { json() }
         install(Authentication) {
@@ -655,6 +1130,7 @@ class ApiOtpRoutesTest {
                 resourceServerService = ResourceServerService(FakeResourceServerRepository(), FakeAuditLogPort()),
                 webAuthnService =
                     WebAuthnService(
+                        recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(),
                         secondFactorStartLimiter =
                             com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
                         startLimiter =
@@ -662,18 +1138,18 @@ class ApiOtpRoutesTest {
                                 maxRequests = 1000,
                                 windowSeconds = 60,
                             ),
-                        challenges = com.kauth.fakes.FakeWebAuthnChallengeRepository(),
-                        credentialRepository = FakeWebAuthnCredentialRepository(),
-                        relyingParty = FakeRelyingPartyAdapter(),
+                        challenges = webAuthnChallenges,
+                        credentialRepository = passkeys,
+                        relyingParty = relyingParty,
                         secretKey = "test-secret-key-32chars-long-xxxx",
-                        auditLog = FakeAuditLogPort(),
-                        userRepository = FakeUserRepository(),
+                        auditLog = audit,
+                        userRepository = users,
                     ),
-                webAuthnCredentialRepository = FakeWebAuthnCredentialRepository(),
+                webAuthnCredentialRepository = passkeys,
                 userRepository = users,
                 transactionRunner = com.kauth.fakes.FakeTransactionRunner(),
                 encryptionService = encryptionService,
-                mfaRateLimiter = AlwaysAllowLimiter(),
+                mfaRateLimiter = mfaLimiter,
             )
         }
     }

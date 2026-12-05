@@ -1,6 +1,7 @@
 package com.kauth.adapter.web.api
 
 import com.kauth.domain.model.ApiScope
+import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.SecurityConfig
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
@@ -44,12 +45,16 @@ import com.kauth.infrastructure.ApiKeyPrincipal
 import com.kauth.infrastructure.CachingClaimMapperService
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.patch
+import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.install
 import io.ktor.server.auth.Authentication
@@ -67,6 +72,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -590,6 +596,119 @@ class ApiWorkspaceRoutesTest {
     // Test wiring
     // -------------------------------------------------------------------------
 
+    @Test
+    fun `every REST admin event names the API key that made the call`() =
+        testApplication {
+            application { installTestApp() }
+            val created =
+                apiKeyService.create(
+                    tenantId = TenantId(1),
+                    name = "Provisioning",
+                    scopes =
+                        listOf(
+                            ApiScope.APPLICATIONS_WRITE,
+                            ApiScope.WORKSPACE_WRITE,
+                            ApiScope.ROLES_WRITE,
+                            ApiScope.USERS_WRITE,
+                            ApiScope.RESOURCE_SERVERS_WRITE,
+                        ),
+                ) as ApiKeyResult.Success
+            val key = created.value
+            auditLogPort.clear()
+
+            suspend fun send(
+                path: String,
+                body: String,
+                method: io.ktor.http.HttpMethod = io.ktor.http.HttpMethod.Post,
+            ) = client.request("/t/acme/api/v1$path") {
+                this.method = method
+                bearerAuth(key.rawKey)
+                header(HttpHeaders.UserAgent, "provisioner/1.0")
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
+
+            val responses =
+                listOf(
+                    send(
+                        "/applications",
+                        """{"clientId":"web","name":"Web","redirectUris":["https://app.example/cb"]}""",
+                    ),
+                    send(
+                        "/workspace",
+                        """{"displayName":"Acme Inc","botCheck":{"enabled":true,"provider":"turnstile",""" +
+                            """"siteKey":"site-key-123","secretKey":"secret-456"}}""",
+                        io.ktor.http.HttpMethod.Patch,
+                    ),
+                    send("/roles", """{"name":"editor"}"""),
+                    send(
+                        "/users",
+                        """{"username":"ada","email":"ada@acme.example","fullName":"Ada L","password":"Str0ng!Passw0rd"}""",
+                    ),
+                    send("/resource-servers", """{"identifier":"https://api.acme.dev","name":"Acme API"}"""),
+                )
+            responses.forEach { assertTrue(it.status.isSuccess(), "${it.status}: ${it.bodyAsText()}") }
+            val resourceServerId =
+                jsonCodec
+                    .parseToJsonElement(responses.last().bodyAsText())
+                    .jsonObject["id"]!!
+                    .jsonPrimitive.content
+            assertTrue(
+                send(
+                    "/resource-servers/$resourceServerId",
+                    """{"name":"Acme API v2"}""",
+                    io.ktor.http.HttpMethod.Put,
+                ).status.isSuccess(),
+            )
+
+            val adminEvents = auditLogPort.events.filter { it.eventType.name.startsWith("ADMIN_") }
+            assertEquals(
+                setOf(
+                    AuditEventType.ADMIN_CLIENT_CREATED,
+                    AuditEventType.ADMIN_TENANT_UPDATED,
+                    AuditEventType.ADMIN_BOT_CHECK_UPDATED,
+                    AuditEventType.ADMIN_ROLE_CREATED,
+                    AuditEventType.ADMIN_USER_CREATED,
+                    AuditEventType.ADMIN_API_CREATED,
+                    AuditEventType.ADMIN_API_UPDATED,
+                ),
+                adminEvents.map { it.eventType }.toSet(),
+            )
+            adminEvents.forEach { event ->
+                assertEquals("Provisioning", event.details["apiKeyName"], "${event.eventType}")
+                assertEquals(key.apiKey.id.toString(), event.details["apiKeyId"], "${event.eventType}")
+                assertEquals("provisioner/1.0", event.userAgent, "${event.eventType}")
+                assertNotNull(event.ipAddress, "${event.eventType}")
+            }
+
+            val other =
+                apiKeyService.create(
+                    tenantId = TenantId(1),
+                    name = "Other",
+                    scopes = listOf(ApiScope.ROLES_WRITE),
+                ) as ApiKeyResult.Success
+            auditLogPort.clear()
+            val secondCall =
+                client.request("/t/acme/api/v1/roles") {
+                    method = io.ktor.http.HttpMethod.Post
+                    bearerAuth(other.value.rawKey)
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"name":"viewer"}""")
+                }
+            assertTrue(secondCall.status.isSuccess())
+            val secondEvent = auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_ROLE_CREATED }
+            assertEquals("Other", secondEvent.details["apiKeyName"])
+            assertEquals(
+                other.value.apiKey.id
+                    .toString(),
+                secondEvent.details["apiKeyId"],
+            )
+            val everything = adminEvents.flatMap { it.details.values }.joinToString("\n")
+            assertFalse(everything.contains(key.rawKey))
+            assertFalse(everything.contains(key.apiKey.keyHash))
+            assertFalse(everything.contains("secret-456"))
+        }
+
     private fun io.ktor.server.application.Application.installTestApp() {
         install(ContentNegotiation) { json() }
         install(Authentication) {
@@ -630,6 +749,7 @@ class ApiWorkspaceRoutesTest {
                 resourceServerService = ResourceServerService(FakeResourceServerRepository(), auditLogPort),
                 webAuthnService =
                     WebAuthnService(
+                        recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(),
                         secondFactorStartLimiter =
                             com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
                         startLimiter =

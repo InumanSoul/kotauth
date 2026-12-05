@@ -456,6 +456,7 @@ fun Route.adminRoutes(
                         issuerUrl = issuerUrl,
                         registrationEnabled = prefill.registrationEnabled,
                         emailVerificationRequired = prefill.emailVerificationRequired,
+                        actor = call.adminActor(),
                     )
                 when (val result = created) {
                     is AdminResult.Failure -> {
@@ -566,12 +567,26 @@ fun Route.adminRoutes(
                     botCheckSettingsService = botCheckSettingsService,
                 )
 
+                // Sign-in methods lists the identity providers, so it takes their service.
+                route("/authentication") {
+                    signInMethodsRoutes(
+                        workspaceSettingsService,
+                        securityMethodsService,
+                        identityProviderService
+                            ?: identityProviderRepository?.let {
+                                com.kauth.domain.service
+                                    .IdentityProviderService(it, tenantRepository)
+                            },
+                        auditLogRepository,
+                        mfaService,
+                    )
+                }
+
                 adminLegacyRedirects()
 
                 adminAuthenticationRoutes(
                     workspaceSettingsService = workspaceSettingsService,
                     sessionRepository = sessionRepository,
-                    userRepository = userRepository,
                     botCheckSettingsService = botCheckSettingsService,
                     mfaService = mfaService,
                     baseUrl = baseUrl,
@@ -663,6 +678,7 @@ fun Route.adminRoutes(
                         backupEncryptionPort = backupEncryptionPort,
                         appInfo = appInfo,
                         currentSchemaVersion = flywaySchemaVersion,
+                        auditLogPort = auditLogPort,
                     )
                 }
             }

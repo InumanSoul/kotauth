@@ -2,6 +2,7 @@ package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.EnglishStrings
 import com.kauth.domain.model.AccessType
+import com.kauth.domain.model.AdminActor
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.GrantType
@@ -108,6 +109,7 @@ fun Route.adminApplicationRoutes(
                         grantTypes = grantTypes,
                         audience = audience,
                         consentRequired = params["consentRequired"] == "true",
+                        actor = call.adminActor(),
                     )
             ) {
                 is AdminResult.Failure -> {
@@ -206,7 +208,14 @@ fun Route.adminApplicationRoutes(
                         typed = typed,
                     )
                 }
-                when (val result = applicationManagementService.deleteApplication(app.id, workspace.id)) {
+                when (
+                    val result =
+                        applicationManagementService.deleteApplication(
+                            app.id,
+                            workspace.id,
+                            call.adminActor(),
+                        )
+                ) {
                     is AdminResult.Success ->
                         call.respondRedirect("/admin/workspaces/${workspace.slug}/applications?saved=deleted")
                     is AdminResult.Failure ->
@@ -296,6 +305,7 @@ fun Route.adminApplicationRoutes(
                                     ConsentService
                                         .isBuiltIn(app.clientId)
                                 },
+                            actor = call.adminActor(),
                         )
                 ) {
                     is AdminResult.Success ->
@@ -346,7 +356,12 @@ fun Route.adminApplicationRoutes(
                 val app =
                     applicationRepository.findByClientId(workspace.id, clientId)
                         ?: return@post call.respond(HttpStatusCode.NotFound)
-                applicationManagementService.setApplicationEnabled(app.id, workspace.id, !app.enabled)
+                applicationManagementService.setApplicationEnabled(
+                    app.id,
+                    workspace.id,
+                    !app.enabled,
+                    call.adminActor(),
+                )
                 call.respondRedirect("/admin/workspaces/$slug/applications/$clientId")
             }
 
@@ -359,7 +374,14 @@ fun Route.adminApplicationRoutes(
                 val app =
                     applicationRepository.findByClientId(workspace.id, clientId)
                         ?: return@post call.respond(HttpStatusCode.NotFound)
-                when (val result = applicationManagementService.regenerateClientSecret(app.id, workspace.id)) {
+                when (
+                    val result =
+                        applicationManagementService.regenerateClientSecret(
+                            app.id,
+                            workspace.id,
+                            call.adminActor(),
+                        )
+                ) {
                     is AdminResult.Success -> {
                         flash.put(call, clientSecretFlash(slug, clientId), session.username, result.value)
                         call.respondRedirect("/admin/workspaces/$slug/applications/$clientId")
@@ -380,7 +402,7 @@ fun Route.adminApplicationRoutes(
                 val roleId =
                     call.receiveParameters()["roleId"]?.toIntOrNull()?.let { RoleId(it) }
                         ?: return@post call.respond(HttpStatusCode.BadRequest)
-                updateDefaultRoles(app.id, workspace.id, roleGroupService) { current ->
+                updateDefaultRoles(app.id, workspace.id, roleGroupService, call.adminActor()) { current ->
                     current + roleId
                 }
                 call.respondRedirect("/admin/workspaces/$slug/applications/$clientId")
@@ -397,7 +419,7 @@ fun Route.adminApplicationRoutes(
                 val roleId =
                     call.receiveParameters()["roleId"]?.toIntOrNull()?.let { RoleId(it) }
                         ?: return@post call.respond(HttpStatusCode.BadRequest)
-                updateDefaultRoles(app.id, workspace.id, roleGroupService) { current ->
+                updateDefaultRoles(app.id, workspace.id, roleGroupService, call.adminActor()) { current ->
                     current - roleId
                 }
                 call.respondRedirect("/admin/workspaces/$slug/applications/$clientId")
@@ -465,7 +487,7 @@ fun Route.adminApplicationRoutes(
                                 com.kauth.domain.model
                                     .ResourceServerId(it)
                             }
-                    when (val result = resourceServerService.setAuthorized(app, selectedIds)) {
+                    when (val result = resourceServerService.setAuthorized(app, selectedIds, call.adminActor())) {
                         is com.kauth.domain.service.ResourceServerResult.Success -> {
                             // Authorizing an API seeds every scope it declares; the operator's
                             // per-scope choices are applied on top. Only for APIs that are actually
@@ -474,7 +496,15 @@ fun Route.adminApplicationRoutes(
                             var scopeError: String? = null
                             for (rsId in selectedIds) {
                                 val chosen = params.getAll("scope:${rsId.value}").orEmpty().toSet()
-                                when (val r = resourceServerService.setAllowedScopes(app, rsId, chosen)) {
+                                when (
+                                    val r =
+                                        resourceServerService.setAllowedScopes(
+                                            app,
+                                            rsId,
+                                            chosen,
+                                            call.adminActor(),
+                                        )
+                                ) {
                                     is com.kauth.domain.service.ResourceServerResult.Success -> Unit
                                     is com.kauth.domain.service.ResourceServerResult.Failure -> {
                                         scopeError = resourceServerErrorMessage(r.error)
@@ -539,6 +569,7 @@ private fun updateDefaultRoles(
     appId: ApplicationId,
     tenantId: com.kauth.domain.model.TenantId,
     roleGroupService: RoleGroupService,
+    actor: AdminActor,
     transform: (List<RoleId>) -> List<RoleId>,
 ) {
     val current =
@@ -546,7 +577,7 @@ private fun updateDefaultRoles(
             is AdminResult.Success -> r.value.mapNotNull { it.id }
             is AdminResult.Failure -> return
         }
-    roleGroupService.setClientDefaultRoles(tenantId, appId, transform(current).distinct())
+    roleGroupService.setClientDefaultRoles(tenantId, appId, transform(current).distinct(), actor)
 }
 
 private fun redirectUrisAnchor(
@@ -623,7 +654,12 @@ private class ApplicationDetailResponder(
         val workspace = call.attributes[WorkspaceAttr]
         when (
             val result =
-                applicationManagementService.updateApplication(app.id, workspace.id, redirectUris = uris)
+                applicationManagementService.updateApplication(
+                    app.id,
+                    workspace.id,
+                    redirectUris = uris,
+                    actor = call.adminActor(),
+                )
         ) {
             is AdminResult.Success -> call.respondRedirect(redirectUrisAnchor(workspace.slug, app.clientId))
             is AdminResult.Failure -> refuseRedirectUri(call, app, result.error.message, draft)

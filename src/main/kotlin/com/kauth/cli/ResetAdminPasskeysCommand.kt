@@ -41,7 +41,7 @@ object ResetAdminPasskeysCommand {
         }
 
         val count =
-            when (val result = services.webAuthnService.adminResetAll(masterTenant.id, userId, actorId = userId)) {
+            when (val result = services.webAuthnService.adminResetAll(masterTenant.id, userId)) {
                 is WebAuthnResult.Success -> result.value
                 is WebAuthnResult.Failure -> {
                     System.err.println("Failed to reset passkeys: ${result.error}")

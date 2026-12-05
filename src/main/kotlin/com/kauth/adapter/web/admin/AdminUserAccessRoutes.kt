@@ -33,7 +33,11 @@ internal fun Route.adminUserAccessRoutes(
         if (roleGroupService.listRoles(tenantId).none { it.id == roleId }) {
             return@post call.respond(HttpStatusCode.NotFound)
         }
-        call.afterAccessChange(roleGroupService.assignRoleToUser(userId, roleId, tenantId), userId, detail)
+        call.afterAccessChange(
+            roleGroupService.assignRoleToUser(userId, roleId, tenantId, call.adminActor()),
+            userId,
+            detail,
+        )
     }
 
     post("/roles/{roleId}/remove") {
@@ -43,7 +47,11 @@ internal fun Route.adminUserAccessRoutes(
         if (roleGroupService.listRoles(tenantId).none { it.id == roleId }) {
             return@post call.respond(HttpStatusCode.NotFound)
         }
-        call.afterAccessChange(roleGroupService.unassignRoleFromUser(userId, roleId, tenantId), userId, detail)
+        call.afterAccessChange(
+            roleGroupService.unassignRoleFromUser(userId, roleId, tenantId, call.adminActor()),
+            userId,
+            detail,
+        )
     }
 
     post("/groups") {
@@ -55,7 +63,11 @@ internal fun Route.adminUserAccessRoutes(
         if (roleGroupService.listGroups(tenantId).none { it.id == groupId }) {
             return@post call.respond(HttpStatusCode.NotFound)
         }
-        call.afterAccessChange(roleGroupService.addUserToGroup(userId, groupId, tenantId), userId, detail)
+        call.afterAccessChange(
+            roleGroupService.addUserToGroup(userId, groupId, tenantId, call.adminActor()),
+            userId,
+            detail,
+        )
     }
 
     post("/groups/{groupId}/remove") {
@@ -66,7 +78,11 @@ internal fun Route.adminUserAccessRoutes(
         if (roleGroupService.listGroups(tenantId).none { it.id == groupId }) {
             return@post call.respond(HttpStatusCode.NotFound)
         }
-        call.afterAccessChange(roleGroupService.removeUserFromGroup(userId, groupId, tenantId), userId, detail)
+        call.afterAccessChange(
+            roleGroupService.removeUserFromGroup(userId, groupId, tenantId, call.adminActor()),
+            userId,
+            detail,
+        )
     }
 }
 

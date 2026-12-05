@@ -437,6 +437,13 @@ class AdminSettingsTest {
 
             assertEquals(HttpStatusCode.Found, response.status)
             assertEquals("/admin/workspaces/acme/settings/email?saved=true", response.headers["Location"])
+            assertEquals(
+                "admin",
+                auditLogPort.events
+                    .single {
+                        it.eventType == AuditEventType.ADMIN_SMTP_UPDATED
+                    }.details["adminUsername"],
+            )
         }
 
     @Test
@@ -681,8 +688,11 @@ class AdminSettingsTest {
                 tenantRepo.findBySlug("acme")!!.botCheck,
             )
             assertEquals(
-                UserId(1),
-                auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_BOT_CHECK_UPDATED }.userId,
+                "admin",
+                auditLogPort.events
+                    .single {
+                        it.eventType == AuditEventType.ADMIN_BOT_CHECK_UPDATED
+                    }.details["adminUsername"],
                 "the audit names the admin who changed it",
             )
 

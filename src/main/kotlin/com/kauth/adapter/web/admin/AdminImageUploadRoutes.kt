@@ -85,7 +85,7 @@ internal fun Route.adminImageUploadRoutes(
             val slug = call.attributes[WorkspaceAttr].slug
             val result =
                 call.receiveImageOrRespond(uploadRateLimiter, brandingPage) { bytes ->
-                    brandingAssetService.uploadWorkspaceImage(slug, slot, bytes)
+                    brandingAssetService.uploadWorkspaceImage(slug, slot, bytes, call.adminActor())
                 } ?: return@post
             call.respondImageResult(result, brandingPath(slug), brandingPage)
         }
@@ -93,7 +93,7 @@ internal fun Route.adminImageUploadRoutes(
             val slot = BRANDING_SLOTS[call.parameters["slot"]] ?: return@post call.respond(HttpStatusCode.NotFound)
             val slug = call.attributes[WorkspaceAttr].slug
             call.respondImageResult(
-                brandingAssetService.removeWorkspaceImage(slug, slot),
+                brandingAssetService.removeWorkspaceImage(slug, slot, call.adminActor()),
                 brandingPath(slug),
                 brandingPage,
             )
@@ -124,14 +124,14 @@ internal fun Route.adminImageUploadRoutes(
             val workspace = call.attributes[WorkspaceAttr]
             val result =
                 call.receiveImageOrRespond(uploadRateLimiter, editPage(app)) { bytes ->
-                    brandingAssetService.uploadApplicationIcon(workspace.id, app.id, bytes)
+                    brandingAssetService.uploadApplicationIcon(workspace.id, app.id, bytes, call.adminActor())
                 } ?: return@post
             call.respondImageResult(result, editPath(workspace.slug, app.clientId), editPage(app))
         }
         post("/remove") {
             val app = call.application() ?: return@post call.respond(HttpStatusCode.NotFound)
             val workspace = call.attributes[WorkspaceAttr]
-            val result = brandingAssetService.removeApplicationIcon(workspace.id, app.id)
+            val result = brandingAssetService.removeApplicationIcon(workspace.id, app.id, call.adminActor())
             call.respondImageResult(result, editPath(workspace.slug, app.clientId), editPage(app))
         }
     }

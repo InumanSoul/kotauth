@@ -50,6 +50,7 @@ internal fun Route.apiResourceServerRoutes(
                         description = body.description,
                         scopes = body.scopes,
                         scopeDescriptions = body.scopeDescriptions,
+                        actor = call.apiKeyActor(),
                     )
             ) {
                 is ResourceServerResult.Success -> call.respond(HttpStatusCode.Created, result.value.toApiDto())
@@ -94,6 +95,7 @@ internal fun Route.apiResourceServerRoutes(
                             description = body.description,
                             scopes = body.scopes,
                             scopeDescriptions = body.scopeDescriptions,
+                            actor = call.apiKeyActor(),
                         )
                 ) {
                     is ResourceServerResult.Success -> call.respond(HttpStatusCode.OK, result.value.toApiDto())
@@ -107,7 +109,7 @@ internal fun Route.apiResourceServerRoutes(
                 val id =
                     call.parameters["id"]?.toIntOrNull()?.let { ResourceServerId(it) }
                         ?: return@delete call.respondProblem(HttpStatusCode.BadRequest, "Invalid ID", "")
-                when (val result = resourceServerService.delete(tenantId, id)) {
+                when (val result = resourceServerService.delete(tenantId, id, call.apiKeyActor())) {
                     is ResourceServerResult.Success -> call.respond(HttpStatusCode.NoContent, "")
                     is ResourceServerResult.Failure -> call.respondResourceServerError(result.error)
                 }
@@ -162,7 +164,11 @@ internal fun Route.apiResourceServerRoutes(
             val body = call.receive<SetAuthorizedResourceServersRequest>()
             when (
                 val result =
-                    resourceServerService.setAuthorized(app, body.resourceServerIds.map { ResourceServerId(it) })
+                    resourceServerService.setAuthorized(
+                        app,
+                        body.resourceServerIds.map { ResourceServerId(it) },
+                        call.apiKeyActor(),
+                    )
             ) {
                 is ResourceServerResult.Success -> call.respond(HttpStatusCode.NoContent, "")
                 is ResourceServerResult.Failure -> call.respondResourceServerError(result.error)
@@ -190,7 +196,15 @@ internal fun Route.apiResourceServerRoutes(
                 requireScope(call, ApiScope.RESOURCE_SERVERS_WRITE) ?: return@put
                 val (app, rsId) = call.authorizedPairInTenant(applicationRepository) ?: return@put
                 val body = call.receive<SetAllowedScopesRequest>()
-                when (val result = resourceServerService.setAllowedScopes(app, rsId, body.scopes.toSet())) {
+                when (
+                    val result =
+                        resourceServerService.setAllowedScopes(
+                            app,
+                            rsId,
+                            body.scopes.toSet(),
+                            call.apiKeyActor(),
+                        )
+                ) {
                     is ResourceServerResult.Success -> call.respond(HttpStatusCode.NoContent, "")
                     is ResourceServerResult.Failure -> call.respondResourceServerError(result.error)
                 }

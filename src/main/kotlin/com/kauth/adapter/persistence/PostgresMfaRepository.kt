@@ -42,15 +42,6 @@ class PostgresMfaRepository(
                 .singleOrNull()
         }
 
-    override fun findEnrollmentById(id: Int): MfaEnrollment? =
-        transaction {
-            MfaEnrollmentsTable
-                .selectAll()
-                .where { MfaEnrollmentsTable.id eq id }
-                .map { it.toEnrollment() }
-                .singleOrNull()
-        }
-
     override fun findActiveEnrollments(tenantId: TenantId): Map<UserId, Instant> =
         transaction {
             MfaEnrollmentsTable
@@ -138,8 +129,33 @@ class PostgresMfaRepository(
                 }.map { it.toRecoveryCode() }
         }
 
-    override fun saveRecoveryCodes(codes: List<MfaRecoveryCode>): Unit =
+    override fun countUnusedRecoveryCodes(
+        tenantId: TenantId,
+        userId: UserId,
+    ): Int =
         transaction {
+            MfaRecoveryCodesTable
+                .selectAll()
+                .where {
+                    (MfaRecoveryCodesTable.tenantId eq tenantId.value) and
+                        (MfaRecoveryCodesTable.userId eq userId.value) and
+                        (MfaRecoveryCodesTable.usedAt.isNull())
+                }.count()
+                .toInt()
+        }
+
+    override fun replaceRecoveryCodes(
+        userId: UserId,
+        codes: List<MfaRecoveryCode>,
+    ): Unit =
+        transaction {
+            // The user's row lock queues concurrent replacements, so one set survives whole.
+            UsersTable
+                .select(UsersTable.id)
+                .where { UsersTable.id eq userId.value }
+                .forUpdate()
+                .toList()
+            MfaRecoveryCodesTable.deleteWhere { MfaRecoveryCodesTable.userId eq userId.value }
             val now = OffsetDateTime.now(ZoneOffset.UTC)
             MfaRecoveryCodesTable.batchInsert(codes) { code ->
                 this[MfaRecoveryCodesTable.userId] = code.userId.value
@@ -157,9 +173,14 @@ class PostgresMfaRepository(
             }
         }
 
-    override fun deleteRecoveryCodesByUser(userId: UserId): Unit =
+    override fun deleteRecoveryCodes(
+        tenantId: TenantId,
+        userId: UserId,
+    ): Unit =
         transaction {
-            MfaRecoveryCodesTable.deleteWhere { MfaRecoveryCodesTable.userId eq userId.value }
+            MfaRecoveryCodesTable.deleteWhere {
+                (MfaRecoveryCodesTable.tenantId eq tenantId.value) and (MfaRecoveryCodesTable.userId eq userId.value)
+            }
         }
 
     // -----------------------------------------------------------------------

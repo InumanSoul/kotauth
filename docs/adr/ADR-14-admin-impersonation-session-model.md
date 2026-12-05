@@ -104,9 +104,11 @@ opposite of least-privilege.
   admin-logout path in the future cannot accidentally leave impersonation
   tokens valid.
 - Audit attribution is complete: every action performed during impersonation
-  carries `act.sub` on its token, and the `ADMIN_IMPERSONATION_STARTED` event
-  records `admin_user_id`, `admin_username`, `target_user_id`,
-  `target_username`, `admin_session_id`, and `impersonation_session_id`.
+  carries `act.sub` on its token, and the `ADMIN_IMPERSONATION_STARTED` and
+  `ADMIN_IMPERSONATION_ENDED` events record the impersonated user as their
+  subject (`user_id`), the admin as `adminUserId` and `adminUsername`, and
+  `target_user_id`, `admin_session_id` and `impersonation_session_id`
+  (`target_username` too, on start).
 
 **Negative:**
 

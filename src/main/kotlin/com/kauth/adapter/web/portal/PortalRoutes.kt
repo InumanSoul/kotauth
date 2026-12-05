@@ -359,7 +359,7 @@ fun Route.portalRoutes(
             val dbSessionId = session.portalSessionId
             if (dbSessionId != null && sessionRepository != null) {
                 val dbSession = sessionRepository.findById(SessionId(dbSessionId))
-                if (dbSession == null || dbSession.revokedAt != null) {
+                if (dbSession == null || dbSession.endsPortal()) {
                     sessions.clear<PortalSession>()
                     return null
                 }
@@ -710,6 +710,15 @@ fun Route.portalRoutes(
             val session = call.portalSession(slug) ?: return@get call.respondRedirect("/t/$slug/account/login")
             val tenant = tenantRepository.findBySlug(slug) ?: return@get call.respond(HttpStatusCode.NotFound)
             val mfaEnabled = mfaService?.shouldChallengeMfa(UserId(session.userId)) ?: false
+            val recoveryCodes =
+                mfaService?.let { mfa ->
+                    val factor = mfa.secondFactorFor(UserId(session.userId), tenant)
+                    RecoveryCodesCard(
+                        left = mfa.recoveryCodesLeft(UserId(session.userId), tenant.id),
+                        byCode = factor.acceptsCode,
+                        byPasskey = factor.acceptsPasskey,
+                    ).takeIf { factor.isEnrolled }
+                }
             val successMsg = call.request.queryParameters["success"]
             val errorMsg = call.request.queryParameters["error"]
             // notice = shown when the user was redirected here because MFA setup is required
@@ -723,6 +732,7 @@ fun Route.portalRoutes(
                     ctx = call.portalViewContext(tenant),
                     layout = tenant.portalConfig.layout,
                     mfaEnabled = mfaEnabled,
+                    recoveryCodes = recoveryCodes,
                     successMsg = successMsg,
                     errorMsg = errorMsg,
                     noticeMsg = noticeMsg,
@@ -740,6 +750,9 @@ fun Route.portalRoutes(
             val session =
                 call.portalSession(slug)
                     ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "not_authenticated"))
+            if (session.isImpersonation) {
+                return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "Impersonation"))
+            }
             if (mfaService == null) return@post call.respond(HttpStatusCode.NotFound)
 
             val tenant = tenantRepository.findById(TenantId(session.tenantId))
@@ -771,6 +784,9 @@ fun Route.portalRoutes(
             val session =
                 call.portalSession(slug)
                     ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "not_authenticated"))
+            if (session.isImpersonation) {
+                return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "Impersonation"))
+            }
             if (mfaService == null) return@post call.respond(HttpStatusCode.NotFound)
 
             val params = call.receiveParameters()
@@ -794,6 +810,9 @@ fun Route.portalRoutes(
             val session =
                 call.portalSession(slug)
                     ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "not_authenticated"))
+            if (session.isImpersonation) {
+                return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "Impersonation"))
+            }
             if (mfaService == null) return@post call.respond(HttpStatusCode.NotFound)
 
             mfaService.disableMfa(UserId(session.userId), TenantId(session.tenantId))
@@ -814,6 +833,12 @@ fun Route.portalRoutes(
                 } else {
                     emptyList()
                 }
+            // The query only asks; the notice shows while a factor remains and no code is left.
+            val codesRevoked =
+                call.request.queryParameters["notice"] == "recovery-codes-revoked" &&
+                    mfaService != null &&
+                    mfaService.secondFactorFor(UserId(session.userId), tenant).isEnrolled &&
+                    mfaService.recoveryCodesLeft(UserId(session.userId), tenant.id) == 0
             call.respondHtml(
                 HttpStatusCode.OK,
                 PortalView.passkeysPage(
@@ -822,6 +847,7 @@ fun Route.portalRoutes(
                     ctx = call.portalViewContext(tenant),
                     layout = tenant.portalConfig.layout,
                     credentials = credentials,
+                    recoveryCodesRevoked = codesRevoked,
                 ),
             )
         }

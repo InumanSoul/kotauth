@@ -2,6 +2,7 @@ package com.kauth.adapter.web.scim
 
 import com.kauth.adapter.web.admin.resolvedBaseUrl
 import com.kauth.adapter.web.api.TenantIdAttr
+import com.kauth.adapter.web.api.apiKeyActor
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
@@ -150,6 +151,7 @@ fun Route.scimUserRoutes(
             }
 
         val baseUrl = call.resolvedBaseUrl()
+        val actor = call.apiKeyActor()
         val created =
             runScimTransaction(transactionRunner) {
                 val result =
@@ -167,9 +169,10 @@ fun Route.scimUserRoutes(
                         // Deferred past the transaction below — an SMTP round-trip must not
                         // hold the DB connection this create/enable-disable pair needs.
                         dispatchInvite = false,
+                        actor = actor,
                     )
                 if (result is AdminResult.Success && !write.user.enabled) {
-                    val disabled = adminUserService.setUserEnabled(result.value.id!!, tenantId, false)
+                    val disabled = adminUserService.setUserEnabled(result.value.id!!, tenantId, false, actor)
                     if (disabled is AdminResult.Failure) throw ScimWriteRollback(disabled.error)
                 }
                 result
@@ -263,7 +266,7 @@ fun Route.scimUserRoutes(
         val userId = call.userIdParam() ?: return@delete call.respondAdminError(AdminError.NotFound("User not found."))
         // Deactivates rather than deletes: the account stays fetchable, audited like any other
         // admin disable — never a raw repository delete.
-        when (val result = adminUserService.setUserEnabled(userId, tenantId, false)) {
+        when (val result = adminUserService.setUserEnabled(userId, tenantId, false, call.apiKeyActor())) {
             is AdminResult.Success -> call.respond(HttpStatusCode.NoContent)
             is AdminResult.Failure -> call.respondAdminError(result.error)
         }
@@ -342,6 +345,7 @@ private suspend fun ApplicationCall.applyScimWrite(
     tenantId: TenantId,
     write: ScimUserWrite,
 ) {
+    val actor = apiKeyActor()
     val result =
         runScimTransaction(transactionRunner) {
             val profile =
@@ -353,9 +357,10 @@ private suspend fun ApplicationCall.applyScimWrite(
                     externalId = write.user.externalId,
                     givenName = write.user.givenName,
                     familyName = write.user.familyName,
+                    actor = actor,
                 )
             if (profile is AdminResult.Success && profile.value.enabled != write.user.enabled) {
-                val disabled = adminUserService.setUserEnabled(userId, tenantId, write.user.enabled)
+                val disabled = adminUserService.setUserEnabled(userId, tenantId, write.user.enabled, actor)
                 if (disabled is AdminResult.Failure) throw ScimWriteRollback(disabled.error)
             }
             profile

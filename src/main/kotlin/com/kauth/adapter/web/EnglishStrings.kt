@@ -348,9 +348,6 @@ object EnglishStrings {
     const val PORTAL_MFA_PROTECTING = "Two-factor authentication is protecting your account."
     const val PORTAL_MFA_SIGNIN_HINT =
         "When you sign in you'll be asked for a 6-digit code from your authenticator app."
-    const val PORTAL_MFA_RECOVERY_HINT =
-        "Recovery codes were displayed once when you set up two-factor authentication. " +
-            "To generate new codes, remove and re-enable two-factor authentication."
     const val PORTAL_MFA_REMOVE = "Remove authenticator"
     const val PORTAL_MFA_REMOVE_WARNING =
         "This will remove your authenticator app and disable two-factor authentication. " +
@@ -376,6 +373,21 @@ object EnglishStrings {
         "Enter the 6-digit code shown in your authenticator app to confirm everything is working."
     const val PORTAL_MFA_VERIFICATION_CODE = "Verification code"
     const val PORTAL_MFA_CONFIRM_SETUP = "Confirm setup"
+    const val PORTAL_MFA_STEP_SCAN = "Scan this QR code"
+    const val PORTAL_MFA_STEP_SAVE_CODES = "Save your recovery codes"
+    const val PORTAL_MFA_STEP_VERIFY = "Verify your setup"
+    const val PORTAL_MFA_CODES_SAVED = "I've saved my recovery codes in a safe place"
+
+    // Portal — recovery codes card (MFA page) and the codes a first passkey comes with
+    const val PORTAL_RECOVERY_CODES_TITLE = "Recovery codes"
+    const val PORTAL_RECOVERY_CODES_LEFT =
+        "{0} of 8 left. Each one signs you in once if you lose your passkey or authenticator app."
+    const val PORTAL_RECOVERY_CODES_GENERATE = "Generate new codes"
+    const val PORTAL_RECOVERY_CODES_CONFIRM = "Your old codes stop working."
+    const val PORTAL_RECOVERY_CODES_ERROR = "We couldn't confirm it's you. Try again."
+    const val PORTAL_RECOVERY_CODES_DONE = "Done"
+    const val PASSKEY_RECOVERY_CODES_INTRO =
+        "Your passkey comes with recovery codes. Each one signs you in once if you lose your passkey."
 
     // Portal — passkeys page
     const val PORTAL_NAV_PASSKEYS = "Passkeys"
@@ -384,6 +396,8 @@ object EnglishStrings {
 
     const val PORTAL_PASSKEYS_ADD_BUTTON = "Add a passkey"
     const val PORTAL_PASSKEYS_EMPTY_STATE = "You have no passkeys enrolled yet."
+    const val PORTAL_PASSKEYS_CODES_REVOKED = "Your recovery codes stopped working when you removed a passkey."
+    const val PORTAL_PASSKEYS_CODES_REVOKED_LINK = "Generate a new set."
     const val PORTAL_PASSKEYS_ADDED_ON = "Added"
     const val PORTAL_PASSKEYS_LAST_USED = "Last used"
     const val PORTAL_PASSKEYS_RENAME = "Rename"
@@ -1054,6 +1068,11 @@ object EnglishStrings {
     const val BACKUP_SLUG_LABEL = "Workspace slug"
     const val IMPORT_SOURCE_SECTION = "Source"
     const val IMPORT_DESTINATION_SECTION = "Destination"
+    const val IMPORT_KEPT_HEADING = "Kept from the backup, fix when you can"
+    const val IMPORT_RESULT_TITLE = "Workspace imported"
+    const val IMPORT_RESULT_SUBTITLE =
+        "The workspace is ready. These values break today's rules, so the next save of each one will ask for a fix."
+    const val IMPORT_RESULT_OPEN = "Open workspace"
 
     const val ADMIN_NAV_SIGNING_KEYS = "Signing keys"
     const val ADMIN_NAV_API_KEYS = "API keys"
@@ -1113,6 +1132,7 @@ object EnglishStrings {
     const val ADMIN_BOT_CHECK_FAIL_OPEN_DESC =
         "Off (recommended): sign-up waits until the provider answers. On: an outage lets sign-ups in unchecked."
     const val ADMIN_BOT_CHECK_UNKNOWN_PROVIDER = "Unknown bot check provider."
+    const val ADMIN_BOT_CHECK_KEY_TOO_LONG = "Bot check keys are at most {max} characters."
     const val ADMIN_BOT_CHECK_NEEDS_KEYS =
         "The bot check needs a site key and a secret key before it can be turned on."
 
@@ -1308,6 +1328,17 @@ object EnglishStrings {
     const val MFA_PASSKEYS_OFF_TITLE = "Passkey sign-in is off"
     const val MFA_PASSKEYS_OFF_DESC = "Turn it on in Sign-in methods to let users add a passkey."
     const val MFA_PASSKEYS_OFF_LINK = "Open sign-in methods"
+    const val MFA_PASSKEYS_ONLY_ONE =
+        "1 user has only a passkey as a second factor, which doesn't count while passkey sign-in is off."
+    const val MFA_PASSKEYS_ONLY_MANY =
+        "{count} users have only a passkey as a second factor, which doesn't count while passkey sign-in is off."
+    const val SIGN_IN_METHODS_PASSKEY_OFF_ONE =
+        "1 user has only a passkey as their second factor. " +
+            "Turning passkeys off sends them to authenticator setup at their next sign-in."
+    const val SIGN_IN_METHODS_PASSKEY_OFF_MANY =
+        "{count} users have only a passkey as their second factor. " +
+            "Turning passkeys off sends them to authenticator setup at their next sign-in."
+    const val SIGN_IN_METHODS_PASSKEY_OFF_CONFIRM = "Turn off passkeys"
     const val MFA_NOBODY_ENROLLED_TITLE = "Nobody has a second factor yet"
     const val MFA_NOBODY_ENROLLED_DESC =
         "Anyone the policy covers is asked to set up an authenticator app the next time they sign in."
@@ -1621,6 +1652,8 @@ object EnglishStrings {
     const val MFA_PASSKEY_SUBTITLE = "Confirm it's you with one of your passkeys."
     const val MFA_PASSKEY_BUTTON = "Confirm with your passkey"
     const val MFA_USE_PASSKEY_INSTEAD = "Use a passkey instead"
+    const val MFA_RECOVERY_CODE_INSTEAD = "Use a recovery code instead"
+    const val MFA_RECOVERY_CODE_LABEL = "Recovery code"
 
     // Second-factor setup during sign-in. {0} = workspace name.
     const val MFA_ENROLL_TITLE = "Set up two-factor authentication"

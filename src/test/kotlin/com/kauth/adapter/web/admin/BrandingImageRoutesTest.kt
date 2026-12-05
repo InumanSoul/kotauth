@@ -2,6 +2,7 @@ package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.EnglishStrings
 import com.kauth.domain.model.AssetSlot
+import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.service.IMAGE_UNREADABLE
 import com.kauth.domain.service.IMAGE_UNSUPPORTED_TYPE
 import io.ktor.client.HttpClient
@@ -65,6 +66,14 @@ class BrandingImageRoutesTest {
             assertEquals(HttpStatusCode.OK, served.status)
             assertEquals("image/png", served.headers["Content-Type"])
             assertTrue(served.readRawBytes().isNotEmpty())
+            listOf(AuditEventType.ADMIN_TENANT_UPDATED, AuditEventType.BRANDING_IMAGE_UPLOADED).forEach { type ->
+                assertEquals(
+                    "admin",
+                    h.auditLogPort.events
+                        .single { it.eventType == type }
+                        .details["adminUsername"],
+                )
+            }
         }
 
     @Test

@@ -2,6 +2,7 @@ package com.kauth.adapter.persistence
 
 import com.kauth.domain.model.Group
 import com.kauth.domain.model.MfaEnrollment
+import com.kauth.domain.model.MfaRecoveryCode
 import com.kauth.domain.model.Role
 import com.kauth.domain.model.RoleScope
 import com.kauth.domain.model.TenantId
@@ -144,6 +145,50 @@ class PostgresSecondFactorQueriesIntegrationTest {
         passkey(elsewhere, other, "elsewhere-a")
 
         assertEquals(mapOf(two to 2, one to 1), passkeys.countCredentialsByUser(ws))
+    }
+
+    @Test
+    fun `unused recovery codes are counted for the user in their workspace`() {
+        val ws = tenants.create("codes-ws", "Codes").id
+        val alice = user(ws, "alice")
+        val bob = user(ws, "bob")
+        mfa.replaceRecoveryCodes(
+            alice,
+            (1..3).map { MfaRecoveryCode(userId = alice, tenantId = ws, codeHash = "h$it") },
+        )
+        mfa.replaceRecoveryCodes(bob, listOf(MfaRecoveryCode(userId = bob, tenantId = ws, codeHash = "b")))
+        mfa.markRecoveryCodeUsed(mfa.findUnusedRecoveryCodes(alice).first().id!!)
+
+        assertEquals(2, mfa.countUnusedRecoveryCodes(ws, alice))
+        assertEquals(1, mfa.countUnusedRecoveryCodes(ws, bob))
+        assertEquals(0, mfa.countUnusedRecoveryCodes(tenants.create("codes-other", "Other").id, alice))
+
+        mfa.replaceRecoveryCodes(alice, listOf(MfaRecoveryCode(userId = alice, tenantId = ws, codeHash = "new")))
+        assertEquals(
+            listOf("new"),
+            mfa.findUnusedRecoveryCodes(alice).map {
+                it.codeHash
+            },
+            "A replacement leaves only the new set",
+        )
+        assertEquals(1, mfa.countUnusedRecoveryCodes(ws, bob))
+    }
+
+    @Test
+    fun `deleting a user's recovery codes stays in the workspace named`() {
+        val ws = tenants.create("drop-ws", "Drop").id
+        val other = tenants.create("drop-other", "Other").id
+        val alice = user(ws, "alice")
+        val bob = user(ws, "bob")
+        mfa.replaceRecoveryCodes(alice, listOf(MfaRecoveryCode(userId = alice, tenantId = ws, codeHash = "a")))
+        mfa.replaceRecoveryCodes(bob, listOf(MfaRecoveryCode(userId = bob, tenantId = ws, codeHash = "b")))
+
+        mfa.deleteRecoveryCodes(other, alice)
+        assertEquals(1, mfa.countUnusedRecoveryCodes(ws, alice), "Another workspace deletes nothing")
+
+        mfa.deleteRecoveryCodes(ws, alice)
+        assertEquals(0, mfa.countUnusedRecoveryCodes(ws, alice))
+        assertEquals(1, mfa.countUnusedRecoveryCodes(ws, bob))
     }
 
     private fun user(

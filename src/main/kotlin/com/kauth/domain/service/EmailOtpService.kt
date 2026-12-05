@@ -369,27 +369,39 @@ class EmailOtpService(
      * Issues the authorization code for a challenge whose email code was already verified, once
      * the caller has settled the second factor. Verifying the code and issuing the authorization
      * code are separate steps so that nothing a client can redeem exists before MFA passes.
-     * [secondFactorDone] records that the caller verified a second factor, for the `amr` claim.
+     * [withSecondFactor] adds the second factor the caller verified to the email code's `amr`. The
+     * challenge is spent by the code, so it is exchanged at most once.
      */
     fun issueAuthorizationCode(
         tenantSlug: String,
         challengeId: String,
         userId: UserId,
-        secondFactorDone: Boolean = false,
+        withSecondFactor: (firstFactor: List<String>) -> List<String> = { it },
     ): OtpCodeResult {
-        val tenant =
-            tenantRepository.findBySlug(tenantSlug)
-                ?: return OtpCodeResult.Failure(OtpError.TenantNotFound)
+        val tenant = tenantRepository.findBySlug(tenantSlug)
         val challenge = challengeRepository.findByChallengeId(challengeId)
-        if (challenge == null || challenge.tenantId != tenant.id || challenge.userId != userId) {
-            return OtpCodeResult.Failure(OtpError.InvalidOtp)
+        val refused = exchangeRefusal(tenant, challenge, userId, clock.instant())
+        if (tenant == null || challenge == null || refused != null) {
+            return OtpCodeResult.Failure(refused ?: OtpError.InvalidOtp)
         }
-        val verifiedAt = challenge.consumedAt ?: return OtpCodeResult.Failure(OtpError.InvalidOtp)
-        if (clock.instant().isAfter(verifiedAt.plusSeconds(VERIFIED_CHALLENGE_TTL_SECONDS))) {
-            return OtpCodeResult.Failure(OtpError.ChallengeExpired)
-        }
-        return issueAuthorizationCodeFor(tenant, userId, challenge, secondFactorDone)
+        return issueAuthorizationCodeFor(tenant, userId, challenge, withSecondFactor)
     }
+
+    /**
+     * Why [issueAuthorizationCode] would refuse this sign-in now, or null when it can still be
+     * exchanged. Read-only, so callers can refuse a spent or expired sign-in before a second factor.
+     */
+    fun exchangeable(
+        tenantSlug: String,
+        challengeId: String,
+        userId: UserId,
+    ): OtpError? =
+        exchangeRefusal(
+            tenantRepository.findBySlug(tenantSlug),
+            challengeRepository.findByChallengeId(challengeId),
+            userId,
+            clock.instant(),
+        )
 
     /**
      * A challenge spent on wrong codes counts against the IP address that spent it, for whoever the
@@ -439,7 +451,7 @@ class EmailOtpService(
         tenant: Tenant,
         userId: UserId,
         challenge: EmailOtpChallenge,
-        secondFactorDone: Boolean,
+        withSecondFactor: (List<String>) -> List<String>,
     ): OtpCodeResult {
         val invalidClient = OtpCodeResult.Failure(OtpError.InvalidClient)
         val clientIdString = challenge.originatingClientId
@@ -458,6 +470,9 @@ class EmailOtpService(
         if (narrowing is OAuthService.ScopeNarrowing.InvalidScope) {
             return OtpCodeResult.Failure(OtpError.InvalidScope)
         }
+        if (challengeRepository.deleteVerified(challenge.challengeId) != 1) {
+            return OtpCodeResult.Failure(OtpError.InvalidOtp)
+        }
 
         val now = clock.instant()
         val authCode =
@@ -473,10 +488,7 @@ class EmailOtpService(
                     createdAt = now,
                     authTime = now,
                     resources = resources.map { it.identifier },
-                    amr =
-                        listOf(AuthMethods.ONE_TIME_CODE).let {
-                            if (secondFactorDone) AuthMethods.withSecondFactor(it) else it
-                        },
+                    amr = withSecondFactor(listOf(AuthMethods.ONE_TIME_CODE)),
                 ),
             )
         userRepository.recordSignIn(userId, now)
@@ -592,4 +604,20 @@ enum class OtpError(
     TooManyAttempts("too_many_attempts"),
     InvalidClient("invalid_client"),
     InvalidScope("invalid_scope"),
+}
+
+/** Why a verified email challenge can't be exchanged for [userId] at [now], or null when it can. */
+private fun exchangeRefusal(
+    tenant: Tenant?,
+    challenge: EmailOtpChallenge?,
+    userId: UserId,
+    now: Instant,
+): OtpError? {
+    if (tenant == null) return OtpError.TenantNotFound
+    val verifiedAt =
+        challenge?.takeIf { it.tenantId == tenant.id && it.userId == userId }?.consumedAt
+            ?: return OtpError.InvalidOtp
+    return OtpError.ChallengeExpired.takeIf {
+        now.isAfter(verifiedAt.plusSeconds(EmailOtpService.VERIFIED_CHALLENGE_TTL_SECONDS))
+    }
 }

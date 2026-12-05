@@ -1,10 +1,11 @@
 package com.kauth.domain.service
 
+import com.kauth.domain.model.AuditActor
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantKey
-import com.kauth.domain.model.UserId
+import com.kauth.domain.model.by
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.TenantKeyRepository
 import com.kauth.domain.port.TenantRepository
@@ -41,7 +42,7 @@ class KeyRotationService(
      */
     fun rotate(
         tenantId: TenantId,
-        performedBy: UserId,
+        actor: AuditActor? = null,
     ): AdminResult<TenantKey> {
         val tenant =
             tenantRepository.findById(tenantId)
@@ -78,7 +79,7 @@ class KeyRotationService(
         auditLog.record(
             AuditEvent(
                 tenantId = tenantId,
-                userId = performedBy,
+                userId = null,
                 clientId = null,
                 eventType = AuditEventType.ADMIN_KEY_ROTATED,
                 ipAddress = null,
@@ -88,7 +89,7 @@ class KeyRotationService(
                         "new_key_id" to newKey.keyId,
                         "previous_key_id" to currentActive.keyId,
                     ),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(newKey.copy(active = true))
@@ -101,7 +102,7 @@ class KeyRotationService(
     fun retireKey(
         tenantId: TenantId,
         keyId: String,
-        performedBy: UserId,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         val key =
             tenantKeyRepository.findByKeyId(tenantId, keyId)
@@ -117,13 +118,13 @@ class KeyRotationService(
         auditLog.record(
             AuditEvent(
                 tenantId = tenantId,
-                userId = performedBy,
+                userId = null,
                 clientId = null,
                 eventType = AuditEventType.ADMIN_KEY_RETIRED,
                 ipAddress = null,
                 userAgent = null,
                 details = mapOf("retired_key_id" to keyId),
-            ),
+            ).by(actor),
         )
 
         return AdminResult.Success(Unit)

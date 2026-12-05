@@ -2,8 +2,11 @@ package com.kauth.domain.service
 
 import com.kauth.domain.model.ApiKey
 import com.kauth.domain.model.ApiScope
+import com.kauth.domain.model.AuditEvent
+import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.port.ApiKeyRepository
+import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.TenantRepository
 
 /**
@@ -27,6 +30,7 @@ import com.kauth.domain.port.TenantRepository
 class ApiKeyBootstrapService(
     private val apiKeyRepository: ApiKeyRepository,
     private val tenantRepository: TenantRepository,
+    private val auditLog: AuditLogPort? = null,
 ) {
     data class Entry(
         val tenantSlug: String,
@@ -122,6 +126,7 @@ class ApiKeyBootstrapService(
                 .filter { it.bootstrapName != null && (tenant.slug to it.bootstrapName) !in listed }
                 .map { key ->
                     apiKeyRepository.revoke(key.id!!, tenant.id, releaseBootstrap = true)
+                    record(AuditEventType.ADMIN_API_KEY_REVOKED, tenant, key.id!!, key.name, key.keyPrefix)
                     Outcome(tenant.slug, key.bootstrapName!!, Action.REVOKED)
                 }
         }
@@ -135,17 +140,26 @@ class ApiKeyBootstrapService(
         val resolvedDialect = entry.scimDialect ?: ApiKey.DEFAULT_SCIM_DIALECT
         val existing = apiKeyRepository.findByTenantAndName(tenant.id, entry.name)
         if (existing == null) {
-            apiKeyRepository.save(
-                ApiKey(
-                    tenantId = tenant.id,
-                    name = entry.name,
-                    keyPrefix = resolvedPrefix,
-                    keyHash = entry.keyHash,
-                    scopes = entry.scopes,
-                    enabled = true,
-                    bootstrapName = entry.name,
-                    scimDialect = resolvedDialect,
-                ),
+            val saved =
+                apiKeyRepository.save(
+                    ApiKey(
+                        tenantId = tenant.id,
+                        name = entry.name,
+                        keyPrefix = resolvedPrefix,
+                        keyHash = entry.keyHash,
+                        scopes = entry.scopes,
+                        enabled = true,
+                        bootstrapName = entry.name,
+                        scimDialect = resolvedDialect,
+                    ),
+                )
+            record(
+                AuditEventType.ADMIN_API_KEY_CREATED,
+                tenant,
+                saved.id!!,
+                entry.name,
+                resolvedPrefix,
+                mapOf("scopes" to entry.scopes.joinToString(",")),
             )
             return Outcome(entry.tenantSlug, entry.name, Action.CREATED)
         }
@@ -169,6 +183,35 @@ class ApiKeyBootstrapService(
             bootstrapName = entry.name,
             scimDialect = resolvedDialect,
         )
+        record(AuditEventType.ADMIN_API_KEY_UPDATED, tenant, existing.id!!, entry.name, existing.keyPrefix)
         return Outcome(entry.tenantSlug, entry.name, Action.UPDATED)
+    }
+
+    // Boot-time changes have no actor; `source=bootstrap` says where they came from. Never the hash.
+    private fun record(
+        type: AuditEventType,
+        tenant: Tenant,
+        keyId: Int,
+        keyName: String,
+        keyPrefix: String,
+        extra: Map<String, String> = emptyMap(),
+    ) {
+        auditLog?.record(
+            AuditEvent(
+                tenantId = tenant.id,
+                userId = null,
+                clientId = null,
+                eventType = type,
+                ipAddress = null,
+                userAgent = null,
+                details =
+                    mapOf(
+                        "keyId" to keyId.toString(),
+                        "keyName" to keyName,
+                        "keyPrefix" to keyPrefix,
+                        "source" to "bootstrap",
+                    ) + extra,
+            ),
+        )
     }
 }

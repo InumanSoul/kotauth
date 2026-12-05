@@ -129,9 +129,14 @@ class BackupImporterService(
             return BackupResult.Failure(BackupError.SlugConflict(newSlug))
         }
 
+        val check = checkBackup(export)
+        if (check.refused.isNotEmpty()) {
+            return BackupResult.Failure(BackupError.Refused(check.refused))
+        }
+
         return try {
             val summary = transactionRunner.runInTransaction { performImport(export, newSlug) }
-            BackupResult.Success(summary)
+            BackupResult.Success(summary.copy(kept = check.kept))
         } catch (e: IllegalStateException) {
             BackupResult.Failure(BackupError.InvalidPayload(e.message ?: "invalid backup payload"))
         }
@@ -796,6 +801,8 @@ data class ImportSummary(
     val usersWithNewSubject: Int = 0,
     /** Image URLs pointing at an upload the backup did not carry, cleared on restore; `field: url` each. */
     val clearedImageUrls: List<String> = emptyList(),
+    /** Legacy values the restore kept as they were, one line each; the current rules would not accept them. */
+    val kept: List<String> = emptyList(),
 )
 
 /** One username the importer rewrote, with the email that identifies whose record it was. */

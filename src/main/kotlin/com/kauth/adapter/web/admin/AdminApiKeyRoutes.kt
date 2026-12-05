@@ -97,7 +97,7 @@ fun Route.adminApiKeyRoutes(apiKeyService: ApiKeyService?) {
                 }.getOrNull()
             }
 
-        when (val result = svc.create(workspace.id, name, scopes, expiresAt, scimDialect)) {
+        when (val result = svc.create(workspace.id, name, scopes, expiresAt, scimDialect, call.adminActor())) {
             is com.kauth.domain.service.ApiKeyResult.Success -> {
                 val keys = svc.listForTenant(workspace.id)
                 call.respondHtml(
@@ -154,7 +154,7 @@ fun Route.adminApiKeyRoutes(apiKeyService: ApiKeyService?) {
         val dialect = submittedDialect
         // The lookup above makes a failure here rare — the key would have to vanish between the two
         // reads — but the saved toast is only honest when the write actually happened.
-        when (val result = svc.updateScimDialect(keyId, workspace.id, dialect)) {
+        when (val result = svc.updateScimDialect(keyId, workspace.id, dialect, call.adminActor())) {
             is com.kauth.domain.service.ApiKeyResult.Success ->
                 call.respondRedirect("/admin/workspaces/$slug/provisioning?saved=dialect")
             is com.kauth.domain.service.ApiKeyResult.Failure ->
@@ -174,7 +174,7 @@ fun Route.adminApiKeyRoutes(apiKeyService: ApiKeyService?) {
                 "Bootstrapped keys can only be revoked via KAUTH_BOOTSTRAP_API_KEYS.",
             )
         }
-        when (val result = svc.revoke(keyId, workspace.id)) {
+        when (val result = svc.revoke(keyId, workspace.id, call.adminActor())) {
             is com.kauth.domain.service.ApiKeyResult.Success ->
                 call.respondRedirect("/admin/workspaces/$slug/settings/api-keys?saved=revoked")
             is com.kauth.domain.service.ApiKeyResult.Failure ->
@@ -194,7 +194,7 @@ fun Route.adminApiKeyRoutes(apiKeyService: ApiKeyService?) {
                 "Bootstrapped keys can only be deleted via KAUTH_BOOTSTRAP_API_KEYS.",
             )
         }
-        when (val result = svc.delete(keyId, workspace.id)) {
+        when (val result = svc.delete(keyId, workspace.id, call.adminActor())) {
             is com.kauth.domain.service.ApiKeyResult.Success ->
                 call.respondRedirect("/admin/workspaces/$slug/settings/api-keys?saved=deleted")
             is com.kauth.domain.service.ApiKeyResult.Failure ->

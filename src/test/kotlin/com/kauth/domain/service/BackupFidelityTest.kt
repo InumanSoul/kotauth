@@ -4,6 +4,7 @@ import com.kauth.domain.model.AccessType
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.BackupExportV1
+import com.kauth.domain.model.GrantType
 import com.kauth.domain.model.IdentityProvider
 import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.model.ProviderKind
@@ -114,6 +115,7 @@ class BackupFidelityTest {
                     accessType = AccessType.CONFIDENTIAL,
                     enabled = true,
                     redirectUris = emptyList(),
+                    grantTypes = setOf(GrantType.CLIENT_CREDENTIALS),
                     audience = "https://api.acme.example.com",
                     launcherUrl = "https://ingest.acme.example.com",
                     iconUrl = "https://cdn.acme.example.com/ingest.png",

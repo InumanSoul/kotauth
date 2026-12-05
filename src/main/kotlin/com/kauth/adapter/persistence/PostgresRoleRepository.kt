@@ -16,6 +16,30 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
 /**
+ * The `holders(user_id)` of a role, after `WITH RECURSIVE`: the roles that include it (`granting`),
+ * the groups holding one of them and every group below those (`granting_groups`), then the users
+ * holding such a role directly or through such a group. Takes the tenant id and role name as its
+ * two parameters. UNION ends the walk on included roles that loop back on themselves. Holders are
+ * not filtered by workspace: join them to the workspace's users.
+ */
+internal const val EFFECTIVE_ROLE_HOLDERS_CTE = """granting AS (
+    SELECT id FROM roles WHERE tenant_id = ? AND name = ?
+    UNION
+    SELECT crm.parent_role_id FROM composite_role_mappings crm
+    JOIN granting g ON crm.child_role_id = g.id
+),
+granting_groups AS (
+    SELECT gr.group_id AS id FROM group_roles gr JOIN granting g ON gr.role_id = g.id
+    UNION
+    SELECT grp.id FROM groups grp JOIN granting_groups gg ON grp.parent_group_id = gg.id
+),
+holders AS (
+    SELECT ur.user_id FROM user_roles ur JOIN granting g ON ur.role_id = g.id
+    UNION
+    SELECT ug.user_id FROM user_groups ug JOIN granting_groups gg ON ug.group_id = gg.id
+)"""
+
+/**
  * Postgres implementation of [RoleRepository].
  *
  * Handles role CRUD, composite mappings, user assignments, and the critical
@@ -261,9 +285,8 @@ class PostgresRoleRepository : RoleRepository {
         }
 
     /**
-     * The roles that reach [roleName] through included roles, the groups holding one of them and
-     * every group below those, then the users holding such a role directly or through such a group.
-     * The same paths [resolveEffectiveRoles] follows, walked from the role instead of the user.
+     * The users of the workspace holding [roleName] by any path ([EFFECTIVE_ROLE_HOLDERS_CTE]): the
+     * same paths [resolveEffectiveRoles] follows, walked from the role instead of the user.
      */
     override fun findUserIdsWithEffectiveRole(
         tenantId: TenantId,
@@ -272,22 +295,7 @@ class PostgresRoleRepository : RoleRepository {
         transaction {
             val sql =
                 """
-                WITH RECURSIVE granting AS (
-                    SELECT id FROM roles WHERE tenant_id = ? AND name = ?
-                    UNION
-                    SELECT crm.parent_role_id FROM composite_role_mappings crm
-                    JOIN granting g ON crm.child_role_id = g.id
-                ),
-                granting_groups AS (
-                    SELECT gr.group_id AS id FROM group_roles gr JOIN granting g ON gr.role_id = g.id
-                    UNION
-                    SELECT grp.id FROM groups grp JOIN granting_groups gg ON grp.parent_group_id = gg.id
-                ),
-                holders AS (
-                    SELECT ur.user_id FROM user_roles ur JOIN granting g ON ur.role_id = g.id
-                    UNION
-                    SELECT ug.user_id FROM user_groups ug JOIN granting_groups gg ON ug.group_id = gg.id
-                )
+                WITH RECURSIVE $EFFECTIVE_ROLE_HOLDERS_CTE
                 SELECT h.user_id FROM holders h JOIN users u ON u.id = h.user_id WHERE u.tenant_id = ?
                 """.trimIndent()
             val args =

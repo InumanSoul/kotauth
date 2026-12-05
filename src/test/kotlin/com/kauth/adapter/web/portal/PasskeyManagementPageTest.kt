@@ -86,6 +86,18 @@ class PasskeyManagementPageTest {
             secretKey = "test-secret-key-32chars-long-xxxx",
             auditLog = auditLog,
             userRepository = userRepo,
+            recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(mfaRepo, credentialRepo),
+        )
+
+    private val mfaRepo = com.kauth.fakes.FakeMfaRepository()
+    private val mfaService =
+        com.kauth.domain.service.MfaService(
+            mfaRepository = mfaRepo,
+            userRepository = userRepo,
+            tenantRepository = tenantRepo,
+            passwordHasher = hasher,
+            auditLog = auditLog,
+            passkeys = credentialRepo,
         )
 
     private fun buildSelfService() =
@@ -104,6 +116,7 @@ class PasskeyManagementPageTest {
         tenantRepo.clear()
         userRepo.clear()
         credentialRepo.clear()
+        mfaRepo.clear()
         tenantRepo.add(tenant)
         userRepo.add(alice)
     }
@@ -172,6 +185,74 @@ class PasskeyManagementPageTest {
             assertContains(html, "You have no passkeys enrolled yet")
         }
 
+    private fun seedPasskey(credentialId: String): WebAuthnCredential =
+        credentialRepo.save(
+            WebAuthnCredential(
+                userId = UserId(10),
+                tenantId = TenantId(1),
+                credentialId = credentialId,
+                publicKeyCose = ByteArray(32),
+                signCounter = 0L,
+                aaguid = null,
+                transports = emptyList(),
+                name = credentialId,
+                backupEligible = false,
+                backupState = false,
+                createdAt = Instant.now(),
+                lastUsedAt = null,
+            ),
+        )
+
+    private fun addAuthenticator() =
+        mfaRepo.saveEnrollment(
+            com.kauth.domain.model.MfaEnrollment(
+                userId = UserId(10),
+                tenantId = TenantId(1),
+                secret = "s",
+                verified = true,
+            ),
+        )
+
+    private val notice = "Your recovery codes stopped working when you removed a passkey."
+
+    @Test
+    fun `revoking a passkey while a factor remains leads to a notice linking to new codes`() =
+        testApplication {
+            application { installTestApp() }
+            val client = createClient { install(HttpCookies) }
+            val passkey = seedPasskey("phone")
+            mfaService.recoveryCodesForFirstPasskey(UserId(10), TenantId(1))
+            addAuthenticator()
+            client.post("/test-portal-login")
+
+            val revoke = client.post("/t/acme/passkeys/${passkey.id}/revoke")
+
+            assertEquals(HttpStatusCode.OK, revoke.status)
+            assertContains(revoke.bodyAsText(), "\"recovery_codes_revoked\":8")
+            val html = client.get("/t/acme/account/passkeys?notice=recovery-codes-revoked").bodyAsText()
+            assertContains(html, notice)
+            assertContains(html, "href=\"/t/acme/account/mfa#recovery-codes-card\"")
+            assertContains(html, "Generate a new set")
+        }
+
+    @Test
+    fun `the notice is not shown while codes remain or when no factor is left`() =
+        testApplication {
+            application { installTestApp() }
+            val client = createClient { install(HttpCookies) }
+            val passkey = seedPasskey("phone")
+            mfaService.recoveryCodesForFirstPasskey(UserId(10), TenantId(1))
+            client.post("/test-portal-login")
+
+            val withCodes = client.get("/t/acme/account/passkeys?notice=recovery-codes-revoked").bodyAsText()
+            val revoke = client.post("/t/acme/passkeys/${passkey.id}/revoke")
+            val noFactor = client.get("/t/acme/account/passkeys?notice=recovery-codes-revoked").bodyAsText()
+
+            assertEquals(false, withCodes.contains(notice), "A link alone shows nothing while codes remain")
+            assertEquals(HttpStatusCode.OK, revoke.status)
+            assertEquals(false, noFactor.contains(notice), "Nothing to regenerate without a factor")
+        }
+
     private fun io.ktor.server.application.Application.installTestApp() {
         install(ContentNegotiation) { json() }
         install(Sessions) {
@@ -197,6 +278,14 @@ class PasskeyManagementPageTest {
                 encryptionService = encryptionService,
                 translationPort = EnglishOnlyTranslation(),
                 webAuthnService = buildWebAuthnService(),
+                mfaService = mfaService,
+            )
+            passkeyPortalRoutes(
+                webAuthnService = buildWebAuthnService(),
+                encryptionService = encryptionService,
+                tenantRepository = tenantRepo,
+                userRepository = userRepo,
+                sessionRepository = sessionRepo,
             )
         }
     }

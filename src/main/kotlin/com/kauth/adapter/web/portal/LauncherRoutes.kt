@@ -79,7 +79,7 @@ fun Route.launcherRoutes(
  * Mirrors the helper inside [portalRoutes] so launcher routes can live
  * outside the /account prefix.
  */
-private fun ApplicationCall.activePortalSession(
+internal fun ApplicationCall.activePortalSession(
     slug: String,
     sessionRepository: SessionRepository?,
 ): PortalSession? {
@@ -88,7 +88,7 @@ private fun ApplicationCall.activePortalSession(
     val dbSessionId = session.portalSessionId
     if (dbSessionId != null && sessionRepository != null) {
         val dbSession = sessionRepository.findById(SessionId(dbSessionId))
-        if (dbSession == null || dbSession.revokedAt != null) {
+        if (dbSession == null || dbSession.endsPortal()) {
             sessions.clear<PortalSession>()
             return null
         }

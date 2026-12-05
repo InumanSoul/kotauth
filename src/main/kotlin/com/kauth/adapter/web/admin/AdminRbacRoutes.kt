@@ -78,6 +78,7 @@ fun Route.adminRbacRoutes(
                         description = desc,
                         scope = RoleScope.fromValue(scopeStr),
                         clientId = clientId,
+                        actor = call.adminActor(),
                     )
             ) {
                 is AdminResult.Success ->
@@ -146,6 +147,7 @@ fun Route.adminRbacRoutes(
                         workspace.id,
                         params["name"]?.trim() ?: "",
                         params["description"]?.trim()?.takeIf { it.isNotBlank() },
+                        call.adminActor(),
                     )
                 call.redirectOrRefuseRole(
                     result,
@@ -162,7 +164,7 @@ fun Route.adminRbacRoutes(
                         ?: return@post call.respond(HttpStatusCode.BadRequest)
                 val workspace = call.attributes[WorkspaceAttr]
                 val slug = workspace.slug
-                val result = roleGroupService.deleteRole(roleId, workspace.id)
+                val result = roleGroupService.deleteRole(roleId, workspace.id, call.adminActor())
                 call.redirectOrRefuseRole(
                     result,
                     detail,
@@ -217,7 +219,7 @@ fun Route.adminRbacRoutes(
                 val userId =
                     call.receiveParameters().typedId("userId", ::UserId)
                         ?: return@post call.respond(HttpStatusCode.BadRequest)
-                val result = roleGroupService.assignRoleToUser(userId, roleId, workspace.id)
+                val result = roleGroupService.assignRoleToUser(userId, roleId, workspace.id, call.adminActor())
                 call.redirectOrRefuseRole(
                     result,
                     detail,
@@ -235,7 +237,7 @@ fun Route.adminRbacRoutes(
                 val userId =
                     call.receiveParameters().typedId("userId", ::UserId)
                         ?: return@post call.respond(HttpStatusCode.BadRequest)
-                val result = roleGroupService.unassignRoleFromUser(userId, roleId, workspace.id)
+                val result = roleGroupService.unassignRoleFromUser(userId, roleId, workspace.id, call.adminActor())
                 call.redirectOrRefuseRole(
                     result,
                     detail,
@@ -283,7 +285,7 @@ fun Route.adminRbacRoutes(
             val desc = params["description"]?.trim()?.takeIf { it.isNotBlank() }
             val parentId = params.typedId("parentGroupId", ::GroupId)
 
-            when (val result = roleGroupService.createGroup(workspace.id, name, desc, parentId)) {
+            when (val result = roleGroupService.createGroup(workspace.id, name, desc, parentId, call.adminActor())) {
                 // A subgroup created from its parent's page goes back there.
                 is AdminResult.Success ->
                     call.respondRedirect("/admin/workspaces/$slug/groups" + (parentId?.let { "/${it.value}" } ?: ""))
@@ -352,6 +354,7 @@ fun Route.adminRbacRoutes(
                         workspace.id,
                         name = params["name"]?.trim() ?: "",
                         description = params["description"]?.trim()?.takeIf { it.isNotBlank() },
+                        actor = call.adminActor(),
                     )
                 call.redirectOrRefuseGroup(
                     result,
@@ -370,7 +373,7 @@ fun Route.adminRbacRoutes(
                 val slug = workspace.slug
                 // The delete button is already disabled while subgroups exist; this covers a
                 // stale page or a direct POST, so the reason is stated instead of swallowed.
-                val result = roleGroupService.deleteGroup(groupId, workspace.id)
+                val result = roleGroupService.deleteGroup(groupId, workspace.id, call.adminActor())
                 call.redirectOrRefuseGroup(
                     result,
                     detail,
@@ -389,7 +392,7 @@ fun Route.adminRbacRoutes(
                 val roleId =
                     call.receiveParameters().typedId("roleId", ::RoleId)
                         ?: return@post call.respond(HttpStatusCode.BadRequest)
-                val result = roleGroupService.assignRoleToGroup(groupId, roleId, workspace.id)
+                val result = roleGroupService.assignRoleToGroup(groupId, roleId, workspace.id, call.adminActor())
                 call.redirectOrRefuseGroup(
                     result,
                     detail,
@@ -407,7 +410,7 @@ fun Route.adminRbacRoutes(
                 val roleId =
                     call.receiveParameters().typedId("roleId", ::RoleId)
                         ?: return@post call.respond(HttpStatusCode.BadRequest)
-                val result = roleGroupService.unassignRoleFromGroup(groupId, roleId, workspace.id)
+                val result = roleGroupService.unassignRoleFromGroup(groupId, roleId, workspace.id, call.adminActor())
                 call.redirectOrRefuseGroup(
                     result,
                     detail,
@@ -425,7 +428,7 @@ fun Route.adminRbacRoutes(
                 val userId =
                     call.receiveParameters().typedId("userId", ::UserId)
                         ?: return@post call.respond(HttpStatusCode.BadRequest)
-                val result = roleGroupService.addUserToGroup(userId, groupId, workspace.id)
+                val result = roleGroupService.addUserToGroup(userId, groupId, workspace.id, call.adminActor())
                 call.redirectOrRefuseGroup(
                     result,
                     detail,
@@ -443,7 +446,7 @@ fun Route.adminRbacRoutes(
                 val userId =
                     call.receiveParameters().typedId("userId", ::UserId)
                         ?: return@post call.respond(HttpStatusCode.BadRequest)
-                val result = roleGroupService.removeUserFromGroup(userId, groupId, workspace.id)
+                val result = roleGroupService.removeUserFromGroup(userId, groupId, workspace.id, call.adminActor())
                 call.redirectOrRefuseGroup(
                     result,
                     detail,

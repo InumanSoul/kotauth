@@ -1,6 +1,7 @@
 package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.EnglishStrings
+import com.kauth.domain.model.BOT_CHECK_KEY_MAX_LENGTH
 import com.kauth.domain.model.BotCheckPatch
 import com.kauth.domain.model.BotCheckProvider
 import com.kauth.domain.model.EMAIL_OTP_LOCKOUT_THRESHOLD
@@ -10,16 +11,14 @@ import com.kauth.domain.model.MethodKey
 import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.SignInFlow
 import com.kauth.domain.model.Tenant
-import com.kauth.domain.model.UserId
 import com.kauth.domain.model.WorkspaceSettingsUpdate
 import com.kauth.domain.port.AuditLogRepository
+import com.kauth.domain.port.MfaCounts
 import com.kauth.domain.port.SessionRepository
-import com.kauth.domain.port.UserRepository
 import com.kauth.domain.service.AdminError
 import com.kauth.domain.service.AdminResult
 import com.kauth.domain.service.BotCheckSettingsService
 import com.kauth.domain.service.IdentityProviderService
-import com.kauth.domain.service.MfaPolicyImpact
 import com.kauth.domain.service.MfaService
 import com.kauth.domain.service.SecurityMethodsService
 import com.kauth.domain.service.WorkspaceSettingsService
@@ -82,7 +81,6 @@ private fun AdminResult<*>.andThen(next: () -> AdminResult<*>?): AdminResult<*> 
 fun Route.adminAuthenticationRoutes(
     workspaceSettingsService: WorkspaceSettingsService,
     sessionRepository: SessionRepository,
-    userRepository: UserRepository,
     botCheckSettingsService: BotCheckSettingsService? = null,
     mfaService: MfaService? = null,
     baseUrl: String = "",
@@ -90,7 +88,7 @@ fun Route.adminAuthenticationRoutes(
     route("/authentication") {
         signUpRoutes(workspaceSettingsService, botCheckSettingsService)
         passwordsRoutes(workspaceSettingsService)
-        adminMfaRoutes(workspaceSettingsService, userRepository, mfaService, baseUrl)
+        adminMfaRoutes(workspaceSettingsService, mfaService, baseUrl)
     }
     post("/sessions/limit") {
         val workspace = call.attributes[WorkspaceAttr]
@@ -103,7 +101,14 @@ fun Route.adminAuthenticationRoutes(
                 else -> raw.toIntOrNull() ?: -1
             }
         val values = WorkspaceSettingsUpdate.from(workspace).copy(maxConcurrentSessions = limit)
-        when (val result = workspaceSettingsService.updateWorkspaceSettings(workspace.slug, values)) {
+        when (
+            val result =
+                workspaceSettingsService.updateWorkspaceSettings(
+                    workspace.slug,
+                    values,
+                    call.adminActor(),
+                )
+        ) {
             is AdminResult.Success -> call.respondRedirect("/admin/workspaces/${workspace.slug}/sessions?saved=true")
             is AdminResult.Failure ->
                 call.respondSessionsPage(
@@ -164,6 +169,8 @@ private fun Route.signUpRoutes(
             when {
                 nameFormatRaw != null && nameFormat == null -> EnglishStrings.ADMIN_NAME_FORMAT_INVALID
                 botCheckPosted && provider == null -> EnglishStrings.ADMIN_BOT_CHECK_UNKNOWN_PROVIDER
+                botCheckPosted && botCheck.tooLong(params) ->
+                    EnglishStrings.ADMIN_BOT_CHECK_KEY_TOO_LONG.replace("{max}", "$BOT_CHECK_KEY_MAX_LENGTH")
                 botCheckPosted && botCheck.missingKeys(params, workspace) -> EnglishStrings.ADMIN_BOT_CHECK_NEEDS_KEYS
                 else -> null
             }
@@ -182,7 +189,7 @@ private fun Route.signUpRoutes(
                         secretKey = params[BotCheckFields.SECRET_KEY],
                         failOpen = botCheck.failOpen,
                     ),
-                    actorUserId = UserId(session.userId),
+                    actor = call.adminActor(),
                 )
             },
         ) { error ->
@@ -250,11 +257,13 @@ internal fun Route.signInMethodsRoutes(
     securityMethodsService: SecurityMethodsService?,
     identityProviderService: IdentityProviderService?,
     auditLogRepository: AuditLogRepository?,
+    mfaService: MfaService? = null,
 ) {
     suspend fun ApplicationCall.respondPage(
         status: HttpStatusCode = HttpStatusCode.OK,
         form: SignInMethodsForm? = null,
         error: String? = null,
+        confirmingPasskeyOff: Boolean = false,
     ) {
         val workspace = attributes[WorkspaceAttr]
         val query = request.queryParameters
@@ -272,6 +281,7 @@ internal fun Route.signInMethodsRoutes(
                 error = error,
                 saved = status == HttpStatusCode.OK && query["saved"] == "true",
                 toastMessage = if (status == HttpStatusCode.OK) signInMethodsToast(query) else null,
+                passkeyOff = PasskeyOffWarning(mfaService.passkeyOffImpact(workspace), confirmingPasskeyOff),
             ),
         )
     }
@@ -282,10 +292,16 @@ internal fun Route.signInMethodsRoutes(
     // refusal leaves the workspace exactly as it was.
     post("/sign-in-methods") {
         val workspace = call.attributes[WorkspaceAttr]
-        val form = SignInMethodsForm.parse(call.receiveParameters(), workspace)
+        val params = call.receiveParameters()
+        val form = SignInMethodsForm.parse(params, workspace)
+        // Turning passkeys off sends passkey-only users to authenticator setup: ask first, save nothing.
+        if (form.refusal == null && mfaService.needsPasskeyOffConfirm(workspace, form, params)) {
+            call.respondPage(HttpStatusCode.UnprocessableEntity, form, confirmingPasskeyOff = true)
+            return@post
+        }
         val result =
             form.refusal?.let { AdminResult.Failure(AdminError.Validation(it)) }
-                ?: workspaceSettingsService.updateWorkspaceSettings(workspace.slug, form.values)
+                ?: workspaceSettingsService.updateWorkspaceSettings(workspace.slug, form.values, call.adminActor())
         when (result) {
             is AdminResult.Success ->
                 call.respondRedirect("/admin/workspaces/${workspace.slug}/authentication/sign-in-methods?saved=true")
@@ -357,10 +373,9 @@ internal class SignInMethodsForm private constructor(
     }
 }
 
-/** Authentication → MFA and passkeys: the MFA policy, and who has which second factor. */
+/** Authentication → MFA and passkeys: the MFA policy, and who has which second factor, a page at a time. */
 internal fun Route.adminMfaRoutes(
     workspaceSettingsService: WorkspaceSettingsService,
-    userRepository: UserRepository,
     mfaService: MfaService?,
     baseUrl: String,
 ) {
@@ -370,25 +385,40 @@ internal fun Route.adminMfaRoutes(
         saved: Boolean = false,
     ): HTML.() -> Unit {
         val workspace = attributes[WorkspaceAttr]
+        val query = request.queryParameters
         // Nullable because adminRoutes takes it as optional; production always wires it. Without it,
-        // nobody has a second factor to show.
-        val impact =
-            mfaService?.policyImpact(workspace)
-                ?: MfaPolicyImpact(
-                    users = userRepository.findByTenantId(workspace.id, null),
-                    authenticatorSince = emptyMap(),
-                    passkeyCounts = emptyMap(),
-                    admins = emptySet(),
-                    passkeysEnabled = workspace.passkeysEnabled,
-                )
+        // the page shows nobody.
+        val counts = mfaService?.policyImpact(workspace) ?: MfaCounts.EMPTY
+        val filter = MfaFilterTab.of(query["f"])
+        val totalPages = ((counts.matching(filter.filter) + MFA_PAGE_SIZE - 1) / MFA_PAGE_SIZE).coerceAtLeast(1)
+        val page = (query["page"]?.toIntOrNull()?.coerceAtLeast(1) ?: 1).coerceAtMost(totalPages)
         return AdminView.mfaPage(
             workspace,
             attributes[WsPairsAttr],
             sessions.get<AdminSession>()!!.username,
-            impact,
+            MfaPageData(
+                counts = counts,
+                rows =
+                    mfaService
+                        ?.usersPage(
+                            workspace,
+                            filter.filter,
+                            MFA_PAGE_SIZE,
+                            (page - 1) * MFA_PAGE_SIZE,
+                        ).orEmpty(),
+                // With passkeys on they count, so nobody is left out.
+                passkeyOnly =
+                    if (workspace.passkeysEnabled || mfaService == null) {
+                        0
+                    } else {
+                        counts.passkeyOnly(withPasskeys = mfaService.policyImpact(workspace, passkeysCount = true))
+                    },
+                filter = filter,
+                page = page,
+                totalPages = totalPages,
+            ),
             baseUrl = workspace.publicOrigin(baseUrl),
             policy = policy ?: workspace.mfaPolicy,
-            filter = MfaUserFilter.of(request.queryParameters["f"]),
             error = error,
             saved = saved,
         )
@@ -409,6 +439,10 @@ internal fun Route.adminMfaRoutes(
     }
 }
 
+private fun BotCheckFormValues.tooLong(params: Parameters): Boolean =
+    siteKey.length > BOT_CHECK_KEY_MAX_LENGTH ||
+        params[BotCheckFields.SECRET_KEY].orEmpty().trim().length > BOT_CHECK_KEY_MAX_LENGTH
+
 // Checked before any write, so a bot check that can't be turned on saves nothing at all.
 private fun BotCheckFormValues.missingKeys(
     params: Parameters,
@@ -416,4 +450,15 @@ private fun BotCheckFormValues.missingKeys(
 ): Boolean {
     val noSecret = params[BotCheckFields.SECRET_KEY].isNullOrBlank() && workspace.botCheck.secretKey.isNullOrBlank()
     return enabled && (siteKey.isBlank() || noSecret)
+}
+
+private fun MfaService?.passkeyOffImpact(workspace: Tenant): Int = this?.passkeyOffImpact(workspace) ?: 0
+
+private fun MfaService?.needsPasskeyOffConfirm(
+    workspace: Tenant,
+    form: SignInMethodsForm,
+    params: Parameters,
+): Boolean {
+    val turningOff = workspace.passkeysEnabled && !form.values.passkeysEnabled
+    return turningOff && params[PASSKEY_OFF_CONFIRM_FIELD] != "true" && passkeyOffImpact(workspace) > 0
 }

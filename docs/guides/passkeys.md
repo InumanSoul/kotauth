@@ -61,16 +61,30 @@ While the workspace has passkeys on, a passkey also satisfies the MFA requiremen
 - The step lives as long as the pending sign-in (five minutes) and shares the authenticator code's rate limit. A failed or cancelled attempt issues nothing and leaves the user on the challenge.
 - The issued code's `amr` is the first factor's plus `swk` or `hwk` and `mfa`, so `acr_values` asking for multi-factor is satisfied.
 
-With passkeys off, a passkey-only user is treated as having no second factor: they are sent to set up an authenticator app when the workspace requires MFA. A user who loses every passkey has no recovery codes for this step; an administrator resets their passkeys from the user's page. See [ADR-34](../adr/ADR-34-passkey-as-second-factor.md).
+With passkeys off, a passkey-only user is treated as having no second factor: they are sent to set up an authenticator app when the workspace requires MFA. See [ADR-34](../adr/ADR-34-passkey-as-second-factor.md).
+
+### Recovery codes
+
+A passkey that is the user's first second factor comes with 8 recovery codes, whatever the MFA policy. The account portal shows them once, right after the passkey is added, and they replace any older codes. A user who already has an authenticator app keeps their codes, and a later passkey adds none.
+
+An administrator impersonating a user can't add or revoke the user's passkeys, or set up, confirm or remove their authenticator app. The account portal shows those buttons disabled, and the server answers `403`.
+
+- On the challenge page, **Use a recovery code instead** takes one in place of the passkey. Each code works once.
+- **Security → Two-factor authentication** in the portal shows how many codes are left. **Generate new codes** replaces them, after the user confirms it's them with their authenticator app or a passkey. The old codes stop working. That check is a fresh one: a code or passkey answer is accepted once, and a passkey challenge is bound to the portal session that started it.
+- Removing a passkey or the authenticator app deletes the recovery codes; generate a new set from the account portal. This holds even when another factor remains, whoever removes it, including **Reset all**, `reset-admin-passkeys`, `reset-admin-mfa`, and a passkey removed as cloned. A factor added by someone else may have come with codes, so they stop working with it.
+- After a user revokes a passkey in the account portal and still has a second factor, the Passkeys page shows a notice that links to **Generate new codes**, which asks for a fresh check before showing a new set.
+- Starting an authenticator app in the portal keeps a passkey user's unused codes. A passkey user with no unused codes gets a new set, shown once. The authenticator setup inside a sign-in replaces them once verified, and shows the new set once.
+- Wrong answers count per IP and per user. An impersonating administrator can't see or replace the codes.
+- A user who loses every passkey and every code still needs an administrator to reset their passkeys from the user's page.
 
 ## Admin management
 
 Operators manage a user's credentials in the **Sign-in** section of the user's page (**Directory → Users**, or a user row on **Authentication → MFA and passkeys**):
 
 - **Passkeys** lists each enrolled passkey with its device (via AAGUID lookup) and the date it was added.
-- **Revoke** on a passkey removes that one credential.
-- **Reset all** removes every passkey for the user (blocked when the tenant is passwordless-only and SMTP is not ready — see ADR-17).
-- **Reset** next to **Authenticator** removes the TOTP enrollment and recovery codes.
+- **Revoke** on a passkey removes that one credential, and the user's recovery codes with it.
+- **Reset all** removes every passkey for the user, and their recovery codes (blocked when the tenant is passwordless-only and SMTP is not ready — see ADR-17).
+- **Reset** next to **Authenticator** removes the TOTP enrollment and the user's recovery codes.
 
 CLI equivalents for master-tenant emergency recovery:
 

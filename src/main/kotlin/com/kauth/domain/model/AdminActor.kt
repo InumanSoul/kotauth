@@ -5,9 +5,9 @@ data class AdminActor(
     /** The administrator's user id in the master workspace. */
     val userId: UserId,
     val username: String,
-    val ipAddress: String? = null,
-    val userAgent: String? = null,
-) {
-    val auditDetails: Map<String, String>
+    override val ipAddress: String? = null,
+    override val userAgent: String? = null,
+) : AuditActor {
+    override val auditDetails: Map<String, String>
         get() = mapOf("adminUserId" to userId.value.toString(), "adminUsername" to username)
 }

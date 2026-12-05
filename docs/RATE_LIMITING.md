@@ -12,6 +12,9 @@ Kotauth protects authentication endpoints with a sliding-window rate limiter. Ea
 | `POST /t/{slug}/mfa-challenge`, `POST /t/{slug}/mfa-challenge/passkey/finish` | `mfa:{ip}:{slug}` (shared) | 5 requests | 5 minutes |
 | `POST /t/{slug}/passkeys/authenticate/start` | `passkey_start:{ip}` (shared, all workspaces) | 30 requests | 60 seconds |
 | `POST /t/{slug}/mfa-challenge/passkey/start` | `passkey_2fa_start:{slug}:{userId}` (the pending user) | 10 requests | 5 minutes |
+| `POST /t/{slug}/api/v1/auth/mfa/passkey/start` | `passkey_2fa_start:{slug}:{userId}` (the user the `mfaToken` names) | 10 requests | 5 minutes |
+| `POST /t/{slug}/api/v1/auth/mfa/passkey/finish`, `POST /t/{slug}/api/v1/auth/verify-mfa` | `mfa:api:{tenantId}:{userId}` (shared) | 5 requests | 5 minutes |
+| `POST /t/{slug}/account/recovery-codes/regenerate` | `mfa:{ip}:{slug}` (shared with the MFA challenge) and `mfa-regen:{slug}:{userId}` | 5 requests each | 5 minutes |
 | `POST /t/{slug}/register` | `register:{ip}:{slug}` | 3 requests | 5 minutes |
 | `POST /t/{slug}/forgot-password` | `forgot:{ip}:{slug}` | 3 requests | 5 minutes |
 | `POST /t/{slug}/reset-password` | `reset:{ip}:{slug}` | 3 requests | 5 minutes |
@@ -115,7 +118,7 @@ The startup probe (`RedisHealthProbe`) catches a misconfigured or downed Redis b
 kauth:rl:<bucket>:<key>
 ```
 
-Where `<bucket>` is one of `login`, `register`, `token`, `mfa`, `passkey_start`, `passkey_2fa_start`. The `<key>` portion is the same shape as in the InMemory implementation: `{ip}:{slug}`, `{ip}` for `passkey_start`, `{slug}:{userId}` for `passkey_2fa_start`. The prefix lets multiple Kotauth deployments share a Redis instance safely if they namespace by Redis DB or use distinct hosts.
+Where `<bucket>` is one of `login`, `register`, `token`, `mfa`, `passkey_start`, `passkey_2fa_start`. The `<key>` portion is the same shape as in the InMemory implementation: `{ip}:{slug}`, `{ip}` for `passkey_start`, `{slug}:{userId}` for `passkey_2fa_start`, and in the `mfa` bucket also `mfa:api:{tenantId}:{userId}` and `mfa-regen:{slug}:{userId}`. The prefix lets multiple Kotauth deployments share a Redis instance safely if they namespace by Redis DB or use distinct hosts.
 
 ---
 

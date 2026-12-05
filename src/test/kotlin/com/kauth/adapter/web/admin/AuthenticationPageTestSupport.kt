@@ -31,6 +31,7 @@ import com.kauth.fakes.FakeEmailPort
 import com.kauth.fakes.FakeEmailVerificationTokenRepository
 import com.kauth.fakes.FakeGroupRepository
 import com.kauth.fakes.FakeIdentityProviderRepository
+import com.kauth.fakes.FakeMfaOverviewQuery
 import com.kauth.fakes.FakeMfaRepository
 import com.kauth.fakes.FakePasswordHasher
 import com.kauth.fakes.FakePasswordResetTokenRepository
@@ -87,6 +88,7 @@ abstract class AuthenticationPageTestSupport {
     protected val sessionRepo = FakeSessionRepository(userRepo, appRepo)
     protected val groupRepo = FakeGroupRepository()
     protected val roleRepo = FakeRoleRepository(groupRepo)
+    protected val overviewQuery = FakeMfaOverviewQuery(userRepo, mfaRepo, passkeyRepo, roleRepo)
     private val hasher = FakePasswordHasher()
 
     protected val ws = "/admin/workspaces/acme"
@@ -318,7 +320,7 @@ abstract class AuthenticationPageTestSupport {
                         hasher,
                         auditLogPort,
                         passkeys = passkeyRepo,
-                        roles = roleRepo,
+                        overview = overviewQuery,
                     ),
             )
         }

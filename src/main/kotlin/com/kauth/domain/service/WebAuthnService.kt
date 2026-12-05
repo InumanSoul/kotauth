@@ -1,5 +1,6 @@
 package com.kauth.domain.service
 
+import com.kauth.domain.model.AuditActor
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.FactorChange
@@ -10,6 +11,7 @@ import com.kauth.domain.model.UserId
 import com.kauth.domain.model.WebAuthnChallenge
 import com.kauth.domain.model.WebAuthnChallengePurpose
 import com.kauth.domain.model.WebAuthnCredential
+import com.kauth.domain.model.by
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.RateLimiterPort
 import com.kauth.domain.port.RelyingPartyAdapter
@@ -36,6 +38,7 @@ class WebAuthnService(
     private val tenantRepository: TenantRepository? = null,
     private val clock: Clock = Clock.systemUTC(),
     private val factorChangeNotifier: FactorChangeNotifier? = null,
+    private val recoveryCodes: RecoveryCodeLifecycle,
 ) {
     /**
      * Derives a stable 32-byte user handle for WebAuthn from the tenant + user + secret key.
@@ -241,6 +244,7 @@ class WebAuthnService(
         pendingSignIn: String,
         challenge: String,
         request: AuthenticationFinishRequest,
+        purpose: String? = null,
     ): WebAuthnResult<AuthenticationOutcome> {
         if (!tenant.passkeysEnabled) return WebAuthnResult.Failure(WebAuthnError.PasskeysDisabledForTenant)
         val failed = { error: WebAuthnError, reason: String ->
@@ -275,7 +279,9 @@ class WebAuthnService(
                 eventType = AuditEventType.MFA_CHALLENGE_SUCCESS,
                 ipAddress = null,
                 userAgent = null,
-                details = mapOf("method" to "passkey", "credentialId" to stored.id.toString()),
+                details =
+                    mapOf("method" to "passkey", "credentialId" to stored.id.toString()) +
+                        listOfNotNull(purpose?.let { "purpose" to it }),
             ),
         )
         return WebAuthnResult.Success(AuthenticationOutcome(userId, stored, assertion.userVerified))
@@ -342,7 +348,8 @@ class WebAuthnService(
         tenantId: TenantId,
     ): WebAuthnResult.Failure? {
         if (newSignCounter > stored.signCounter || stored.signCounter == 0L) return null
-        credentialRepository.delete(stored.id!!, stored.userId)
+        val removed = credentialRepository.delete(stored.id!!, stored.userId)
+        val codesRevoked = if (removed) recoveryCodes.drop(stored.userId, tenantId) else 0
         auditLog.record(
             AuditEvent(
                 tenantId = tenantId,
@@ -351,7 +358,7 @@ class WebAuthnService(
                 eventType = AuditEventType.PASSKEY_REPLAY_REJECTED,
                 ipAddress = null,
                 userAgent = null,
-                details = mapOf("credentialId" to stored.id.toString()),
+                details = mapOf("credentialId" to stored.id.toString(), "recoveryCodesRevoked" to "$codesRevoked"),
             ),
         )
         return WebAuthnResult.Failure(WebAuthnError.CounterReplayDetected)
@@ -379,13 +386,21 @@ class WebAuthnService(
         }
     }
 
-    /** Removes one passkey; [byAdmin] marks a removal by an administrator in the email to the user. */
+    /**
+     * Removes one passkey of [userId] in [tenantId], and with it every recovery code of theirs.
+     * Succeeds with how many unused codes stopped working. [byAdmin] marks a removal by an
+     * administrator in the email to the user.
+     */
     fun revoke(
         userId: UserId,
         credentialPk: Long,
         tenantId: TenantId,
         byAdmin: Boolean = false,
-    ): WebAuthnResult<Unit> {
+        actor: AuditActor? = null,
+    ): WebAuthnResult<Int> {
+        if (credentialRepository.findById(credentialPk)?.tenantId != tenantId) {
+            return WebAuthnResult.Failure(WebAuthnError.CredentialNotFound)
+        }
         val tenant = tenantRepository?.findById(tenantId)
         if (tenant != null && !tenant.securityConfig.passwordLoginEnabled) {
             val remaining = credentialRepository.findByUserId(userId, tenantId)
@@ -394,6 +409,7 @@ class WebAuthnService(
             }
         }
         return if (credentialRepository.delete(credentialPk, userId)) {
+            val codesRevoked = recoveryCodes.drop(userId, tenantId)
             auditLog.record(
                 AuditEvent(
                     tenantId = tenantId,
@@ -402,12 +418,29 @@ class WebAuthnService(
                     eventType = AuditEventType.PASSKEY_REVOKED,
                     ipAddress = null,
                     userAgent = null,
-                    details = mapOf("credentialId" to credentialPk.toString()),
+                    details = mapOf("credentialId" to "$credentialPk", "recoveryCodesRevoked" to "$codesRevoked"),
                 ),
             )
+            if (actor != null) {
+                auditLog.record(
+                    AuditEvent(
+                        tenantId = tenantId,
+                        userId = userId,
+                        clientId = null,
+                        eventType = AuditEventType.PASSKEY_ADMIN_REVOKED,
+                        ipAddress = null,
+                        userAgent = null,
+                        details =
+                            mapOf(
+                                "targetUser" to userId.value.toString(),
+                                "credentialId" to credentialPk.toString(),
+                            ),
+                    ).by(actor),
+                )
+            }
             val change = if (byAdmin) FactorChange.PASSKEY_REMOVED_BY_ADMIN else FactorChange.PASSKEY_REMOVED
             factorChangeNotifier?.notify(userId, tenantId, change)
-            WebAuthnResult.Success(Unit)
+            WebAuthnResult.Success(codesRevoked)
         } else {
             WebAuthnResult.Failure(WebAuthnError.CredentialNotFound)
         }
@@ -416,13 +449,14 @@ class WebAuthnService(
     fun adminResetAll(
         tenantId: TenantId,
         userId: UserId,
-        actorId: UserId,
+        actor: AuditActor? = null,
     ): WebAuthnResult<Int> {
         val count = credentialRepository.deleteAllByUserId(userId, tenantId)
+        val codesRevoked = if (count > 0) recoveryCodes.drop(userId, tenantId) else 0
         auditLog.record(
             AuditEvent(
                 tenantId = tenantId,
-                userId = actorId,
+                userId = userId,
                 clientId = null,
                 eventType = AuditEventType.PASSKEY_ADMIN_RESET_ALL,
                 ipAddress = null,
@@ -431,8 +465,9 @@ class WebAuthnService(
                     mapOf(
                         "targetUser" to userId.value.toString(),
                         "count" to count.toString(),
+                        "recoveryCodesRevoked" to codesRevoked.toString(),
                     ),
-            ),
+            ).by(actor),
         )
         if (count > 0) factorChangeNotifier?.notify(userId, tenantId, FactorChange.PASSKEYS_RESET_BY_ADMIN)
         return WebAuthnResult.Success(count)

@@ -9,6 +9,7 @@ import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.UserId
 import com.kauth.domain.model.UserStatusFilter
+import com.kauth.domain.model.by
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.AuditLogRepository
 import com.kauth.domain.port.SessionRepository
@@ -27,6 +28,7 @@ import com.kauth.domain.service.WebAuthnService
 import com.kauth.infrastructure.CachingClaimMapperService
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.html.respondHtml
 import io.ktor.server.plugins.origin
 import io.ktor.server.request.receiveParameters
@@ -65,6 +67,18 @@ private fun createdUserName(
         listOfNotNull(givenName, familyName).joinToString(" ")
     } else {
         fullName
+    }
+
+/** A user id outside the route's workspace answers 404 before any handler runs: no change, no audit row. */
+private fun userInWorkspace(adminUserService: com.kauth.domain.service.AdminUserService) =
+    createRouteScopedPlugin("AdminUserInWorkspace") {
+        onCall { call ->
+            if (call.response.isCommitted) return@onCall
+            val userId = call.parameters.typedId("userId", ::UserId) ?: return@onCall
+            if (adminUserService.getUser(userId, call.attributes[WorkspaceAttr].id) is AdminResult.Failure) {
+                call.respond(HttpStatusCode.NotFound)
+            }
+        }
     }
 
 fun Route.adminUserRoutes(
@@ -184,6 +198,7 @@ fun Route.adminUserRoutes(
                             familyName = familyName,
                             dispatchInvite = false,
                             inviteApplicationId = app.value,
+                            actor = call.adminActor(),
                         )
                 }
             when (result) {
@@ -227,6 +242,7 @@ fun Route.adminUserRoutes(
         }
 
         route("/{userId}") {
+            install(userInWorkspace(adminUserService))
             get {
                 val userId =
                     call.parameters.typedId("userId", ::UserId)
@@ -271,7 +287,7 @@ fun Route.adminUserRoutes(
                         ?: return@post call.respond(HttpStatusCode.BadRequest)
                 val workspace = call.attributes[WorkspaceAttr]
                 val slug = workspace.slug
-                when (accountService.unlockUser(userId, workspace.id)) {
+                when (accountService.unlockUser(userId, workspace.id, call.adminActor())) {
                     is AdminResult.Success ->
                         call.respondRedirect("/admin/workspaces/$slug/users/${userId.value}?saved=unlocked")
                     is AdminResult.Failure ->
@@ -291,7 +307,7 @@ fun Route.adminUserRoutes(
                         is AdminResult.Failure -> return@post call.respond(HttpStatusCode.NotFound)
                     }
                 val toastKey = if (user.enabled) "disabled" else "enabled"
-                when (adminUserService.toggleUserEnabled(userId, workspace.id)) {
+                when (adminUserService.toggleUserEnabled(userId, workspace.id, call.adminActor())) {
                     is AdminResult.Success ->
                         call.respondRedirect(
                             "/admin/workspaces/$slug/users/${userId.value}?saved=$toastKey",
@@ -334,6 +350,7 @@ fun Route.adminUserRoutes(
                         givenName = givenName,
                         familyName = familyName,
                         username = username,
+                        actor = call.adminActor(),
                     )
                 when (result) {
                     is AdminResult.Success -> {
@@ -414,7 +431,7 @@ fun Route.adminUserRoutes(
                 val workspace = call.attributes[WorkspaceAttr]
                 val slug = workspace.slug
                 val baseUrl = call.resolvedBaseUrl()
-                when (accountService.sendPasswordResetEmail(userId, workspace.id, baseUrl)) {
+                when (accountService.sendPasswordResetEmail(userId, workspace.id, baseUrl, call.adminActor())) {
                     is AdminResult.Success ->
                         call.respondRedirect("/admin/workspaces/$slug/users/${userId.value}?saved=reset_email_sent")
                     is AdminResult.Failure ->
@@ -432,7 +449,7 @@ fun Route.adminUserRoutes(
                 val workspace = call.attributes[WorkspaceAttr]
                 val slug = workspace.slug
                 val baseUrl = call.resolvedBaseUrl()
-                when (val result = accountService.setTemporaryPassword(userId, workspace.id)) {
+                when (val result = accountService.setTemporaryPassword(userId, workspace.id, call.adminActor())) {
                     is AdminResult.Success -> {
                         val changeUrl = "${workspace.publicPrefix(baseUrl)}/change-password?token=${result.value}"
                         flash.put(call, tempPasswordFlashPurpose(slug, userId), session.username, changeUrl)
@@ -462,6 +479,7 @@ fun Route.adminUserRoutes(
                                 workspace.id,
                                 baseUrl,
                                 app.value,
+                                call.adminActor(),
                             )
                     }
                 when (resent) {
@@ -637,7 +655,7 @@ fun Route.adminUserRoutes(
                             tenantId = ctx.workspace.id,
                             userId = userId,
                             applicationId = appId,
-                            actorId = UserId(ctx.session.userId),
+                            actor = call.adminActor(),
                             ipAddress = call.request.origin.remoteAddress,
                         )
                     if (!revoked) return@post call.respond(HttpStatusCode.NotFound)
@@ -659,7 +677,7 @@ fun Route.adminUserRoutes(
                             tenantId = ctx.workspace.id,
                             userId = userId,
                             provider = provider,
-                            actorId = UserId(ctx.session.userId),
+                            actor = call.adminActor(),
                             ipAddress = call.request.origin.remoteAddress,
                         )
                     if (result != UnlinkResult.Unlinked) return@post call.respond(HttpStatusCode.NotFound)
@@ -677,13 +695,12 @@ fun Route.adminUserRoutes(
                     val credId =
                         call.parameters["credId"]?.toLongOrNull()
                             ?: return@post call.respond(HttpStatusCode.BadRequest)
-                    val actorId = UserId(ctx.session.userId)
                     when (val revokeResult = webAuthnService.revoke(userId, credId, ctx.workspace.id, byAdmin = true)) {
                         is WebAuthnResult.Success -> {
                             auditLogPort.record(
                                 AuditEvent(
                                     tenantId = ctx.workspace.id,
-                                    userId = actorId,
+                                    userId = userId,
                                     clientId = null,
                                     eventType = AuditEventType.PASSKEY_ADMIN_REVOKED,
                                     ipAddress = call.request.origin.remoteAddress,
@@ -693,7 +710,7 @@ fun Route.adminUserRoutes(
                                             "targetUser" to userId.value.toString(),
                                             "credentialId" to credId.toString(),
                                         ),
-                                ),
+                                ).by(call.adminActor()),
                             )
                             call.respondRedirect(
                                 "/admin/workspaces/${ctx.slug}/users/${userId.value}?saved=passkey_revoked",
@@ -721,14 +738,13 @@ fun Route.adminUserRoutes(
                     val userId =
                         call.parameters.typedId("userId", ::UserId)
                             ?: return@post call.respond(HttpStatusCode.BadRequest)
-                    val actorId = UserId(ctx.session.userId)
                     if (!ctx.workspace.securityConfig.passwordLoginEnabled && !ctx.workspace.isSmtpReady) {
                         return@post call.respond(
                             HttpStatusCode.BadRequest,
                             mapOf("error" to "OperatorLockoutBlocked"),
                         )
                     }
-                    webAuthnService.adminResetAll(ctx.workspace.id, userId, actorId)
+                    webAuthnService.adminResetAll(ctx.workspace.id, userId, call.adminActor())
                     call.respondRedirect(
                         "/admin/workspaces/${ctx.slug}/users/${userId.value}?saved=passkeys_reset",
                     )
@@ -742,7 +758,6 @@ fun Route.adminUserRoutes(
                     val userId =
                         call.parameters.typedId("userId", ::UserId)
                             ?: return@post call.respond(HttpStatusCode.BadRequest)
-                    val actorId = UserId(ctx.session.userId)
                     mfaService.disableMfa(
                         userId = userId,
                         tenantId = ctx.workspace.id,
@@ -752,13 +767,13 @@ fun Route.adminUserRoutes(
                     auditLogPort.record(
                         AuditEvent(
                             tenantId = ctx.workspace.id,
-                            userId = actorId,
+                            userId = userId,
                             clientId = null,
                             eventType = AuditEventType.MFA_ADMIN_RESET,
                             ipAddress = call.request.origin.remoteAddress,
                             userAgent = null,
                             details = mapOf("targetUser" to userId.value.toString()),
-                        ),
+                        ).by(call.adminActor()),
                     )
                     call.respondRedirect(
                         "/admin/workspaces/${ctx.slug}/users/${userId.value}?saved=mfa_reset",
