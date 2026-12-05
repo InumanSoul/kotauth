@@ -88,6 +88,7 @@ internal fun Route.apiApplicationRoutes(
                         brandColor = body.brandColor,
                         launcherUrl = body.launcherUrl,
                         iconUrl = body.iconUrl,
+                        actor = call.apiKeyActor(),
                     )
             ) {
                 is AdminResult.Failure -> call.respondAdminError(result.error)
@@ -136,6 +137,7 @@ internal fun Route.apiApplicationRoutes(
                         brandColor = body.brandColor,
                         launcherUrl = body.launcherUrl,
                         iconUrl = body.iconUrl,
+                        actor = call.apiKeyActor(),
                     )
             ) {
                 is AdminResult.Success ->
@@ -159,7 +161,7 @@ internal fun Route.apiApplicationRoutes(
                         "Invalid application ID",
                         "appId must be an integer.",
                     )
-            when (val result = applicationManagementService.deleteApplication(appId, tenantId)) {
+            when (val result = applicationManagementService.deleteApplication(appId, tenantId, call.apiKeyActor())) {
                 is AdminResult.Success -> call.respond(HttpStatusCode.NoContent, "")
                 is AdminResult.Failure -> call.respondAdminError(result.error)
             }
@@ -175,7 +177,14 @@ internal fun Route.apiApplicationRoutes(
                         "Invalid application ID",
                         "appId must be an integer.",
                     )
-            when (val result = applicationManagementService.regenerateClientSecret(appId, tenantId)) {
+            when (
+                val result =
+                    applicationManagementService.regenerateClientSecret(
+                        appId,
+                        tenantId,
+                        call.apiKeyActor(),
+                    )
+            ) {
                 is AdminResult.Success ->
                     call.respond(HttpStatusCode.Created, ClientSecretResponse(clientSecret = result.value))
                 is AdminResult.Failure -> call.respondAdminError(result.error)
@@ -211,7 +220,12 @@ internal fun Route.apiApplicationRoutes(
             val body = call.receive<SetDefaultRolesRequest>()
             when (
                 val result =
-                    roleGroupService.setClientDefaultRoles(tenantId, appId, body.roleIds.map { RoleId(it) })
+                    roleGroupService.setClientDefaultRoles(
+                        tenantId,
+                        appId,
+                        body.roleIds.map { RoleId(it) },
+                        call.apiKeyActor(),
+                    )
             ) {
                 is AdminResult.Success ->
                     when (val refreshed = roleGroupService.getClientDefaultRoles(tenantId, appId)) {

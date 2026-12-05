@@ -60,7 +60,14 @@ internal fun Route.apiWorkspaceRoutes(
                             "Validation Error",
                             body.unknownValueMessage(),
                         )
-                when (val result = workspacePatchService.patch(call.attributes[TenantIdAttr], patch)) {
+                when (
+                    val result =
+                        workspacePatchService.patch(
+                            call.attributes[TenantIdAttr],
+                            patch,
+                            call.apiKeyActor(),
+                        )
+                ) {
                     is AdminResult.Success -> call.respond(HttpStatusCode.OK, result.value.toWorkspaceApiDto())
                     is AdminResult.Failure -> call.respondAdminError(result.error)
                 }

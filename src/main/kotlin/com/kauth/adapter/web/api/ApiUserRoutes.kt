@@ -81,6 +81,7 @@ internal fun Route.apiUserRoutes(
                         fullName = body.fullName,
                         password = body.password,
                         subject = body.subject,
+                        actor = call.apiKeyActor(),
                     )
             ) {
                 is AdminResult.Success -> call.respond(HttpStatusCode.Created, result.value.toApiDto())
@@ -117,6 +118,7 @@ internal fun Route.apiUserRoutes(
                         baseUrl = baseUrl,
                         subject = body.subject,
                         inviteApplicationId = inviteAppId,
+                        actor = call.apiKeyActor(),
                     )
             ) {
                 is AdminResult.Success -> call.respond(HttpStatusCode.Created, result.value.toApiDto())
@@ -150,7 +152,14 @@ internal fun Route.apiUserRoutes(
 
                 when (
                     val result =
-                        adminUserService.updateUser(userId, tenantId, body.email, body.fullName, body.username)
+                        adminUserService.updateUser(
+                            userId,
+                            tenantId,
+                            body.email,
+                            body.fullName,
+                            body.username,
+                            call.apiKeyActor(),
+                        )
                 ) {
                     is AdminResult.Success -> call.respond(HttpStatusCode.OK, result.value.toApiDto())
                     is AdminResult.Failure -> call.respondAdminError(result.error)
@@ -162,7 +171,7 @@ internal fun Route.apiUserRoutes(
                 val tenantId = call.attributes[TenantIdAttr]
                 val userId = call.parseUserIdOr { return@delete } ?: return@delete
 
-                when (val result = adminUserService.setUserEnabled(userId, tenantId, false)) {
+                when (val result = adminUserService.setUserEnabled(userId, tenantId, false, call.apiKeyActor())) {
                     is AdminResult.Success -> call.respond(HttpStatusCode.NoContent, "")
                     is AdminResult.Failure -> call.respondAdminError(result.error)
                 }
@@ -178,7 +187,15 @@ internal fun Route.apiUserRoutes(
                 val tenantId = call.attributes[TenantIdAttr]
                 val userId = call.parseUserIdOr { return@post } ?: return@post
                 val baseUrl = call.resolvedBaseUrl()
-                when (val result = accountService.sendPasswordResetEmail(userId, tenantId, baseUrl)) {
+                when (
+                    val result =
+                        accountService.sendPasswordResetEmail(
+                            userId,
+                            tenantId,
+                            baseUrl,
+                            call.apiKeyActor(),
+                        )
+                ) {
                     is AdminResult.Success -> call.respond(HttpStatusCode.NoContent, "")
                     is AdminResult.Failure -> call.respondAdminError(result.error)
                 }
@@ -223,7 +240,7 @@ internal fun Route.apiUserRoutes(
                 requireScope(call, ApiScope.USERS_WRITE) ?: return@post
                 val tenantId = call.attributes[TenantIdAttr]
                 val userId = call.parseUserIdOr { return@post } ?: return@post
-                when (val result = accountService.setTemporaryPassword(userId, tenantId)) {
+                when (val result = accountService.setTemporaryPassword(userId, tenantId, call.apiKeyActor())) {
                     is AdminResult.Success -> {
                         val slug = call.parameters["tenantSlug"] ?: ""
                         val baseUrl = call.resolvedBaseUrl()
@@ -251,7 +268,7 @@ internal fun Route.apiUserRoutes(
                 requireScope(call, ApiScope.USERS_WRITE) ?: return@post
                 val tenantId = call.attributes[TenantIdAttr]
                 val userId = call.parseUserIdOr { return@post } ?: return@post
-                when (val result = adminUserService.setUserEnabled(userId, tenantId, true)) {
+                when (val result = adminUserService.setUserEnabled(userId, tenantId, true, call.apiKeyActor())) {
                     is AdminResult.Success -> call.respond(HttpStatusCode.NoContent, "")
                     is AdminResult.Failure -> call.respondAdminError(result.error)
                 }
@@ -309,7 +326,7 @@ internal fun Route.apiUserRoutes(
                             tenantId = tenantId,
                             userId = userId,
                             applicationId = appId,
-                            actor = null,
+                            actor = call.apiKeyActor(),
                             ipAddress = call.request.origin.remoteAddress,
                         )
                     if (!revoked) {
@@ -367,7 +384,12 @@ internal fun Route.apiUserRoutes(
                         is AdminResult.Success ->
                             when (
                                 val assigned =
-                                    roleGroupService.assignRoleToUser(userId, resolved.value.id!!, tenantId)
+                                    roleGroupService.assignRoleToUser(
+                                        userId,
+                                        resolved.value.id!!,
+                                        tenantId,
+                                        call.apiKeyActor(),
+                                    )
                             ) {
                                 is AdminResult.Success -> call.respond(HttpStatusCode.NoContent, "")
                                 is AdminResult.Failure -> call.respondAdminError(assigned.error)
@@ -393,7 +415,12 @@ internal fun Route.apiUserRoutes(
                         is AdminResult.Success ->
                             when (
                                 val removed =
-                                    roleGroupService.unassignRoleFromUser(userId, resolved.value.id!!, tenantId)
+                                    roleGroupService.unassignRoleFromUser(
+                                        userId,
+                                        resolved.value.id!!,
+                                        tenantId,
+                                        call.apiKeyActor(),
+                                    )
                             ) {
                                 is AdminResult.Success -> call.respond(HttpStatusCode.NoContent, "")
                                 is AdminResult.Failure -> call.respondAdminError(removed.error)

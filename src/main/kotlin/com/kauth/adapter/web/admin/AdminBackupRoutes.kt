@@ -1,5 +1,6 @@
 package com.kauth.adapter.web.admin
 
+import com.kauth.adapter.web.api.apiKeyActor
 import com.kauth.adapter.web.api.respondProblem
 import com.kauth.adapter.web.plugin.MaxRequestBodyBytesAttr
 import com.kauth.domain.model.ApiScope
@@ -7,6 +8,7 @@ import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.BackupExportV1
 import com.kauth.domain.model.Tenant
+import com.kauth.domain.model.by
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.BackupDecryptResult
 import com.kauth.domain.port.BackupDecryptionError
@@ -144,7 +146,7 @@ fun Route.adminBackupRoutes(
                                 "includedSigningKeys" to request.includeSigningKeys.toString(),
                                 "includedAuditLog" to request.includeAuditLog.toString(),
                             ),
-                    ),
+                    ).by(call.apiKeyActor(masterKey)),
                 )
 
                 call.respond(
@@ -251,7 +253,7 @@ fun Route.adminBackupRoutes(
                                         "usersWithNewSubject" to s.usersWithNewSubject.toString(),
                                         "clearedImageUrls" to s.clearedImageUrls.joinToString("; "),
                                     ),
-                            ),
+                            ).by(call.apiKeyActor(masterKey)),
                         )
                         call.respond(
                             HttpStatusCode.Created,

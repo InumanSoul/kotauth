@@ -54,6 +54,7 @@ internal fun Route.apiRbacRoutes(
                         body.description,
                         roleScope,
                         null,
+                        actor = call.apiKeyActor(),
                     )
             ) {
                 is AdminResult.Success -> call.respond(HttpStatusCode.Created, result.value.toApiDto())
@@ -88,7 +89,16 @@ internal fun Route.apiRbacRoutes(
                     call.parameters["roleId"]?.toIntOrNull()?.let { RoleId(it) }
                         ?: return@put call.respondProblem(HttpStatusCode.BadRequest, "Invalid role ID", "")
                 val body = call.receive<UpdateRoleRequest>()
-                when (val result = roleGroupService.updateRole(roleId, tenantId, body.name, body.description)) {
+                when (
+                    val result =
+                        roleGroupService.updateRole(
+                            roleId,
+                            tenantId,
+                            body.name,
+                            body.description,
+                            call.apiKeyActor(),
+                        )
+                ) {
                     is AdminResult.Success -> call.respond(HttpStatusCode.OK, result.value.toApiDto())
                     is AdminResult.Failure -> call.respondAdminError(result.error)
                 }
@@ -100,7 +110,7 @@ internal fun Route.apiRbacRoutes(
                 val roleId =
                     call.parameters["roleId"]?.toIntOrNull()?.let { RoleId(it) }
                         ?: return@delete call.respondProblem(HttpStatusCode.BadRequest, "Invalid role ID", "")
-                when (val result = roleGroupService.deleteRole(roleId, tenantId)) {
+                when (val result = roleGroupService.deleteRole(roleId, tenantId, call.apiKeyActor())) {
                     is AdminResult.Success -> call.respond(HttpStatusCode.NoContent, "")
                     is AdminResult.Failure -> call.respondAdminError(result.error)
                 }
@@ -133,6 +143,7 @@ internal fun Route.apiRbacRoutes(
                         body.name,
                         body.description,
                         body.parentGroupId?.let { GroupId(it) },
+                        actor = call.apiKeyActor(),
                     )
             ) {
                 is AdminResult.Success -> call.respond(HttpStatusCode.Created, result.value.toApiDto())
@@ -174,6 +185,7 @@ internal fun Route.apiRbacRoutes(
                             tenantId,
                             body.name,
                             body.description,
+                            call.apiKeyActor(),
                         )
                 ) {
                     is AdminResult.Success -> call.respond(HttpStatusCode.OK, result.value.toApiDto())
@@ -187,7 +199,7 @@ internal fun Route.apiRbacRoutes(
                 val groupId =
                     call.parameters["groupId"]?.toIntOrNull()?.let { GroupId(it) }
                         ?: return@delete call.respondProblem(HttpStatusCode.BadRequest, "Invalid group ID", "")
-                when (val result = roleGroupService.deleteGroup(groupId, tenantId)) {
+                when (val result = roleGroupService.deleteGroup(groupId, tenantId, call.apiKeyActor())) {
                     is AdminResult.Success -> call.respond(HttpStatusCode.NoContent, "")
                     is AdminResult.Failure -> call.respondAdminError(result.error)
                 }
@@ -207,7 +219,7 @@ internal fun Route.apiRbacRoutes(
                     val userId =
                         call.parameters["userId"]?.toIntOrNull()?.let { UserId(it) }
                             ?: return@post call.respondProblem(HttpStatusCode.BadRequest, "Invalid user ID", "")
-                    roleGroupService.addUserToGroup(userId, groupId, tenantId)
+                    roleGroupService.addUserToGroup(userId, groupId, tenantId, call.apiKeyActor())
                     call.respond(HttpStatusCode.NoContent, "")
                 }
 
@@ -228,7 +240,7 @@ internal fun Route.apiRbacRoutes(
                                 "Invalid user ID",
                                 "",
                             )
-                    roleGroupService.removeUserFromGroup(userId, groupId, tenantId)
+                    roleGroupService.removeUserFromGroup(userId, groupId, tenantId, call.apiKeyActor())
                     call.respond(HttpStatusCode.NoContent, "")
                 }
             }
@@ -247,7 +259,12 @@ internal fun Route.apiRbacRoutes(
                         is AdminResult.Success ->
                             when (
                                 val assigned =
-                                    roleGroupService.assignRoleToGroup(groupId, resolved.value.id!!, tenantId)
+                                    roleGroupService.assignRoleToGroup(
+                                        groupId,
+                                        resolved.value.id!!,
+                                        tenantId,
+                                        call.apiKeyActor(),
+                                    )
                             ) {
                                 is AdminResult.Success -> call.respond(HttpStatusCode.NoContent, "")
                                 is AdminResult.Failure -> call.respondAdminError(assigned.error)
@@ -267,7 +284,12 @@ internal fun Route.apiRbacRoutes(
                         is AdminResult.Success ->
                             when (
                                 val removed =
-                                    roleGroupService.unassignRoleFromGroup(groupId, resolved.value.id!!, tenantId)
+                                    roleGroupService.unassignRoleFromGroup(
+                                        groupId,
+                                        resolved.value.id!!,
+                                        tenantId,
+                                        call.apiKeyActor(),
+                                    )
                             ) {
                                 is AdminResult.Success -> call.respond(HttpStatusCode.NoContent, "")
                                 is AdminResult.Failure -> call.respondAdminError(removed.error)

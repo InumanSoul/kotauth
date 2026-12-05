@@ -156,6 +156,9 @@ class AdminTenantRoutesTest {
             assertNotNull(tenantKeys.findActiveKey(created.id), "must sign tokens without a restart")
             assertNotNull(appRepo.findByClientId(created.id, PortalClientProvisioning.PORTAL_CLIENT_ID))
             assertEquals(setOf("admin", "user"), roleRepo.findByTenantId(created.id).map { it.name }.toSet())
+            val events = audit.events.filter { it.eventType.name.startsWith("ADMIN_") }
+            assertTrue(events.isNotEmpty())
+            events.forEach { assertEquals("k-tenants:write", it.details["apiKeyName"], "${it.eventType}") }
         }
 
     @Test

@@ -25,6 +25,18 @@ verifier treats them as a chain reset — they do not constitute a break.
 
 ---
 
+## Who made an admin change
+
+Every `ADMIN_*` event records the actor in its own columns and details:
+
+| Caller | `ip_address` / `user_agent` | `details` |
+|---|---|---|
+| Console administrator | Their address and browser | `adminUserId`, `adminUsername` |
+| REST API key (`/t/{slug}/api/v1`, `/admin/api/v1`) | The caller's address and `User-Agent` | `apiKeyId`, `apiKeyName` |
+
+The raw key and its hash are never recorded; match `apiKeyId` against the key list. The user the
+change was made to, when there is one, stays in `user_id`.
+
 ## Recommended Postgres Role Separation
 
 Restrict the application user to `INSERT` and `SELECT` only on `audit_log`. A separate

@@ -261,6 +261,9 @@ class AdminBackupRoutesTest {
                 }
             assertEquals(HttpStatusCode.OK, response.status)
             assertTrue(auditPort.hasEvent(AuditEventType.ADMIN_TENANT_EXPORTED))
+            val event = auditPort.events.single { it.eventType == AuditEventType.ADMIN_TENANT_EXPORTED }
+            assertEquals("export-only", event.details["apiKeyName"])
+            assertNotNull(event.details["apiKeyId"])
         }
 
     @Test
@@ -404,6 +407,8 @@ class AdminBackupRoutesTest {
             val newTenant = tenantRepo.findBySlug("acme-staging")
             assertNotNull(newTenant, "imported tenant must exist on the destination side")
             assertTrue(auditPort.hasEvent(AuditEventType.ADMIN_TENANT_IMPORTED))
+            val imported = auditPort.events.single { it.eventType == AuditEventType.ADMIN_TENANT_IMPORTED }
+            assertEquals("full-scope", imported.details["apiKeyName"])
             // The export carried no signing keys; the tenant must be able to sign tokens without a restart.
             assertEquals(1, tenantKeys.findAllKeys(newTenant.id).size)
             assertNotNull(tenantKeys.findActiveKey(newTenant.id))

@@ -1,5 +1,6 @@
 package com.kauth.domain.service
 
+import com.kauth.domain.model.AuditActor
 import com.kauth.domain.model.SmtpPatch
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
@@ -26,9 +27,10 @@ class WorkspacePatchService(
     fun patch(
         tenantId: TenantId,
         patch: WorkspacePatch,
+        actor: AuditActor? = null,
     ): AdminResult<Tenant> {
         val block = {
-            val result = apply(tenantId, patch)
+            val result = apply(tenantId, patch, actor)
             if (result is AdminResult.Failure) throw RollbackSignal(result.error)
             result
         }
@@ -42,6 +44,7 @@ class WorkspacePatchService(
     private fun apply(
         tenantId: TenantId,
         patch: WorkspacePatch,
+        actor: AuditActor?,
     ): AdminResult<Tenant> {
         var tenant =
             tenantRepository.findById(tenantId)
@@ -55,7 +58,7 @@ class WorkspacePatchService(
 
         patch.smtp?.let { smtp ->
             tenant =
-                when (val result = updateSmtp(tenant, smtp)) {
+                when (val result = updateSmtp(tenant, smtp, actor)) {
                     is AdminResult.Success -> result.value
                     is AdminResult.Failure -> return result
                 }
@@ -64,7 +67,7 @@ class WorkspacePatchService(
         if (patch.touchesSettings) {
             val update = patch.applyTo(WorkspaceSettingsUpdate.from(tenant))
             tenant =
-                when (val result = workspaceSettingsService.updateWorkspaceSettings(tenant.slug, update)) {
+                when (val result = workspaceSettingsService.updateWorkspaceSettings(tenant.slug, update, actor)) {
                     is AdminResult.Success -> result.value
                     is AdminResult.Failure -> return result
                 }
@@ -75,7 +78,7 @@ class WorkspacePatchService(
                 botCheckSettingsService
                     ?: return AdminResult.Failure(AdminError.Validation("The bot check can't be changed here."))
             tenant =
-                when (val result = service.update(tenant.id, botCheck)) {
+                when (val result = service.update(tenant.id, botCheck, actor)) {
                     is AdminResult.Success -> result.value
                     is AdminResult.Failure -> return result
                 }
@@ -83,7 +86,7 @@ class WorkspacePatchService(
 
         if (locale != null) {
             val theme = tenant.theme.copy(defaultLocale = locale.ifEmpty { null })
-            when (val result = workspaceSettingsService.updateTheme(tenant.slug, theme)) {
+            when (val result = workspaceSettingsService.updateTheme(tenant.slug, theme, actor)) {
                 is AdminResult.Success -> tenant = tenant.copy(theme = result.value)
                 is AdminResult.Failure -> return AdminResult.Failure(result.error)
             }
@@ -95,6 +98,7 @@ class WorkspacePatchService(
     private fun updateSmtp(
         tenant: Tenant,
         smtp: SmtpPatch,
+        actor: AuditActor?,
     ): AdminResult<Tenant> =
         accountService.updateSmtpConfig(
             slug = tenant.slug,
@@ -106,6 +110,7 @@ class WorkspacePatchService(
             smtpFromName = smtp.fromName ?: tenant.smtpFromName,
             smtpTlsEnabled = smtp.tlsEnabled ?: tenant.smtpTlsEnabled,
             smtpEnabled = smtp.enabled ?: tenant.smtpEnabled,
+            actor = actor,
         )
 
     private class RollbackSignal(
