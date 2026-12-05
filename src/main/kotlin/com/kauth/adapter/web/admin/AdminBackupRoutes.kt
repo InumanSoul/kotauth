@@ -250,6 +250,7 @@ fun Route.adminBackupRoutes(
                                         "applications" to s.applications.toString(),
                                         "resourceServers" to s.resourceServers.toString(),
                                         "usernameRewrites" to s.usernameRewrites.size.toString(),
+                                        "keptValues" to s.kept.size.toString(),
                                         "usersWithNewSubject" to s.usersWithNewSubject.toString(),
                                         "clearedImageUrls" to s.clearedImageUrls.joinToString("; "),
                                     ),
@@ -285,6 +286,7 @@ fun Route.adminBackupRoutes(
                                     },
                                 usersWithNewSubject = s.usersWithNewSubject,
                                 clearedImageUrls = s.clearedImageUrls,
+                                kept = s.kept,
                             ),
                         )
                     }
@@ -348,6 +350,7 @@ private suspend fun io.ktor.server.application.ApplicationCall.respondBackupErro
                     "Unsupported export version"
             is BackupError.SchemaTooNew -> HttpStatusCode.UnprocessableEntity to "Schema too new"
             is BackupError.InvalidPayload -> HttpStatusCode.UnprocessableEntity to "Invalid payload"
+            is BackupError.Refused -> HttpStatusCode.UnprocessableEntity to "Backup refused"
             is BackupError.Internal -> HttpStatusCode.InternalServerError to "Internal error"
         }
     respondProblem(status, title, error.message)
@@ -434,6 +437,8 @@ data class ImportResponse(
     val usersWithNewSubject: Int = 0,
     /** Image URLs cleared because the backup did not carry the uploaded image, as `field: url`. */
     val clearedImageUrls: List<String> = emptyList(),
+    /** Legacy values the restore kept as they were, one line each. */
+    val kept: List<String> = emptyList(),
 )
 
 @Serializable

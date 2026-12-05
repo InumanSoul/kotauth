@@ -1054,6 +1054,11 @@ object EnglishStrings {
     const val BACKUP_SLUG_LABEL = "Workspace slug"
     const val IMPORT_SOURCE_SECTION = "Source"
     const val IMPORT_DESTINATION_SECTION = "Destination"
+    const val IMPORT_KEPT_HEADING = "Kept from the backup, fix when you can"
+    const val IMPORT_RESULT_TITLE = "Workspace imported"
+    const val IMPORT_RESULT_SUBTITLE =
+        "The workspace is ready. These values break today's rules, so the next save of each one will ask for a fix."
+    const val IMPORT_RESULT_OPEN = "Open workspace"
 
     const val ADMIN_NAV_SIGNING_KEYS = "Signing keys"
     const val ADMIN_NAV_API_KEYS = "API keys"

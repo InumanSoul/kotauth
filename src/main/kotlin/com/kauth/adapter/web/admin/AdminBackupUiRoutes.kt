@@ -285,6 +285,12 @@ fun Route.adminBackupImportRoutes(
             is BackupResult.Success -> {
                 val summary = result.value
                 auditLogPort?.recordConsoleImport(call, summary, export.schemaVersion, currentSchemaVersion)
+                if (summary.kept.isNotEmpty()) {
+                    return@post call.respondHtml(
+                        HttpStatusCode.OK,
+                        importResultPageImpl(wsPairs, session.username, summary.newTenantSlug, summary.kept),
+                    )
+                }
                 call.respondRedirect(
                     "/admin/workspaces/${summary.newTenantSlug}?saved=imported" +
                         "&rewrites=${summary.usernameRewrites.size}&newsubjects=${summary.usersWithNewSubject}" +
@@ -322,6 +328,7 @@ private fun importErrorMessage(error: BackupError): String =
         is BackupError.SchemaTooNew -> error.message
         is BackupError.UnsupportedExportVersion -> error.message
         is BackupError.InvalidPayload -> error.message
+        is BackupError.Refused -> error.message
         is BackupError.WrongPassphrase -> error.message
         is BackupError.MalformedEnvelope -> error.message
         is BackupError.TenantNotFound -> error.message
@@ -366,6 +373,7 @@ private fun AuditLogPort.recordConsoleImport(
                     "applications" to summary.applications.toString(),
                     "resourceServers" to summary.resourceServers.toString(),
                     "usernameRewrites" to summary.usernameRewrites.size.toString(),
+                    "keptValues" to summary.kept.size.toString(),
                     "usersWithNewSubject" to summary.usersWithNewSubject.toString(),
                     "usernameRewriteDetail" to
                         summary.usernameRewrites.joinToString("; ") { "${it.from} -> ${it.to}" },

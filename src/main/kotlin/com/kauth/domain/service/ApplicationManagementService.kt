@@ -32,7 +32,10 @@ data class CreatedApplication(
 )
 
 /** Bounds for a per-client access-token lifetime: one minute to one day. */
-private val TOKEN_EXPIRY_RANGE = 60..86_400
+internal val TOKEN_EXPIRY_RANGE = 60..86_400
+
+/** The longest token audience an application may carry. */
+internal const val MAX_AUDIENCE_LENGTH = 200
 
 private const val CREATE_REDIRECT_URI_REQUIRED =
     "At least one redirect URI is required. The authorization code flow needs a registered URI to bind to."
@@ -107,7 +110,7 @@ class ApplicationManagementService(
         grantFailure(resolvedAccessType, grantTypes, redirectUris, CREATE_REDIRECT_URI_REQUIRED)?.let { return it }
         redirectUriFailure(redirectUris)?.let { return it }
         val trimmedAudience = audience?.trim()?.takeIf { it.isNotBlank() }
-        if (trimmedAudience != null && trimmedAudience.length > 200) {
+        if (trimmedAudience != null && trimmedAudience.length > MAX_AUDIENCE_LENGTH) {
             return AdminResult.Failure(AdminError.Validation("Token audience must be 200 characters or fewer."))
         }
         brandingFailure(loginTagline.trimmedOrNull(), brandColor.trimmedOrNull())?.let { return it }
@@ -221,7 +224,7 @@ class ApplicationManagementService(
             ?.let { return it }
         // Only URIs this update adds: one registered before the rule existed must not block every later save.
         redirectUriFailure(resolvedRedirectUris - app.redirectUris.toSet())?.let { return it }
-        if (resolvedAudience != null && resolvedAudience.length > 200) {
+        if (resolvedAudience != null && resolvedAudience.length > MAX_AUDIENCE_LENGTH) {
             return AdminResult.Failure(AdminError.Validation("Token audience must be 200 characters or fewer."))
         }
         if (tokenExpiryOverride != null && resolvedTokenExpiry != null && resolvedTokenExpiry !in TOKEN_EXPIRY_RANGE) {
@@ -392,23 +395,9 @@ class ApplicationManagementService(
         grantTypes: Set<GrantType>,
         redirectUris: List<String>,
         redirectUriRequired: String,
-    ): AdminResult.Failure? {
-        val problem =
-            when {
-                grantTypes.isEmpty() && accessType != AccessType.BEARER_ONLY ->
-                    "Select at least one grant type this application will use."
-                accessType == AccessType.BEARER_ONLY && grantTypes.isNotEmpty() ->
-                    "Bearer-only applications validate tokens and never initiate a flow, so they " +
-                        "cannot be registered for any grant type. Clear the selected grants, or change " +
-                        "the access type to public or confidential."
-                GrantType.CLIENT_CREDENTIALS in grantTypes && accessType != AccessType.CONFIDENTIAL ->
-                    "The client credentials grant requires a confidential application, " +
-                        "because it authenticates with a client secret."
-                GrantType.AUTHORIZATION_CODE in grantTypes && redirectUris.isEmpty() -> redirectUriRequired
-                else -> null
-            }
-        return problem?.let { AdminResult.Failure(AdminError.Validation(it)) }
-    }
+    ): AdminResult.Failure? =
+        grantProblem(accessType, grantTypes, redirectUris, redirectUriRequired)
+            ?.let { AdminResult.Failure(AdminError.Validation(it)) }
 
     /** A launcher URL must be http(s) and share an origin with one of the redirect URIs. */
     private fun launcherFailure(
@@ -498,3 +487,24 @@ class ApplicationManagementService(
             null
         }
 }
+
+/** Why [grantTypes] don't fit [accessType], or null when they do. [redirectUriRequired] is the message for a missing URI. */
+internal fun grantProblem(
+    accessType: AccessType,
+    grantTypes: Set<GrantType>,
+    redirectUris: List<String>,
+    redirectUriRequired: String,
+): String? =
+    when {
+        grantTypes.isEmpty() && accessType != AccessType.BEARER_ONLY ->
+            "Select at least one grant type this application will use."
+        accessType == AccessType.BEARER_ONLY && grantTypes.isNotEmpty() ->
+            "Bearer-only applications validate tokens and never initiate a flow, so they " +
+                "cannot be registered for any grant type. Clear the selected grants, or change " +
+                "the access type to public or confidential."
+        GrantType.CLIENT_CREDENTIALS in grantTypes && accessType != AccessType.CONFIDENTIAL ->
+            "The client credentials grant requires a confidential application, " +
+                "because it authenticates with a client secret."
+        GrantType.AUTHORIZATION_CODE in grantTypes && redirectUris.isEmpty() -> redirectUriRequired
+        else -> null
+    }

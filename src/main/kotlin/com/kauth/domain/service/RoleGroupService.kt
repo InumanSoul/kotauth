@@ -51,7 +51,7 @@ class RoleGroupService(
         if (name.isBlank()) {
             return AdminResult.Failure(AdminError.Validation("Role name is required."))
         }
-        if (!name.matches(Regex("[a-zA-Z0-9._-]+"))) {
+        if (!name.matches(ROLE_NAME_PATTERN)) {
             return AdminResult.Failure(
                 AdminError.Validation("Role name may only contain letters, digits, dots, underscores, and hyphens."),
             )
@@ -118,7 +118,7 @@ class RoleGroupService(
         if (name.isBlank()) {
             return AdminResult.Failure(AdminError.Validation("Role name is required."))
         }
-        if (!name.matches(Regex("[a-zA-Z0-9._-]+"))) {
+        if (!name.matches(ROLE_NAME_PATTERN)) {
             return AdminResult.Failure(
                 AdminError.Validation("Role name may only contain letters, digits, dots, underscores, and hyphens."),
             )
@@ -792,3 +792,6 @@ internal fun childGroupsBlockDeleteMessage(
     return "Group '$groupName' has ${children.size} subgroup(s): $listed. " +
         "Delete or reparent them before deleting this group."
 }
+
+/** The characters a role name may use. */
+internal val ROLE_NAME_PATTERN = Regex("[a-zA-Z0-9._-]+")

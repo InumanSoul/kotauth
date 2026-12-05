@@ -62,6 +62,11 @@ sealed class BackupError(
         details: String,
     ) : BackupError("Backup payload is invalid: $details")
 
+    /** Values the backup holds that this version can't run with; nothing was imported. */
+    class Refused(
+        val problems: List<String>,
+    ) : BackupError("The backup has values this version refuses: " + problems.joinToString("; "))
+
     /**
      * Catch-all for unexpected I/O or persistence failures during export/import.
      * The message is operator-facing — keep it actionable.

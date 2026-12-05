@@ -270,11 +270,13 @@ class WorkspaceSettingsService(
         // Refused rather than coerced: a negative attempt count used to become 0, which turns lockout
         // off. Checked only on a change, so a value stored before these bounds still saves.
         val current = tenant.securityConfig
-        if (update.lockoutMaxAttempts != current.lockoutMaxAttempts && update.lockoutMaxAttempts !in 0..100) {
+        if (update.lockoutMaxAttempts != current.lockoutMaxAttempts &&
+            update.lockoutMaxAttempts !in LOCKOUT_ATTEMPTS_RANGE
+        ) {
             return AdminError.Validation("Max failed attempts must be between 0 (lockout off) and 100.")
         }
         if (update.lockoutDurationMinutes != current.lockoutDurationMinutes &&
-            update.lockoutDurationMinutes !in 1..1440
+            update.lockoutDurationMinutes !in LOCKOUT_MINUTES_RANGE
         ) {
             return AdminError.Validation("Lockout duration must be between 1 and 1440 minutes.")
         }
@@ -462,6 +464,10 @@ class WorkspaceSettingsService(
         )
 }
 
+internal const val MIN_ACCESS_TOKEN_SECONDS = 60L
+internal val LOCKOUT_ATTEMPTS_RANGE = 0..100
+internal val LOCKOUT_MINUTES_RANGE = 1..1440
+
 private val WORKSPACE_IMAGE_SLOTS = listOf(AssetSlot.LOGO, AssetSlot.FAVICON, AssetSlot.LOGIN_BACKGROUND)
 
 const val APP_ICON_NOT_WORKSPACE_IMAGE = "Set an application's icon on that application's page."
@@ -470,7 +476,7 @@ private fun validateLifetimes(
     update: WorkspaceSettingsUpdate,
     tenant: Tenant,
 ): AdminError? {
-    if (update.tokenExpirySeconds < 60) {
+    if (update.tokenExpirySeconds < MIN_ACCESS_TOKEN_SECONDS) {
         return AdminError.Validation("Token expiry must be at least 60 seconds.")
     }
     // Checked only when a lifetime changes, so a workspace stored with equal lifetimes still saves

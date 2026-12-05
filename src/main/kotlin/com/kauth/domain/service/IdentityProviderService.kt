@@ -16,8 +16,8 @@ import java.time.Instant
 private const val MAX_CLIENT_ID = 255
 private const val MAX_CLIENT_SECRET = 512
 private const val MAX_DISPLAY_NAME = 64
-private const val MAX_ISSUER = 255
-private const val MAX_ENDPOINT = 512
+internal const val MAX_ISSUER = 255
+internal const val MAX_ENDPOINT = 512
 private const val MAX_SCOPES = 255
 private const val MAX_DOMAIN = 253
 
@@ -157,10 +157,10 @@ class IdentityProviderService(
     private fun problemWith(draft: IdentityProvider): String? =
         kindMismatch(draft.provider, draft.kind)
             ?: lengthProblem(draft)
-            ?: urlProblem(draft.issuer, "issuer", MAX_ISSUER)
-            ?: urlProblem(draft.authorizationEndpoint, "authorization endpoint", MAX_ENDPOINT)
-            ?: urlProblem(draft.tokenEndpoint, "token endpoint", MAX_ENDPOINT)
-            ?: urlProblem(draft.jwksUri, "JWKS URI", MAX_ENDPOINT)
+            ?: identityProviderUrlProblem(draft.issuer, "issuer", MAX_ISSUER)
+            ?: identityProviderUrlProblem(draft.authorizationEndpoint, "authorization endpoint", MAX_ENDPOINT)
+            ?: identityProviderUrlProblem(draft.tokenEndpoint, "token endpoint", MAX_ENDPOINT)
+            ?: identityProviderUrlProblem(draft.jwksUri, "JWKS URI", MAX_ENDPOINT)
             ?: oidcProblem(draft)
             ?: draft.jitAllowedDomains.firstOrNull { !it.isDomainLike() }?.let {
                 "'$it' is not a valid domain — enter a bare domain such as example.com."
@@ -216,24 +216,25 @@ class IdentityProviderService(
             else -> null
         }
 
-    private fun urlProblem(
-        value: String?,
-        field: String,
-        maxLength: Int,
-    ): String? {
-        if (value == null) return null
-        if (value.length > maxLength) return "The $field must be $maxLength characters or fewer."
-        val uri = runCatching { URI(value) }.getOrNull() ?: return "The $field must be a valid absolute URL."
-        if (uri.scheme?.lowercase() !in URL_SCHEMES) return OidcUrlPolicy.problemWith(value, field)
-        if (uri.host.isNullOrBlank()) return "The $field must include a host."
-        // https, or http on loopback only. The discovery adapter refuses the same URLs at fetch
-        // time; this one exists so an operator hears it at the point of the mistake.
-        return OidcUrlPolicy.problemWith(value, field)
-    }
-
     private fun String?.trimToNull(): String? = this?.trim()?.ifEmpty { null }
 
     private fun notFound(message: String): AdminResult<Nothing> = AdminResult.Failure(AdminError.NotFound(message))
 
     private fun validation(message: String): AdminResult<Nothing> = AdminResult.Failure(AdminError.Validation(message))
+}
+
+/** Why an identity provider's [field] URL can't be used, or null when it can. */
+internal fun identityProviderUrlProblem(
+    value: String?,
+    field: String,
+    maxLength: Int,
+): String? {
+    if (value == null) return null
+    if (value.length > maxLength) return "The $field must be $maxLength characters or fewer."
+    val uri = runCatching { URI(value) }.getOrNull() ?: return "The $field must be a valid absolute URL."
+    if (uri.scheme?.lowercase() !in URL_SCHEMES) return OidcUrlPolicy.problemWith(value, field)
+    if (uri.host.isNullOrBlank()) return "The $field must include a host."
+    // https, or http on loopback only. The discovery adapter refuses the same URLs at fetch
+    // time; this one exists so an operator hears it at the point of the mistake.
+    return OidcUrlPolicy.problemWith(value, field)
 }

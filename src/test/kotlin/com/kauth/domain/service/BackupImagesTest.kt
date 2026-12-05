@@ -8,6 +8,7 @@ import com.kauth.domain.model.AssetFormat
 import com.kauth.domain.model.AssetSlot
 import com.kauth.domain.model.BackupExportV1
 import com.kauth.domain.model.EmailBrandingBackup
+import com.kauth.domain.model.GrantType
 import com.kauth.domain.model.IMAGE_MAX_BYTES
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
@@ -125,6 +126,7 @@ class BackupImagesTest {
                     accessType = AccessType.PUBLIC,
                     enabled = true,
                     redirectUris = listOf("https://acme.example.com/cb"),
+                    grantTypes = setOf(GrantType.AUTHORIZATION_CODE),
                 ),
             )
         val logo = sourceAssets.replace(asset(tenant.id, AssetSlot.LOGO, null, logoBytes))

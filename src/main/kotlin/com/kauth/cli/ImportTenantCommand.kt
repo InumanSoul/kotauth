@@ -5,6 +5,7 @@ import com.kauth.config.ServiceGraph
 import com.kauth.domain.model.BackupExportV1
 import com.kauth.domain.port.BackupDecryptResult
 import com.kauth.domain.port.BackupDecryptionError
+import com.kauth.domain.service.BackupError
 import com.kauth.domain.service.BackupResult
 import com.kauth.infrastructure.DatabaseFactory
 import com.kauth.infrastructure.FlywaySchemaHead
@@ -88,6 +89,11 @@ object ImportTenantCommand {
                         "resourceServers=${s.resourceServers} signingKeys=${s.signingKeys} " +
                         "auditEvents=${s.auditEvents}",
                 )
+                if (s.kept.isNotEmpty()) {
+                    println()
+                    println("Kept from the backup, fix when you can:")
+                    s.kept.forEach { println("  - $it") }
+                }
                 println()
                 println("Re-enrollment notes:")
                 export.manifest.notes.forEach { println("  - $it") }
@@ -97,7 +103,13 @@ object ImportTenantCommand {
                 exitProcess(0)
             }
             is BackupResult.Failure -> {
-                System.err.println("Import failed: ${result.error.message}")
+                val error = result.error
+                if (error is BackupError.Refused) {
+                    System.err.println("Import refused. The backup has values this version cannot run with:")
+                    error.problems.forEach { System.err.println("  - $it") }
+                    exitProcess(2)
+                }
+                System.err.println("Import failed: ${error.message}")
                 exitProcess(2)
             }
         }

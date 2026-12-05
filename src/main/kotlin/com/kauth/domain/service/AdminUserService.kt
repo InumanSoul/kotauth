@@ -73,7 +73,7 @@ class AdminUserService(
                 ?: return AdminResult.Failure(AdminError.NotFound("Workspace not found."))
         inviteApplicationProblem(inviteApplicationId, tenantId)?.let { return AdminResult.Failure(it) }
 
-        if (email.isBlank() || !email.contains('@')) {
+        if (!looksLikeEmail(email)) {
             return AdminResult.Failure(AdminError.Validation("A valid email address is required."))
         }
         val resolvedEmail = email.trim().lowercase()
@@ -619,3 +619,6 @@ class AdminUserService(
         return AdminResult.Success(Unit)
     }
 }
+
+/** The only shape check a user's email gets: present, with an '@'. */
+internal fun looksLikeEmail(email: String): Boolean = email.isNotBlank() && email.contains('@')

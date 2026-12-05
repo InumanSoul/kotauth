@@ -7,6 +7,7 @@ import com.kauth.domain.model.ApiScope
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEventType
+import com.kauth.domain.model.GrantType
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
@@ -119,6 +120,7 @@ class AdminBackupRoutesTest {
             accessType = AccessType.PUBLIC,
             enabled = true,
             redirectUris = listOf("https://acme.example.com/cb"),
+            grantTypes = setOf(GrantType.AUTHORIZATION_CODE),
         )
 
     private val acmeUser =

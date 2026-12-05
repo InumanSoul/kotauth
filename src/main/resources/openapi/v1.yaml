@@ -1326,6 +1326,13 @@ components:
           type: array
           description: "Image links cleared because the backup did not include the uploaded image, as `field: url`."
           items: { type: string }
+        kept:
+          type: array
+          description: |
+            Legacy values the import kept as they were, one line each, such as a redirect URI or scope
+            the current rules would not accept, or a refresh lifetime that is not longer than the access
+            lifetime. The workspace works; each one asks for a fix the next time it is saved.
+          items: { type: string }
 
     BackupCounts:
       type: object
@@ -3575,7 +3582,10 @@ paths:
         "422":
           description: |
             Wrong passphrase, malformed or unsupported envelope, a backup from a newer schema
-            than this server, or an invalid payload
+            than this server, an invalid payload, or values this version cannot run with (an access
+            lifetime under 60 seconds, a grant that does not fit its access type, an identity
+            provider URL that is not https, and similar). The detail lists every such value and
+            nothing is imported.
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/ProblemDetail" }

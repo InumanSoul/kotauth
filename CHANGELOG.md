@@ -86,6 +86,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Backup import refuses values this version cannot run with, and lists legacy values it kept.** An
+  access lifetime under 60 seconds, a grant that does not fit its access type, an identity provider URL
+  that is not https, and similar are refused together before anything is written, each line naming the
+  object. Legacy redirect URIs, scope names, equal token lifetimes, role names and user emails are
+  imported as they are and listed under **Kept from the backup, fix when you can**, in the console, the
+  CLI and the `kept` field of the REST response.
 - **Sign-up is redesigned.** The page opens with one switch, **Let people create their own account**,
   whose hint follows it. While it is off, the email code sign-up, the bot check and the new
   **What the form asks for** list are hidden; **Name fields** and **Verify the email address** stay,
