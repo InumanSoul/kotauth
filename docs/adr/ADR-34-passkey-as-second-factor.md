@@ -139,7 +139,7 @@ with `method: passkey` and, on failure, a reason. A sign counter that went backw
 - An impersonating administrator can't change the user's factors. In the account portal, adding
   or revoking a passkey and setting up, confirming or removing an authenticator app answer `403`,
   as changing the password and deleting the account do, and their buttons show disabled.
-- Codes live exactly as long as a second factor does. They are deleted when the last one goes:
+- Codes are deleted when the user's last second factor goes:
   the last passkey revoked by the user, an administrator or the API, **Reset all** or
   `reset-admin-passkeys`, a passkey removed as cloned, or the authenticator app removed with no
   passkey left. So codes issued to someone who briefly held the account never survive into the
