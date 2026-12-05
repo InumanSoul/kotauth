@@ -14,6 +14,7 @@ import com.kauth.domain.model.UserId
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.MfaRepository
 import com.kauth.domain.port.PasswordHasher
+import com.kauth.domain.port.RoleRepository
 import com.kauth.domain.port.TenantRepository
 import com.kauth.domain.port.UserRepository
 import com.kauth.domain.port.WebAuthnCredentialRepository
@@ -45,6 +46,7 @@ class MfaService(
     private val clock: Clock = Clock.systemUTC(),
     private val factorChangeNotifier: FactorChangeNotifier? = null,
     private val passkeys: WebAuthnCredentialRepository? = null,
+    private val roles: RoleRepository? = null,
 ) {
     companion object {
         /** Number of one-time recovery codes generated per enrollment. */
@@ -479,8 +481,8 @@ class MfaService(
             "required" -> true
             // Only users holding the built-in "admin" role are required to enroll MFA.
             // Effective roles (direct assignments + group inheritance + composite expansion)
-            // must be passed by the caller — MfaService has no repository access.
-            "required_admins" -> userRoles.any { it.name == "admin" }
+            // must be passed by the caller.
+            "required_admins" -> userRoles.any { it.name == MFA_ADMIN_ROLE_NAME }
             else -> false // "optional" — users may self-enroll via the portal
         }
 
@@ -507,6 +509,19 @@ class MfaService(
         val passkey = tenant.passkeysEnabled && passkeys?.findByUserId(userId, tenant.id)?.isNotEmpty() == true
         return SecondFactor.of(code = authenticator, passkey = passkey)
     }
+
+    /**
+     * Who in [tenant] has which second factor and whom each policy would affect, in one query each
+     * for users, authenticator apps, passkeys and admins. Every user is loaded into memory.
+     */
+    fun policyImpact(tenant: Tenant): MfaPolicyImpact =
+        MfaPolicyImpact(
+            users = userRepository.findByTenantId(tenant.id, null),
+            authenticatorSince = mfaRepository.findActiveEnrollments(tenant.id),
+            passkeyCounts = passkeys?.countCredentialsByUser(tenant.id).orEmpty(),
+            admins = roles?.findUserIdsWithEffectiveRole(tenant.id, MFA_ADMIN_ROLE_NAME).orEmpty(),
+            passkeysEnabled = tenant.passkeysEnabled,
+        )
 
     // -----------------------------------------------------------------------
     // Helpers

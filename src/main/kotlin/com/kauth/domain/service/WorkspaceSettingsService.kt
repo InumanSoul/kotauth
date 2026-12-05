@@ -260,7 +260,7 @@ class WorkspaceSettingsService(
         if (minLengthChanged && update.passwordPolicyMinLength !in PASSWORD_MIN_LENGTH_RANGE) {
             return AdminError.Validation("Password minimum length must be between 8 and 128.")
         }
-        if (update.mfaPolicy !in listOf("optional", "required", "required_admins")) {
+        if (update.mfaPolicy !in MFA_POLICIES) {
             return AdminError.Validation("MFA policy must be 'optional', 'required', or 'required_admins'.")
         }
         // Refused rather than coerced: a negative attempt count used to become 0, which turns lockout
@@ -389,6 +389,20 @@ class WorkspaceSettingsService(
                             "field" to "passwordLoginEnabled",
                             "value" to update.passwordLoginEnabled.toString(),
                         ),
+                ),
+            )
+        }
+
+        if (before.mfaPolicy != update.mfaPolicy) {
+            auditLog.record(
+                AuditEvent(
+                    tenantId = before.id,
+                    userId = null,
+                    clientId = null,
+                    eventType = AuditEventType.ADMIN_SECURITY_CONFIG_UPDATED,
+                    ipAddress = null,
+                    userAgent = null,
+                    details = mapOf("field" to "mfaPolicy", "from" to before.mfaPolicy, "to" to update.mfaPolicy),
                 ),
             )
         }

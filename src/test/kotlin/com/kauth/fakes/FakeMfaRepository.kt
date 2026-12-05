@@ -1,7 +1,9 @@
 package com.kauth.fakes
 
 import com.kauth.domain.model.MfaEnrollment
+import com.kauth.domain.model.MfaMethod
 import com.kauth.domain.model.MfaRecoveryCode
+import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.UserId
 import com.kauth.domain.port.MfaRepository
 import java.time.Instant
@@ -21,12 +23,30 @@ class FakeMfaRepository : MfaRepository {
         recoveryCodes.clear()
         nextEnrollmentId = 1
         nextCodeId = 1
+        findEnrollmentByUserIdCalls = 0
+        findActiveEnrollmentsCalls = 0
     }
+
+    /** How many times each lookup ran, for a page that must ask once for the workspace, not per user. */
+    var findEnrollmentByUserIdCalls = 0
+        private set
+    var findActiveEnrollmentsCalls = 0
+        private set
 
     override fun findEnrollmentByUserId(
         userId: UserId,
         method: String,
-    ) = enrollments[userId.value]
+    ): MfaEnrollment? {
+        findEnrollmentByUserIdCalls++
+        return enrollments[userId.value]
+    }
+
+    override fun findActiveEnrollments(tenantId: TenantId): Map<UserId, Instant> {
+        findActiveEnrollmentsCalls++
+        return enrollments.values
+            .filter { it.tenantId == tenantId && it.method == MfaMethod.TOTP && it.verified && it.enabled }
+            .associate { it.userId to (it.verifiedAt ?: it.createdAt) }
+    }
 
     override fun findEnrollmentById(id: Int) = enrollments.values.find { it.id == id }
 

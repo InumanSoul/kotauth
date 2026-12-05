@@ -91,6 +91,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   every identity provider is off, the page says so in red and holds Save; the server still refuses
   the save. Identity providers are a list with **Configure** and a switch that saves at once, and
   **Add provider** is a menu (Google, GitHub, OpenID Connect) instead of a grid of tiles.
+- **MFA and passkeys is redesigned.** Choosing a stricter policy says, before you save, how many
+  users it will send to set up a second factor at their next sign-in. That count leaves out
+  disabled users and counts a passkey as a second factor only while passkey sign-in is on. The
+  users table can be filtered to **No second factor** or **Protected**, shows when each person
+  enrolled their authenticator app and how many passkeys they have, and each row opens the user.
+  The enrolment links copy with a **Copy** button.
+- **An MFA policy change is recorded in the audit log** as `ADMIN_SECURITY_CONFIG_UPDATED` with
+  `field: mfaPolicy` and the old and new values (`from`, `to`). Saving the same policy records
+  nothing.
 - **The application page is redesigned.** It opens with an overview of the application, then
   cards for redirect URIs, authorized APIs, sign-in and token settings, with the client secret
   and the application's status in side cards. The client secret is shown masked; **Regenerate**

@@ -15,6 +15,8 @@ class FakeWebAuthnCredentialRepository : WebAuthnCredentialRepository {
         store.clear()
         nextId.set(1)
         userIdsWithCredentialCalls = 0
+        countCredentialsByUserCalls = 0
+        findByUserIdCalls = 0
     }
 
     override fun save(credential: WebAuthnCredential): WebAuthnCredential {
@@ -29,13 +31,19 @@ class FakeWebAuthnCredentialRepository : WebAuthnCredentialRepository {
     override fun findByCredentialId(credentialId: String): WebAuthnCredential? =
         store.values.firstOrNull { it.credentialId == credentialId }
 
+    /** How many times [findByUserId] ran, for a page that must not ask once per user. */
+    var findByUserIdCalls = 0
+        private set
+
     override fun findByUserId(
         userId: UserId,
         tenantId: TenantId,
-    ): List<WebAuthnCredential> =
-        store.values
+    ): List<WebAuthnCredential> {
+        findByUserIdCalls++
+        return store.values
             .filter { it.userId == userId && it.tenantId == tenantId }
             .sortedBy { it.createdAt }
+    }
 
     override fun updateCounter(
         id: Long,
@@ -77,13 +85,6 @@ class FakeWebAuthnCredentialRepository : WebAuthnCredentialRepository {
         return toRemove.size
     }
 
-    override fun countEnrolledUsersByTenantId(tenantId: TenantId): Int =
-        store.values
-            .filter { it.tenantId == tenantId }
-            .map { it.userId }
-            .distinct()
-            .size
-
     /** How many times [findUserIdsWithCredential] ran, for a page that must ask once, not per row. */
     var userIdsWithCredentialCalls = 0
         private set
@@ -94,5 +95,17 @@ class FakeWebAuthnCredentialRepository : WebAuthnCredentialRepository {
             .filter { it.tenantId == tenantId }
             .map { it.userId }
             .toSet()
+    }
+
+    /** How many times [countCredentialsByUser] ran. */
+    var countCredentialsByUserCalls = 0
+        private set
+
+    override fun countCredentialsByUser(tenantId: TenantId): Map<UserId, Int> {
+        countCredentialsByUserCalls++
+        return store.values
+            .filter { it.tenantId == tenantId }
+            .groupingBy { it.userId }
+            .eachCount()
     }
 }

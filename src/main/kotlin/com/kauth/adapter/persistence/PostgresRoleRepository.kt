@@ -8,6 +8,7 @@ import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.UserId
 import com.kauth.domain.port.RoleRepository
 import org.jetbrains.exposed.v1.core.*
+import org.jetbrains.exposed.v1.core.statements.StatementType
 import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -257,6 +258,49 @@ class PostgresRoleRepository : RoleRepository {
                 .selectAll()
                 .where { (RolesTable.id inList expandedRoleIds) and (RolesTable.tenantId eq tenantId.value) }
                 .map { it.toRole() }
+        }
+
+    /**
+     * The roles that reach [roleName] through included roles, the groups holding one of them and
+     * every group below those, then the users holding such a role directly or through such a group.
+     * The same paths [resolveEffectiveRoles] follows, walked from the role instead of the user.
+     */
+    override fun findUserIdsWithEffectiveRole(
+        tenantId: TenantId,
+        roleName: String,
+    ): Set<UserId> =
+        transaction {
+            val sql =
+                """
+                WITH RECURSIVE granting AS (
+                    SELECT id FROM roles WHERE tenant_id = ? AND name = ?
+                    UNION
+                    SELECT crm.parent_role_id FROM composite_role_mappings crm
+                    JOIN granting g ON crm.child_role_id = g.id
+                ),
+                granting_groups AS (
+                    SELECT gr.group_id AS id FROM group_roles gr JOIN granting g ON gr.role_id = g.id
+                    UNION
+                    SELECT grp.id FROM groups grp JOIN granting_groups gg ON grp.parent_group_id = gg.id
+                ),
+                holders AS (
+                    SELECT ur.user_id FROM user_roles ur JOIN granting g ON ur.role_id = g.id
+                    UNION
+                    SELECT ug.user_id FROM user_groups ug JOIN granting_groups gg ON ug.group_id = gg.id
+                )
+                SELECT h.user_id FROM holders h JOIN users u ON u.id = h.user_id WHERE u.tenant_id = ?
+                """.trimIndent()
+            val args =
+                listOf(
+                    IntegerColumnType() to tenantId.value,
+                    VarCharColumnType() to roleName,
+                    IntegerColumnType() to tenantId.value,
+                )
+            exec(sql, args, StatementType.SELECT) { rs ->
+                val ids = mutableSetOf<UserId>()
+                while (rs.next()) ids += UserId(rs.getInt(1))
+                ids
+            }.orEmpty()
         }
 
     /**

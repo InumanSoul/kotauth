@@ -1,28 +1,42 @@
 package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.EnglishStrings
-import com.kauth.adapter.web.inlineSvgIcon
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.User
-import com.kauth.domain.model.UserId
+import com.kauth.domain.service.MFA_POLICIES
+import com.kauth.domain.service.MfaPolicyImpact
 import kotlinx.html.*
 
 internal const val MFA_POLICY_FORM_ID = "mfa-policy-form"
 
-/** Which of a workspace's users have an authenticator app and which have a passkey. */
-internal class SecondFactors(
-    val users: List<User>,
-    private val authenticator: Set<UserId>,
-    private val passkey: Set<UserId>,
+/** The users table's `?f=` filter. */
+internal enum class MfaUserFilter(
+    val param: String,
+    val label: String,
 ) {
-    fun hasAuthenticator(user: User) = user.id in authenticator
+    ALL("all", EnglishStrings.MFA_FILTER_ALL),
+    NONE("none", EnglishStrings.MFA_FILTER_NONE),
+    PROTECTED("protected", EnglishStrings.MFA_FILTER_PROTECTED),
+    ;
 
-    fun hasPasskey(user: User) = user.id in passkey
+    fun keeps(
+        impact: MfaPolicyImpact,
+        user: User,
+    ): Boolean =
+        when (this) {
+            ALL -> true
+            NONE -> !impact.isProtected(user)
+            PROTECTED -> impact.isProtected(user)
+        }
 
-    val authenticatorCount get() = users.count(::hasAuthenticator)
-    val passkeyCount get() = users.count(::hasPasskey)
-    val withoutCount get() = users.count { !hasAuthenticator(it) && !hasPasskey(it) }
+    companion object {
+        fun of(param: String?): MfaUserFilter = entries.firstOrNull { it.param == param } ?: ALL
+    }
 }
+
+/** "{count} users will be asked…", the line under the policy radio. Mirrored by mfa-impact.js. */
+internal fun mfaImpactText(count: Int): String =
+    if (count == 1) EnglishStrings.MFA_IMPACT_ONE else EnglishStrings.MFA_IMPACT_MANY.replace("{count}", "$count")
 
 /**
  * Authentication → MFA and passkeys: who needs a second factor (its own form), and who has one.
@@ -32,9 +46,10 @@ internal fun mfaPageImpl(
     workspace: Tenant,
     allWorkspaces: List<WorkspaceStub>,
     loggedInAs: String,
-    factors: SecondFactors,
+    impact: MfaPolicyImpact,
     baseUrl: String,
     policy: String = workspace.mfaPolicy,
+    filter: MfaUserFilter = MfaUserFilter.ALL,
     error: String? = null,
     saved: Boolean = false,
 ): HTML.() -> Unit =
@@ -62,19 +77,22 @@ internal fun mfaPageImpl(
                     actions = { saveBarActions(MFA_POLICY_FORM_ID, saved = saved) },
                 )
                 if (error != null) errorNotice(error)
-                mfaNotices(workspace, factors)
+                mfaNotices(workspace, impact)
 
                 div("card-pair") {
-                    policyCard(slug, policy)
-                    enrollmentCard(slug, factors, baseUrl.trimEnd('/'), workspace.passkeysEnabled)
+                    policyCard(slug, policy, workspace.mfaPolicy, impact.counts)
+                    enrollmentCard(slug, impact, baseUrl.trimEnd('/'), workspace.passkeysEnabled)
                 }
-                usersCard(slug, factors)
+                usersCard(slug, impact, filter)
             }
         }
     }
 
-private fun FlowContent.mfaNotices(workspace: Tenant, factors: SecondFactors) {
-    if (workspace.mfaPolicy != "optional" && factors.authenticatorCount == 0 && factors.users.isNotEmpty()) {
+private fun FlowContent.mfaNotices(
+    workspace: Tenant,
+    impact: MfaPolicyImpact,
+) {
+    if (workspace.mfaPolicy != "optional" && impact.users.isNotEmpty() && impact.users.none(impact::isProtected)) {
         notice(
             title = EnglishStrings.MFA_NOBODY_ENROLLED_TITLE,
             description = EnglishStrings.MFA_NOBODY_ENROLLED_DESC,
@@ -92,7 +110,12 @@ private fun FlowContent.mfaNotices(workspace: Tenant, factors: SecondFactors) {
     }
 }
 
-private fun DIV.policyCard(slug: String, policy: String) {
+private fun DIV.policyCard(
+    slug: String,
+    policy: String,
+    stored: String,
+    counts: Map<String, Int>,
+) {
     form(
         action = "/admin/workspaces/$slug/authentication/mfa",
         encType = FormEncType.applicationXWwwFormUrlEncoded,
@@ -125,17 +148,50 @@ private fun DIV.policyCard(slug: String, policy: String) {
                 EnglishStrings.MFA_POLICY_EVERYONE_DESC,
             )
         }
+        impactLine(policy, stored, counts)
     }
 }
 
-private fun DIV.enrollmentCard(slug: String, factors: SecondFactors, origin: String, passkeysEnabled: Boolean) {
+/** Shown while the selected policy is stricter than the stored one and would send someone to setup. */
+private fun FORM.impactLine(
+    policy: String,
+    stored: String,
+    counts: Map<String, Int>,
+) {
+    val count = counts[policy] ?: 0
+    val stricter = MFA_POLICIES.indexOf(policy) > MFA_POLICIES.indexOf(stored)
+    p("mfa-impact") {
+        attributes["data-mfa-impact"] = "mfaPolicy"
+        attributes["data-stored"] = stored
+        attributes["data-policies"] = MFA_POLICIES.joinToString(" ")
+        attributes["data-counts"] = MFA_POLICIES.joinToString(" ") { "${counts[it] ?: 0}" }
+        attributes["data-one"] = EnglishStrings.MFA_IMPACT_ONE
+        attributes["data-many"] = EnglishStrings.MFA_IMPACT_MANY
+        attributes["aria-live"] = "polite"
+        hidden = !(stricter && count > 0)
+        +mfaImpactText(count)
+    }
+}
+
+private fun DIV.enrollmentCard(
+    slug: String,
+    impact: MfaPolicyImpact,
+    origin: String,
+    passkeysEnabled: Boolean,
+) {
     div("ov-card") {
         h2("ov-card__section-label") { +EnglishStrings.MFA_ENROLLMENT_SECTION }
-        val total = EnglishStrings.MFA_STAT_OF_TOTAL.replace("{total}", factors.users.size.toString())
+        val users = impact.users
+        val total = EnglishStrings.MFA_STAT_OF_TOTAL.replace("{total}", users.size.toString())
+        val without = users.count { !impact.isProtected(it) }
         div("insight-bar insight-bar--cols-3 insight-bar--flush") {
-            enrollmentStat(EnglishStrings.MFA_STAT_AUTHENTICATOR, factors.authenticatorCount, total)
-            enrollmentStat(EnglishStrings.MFA_STAT_PASSKEY, factors.passkeyCount, total)
-            enrollmentStat(EnglishStrings.MFA_STAT_NONE, factors.withoutCount, total, warn = factors.withoutCount > 0)
+            enrollmentStat(
+                EnglishStrings.MFA_STAT_AUTHENTICATOR,
+                users.count { impact.authenticatorSince(it) != null },
+                total,
+            )
+            enrollmentStat(EnglishStrings.MFA_STAT_PASSKEY, users.count { impact.passkeyCount(it) > 0 }, total)
+            enrollmentStat(EnglishStrings.MFA_STAT_NONE, without, total, warn = without > 0)
         }
         div("info-card-body") {
             p("info-card-body__desc") { +EnglishStrings.MFA_ENROLL_LINKS_HINT }
@@ -146,7 +202,12 @@ private fun DIV.enrollmentCard(slug: String, factors: SecondFactors, origin: Str
     }
 }
 
-private fun DIV.enrollmentStat(label: String, value: Int, total: String, warn: Boolean = false) {
+private fun DIV.enrollmentStat(
+    label: String,
+    value: Int,
+    total: String,
+    warn: Boolean = false,
+) {
     div("insight-item insight-item--static") {
         span("insight-item__label") { +label }
         span(if (warn) "insight-item__value insight-item__value--warn" else "insight-item__value") {
@@ -156,67 +217,107 @@ private fun DIV.enrollmentStat(label: String, value: Int, total: String, warn: B
     }
 }
 
-private fun DIV.enrollLink(label: String, url: String) {
+private fun DIV.enrollLink(
+    label: String,
+    url: String,
+) {
     div("enroll-link") {
         span("enroll-link__label") { +label }
         div("copy-field") {
             span("copy-field__value") { +url }
-            button(classes = "copy-field__btn") {
+            button(classes = "copy-field__btn copy-field__btn--text") {
                 type = ButtonType.button
                 attributes["data-copy"] = url
-                attributes["title"] = "Copy"
-                inlineSvgIcon("copy", "Copy")
+                attributes["data-copied-label"] = EnglishStrings.MFA_ENROLL_COPIED
+                +EnglishStrings.MFA_ENROLL_LINK_COPY
             }
         }
     }
 }
 
-private fun DIV.usersCard(slug: String, factors: SecondFactors) {
+private fun DIV.usersCard(
+    slug: String,
+    impact: MfaPolicyImpact,
+    filter: MfaUserFilter,
+) {
     div("ov-card") {
-        h2("ov-card__section-label") { +EnglishStrings.MFA_USERS_SECTION }
-        if (factors.users.isEmpty()) {
+        div("ov-card__section-label") {
+            h2("ov-card__title") { +EnglishStrings.MFA_USERS_SECTION }
+            filterNav(slug, filter)
+        }
+        if (impact.users.isEmpty()) {
             emptyLine(EnglishStrings.MFA_EMPTY_USERS_LINE)
             return@div
         }
         // Those without a second factor first: they are who the page is for.
-        val sorted =
-            factors.users.sortedWith(
-                compareBy({ factors.hasAuthenticator(it) || factors.hasPasskey(it) }, { it.username }),
-            )
+        val rows =
+            impact.users
+                .filter { filter.keeps(impact, it) }
+                .sortedWith(compareBy({ impact.isProtected(it) }, { it.username }))
+        if (rows.isEmpty()) {
+            emptyLine(EnglishStrings.MFA_EMPTY_FILTER_LINE)
+            return@div
+        }
         table("data-table") {
             thead {
                 tr {
                     th { +EnglishStrings.MFA_COL_USER }
                     th { +EnglishStrings.MFA_COL_EMAIL }
                     th { +EnglishStrings.MFA_COL_AUTHENTICATOR }
-                    th { +EnglishStrings.MFA_COL_PASSKEY }
-                    th { +"" }
+                    th { +EnglishStrings.MFA_COL_PASSKEYS }
                 }
             }
-            tbody {
-                sorted.forEach { u ->
-                    tr {
-                        td {
-                            a("/admin/workspaces/$slug/users/${u.id?.value}", classes = "data-table__name") {
-                                +u.fullName.ifBlank { u.username }
-                            }
-                            div("data-table__meta") { +u.username }
-                        }
-                        td { span("data-table__email") { +u.email } }
-                        td { factorCell(factors.hasAuthenticator(u)) }
-                        td { factorCell(factors.hasPasskey(u)) }
-                        rowChevronCell()
-                    }
-                }
+            tbody { rows.forEach { userRow(slug, impact, it) } }
+        }
+    }
+}
+
+private fun DIV.filterNav(
+    slug: String,
+    current: MfaUserFilter,
+) {
+    nav("segmented") {
+        attributes["aria-label"] = EnglishStrings.MFA_FILTER_LABEL
+        MfaUserFilter.entries.forEach { filter ->
+            val query = if (filter == MfaUserFilter.ALL) "" else "?f=${filter.param}"
+            a("/admin/workspaces/$slug/authentication/mfa$query", classes = "segmented__item") {
+                if (filter == current) attributes["aria-current"] = "true"
+                +filter.label
             }
         }
     }
 }
 
-private fun FlowContent.factorCell(enrolled: Boolean) {
-    if (enrolled) {
-        span("badge badge--active") { +EnglishStrings.MFA_ENROLLED }
-    } else {
-        span("badge badge--inactive") { +EnglishStrings.MFA_NOT_ENROLLED }
+private fun TBODY.userRow(
+    slug: String,
+    impact: MfaPolicyImpact,
+    user: User,
+) {
+    tr {
+        td {
+            a("/admin/workspaces/$slug/users/${user.id?.value}", classes = "data-table__name") {
+                +user.fullName.ifBlank { user.username }
+            }
+            if (user.fullName.isNotBlank()) span("data-table__meta data-table__sub") { +user.username }
+        }
+        td { span("data-table__email") { +user.email } }
+        td {
+            val since = impact.authenticatorSince(user)
+            if (since == null) {
+                span("td-muted") { +EnglishStrings.MFA_NOT_ENROLLED }
+            } else {
+                val template = EnglishStrings.MFA_AUTHENTICATOR_ENROLLED
+                +template.substringBefore("{date}")
+                timestamp(since, dateOnly = true)
+                +template.substringAfter("{date}")
+            }
+        }
+        td {
+            when (val count = impact.passkeyCount(user)) {
+                0 -> span("td-muted") { +EnglishStrings.MFA_PASSKEYS_NONE }
+                1 -> +EnglishStrings.MFA_PASSKEYS_ONE
+                else -> +EnglishStrings.MFA_PASSKEYS_MANY.replace("{count}", "$count")
+            }
+        }
     }
 }

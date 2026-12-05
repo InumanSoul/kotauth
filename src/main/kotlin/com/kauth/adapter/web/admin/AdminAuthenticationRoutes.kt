@@ -13,14 +13,14 @@ import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.UserId
 import com.kauth.domain.model.WorkspaceSettingsUpdate
 import com.kauth.domain.port.AuditLogRepository
-import com.kauth.domain.port.MfaRepository
 import com.kauth.domain.port.SessionRepository
 import com.kauth.domain.port.UserRepository
-import com.kauth.domain.port.WebAuthnCredentialRepository
 import com.kauth.domain.service.AdminError
 import com.kauth.domain.service.AdminResult
 import com.kauth.domain.service.BotCheckSettingsService
 import com.kauth.domain.service.IdentityProviderService
+import com.kauth.domain.service.MfaPolicyImpact
+import com.kauth.domain.service.MfaService
 import com.kauth.domain.service.SecurityMethodsService
 import com.kauth.domain.service.WorkspaceSettingsService
 import io.ktor.http.HttpStatusCode
@@ -82,11 +82,15 @@ private fun AdminResult<*>.andThen(next: () -> AdminResult<*>?): AdminResult<*> 
 fun Route.adminAuthenticationRoutes(
     workspaceSettingsService: WorkspaceSettingsService,
     sessionRepository: SessionRepository,
+    userRepository: UserRepository,
     botCheckSettingsService: BotCheckSettingsService? = null,
+    mfaService: MfaService? = null,
+    baseUrl: String = "",
 ) {
     route("/authentication") {
         signUpRoutes(workspaceSettingsService, botCheckSettingsService)
         passwordsRoutes(workspaceSettingsService)
+        adminMfaRoutes(workspaceSettingsService, userRepository, mfaService, baseUrl)
     }
     post("/sessions/limit") {
         val workspace = call.attributes[WorkspaceAttr]
@@ -360,8 +364,7 @@ internal class SignInMethodsForm private constructor(
 internal fun Route.adminMfaRoutes(
     workspaceSettingsService: WorkspaceSettingsService,
     userRepository: UserRepository,
-    mfaRepository: MfaRepository?,
-    webAuthnCredentialRepository: WebAuthnCredentialRepository?,
+    mfaService: MfaService?,
     baseUrl: String,
 ) {
     fun ApplicationCall.page(
@@ -370,24 +373,24 @@ internal fun Route.adminMfaRoutes(
         saved: Boolean = false,
     ): HTML.() -> Unit {
         val workspace = attributes[WorkspaceAttr]
-        val users = userRepository.findByTenantId(workspace.id, null)
-        val factors =
-            SecondFactors(
-                users = users,
-                authenticator =
-                    users
-                        .filter { u -> mfaRepository?.findEnrollmentByUserId(u.id!!)?.verified == true }
-                        .mapNotNull { it.id }
-                        .toSet(),
-                passkey = webAuthnCredentialRepository?.findUserIdsWithCredential(workspace.id).orEmpty(),
-            )
+        // Without the MFA service nobody has a second factor to show.
+        val impact =
+            mfaService?.policyImpact(workspace)
+                ?: MfaPolicyImpact(
+                    users = userRepository.findByTenantId(workspace.id, null),
+                    authenticatorSince = emptyMap(),
+                    passkeyCounts = emptyMap(),
+                    admins = emptySet(),
+                    passkeysEnabled = workspace.passkeysEnabled,
+                )
         return AdminView.mfaPage(
             workspace,
             attributes[WsPairsAttr],
             sessions.get<AdminSession>()!!.username,
-            factors,
+            impact,
             baseUrl = workspace.publicOrigin(baseUrl),
             policy = policy ?: workspace.mfaPolicy,
+            filter = MfaUserFilter.of(request.queryParameters["f"]),
             error = error,
             saved = saved,
         )

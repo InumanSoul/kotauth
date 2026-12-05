@@ -137,6 +137,39 @@ class AdminSettingsE2ETest : E2ETestBase() {
         assertEquals("1 of 4 on", page.locator("[data-method-count]").textContent())
     }
 
+    @Test
+    fun `a stricter MFA policy says how many users it sends to setup before saving`() {
+        listOf(10, 11).forEach { id ->
+            userRepo.add(
+                com.kauth.domain.model.User(
+                    id =
+                        com.kauth.domain.model
+                            .UserId(id),
+                    tenantId = workspace.id,
+                    username = "user$id",
+                    email = "user$id@example.test",
+                    fullName = "User $id",
+                    passwordHash = "x",
+                ),
+            )
+        }
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/authentication/mfa")
+        val impact = page.locator("[data-mfa-impact]")
+        assertTrue(isHidden(impact))
+
+        page.locator("input[name=mfaPolicy][value=required]").check()
+        assertFalse(isHidden(impact))
+        assertEquals("2 users will be asked to set up a second factor at next sign-in.", impact.textContent())
+
+        // Nobody here is an admin, so requiring it of admins affects no one.
+        page.locator("input[name=mfaPolicy][value=required_admins]").check()
+        assertTrue(isHidden(impact))
+
+        page.locator("input[name=mfaPolicy][value=optional]").check()
+        assertTrue(isHidden(impact))
+    }
+
     // Stylesheets are not served here, so read the attribute rather than the layout.
     private fun isHidden(locator: Locator) = locator.getAttribute("hidden") != null
 

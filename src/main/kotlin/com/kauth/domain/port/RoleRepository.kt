@@ -79,6 +79,15 @@ interface RoleRepository {
         tenantId: TenantId,
     ): List<Role>
 
+    /**
+     * Everyone in [tenantId] whose effective roles, resolved as [resolveEffectiveRoles] does,
+     * include a role named [roleName] of any scope. One query, not one per user.
+     */
+    fun findUserIdsWithEffectiveRole(
+        tenantId: TenantId,
+        roleName: String,
+    ): Set<UserId>
+
     // Client default roles — granted on self-registration through a client
 
     /** Returns the roles configured as defaults for [clientId]. */

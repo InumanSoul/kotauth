@@ -10,6 +10,7 @@ import com.kauth.domain.port.MfaRepository
 import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
@@ -48,6 +49,21 @@ class PostgresMfaRepository(
                 .where { MfaEnrollmentsTable.id eq id }
                 .map { it.toEnrollment() }
                 .singleOrNull()
+        }
+
+    override fun findActiveEnrollments(tenantId: TenantId): Map<UserId, Instant> =
+        transaction {
+            MfaEnrollmentsTable
+                .select(MfaEnrollmentsTable.userId, MfaEnrollmentsTable.createdAt, MfaEnrollmentsTable.verifiedAt)
+                .where {
+                    (MfaEnrollmentsTable.tenantId eq tenantId.value) and
+                        (MfaEnrollmentsTable.method eq MfaMethod.TOTP.value) and
+                        (MfaEnrollmentsTable.verified eq true) and
+                        (MfaEnrollmentsTable.enabled eq true)
+                }.associate {
+                    val since = it[MfaEnrollmentsTable.verifiedAt] ?: it[MfaEnrollmentsTable.createdAt]
+                    UserId(it[MfaEnrollmentsTable.userId]) to since.toInstant()
+                }
         }
 
     override fun saveEnrollment(enrollment: MfaEnrollment): MfaEnrollment =

@@ -595,6 +595,7 @@ data class ServiceGraph(
                     auditLog = auditLogAdapter,
                     factorChangeNotifier = factorChangeNotifier,
                     passkeys = webAuthnCredentialRepository,
+                    roles = roleRepository,
                 )
             val apiKeyService =
                 ApiKeyService(

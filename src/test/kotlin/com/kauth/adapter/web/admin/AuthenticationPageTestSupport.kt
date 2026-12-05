@@ -18,6 +18,7 @@ import com.kauth.domain.service.AdminUserService
 import com.kauth.domain.service.ApplicationManagementService
 import com.kauth.domain.service.CredentialFlowService
 import com.kauth.domain.service.IdentifierCollisionCheck
+import com.kauth.domain.service.MfaService
 import com.kauth.domain.service.RoleGroupService
 import com.kauth.domain.service.SecurityMethodsService
 import com.kauth.domain.service.UserAttributeService
@@ -84,8 +85,8 @@ abstract class AuthenticationPageTestSupport {
     protected val emailPort = FakeEmailPort()
     protected val appRepo = FakeApplicationRepository()
     protected val sessionRepo = FakeSessionRepository(userRepo, appRepo)
-    private val roleRepo = FakeRoleRepository()
-    private val groupRepo = FakeGroupRepository()
+    protected val groupRepo = FakeGroupRepository()
+    protected val roleRepo = FakeRoleRepository(groupRepo)
     private val hasher = FakePasswordHasher()
 
     protected val ws = "/admin/workspaces/acme"
@@ -99,6 +100,7 @@ abstract class AuthenticationPageTestSupport {
         tenantRepo.clear()
         userRepo.clear()
         roleRepo.clear()
+        groupRepo.clear()
         idpRepo.clear()
         mfaRepo.clear()
         passkeyRepo.clear()
@@ -308,6 +310,16 @@ abstract class AuthenticationPageTestSupport {
                 identityProviderRepository = idpRepo,
                 webAuthnCredentialRepository = passkeyRepo,
                 securityMethodsService = SecurityMethodsService(idpRepo),
+                mfaService =
+                    MfaService(
+                        mfaRepo,
+                        userRepo,
+                        tenantRepo,
+                        hasher,
+                        auditLogPort,
+                        passkeys = passkeyRepo,
+                        roles = roleRepo,
+                    ),
             )
         }
     }

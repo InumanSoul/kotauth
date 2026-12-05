@@ -4,7 +4,7 @@
  * Features:
  *   1. Chip-grid All/None toggles  (data-chips-all, data-chips-none)
  *   2. Chip-grid count updates     (chip-grid change → .chip-grid__count)
- *   3. Copy to clipboard           (data-copy)
+ *   3. Copy to clipboard           (data-copy; data-copied-label swaps the text instead of the icon)
  *   4. Scope toggle (show/hide)    (data-scope-toggle)
  *   5. Auto-submit on change       (data-autosubmit)
  *   6. Save button feedback         (the form's btn--primary, inside it or joined by form=, → "Saving…" on submit)
@@ -68,7 +68,9 @@
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(text).then(() => {
         const origHtml = btn.innerHTML;
-        btn.innerHTML = CHECK_SVG;
+        // A text button names its confirmation; an icon button shows a check.
+        if (btn.dataset.copiedLabel) btn.textContent = btn.dataset.copiedLabel;
+        else btn.innerHTML = CHECK_SVG;
         btn.setAttribute('data-copied', '');
         setTimeout(() => {
           btn.innerHTML = origHtml;

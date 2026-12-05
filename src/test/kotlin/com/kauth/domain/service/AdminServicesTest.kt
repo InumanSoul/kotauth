@@ -2037,6 +2037,28 @@ class AdminServicesTest {
     }
 
     @Test
+    fun `an MFA policy change records the field with its old and new value`() {
+        val before = tenants.findBySlug("acme")!!
+        wsSvc.updateWorkspaceSettings("acme", WorkspaceSettingsUpdate.from(before).copy(mfaPolicy = "required"))
+
+        val event = auditLog.events.single { it.eventType == AuditEventType.ADMIN_SECURITY_CONFIG_UPDATED }
+        assertEquals(
+            mapOf("field" to "mfaPolicy", "from" to before.mfaPolicy, "to" to "required"),
+            event.details,
+        )
+        assertEquals(before.id, event.tenantId)
+    }
+
+    @Test
+    fun `an unchanged or refused MFA policy records no security change`() {
+        val before = tenants.findBySlug("acme")!!
+        wsSvc.updateWorkspaceSettings("acme", WorkspaceSettingsUpdate.from(before))
+        wsSvc.updateWorkspaceSettings("acme", WorkspaceSettingsUpdate.from(before).copy(mfaPolicy = "sometimes"))
+
+        assertFalse(auditLog.hasEvent(AuditEventType.ADMIN_SECURITY_CONFIG_UPDATED))
+    }
+
+    @Test
     fun `updateEmailBranding rejects an invalid hex color`() {
         val result =
             wsSvc.updateEmailBranding(
