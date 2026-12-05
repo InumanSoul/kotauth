@@ -169,7 +169,7 @@ abstract class SessionSearchContract {
         val ada = user(tenant, "ada-${unique()}")
         val base = Instant.now().minusSeconds(600)
         val created = (0 until 5).map { session(tenant, ada, null, createdAt = base.plusSeconds(it * 10L)) }
-        session(tenant, user(tenant, "grace-${unique()}"), null)
+        session(tenant, user(tenant, "grace"), null)
 
         assertEquals(5, sessions.countActive(tenant, "ada"))
         assertEquals(6, sessions.countActive(tenant, null))
