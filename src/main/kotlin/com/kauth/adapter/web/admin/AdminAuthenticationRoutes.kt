@@ -60,7 +60,7 @@ internal suspend fun ApplicationCall.saveWorkspaceSettings(
         if (refusal != null) {
             AdminResult.Failure(AdminError.Validation(refusal))
         } else {
-            service.updateWorkspaceSettings(slug, values).andThen(afterSave)
+            service.updateWorkspaceSettings(slug, values, adminActor()).andThen(afterSave)
         }
     when (result) {
         is AdminResult.Success -> respondRedirect(savedUrl)
@@ -76,8 +76,8 @@ private fun AdminResult<*>.andThen(next: () -> AdminResult<*>?): AdminResult<*> 
 }
 
 /**
- * Authentication → Sign-up and Passwords, and the session limit on the Sessions page. Sign-in
- * methods and MFA are wired from [adminSettingsRoutes], which holds their services.
+ * Authentication → Sign-up, Passwords and MFA and passkeys, and the session limit on the Sessions
+ * page. Sign-in methods is wired from [adminSettingsRoutes], which holds the identity providers.
  */
 fun Route.adminAuthenticationRoutes(
     workspaceSettingsService: WorkspaceSettingsService,
@@ -373,7 +373,8 @@ internal fun Route.adminMfaRoutes(
         saved: Boolean = false,
     ): HTML.() -> Unit {
         val workspace = attributes[WorkspaceAttr]
-        // Without the MFA service nobody has a second factor to show.
+        // Nullable because adminRoutes takes it as optional; production always wires it. Without it,
+        // nobody has a second factor to show.
         val impact =
             mfaService?.policyImpact(workspace)
                 ?: MfaPolicyImpact(

@@ -134,7 +134,9 @@ with `method: passkey` and, on failure, a reason. A sign counter that went backw
 - The headless email-code API (`/auth/verify-otp`) can't run a WebAuthn ceremony. There, a
   passkey-only user is treated as having no second factor: `mfa_enrollment_required` when the
   workspace requires MFA, and a code for the email code alone when it doesn't, as before. Its
-  MFA gate is built without the passkey step.
+  MFA gate is built without the passkey step. The MFA and passkeys page counts users the way the
+  browser sign-in does, so under `required` a passkey-only user it counts as protected is still sent
+  to setup by this API.
 - Every passkey ceremony writes one row and deletes it. All replicas share it through Postgres,
   so a challenge started on one replica can be answered on another, and only once.
 - A passkey sign-in started before the upgrade has no server record and must be started again.

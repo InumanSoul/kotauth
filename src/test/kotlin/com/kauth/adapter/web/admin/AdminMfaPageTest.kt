@@ -197,7 +197,13 @@ class AdminMfaPageTest : AuthenticationPageTestSupport() {
             assertEquals(1, auditLogPort.countOf(AuditEventType.ADMIN_TENANT_UPDATED))
             val change = auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_SECURITY_CONFIG_UPDATED }
             assertEquals(
-                mapOf("field" to "mfaPolicy", "from" to before.mfaPolicy, "to" to "optional"),
+                mapOf(
+                    "adminUserId" to "1",
+                    "adminUsername" to "admin",
+                    "field" to "mfaPolicy",
+                    "from" to before.mfaPolicy,
+                    "to" to "optional",
+                ),
                 change.details,
             )
         }

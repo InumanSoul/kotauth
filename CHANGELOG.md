@@ -96,10 +96,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   disabled users and counts a passkey as a second factor only while passkey sign-in is on. The
   users table can be filtered to **No second factor** or **Protected**, shows when each person
   enrolled their authenticator app and how many passkeys they have, and each row opens the user.
-  The enrolment links copy with a **Copy** button.
+  The enrollment links copy with a **Copy** button.
 - **An MFA policy change is recorded in the audit log** as `ADMIN_SECURITY_CONFIG_UPDATED` with
-  `field: mfaPolicy` and the old and new values (`from`, `to`). Saving the same policy records
-  nothing.
+  `field: mfaPolicy`, the old and new values (`from`, `to`) and the administrator who made it
+  (`adminUserId`, `adminUsername`). Saving the same policy records nothing.
 - **The application page is redesigned.** It opens with an overview of the application, then
   cards for redirect URIs, authorized APIs, sign-in and token settings, with the client secret
   and the application's status in side cards. The client secret is shown masked; **Regenerate**

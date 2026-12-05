@@ -62,6 +62,8 @@ class PostgresSecondFactorQueriesIntegrationTest {
         val byComposite = user(ws, "by-composite")
         val byClientRole = user(ws, "by-client-role")
         val plain = user(ws, "plain")
+        val byCycle = user(ws, "by-cycle")
+        val inCycle = user(ws, "in-cycle")
         val foreign = user(other, "foreign")
 
         val admin = roles.save(Role(tenantId = ws, name = "admin", scope = RoleScope.TENANT))
@@ -69,6 +71,19 @@ class PostgresSecondFactorQueriesIntegrationTest {
         val lead = roles.save(Role(tenantId = ws, name = "lead", scope = RoleScope.TENANT))
         roles.addChildRole(lead.id!!, ops.id!!)
         roles.addChildRole(ops.id!!, admin.id!!)
+        // Included roles that loop back on themselves (A includes B includes A) end the walk, with
+        // admin reached through one loop and not through the other.
+        val cycleA = roles.save(Role(tenantId = ws, name = "cycle-a", scope = RoleScope.TENANT))
+        val cycleB = roles.save(Role(tenantId = ws, name = "cycle-b", scope = RoleScope.TENANT))
+        roles.addChildRole(cycleA.id!!, cycleB.id!!)
+        roles.addChildRole(cycleB.id!!, cycleA.id!!)
+        roles.addChildRole(cycleB.id!!, ops.id!!)
+        roles.assignRoleToUser(byCycle, cycleA.id!!)
+        val loopA = roles.save(Role(tenantId = ws, name = "loop-a", scope = RoleScope.TENANT))
+        val loopB = roles.save(Role(tenantId = ws, name = "loop-b", scope = RoleScope.TENANT))
+        roles.addChildRole(loopA.id!!, loopB.id!!)
+        roles.addChildRole(loopB.id!!, loopA.id!!)
+        roles.assignRoleToUser(inCycle, loopA.id!!)
         val otherAdmin = roles.save(Role(tenantId = other, name = "admin", scope = RoleScope.TENANT))
 
         roles.assignRoleToUser(direct, admin.id!!)
@@ -87,10 +102,10 @@ class PostgresSecondFactorQueriesIntegrationTest {
         val found = roles.findUserIdsWithEffectiveRole(ws, "admin")
 
         val expected =
-            listOf(direct, byGroup, bySubgroup, byComposite, byClientRole, plain)
+            listOf(direct, byGroup, bySubgroup, byComposite, byClientRole, plain, byCycle, inCycle)
                 .filter { id -> roles.resolveEffectiveRoles(id, ws).any { it.name == "admin" } }
                 .toSet()
-        assertEquals(setOf(direct, byGroup, bySubgroup, byComposite, byClientRole), expected)
+        assertEquals(setOf(direct, byGroup, bySubgroup, byComposite, byClientRole, byCycle), expected)
         assertEquals(expected, found)
         assertEquals(setOf(foreign), roles.findUserIdsWithEffectiveRole(other, "admin"))
     }

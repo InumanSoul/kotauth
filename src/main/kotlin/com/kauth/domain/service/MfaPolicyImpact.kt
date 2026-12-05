@@ -34,7 +34,7 @@ class MfaPolicyImpact(
     fun affected(policy: String): List<User> = users.filter { it.enabled && !isProtected(it) && covers(policy, it) }
 
     /** How many users each policy in [MFA_POLICIES] would affect. */
-    val counts: Map<String, Int> get() = MFA_POLICIES.associateWith { affected(it).size }
+    val counts: Map<String, Int> by lazy { MFA_POLICIES.associateWith { affected(it).size } }
 
     private fun covers(
         policy: String,

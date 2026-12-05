@@ -1,5 +1,6 @@
 package com.kauth.domain.service
 
+import com.kauth.domain.model.AdminActor
 import com.kauth.domain.model.AssetSlot
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
@@ -86,9 +87,11 @@ class WorkspaceSettingsService(
         return AdminResult.Success(tenant)
     }
 
+    /** [actor] is the console administrator making the change, recorded on its security events. */
     fun updateWorkspaceSettings(
         slug: String,
         update: WorkspaceSettingsUpdate,
+        actor: AdminActor? = null,
     ): AdminResult<Tenant> {
         val tenant =
             tenantRepository.findBySlug(slug)
@@ -103,7 +106,7 @@ class WorkspaceSettingsService(
         if (saved.publicBaseUrl != tenant.publicBaseUrl) onPublicOriginChanged(saved)
 
         corsPort?.invalidate(slug)
-        recordWorkspaceSettingsAudit(tenant, update)
+        recordWorkspaceSettingsAudit(tenant, update, actor)
 
         return AdminResult.Success(saved)
     }
@@ -362,6 +365,7 @@ class WorkspaceSettingsService(
     private fun recordWorkspaceSettingsAudit(
         before: Tenant,
         update: WorkspaceSettingsUpdate,
+        actor: AdminActor?,
     ) {
         auditLog.record(
             AuditEvent(
@@ -400,9 +404,11 @@ class WorkspaceSettingsService(
                     userId = null,
                     clientId = null,
                     eventType = AuditEventType.ADMIN_SECURITY_CONFIG_UPDATED,
-                    ipAddress = null,
-                    userAgent = null,
-                    details = mapOf("field" to "mfaPolicy", "from" to before.mfaPolicy, "to" to update.mfaPolicy),
+                    ipAddress = actor?.ipAddress,
+                    userAgent = actor?.userAgent,
+                    details =
+                        actor?.auditDetails.orEmpty() +
+                            mapOf("field" to "mfaPolicy", "from" to before.mfaPolicy, "to" to update.mfaPolicy),
                 ),
             )
         }

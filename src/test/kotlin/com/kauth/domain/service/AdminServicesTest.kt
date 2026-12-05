@@ -1,6 +1,7 @@
 package com.kauth.domain.service
 
 import com.kauth.domain.model.AccessType
+import com.kauth.domain.model.AdminActor
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEventType
@@ -2039,14 +2040,26 @@ class AdminServicesTest {
     @Test
     fun `an MFA policy change records the field with its old and new value`() {
         val before = tenants.findBySlug("acme")!!
-        wsSvc.updateWorkspaceSettings("acme", WorkspaceSettingsUpdate.from(before).copy(mfaPolicy = "required"))
+        val actor = AdminActor(UserId(7), "root", ipAddress = "203.0.113.9", userAgent = "Browser")
+        wsSvc.updateWorkspaceSettings(
+            "acme",
+            WorkspaceSettingsUpdate.from(before).copy(mfaPolicy = "required"),
+            actor,
+        )
 
         val event = auditLog.events.single { it.eventType == AuditEventType.ADMIN_SECURITY_CONFIG_UPDATED }
         assertEquals(
-            mapOf("field" to "mfaPolicy", "from" to before.mfaPolicy, "to" to "required"),
+            mapOf(
+                "adminUserId" to "7",
+                "adminUsername" to "root",
+                "field" to "mfaPolicy",
+                "from" to before.mfaPolicy,
+                "to" to "required",
+            ),
             event.details,
         )
         assertEquals(before.id, event.tenantId)
+        assertEquals("203.0.113.9", event.ipAddress)
     }
 
     @Test
