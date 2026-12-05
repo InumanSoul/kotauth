@@ -368,6 +368,7 @@ class AdminSignUpPasswordsTest {
 
             assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
             assertEquals(before, stored())
+            assertEquals(0, auditLogPort.countOf(AuditEventType.ADMIN_TENANT_UPDATED))
         }
 
     @Test

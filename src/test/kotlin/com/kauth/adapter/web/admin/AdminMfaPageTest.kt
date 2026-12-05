@@ -188,6 +188,19 @@ class AdminMfaPageTest : AuthenticationPageTestSupport() {
         }
 
     @Test
+    fun `a page number below 1 or not a number shows the first page`() =
+        adminTest { client ->
+            (10..60).forEach { userRepo.add(user(it, workspaceId, "user$it")) }
+            val first = rowUsernames(client.get(page).bodyAsText())
+
+            listOf("-1", "abc").forEach { asked ->
+                val html = client.get("$page?page=$asked").bodyAsText()
+                assertEquals(first, rowUsernames(html), "page=$asked")
+                assertContains(html, "Page 1 of 2")
+            }
+        }
+
+    @Test
     fun `the pager keeps the filter`() =
         adminTest { client ->
             (10..61).forEach { userRepo.add(user(it, workspaceId, "user$it")) }

@@ -40,6 +40,8 @@ class MfaPolicyImpactGateTest {
     private val passkeys = FakeWebAuthnCredentialRepository()
     private val groups = FakeGroupRepository()
     private val roles = FakeRoleRepository(groups)
+
+    // This fake stands in for the SQL; PostgresMfaOverviewContractTest holds the real query to the same rule.
     private val overview = FakeMfaOverviewQuery(users, mfa, passkeys, roles)
     private val service =
         MfaService(
