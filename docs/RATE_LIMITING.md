@@ -1,6 +1,6 @@
 # Rate Limiting
 
-Kotauth protects authentication endpoints with a sliding-window rate limiter. Each protected endpoint tracks requests per IP address per tenant and rejects with `429 Too Many Requests` when the limit is exceeded.
+Kotauth protects authentication endpoints with a sliding-window rate limiter. Each protected endpoint tracks requests per IP address, per tenant for every bucket except `passkey_start`, and rejects with `429 Too Many Requests` when the limit is exceeded.
 
 ---
 
@@ -16,7 +16,7 @@ Kotauth protects authentication endpoints with a sliding-window rate limiter. Ea
 | `POST /t/{slug}/reset-password` | `reset:{ip}:{slug}` | 3 requests | 5 minutes |
 | `POST /t/{slug}/protocol/openid-connect/token` | `token:{ip}:{slug}` | 20 requests | 60 seconds |
 
-Limits are configured in `ServiceGraph.kt` and apply per-IP per-tenant. A user on IP `1.2.3.4` hitting the `acme` workspace login is tracked independently from the same IP hitting the `demo` workspace.
+Limits are configured in `ServiceGraph.kt` and apply per-IP per-tenant, except `passkey_start`, which is per IP and shared across workspaces (one IP gets one budget however many workspaces it starts challenges in). A user on IP `1.2.3.4` hitting the `acme` workspace login is tracked independently from the same IP hitting the `demo` workspace.
 
 ---
 
@@ -114,7 +114,7 @@ The startup probe (`RedisHealthProbe`) catches a misconfigured or downed Redis b
 kauth:rl:<bucket>:<key>
 ```
 
-Where `<bucket>` is one of `login`, `register`, `token`, `mfa`. The `<key>` portion is the same `{ip}:{slug}` shape as in the InMemory implementation. The prefix lets multiple Kotauth deployments share a Redis instance safely if they namespace by Redis DB or use distinct hosts.
+Where `<bucket>` is one of `login`, `register`, `token`, `mfa`, `passkey_start`. The `<key>` portion is the same `{ip}:{slug}` shape as in the InMemory implementation. The prefix lets multiple Kotauth deployments share a Redis instance safely if they namespace by Redis DB or use distinct hosts.
 
 ---
 
@@ -124,7 +124,7 @@ When a request is rate-limited:
 
 - **Login (`POST /authorize`)** — returns the login page with an error message asking the user to try again later.
 - **MFA challenge (`POST /mfa-challenge`)** — returns the MFA page with an error message. The 5-attempt limit prevents brute-forcing the 6-digit TOTP code within the 5-minute MFA pending window. A passkey answer (`POST /mfa-challenge/passkey/finish`) counts against the same limit and gets `429` with `Retry-After`.
-- **Passkey start** — `429` with `Retry-After` and no challenge stored. Each start stores a challenge on the server, so the limit bounds what an anonymous caller can write. It is generous because the sign-in page's passkey autofill calls start on every load; a limited autofill fails silently and the password form keeps working.
+- **Passkey start** — `429` with `Retry-After` and no challenge stored. Each start stores a challenge on the server, so the limit bounds what an anonymous caller can write. It is generous because the sign-in page's passkey autofill calls start on every load; a limited autofill fails silently and the password form keeps working. Like every bucket it fails closed when Redis is unreachable.
 - **Registration (`POST /register`)** — returns the registration page with an error message.
 - **Forgot password (`POST /forgot-password`)** — silently redirects to the "sent" confirmation page (does not reveal whether the rate limit was hit, to prevent email enumeration).
 - **Reset password (`POST /reset-password`)** — returns the reset page with an error message. Prevents repeated password attempts against a leaked reset token.

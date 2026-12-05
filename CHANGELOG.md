@@ -63,6 +63,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the workspace has passkeys on; with them off, nothing changes. The headless email-code API can't
   ask for a passkey, so there a passkey-only user is still treated as having no second factor. See
   ADR-34.
+- **Search every active session.** The filter on Authentication → Sessions matches user, email,
+  application or IP address across all active sessions in the workspace, not only the ones on the
+  page.
+- **See who a stricter MFA policy affects before saving.** Choosing a stricter policy on MFA and
+  passkeys shows how many users it will send to set up a second factor at their next sign-in.
+- **An MFA policy change is recorded in the audit log** as `ADMIN_SECURITY_CONFIG_UPDATED` with
+  `field: mfaPolicy`, the old and new values (`from`, `to`) and the administrator who made it
+  (`adminUserId`, `adminUsername`). Saving the same policy records nothing.
+- **Starting a passkey challenge is rate-limited per IP.** Passkey sign-in and the passkey second
+  factor allow 30 starts per minute per IP, shared across workspaces (`429` with `Retry-After`,
+  nothing stored). Past the limit the sign-in page's passkey autofill stays quiet and the password
+  form keeps working. See the rate limiting guide.
 
 ### Changed
 
@@ -91,15 +103,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   every identity provider is off, the page says so in red and holds Save; the server still refuses
   the save. Identity providers are a list with **Configure** and a switch that saves at once, and
   **Add provider** is a menu (Google, GitHub, OpenID Connect) instead of a grid of tiles.
-- **MFA and passkeys is redesigned.** Choosing a stricter policy says, before you save, how many
-  users it will send to set up a second factor at their next sign-in. That count leaves out
+- **MFA and passkeys is redesigned.** The count of users a stricter policy affects leaves out
   disabled users and counts a passkey as a second factor only while passkey sign-in is on. The
   users table can be filtered to **No second factor** or **Protected**, shows when each person
   enrolled their authenticator app and how many passkeys they have, and each row opens the user.
   The enrollment links copy with a **Copy** button.
-- **An MFA policy change is recorded in the audit log** as `ADMIN_SECURITY_CONFIG_UPDATED` with
-  `field: mfaPolicy`, the old and new values (`from`, `to`) and the administrator who made it
-  (`adminUserId`, `adminUsername`). Saving the same policy records nothing.
+- **Account portal and the other settings pages follow the same layout.** Account portal chooses
+  the portal layout from two thumbnail cards (Sidebar or Tabs) with a copy button for the portal
+  address. Email delivery, Signing keys, API keys, Claim mappers and Backup and import use the same
+  sentence case, form layout, status badges and in-page confirmations as the rest of the console.
+  A revoked or deleted API key now confirms with a message on the list.
+- **Elements marked hidden stay hidden.** In the console, the hosted sign-in pages and the account
+  portal, a part of a page turned off by a switch or a script can no longer show through because a
+  style gave it a display of its own.
 - **The application page is redesigned.** It opens with an overview of the application, then
   cards for redirect URIs, authorized APIs, sign-in and token settings, with the client secret
   and the application's status in side cards. The client secret is shown masked; **Regenerate**
@@ -199,6 +215,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Token lifetimes no longer reset silently.** Saving General with a lifetime that is empty or not
+  a whole number is refused with the reason and what you typed kept; before, it was replaced with
+  3600 or 86400 seconds.
+- **Email delivery keeps what you typed and refuses a bad port.** A refused save re-renders the
+  form with every value you entered (except the password), and a port that is not a number between
+  1 and 65535 is refused with a message; before, it was replaced with 587.
+- **"Revoke all" says the real number.** The Sessions heading and the **Revoke all** confirmation
+  count every active session in the workspace, not only the ones on the page.
 - **Revoking a session is scoped to its workspace.** The console's revoke now answers `404` for a
   session from another workspace, which stays active, and records `ADMIN_SESSION_REVOKED` with the
   session's user and application and the admin who revoked it. **Revoke all** records the admin
@@ -231,9 +255,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   captured answer can't be replayed, even with a synced passkey whose sign counter stays at zero.
   A challenge also expires with the 300-second ceremony, and a second-factor challenge answers only
   the pending sign-in it was issued for. A passkey sign-in started before the upgrade must be
-  started again. Starting a passkey challenge, for sign-in or as a second factor, is limited to
-  30 per minute per IP (`429` with `Retry-After`, nothing stored); past the limit the sign-in
-  page's passkey autofill stays quiet and the password form keeps working.
+  started again.
 
 ### Migrations
 

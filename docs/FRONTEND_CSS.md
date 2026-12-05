@@ -350,7 +350,7 @@ Most existing classes in the admin console use a single-dash modifier convention
 | File | Bundle | Responsibility |
 |---|---|---|
 | `base/tokens.css` | Admin | All CSS custom properties — single source of truth for admin design values |
-| `base/reset.css` | Both | Box-sizing reset, base body rules |
+| `base/reset.css` | Both | Box-sizing reset, base body rules, the global `[hidden]` rule |
 | `base/typography.css` | Admin | Font stack, link color, code font |
 | `layout/shell.css` | Admin | `.shell`, `.shell-body`, body overflow |
 | `layout/topbar.css` | Admin | Topbar, workspace switcher dropdown, search, avatar |
@@ -639,11 +639,22 @@ from the server whenever the stored value is on, so the page works without JS. `
 `switchRow` carries `data-hint-for`, `data-hint-on` and `data-hint-off` for a hint that follows its
 switch.
 
+`mfa-impact.js` keeps the line under the MFA policy radios current: `data-mfa-impact="name"` carries
+the saved policy (`data-stored`), every policy least strict first (`data-policies`), how many users
+each would send to set up a second factor (`data-counts`) and the one/many sentences
+(`data-one`, `data-many` with `{count}`). It shows only while the chosen policy is stricter than the
+saved one and affects someone, and re-runs on `kotauth:discard`. The server renders the line first.
+
 `live-text.js` keeps text derived from a form current. The server renders every one of these first,
 so a page without JS reads right: `data-pw-summary` joins the password fragments (carried as data
 attributes from the same keys as `passwordHintText`), `data-zero-note` shows a note while a number
 field reads 0, `data-duration-for` writes "= 2 hours" for a seconds field, and `data-min-message`
 and `data-gt-field` set a field's custom validity so the save bar holds while a lifetime is wrong.
+
+An element with the `hidden` attribute stays hidden in the console, the hosted pages and the
+portal: `base/reset.css` ends with `[hidden] { display: none !important; }`, so a component class
+that sets `display` can no longer show it. Use `hidden`, never a
+component's own modifier, for anything a script or the server turns off.
 
 A card whose header holds a `dropdownMenu` takes `.ov-card--menu` so the list is not clipped; the
 header is `div.ov-card__section-label` with an `h2.ov-card__title` and the menu or an
@@ -660,6 +671,12 @@ action on the right. Destructive actions are never in the primary position.
 `enableToggleButtonClass(currentlyEnabled)` gives Disable the red outline and Enable a
 ghost button. Confirmations use the in-page confirm dialog (see
 `FRONTEND_COMPONENTS.md`); workspace delete keeps its typed confirmation.
+
+**Delete workspace** is a `<details class="workspace-delete">` inside the zone. Its summary is the
+danger item ("Delete workspace…") and its body is the same `typedDeleteCard` that Delete
+application and Delete API use (`typed-delete.css`), so the typed confirmation reads the same on
+all three. It works without JS; a refused delete re-renders the page with the section open and
+what was typed kept.
 
 ### Confirm bar — `details.confirm-bar`
 
