@@ -274,9 +274,17 @@ class PasskeyPortalRoutesTest {
         }
 
     @Test
-    fun `a passkey added while an admin impersonates the user comes with no codes`() =
+    fun `an impersonating admin can neither add nor revoke a passkey`() =
         testApplication {
             application { installTestApp() }
+            val owner =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            loginAs(owner)
+            register(owner)
+            val existing = credentialRepo.findByUserId(user.id!!, tenant.id).single()
             val admin =
                 createClient {
                     install(HttpCookies)
@@ -284,10 +292,22 @@ class PasskeyPortalRoutesTest {
                 }
             admin.post("/test-portal-login-impersonating")
 
-            val body = register(admin)
+            val start = admin.post("/t/acme/passkeys/register/start")
+            val finish =
+                admin.post("/t/acme/passkeys/register/finish") {
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"credential":{"type":"public-key"},"name":"Key"}""")
+                }
+            val revoke = admin.post("/t/acme/passkeys/${existing.id}/revoke")
 
-            assertTrue(body["recovery_codes"] == null)
-            assertEquals(0, mfaService.recoveryCodesLeft(user.id!!, tenant.id))
+            listOf(start, finish, revoke).forEach {
+                assertEquals(HttpStatusCode.Forbidden, it.status)
+                val error = Json.parseToJsonElement(it.bodyAsText()).jsonObject["error"]
+                assertEquals("Impersonation", error?.jsonPrimitive?.content)
+            }
+            assertTrue(start.headers[HttpHeaders.SetCookie].orEmpty().isEmpty(), "No challenge cookie is set")
+            assertEquals(listOf(existing.id), credentialRepo.findByUserId(user.id!!, tenant.id).map { it.id })
+            assertEquals(8, mfaService.recoveryCodesLeft(user.id!!, tenant.id))
         }
 
     @Test

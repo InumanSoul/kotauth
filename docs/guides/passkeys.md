@@ -65,7 +65,9 @@ With passkeys off, a passkey-only user is treated as having no second factor: th
 
 ### Recovery codes
 
-A passkey that is the user's first second factor comes with 8 recovery codes, whatever the MFA policy. The account portal shows them once, right after the passkey is added, and they replace any older codes. A user who already has an authenticator app keeps their codes, and a later passkey adds none. A passkey added while an administrator impersonates the user comes with no codes.
+A passkey that is the user's first second factor comes with 8 recovery codes, whatever the MFA policy. The account portal shows them once, right after the passkey is added, and they replace any older codes. A user who already has an authenticator app keeps their codes, and a later passkey adds none.
+
+An administrator impersonating a user can't add or revoke the user's passkeys, or set up, confirm or remove their authenticator app. The account portal shows those buttons disabled, and the server answers `403`.
 
 - On the challenge page, **Use a recovery code instead** takes one in place of the passkey. Each code works once.
 - **Security → Two-factor authentication** in the portal shows how many codes are left. **Generate new codes** replaces them, after the user confirms it's them with their authenticator app or a passkey. The old codes stop working. That check is a fresh one: a code or passkey answer is accepted once, and a passkey challenge is bound to the portal session that started it.

@@ -254,6 +254,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An impersonating administrator can't change the user's sign-in factors.** In the account
+  portal, adding or revoking a passkey and setting up, confirming or removing an authenticator app
+  now answer `403` during impersonation, as changing the password and deleting the account do, and
+  their buttons show disabled.
 - **Bot check keys that are too long are refused before anything is saved.** A site key or secret
   over 255 characters on the Sign-up page now fails the whole save, instead of saving the other
   fields and then reporting the keys.

@@ -38,6 +38,9 @@ fun Route.passkeyPortalRoutes(
             val session =
                 call.resolvePortalSession(slug, sessionRepository)
                     ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "not_authenticated"))
+            if (session.isImpersonation) {
+                return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "Impersonation"))
+            }
 
             val tenant =
                 tenantRepository.findBySlug(slug)
@@ -140,6 +143,9 @@ fun Route.passkeyPortalRoutes(
             val session =
                 call.resolvePortalSession(slug, sessionRepository)
                     ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "not_authenticated"))
+            if (session.isImpersonation) {
+                return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "Impersonation"))
+            }
 
             val id =
                 call.parameters["id"]?.toLongOrNull()
@@ -187,6 +193,9 @@ fun Route.passkeyRegistrationFinishRoute(
             val session =
                 call.resolvePortalSession(slug, sessionRepository)
                     ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "not_authenticated"))
+            if (session.isImpersonation) {
+                return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "Impersonation"))
+            }
 
             val tenant =
                 tenantRepository.findBySlug(slug)
@@ -237,13 +246,9 @@ fun Route.passkeyRegistrationFinishRoute(
                         httpOnly = true,
                         secure = secure,
                     )
-                    // Shown once, here: the user's first second factor. An impersonating admin gets none.
+                    // Shown once, here: the user's first second factor.
                     val codes =
-                        if (session.isImpersonation) {
-                            null
-                        } else {
-                            mfaService.recoveryCodesForFirstPasskey(UserId(session.userId), TenantId(session.tenantId))
-                        }
+                        mfaService.recoveryCodesForFirstPasskey(UserId(session.userId), TenantId(session.tenantId))
                     call.respond(
                         HttpStatusCode.Created,
                         buildJsonObject {

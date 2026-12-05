@@ -626,7 +626,7 @@ object PortalView {
 
                             div {
                                 id = "disable-btn-row"
-                                button(classes = "btn btn--danger") {
+                                factorButton(ctx, "btn btn--danger") {
                                     attributes["data-action"] = "show-disable-confirm"
                                     +ctx.t("PORTAL_MFA_REMOVE")
                                 }
@@ -682,7 +682,7 @@ object PortalView {
                                         span(classes = "compatible-apps__item") { +"Bitwarden" }
                                     }
                                 }
-                                button(classes = "btn btn--primary") {
+                                factorButton(ctx, "btn btn--primary") {
                                     id = "start-btn"
                                     attributes["data-action"] = "start-enrollment"
                                     +ctx.t("PORTAL_MFA_SETUP_BUTTON")
@@ -778,6 +778,25 @@ object PortalView {
                     recoveryCodesSection(slug, ctx, recoveryCodes)
                     if (recoveryCodes.byPasskey) passkeysScript()
                 }
+            }
+        }
+    }
+
+    /** A button that changes a sign-in factor; an impersonating admin sees it disabled, with the reason. */
+    private fun FlowContent.factorButton(
+        ctx: ViewContext,
+        classes: String,
+        content: BUTTON.() -> Unit,
+    ) {
+        if (ctx.impersonation == null) {
+            button(classes = classes) { content() }
+            return
+        }
+        span(classes = "tooltip-wrap") {
+            attributes["data-tooltip"] = ctx.t("IMPERSONATION_DISABLED_TOOLTIP")
+            button(classes = classes) {
+                disabled = true
+                content()
             }
         }
     }
@@ -934,7 +953,7 @@ object PortalView {
                 div(classes = "portal-section") {
                     div(classes = "portal-section__header") {
                         div(classes = "portal-section__title") { +ctx.t("PORTAL_PASSKEYS_TITLE") }
-                        button(classes = "btn btn--sm") {
+                        factorButton(ctx, "btn btn--sm") {
                             id = "add-passkey-btn"
                             +ctx.t("PORTAL_PASSKEYS_ADD_BUTTON")
                         }
@@ -974,7 +993,7 @@ object PortalView {
                                                 attributes["data-passkey-id"] = (cred.id ?: 0).toString()
                                                 +ctx.t("PORTAL_PASSKEYS_RENAME")
                                             }
-                                            button(classes = "btn btn--danger btn--sm passkey-revoke-btn") {
+                                            factorButton(ctx, "btn btn--danger btn--sm passkey-revoke-btn") {
                                                 attributes["data-confirm"] =
                                                     ctx.t("PASSKEY_REMOVE_CONFIRM").replace("{name}", cred.name)
                                                 attributes["data-passkey-id"] = (cred.id ?: 0).toString()

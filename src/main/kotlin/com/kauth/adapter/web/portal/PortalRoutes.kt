@@ -750,6 +750,9 @@ fun Route.portalRoutes(
             val session =
                 call.portalSession(slug)
                     ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "not_authenticated"))
+            if (session.isImpersonation) {
+                return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "Impersonation"))
+            }
             if (mfaService == null) return@post call.respond(HttpStatusCode.NotFound)
 
             val tenant = tenantRepository.findById(TenantId(session.tenantId))
@@ -781,6 +784,9 @@ fun Route.portalRoutes(
             val session =
                 call.portalSession(slug)
                     ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "not_authenticated"))
+            if (session.isImpersonation) {
+                return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "Impersonation"))
+            }
             if (mfaService == null) return@post call.respond(HttpStatusCode.NotFound)
 
             val params = call.receiveParameters()
@@ -804,6 +810,9 @@ fun Route.portalRoutes(
             val session =
                 call.portalSession(slug)
                     ?: return@post call.respond(HttpStatusCode.Unauthorized, mapOf("error" to "not_authenticated"))
+            if (session.isImpersonation) {
+                return@post call.respond(HttpStatusCode.Forbidden, mapOf("error" to "Impersonation"))
+            }
             if (mfaService == null) return@post call.respond(HttpStatusCode.NotFound)
 
             mfaService.disableMfa(UserId(session.userId), TenantId(session.tenantId))
