@@ -1,6 +1,7 @@
 package com.kauth.domain.service
 
 import com.kauth.domain.model.AccessType
+import com.kauth.domain.model.AdminActor
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEventType
@@ -156,12 +157,13 @@ class ConsentServiceTest {
     fun `an administrator revocation names the administrator and the user`() {
         service.grant(tenantId, alice, partnerApp, "openid", ipAddress = null)
 
-        service.revokeByAdmin(tenantId, alice, partnerApp.id, actorId = UserId(1), ipAddress = null)
+        service.revokeByAdmin(tenantId, alice, partnerApp.id, actor = AdminActor(UserId(1), "root"), ipAddress = null)
 
         val event = audit.events.last()
         assertEquals(AuditEventType.ADMIN_CONSENT_REVOKED, event.eventType)
-        assertEquals(UserId(1), event.userId)
+        assertEquals(alice, event.userId)
         assertEquals("10", event.details["targetUser"])
+        assertEquals("root", event.details["adminUsername"])
     }
 
     @Test

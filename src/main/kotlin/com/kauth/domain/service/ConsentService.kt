@@ -2,6 +2,7 @@ package com.kauth.domain.service
 
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
+import com.kauth.domain.model.AuditActor
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.OidcScopes
@@ -9,6 +10,7 @@ import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserConsent
 import com.kauth.domain.model.UserId
+import com.kauth.domain.model.by
 import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.ConsentRepository
@@ -136,16 +138,16 @@ class ConsentService(
         userId: UserId,
         applicationId: ApplicationId,
         ipAddress: String?,
-    ): Boolean = revoke(tenantId, userId, applicationId, ipAddress, AuditEventType.CONSENT_REVOKED, actorId = null)
+    ): Boolean = revoke(tenantId, userId, applicationId, ipAddress, AuditEventType.CONSENT_REVOKED, actor = null)
 
     /** An administrator withdraws an application's access for a user, from the console. */
     fun revokeByAdmin(
         tenantId: TenantId,
         userId: UserId,
         applicationId: ApplicationId,
-        actorId: UserId?,
+        actor: AuditActor?,
         ipAddress: String?,
-    ): Boolean = revoke(tenantId, userId, applicationId, ipAddress, AuditEventType.ADMIN_CONSENT_REVOKED, actorId)
+    ): Boolean = revoke(tenantId, userId, applicationId, ipAddress, AuditEventType.ADMIN_CONSENT_REVOKED, actor)
 
     // Revoking also ends the application's sessions, so its refresh tokens stop working with the grant.
     private fun revoke(
@@ -154,7 +156,7 @@ class ConsentService(
         applicationId: ApplicationId,
         ipAddress: String?,
         type: AuditEventType,
-        actorId: UserId?,
+        actor: AuditActor?,
     ): Boolean {
         val consent = consents.find(tenantId, userId, applicationId) ?: return false
         consents.delete(tenantId, userId, applicationId)
@@ -165,18 +167,18 @@ class ConsentService(
         val details =
             buildMap {
                 put("scopes", consent.scopes.sorted().joinToString(" "))
-                if (actorId != null) put("targetUser", userId.value.toString())
+                if (actor != null) put("targetUser", userId.value.toString())
             }
         auditLog.record(
             AuditEvent(
                 tenantId = tenantId,
-                userId = actorId ?: userId,
+                userId = userId,
                 clientId = applicationId,
                 eventType = type,
                 ipAddress = ipAddress,
                 userAgent = null,
                 details = details,
-            ),
+            ).by(actor),
         )
         return true
     }

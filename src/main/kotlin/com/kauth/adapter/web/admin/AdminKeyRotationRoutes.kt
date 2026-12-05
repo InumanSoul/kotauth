@@ -1,7 +1,6 @@
 package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.EnglishStrings
-import com.kauth.domain.model.UserId
 import com.kauth.domain.port.TenantKeyRepository
 import com.kauth.domain.service.AdminResult
 import com.kauth.domain.service.KeyRotationService
@@ -43,7 +42,7 @@ fun Route.adminKeyRotationRoutes(
         val ctx = call.adminContext()
         when (
             val result =
-                keyRotationService.rotate(ctx.workspace.id, UserId(ctx.session.userId))
+                keyRotationService.rotate(ctx.workspace.id, call.adminActor())
         ) {
             is AdminResult.Success ->
                 call.respondRedirect(
@@ -68,7 +67,7 @@ fun Route.adminKeyRotationRoutes(
         val keyId =
             call.parameters["keyId"]
                 ?: return@post call.respond(HttpStatusCode.BadRequest)
-        when (val result = keyRotationService.retireKey(ctx.workspace.id, keyId, UserId(ctx.session.userId))) {
+        when (val result = keyRotationService.retireKey(ctx.workspace.id, keyId, call.adminActor())) {
             is AdminResult.Success ->
                 call.respondRedirect(
                     "/admin/workspaces/${ctx.slug}/settings/signing-keys?saved=retired",

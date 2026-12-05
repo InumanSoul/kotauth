@@ -70,7 +70,7 @@ class BrandingImageRoutesTest {
                 assertEquals(
                     "admin",
                     h.auditLogPort.events
-                        .last { it.eventType == type }
+                        .single { it.eventType == type }
                         .details["adminUsername"],
                 )
             }

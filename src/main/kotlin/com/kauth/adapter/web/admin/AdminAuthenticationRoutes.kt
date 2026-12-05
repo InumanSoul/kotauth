@@ -10,7 +10,6 @@ import com.kauth.domain.model.MethodKey
 import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.SignInFlow
 import com.kauth.domain.model.Tenant
-import com.kauth.domain.model.UserId
 import com.kauth.domain.model.WorkspaceSettingsUpdate
 import com.kauth.domain.port.AuditLogRepository
 import com.kauth.domain.port.SessionRepository
@@ -189,7 +188,7 @@ private fun Route.signUpRoutes(
                         secretKey = params[BotCheckFields.SECRET_KEY],
                         failOpen = botCheck.failOpen,
                     ),
-                    actorUserId = UserId(session.userId),
+                    actor = call.adminActor(),
                 )
             },
         ) { error ->

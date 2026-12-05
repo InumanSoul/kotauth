@@ -5,6 +5,7 @@ import com.kauth.adapter.web.plugin.MaxRequestBodyBytesAttr
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.BackupExportV1
+import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.by
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.BackupDecryptResult
@@ -52,6 +53,7 @@ fun Route.adminBackupExportRoutes(
     backupEncryptionPort: BackupEncryptionPort,
     appInfo: AppInfo,
     currentSchemaVersion: Int,
+    auditLogPort: AuditLogPort? = null,
 ) {
     get("/settings/backup") {
         val session = call.sessions.get<AdminSession>()!!
@@ -127,6 +129,8 @@ fun Route.adminBackupExportRoutes(
             } finally {
                 passChars.fill(' ')
             }
+
+        auditLogPort?.recordConsoleExport(call, workspace, export.schemaVersion, includeSigningKeys, includeAuditLog)
 
         val filename = "${workspace.slug}-${export.exportedAt}.json.enc"
         call.response.headers.append(
@@ -366,6 +370,33 @@ private fun AuditLogPort.recordConsoleImport(
                     "usernameRewriteDetail" to
                         summary.usernameRewrites.joinToString("; ") { "${it.from} -> ${it.to}" },
                     "clearedImageUrls" to summary.clearedImageUrls.joinToString("; "),
+                ),
+        ).by(call.adminActor()),
+    )
+}
+
+/** The console's counterpart to the audit event the JSON export endpoint records; never the passphrase. */
+private fun AuditLogPort.recordConsoleExport(
+    call: ApplicationCall,
+    workspace: Tenant,
+    schemaVersion: Int,
+    includedSigningKeys: Boolean,
+    includedAuditLog: Boolean,
+) {
+    record(
+        AuditEvent(
+            tenantId = workspace.id,
+            userId = null,
+            clientId = null,
+            eventType = AuditEventType.ADMIN_TENANT_EXPORTED,
+            ipAddress = null,
+            userAgent = null,
+            details =
+                mapOf(
+                    "sourceSlug" to workspace.slug,
+                    "schemaVersion" to schemaVersion.toString(),
+                    "includedSigningKeys" to includedSigningKeys.toString(),
+                    "includedAuditLog" to includedAuditLog.toString(),
                 ),
         ).by(call.adminActor()),
     )

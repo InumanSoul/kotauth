@@ -440,7 +440,7 @@ class AdminSettingsTest {
             assertEquals(
                 "admin",
                 auditLogPort.events
-                    .last {
+                    .single {
                         it.eventType == AuditEventType.ADMIN_SMTP_UPDATED
                     }.details["adminUsername"],
             )
@@ -688,8 +688,11 @@ class AdminSettingsTest {
                 tenantRepo.findBySlug("acme")!!.botCheck,
             )
             assertEquals(
-                UserId(1),
-                auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_BOT_CHECK_UPDATED }.userId,
+                "admin",
+                auditLogPort.events
+                    .single {
+                        it.eventType == AuditEventType.ADMIN_BOT_CHECK_UPDATED
+                    }.details["adminUsername"],
                 "the audit names the admin who changed it",
             )
 

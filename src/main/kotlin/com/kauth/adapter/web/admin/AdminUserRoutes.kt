@@ -640,7 +640,7 @@ fun Route.adminUserRoutes(
                             tenantId = ctx.workspace.id,
                             userId = userId,
                             applicationId = appId,
-                            actorId = UserId(ctx.session.userId),
+                            actor = call.adminActor(),
                             ipAddress = call.request.origin.remoteAddress,
                         )
                     if (!revoked) return@post call.respond(HttpStatusCode.NotFound)
@@ -662,7 +662,7 @@ fun Route.adminUserRoutes(
                             tenantId = ctx.workspace.id,
                             userId = userId,
                             provider = provider,
-                            actorId = UserId(ctx.session.userId),
+                            actor = call.adminActor(),
                             ipAddress = call.request.origin.remoteAddress,
                         )
                     if (result != UnlinkResult.Unlinked) return@post call.respond(HttpStatusCode.NotFound)

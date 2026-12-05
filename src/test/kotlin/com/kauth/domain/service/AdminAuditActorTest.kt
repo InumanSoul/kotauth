@@ -163,11 +163,14 @@ class AdminAuditActorTest {
         svc.updateRole(role.id!!, tenantId, "editor", "d", actor)
         svc.assignRoleToUser(user.id!!, role.id!!, tenantId, actor)
         svc.unassignRoleFromUser(user.id!!, role.id!!, tenantId, actor)
-        svc.deleteRole(role.id!!, tenantId, actor)
         val group = (svc.createGroup(tenantId, "staff", null, null, actor) as AdminResult.Success).value
         svc.addUserToGroup(user.id!!, group.id!!, tenantId, actor)
         svc.removeUserFromGroup(user.id!!, group.id!!, tenantId, actor)
+        svc.assignRoleToGroup(group.id!!, role.id!!, tenantId, actor)
+        svc.unassignRoleFromGroup(group.id!!, role.id!!, tenantId, actor)
+        svc.unassignRoleFromGroup(group.id!!, role.id!!, tenantId, actor)
         svc.deleteGroup(group.id!!, tenantId, actor)
+        svc.deleteRole(role.id!!, tenantId, actor)
 
         assertActed(
             audit.events,
@@ -179,8 +182,11 @@ class AdminAuditActorTest {
             AuditEventType.ADMIN_GROUP_CREATED,
             AuditEventType.ADMIN_GROUP_MEMBER_ADDED,
             AuditEventType.ADMIN_GROUP_MEMBER_REMOVED,
+            AuditEventType.ADMIN_GROUP_ROLE_ASSIGNED,
+            AuditEventType.ADMIN_GROUP_ROLE_UNASSIGNED,
             AuditEventType.ADMIN_GROUP_DELETED,
         )
+        assertEquals(1, audit.events.count { it.eventType == AuditEventType.ADMIN_GROUP_ROLE_UNASSIGNED })
         val membership = audit.events.single { it.eventType == AuditEventType.ADMIN_GROUP_MEMBER_ADDED }
         assertEquals(user.id, membership.userId)
     }
@@ -230,8 +236,14 @@ class AdminAuditActorTest {
         val user = users.add(testUser("alice"))
         svc.updateSmtpConfig("acme", "smtp.example.com", 587, null, null, "a@example.com", null, true, true, actor)
         svc.setTemporaryPassword(user.id!!, tenantId, actor)
+        svc.sendPasswordResetEmail(user.id!!, tenantId, "https://auth.example", actor)
 
-        assertActed(audit.events, AuditEventType.ADMIN_SMTP_UPDATED, AuditEventType.ADMIN_FORCED_PASSWORD_CHANGE)
+        assertActed(
+            audit.events.filter { it.eventType.name.startsWith("ADMIN_") },
+            AuditEventType.ADMIN_SMTP_UPDATED,
+            AuditEventType.ADMIN_FORCED_PASSWORD_CHANGE,
+            AuditEventType.ADMIN_USER_PASSWORD_RESET,
+        )
     }
 
     @Test
@@ -271,6 +283,38 @@ class AdminAuditActorTest {
         )
         assertTrue(audit.events.all { it.userId == id })
     }
+
+    @Test
+    fun `the actor is on the test email event`() {
+        val svc =
+            AdminUserService(
+                tenantRepository = tenants,
+                userRepository = users,
+                sessionRepository = FakeSessionRepository(),
+                passwordHasher = hasher,
+                auditLog = audit,
+                credentialFlowService = flowService(),
+                collisionCheck = IdentifierCollisionCheck(users),
+                usernameGenerator = UsernameGenerator(users),
+                emailPort = FakeEmailPort(),
+            )
+
+        svc.sendTestEmail(tenantId, "to@example.com", actor)
+
+        assertActed(audit.events, AuditEventType.ADMIN_SMTP_TEST)
+    }
+
+    private fun flowService() =
+        CredentialFlowService(
+            userRepository = users,
+            tenantRepository = tenants,
+            sessionRepository = FakeSessionRepository(),
+            passwordHasher = hasher,
+            auditLog = audit,
+            evTokenRepo = FakeEmailVerificationTokenRepository(),
+            prTokenRepo = FakePasswordResetTokenRepository(),
+            emailPort = FakeEmailPort(),
+        )
 
     private fun testUser(name: String) =
         User(

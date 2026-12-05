@@ -165,7 +165,7 @@ class AdminSignUpPasswordsTest {
             assertEquals(
                 "admin",
                 auditLogPort.events
-                    .last {
+                    .single {
                         it.eventType == AuditEventType.ADMIN_TENANT_UPDATED
                     }.details["adminUsername"],
             )
@@ -292,8 +292,11 @@ class AdminSignUpPasswordsTest {
             assertEquals(BotCheckConfig(enabled = true, siteKey = "k", secretKey = "s1"), stored().botCheck)
             assertEquals(1, auditLogPort.countOf(AuditEventType.ADMIN_BOT_CHECK_UPDATED))
             assertEquals(
-                UserId(1),
-                auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_BOT_CHECK_UPDATED }.userId,
+                "admin",
+                auditLogPort.events
+                    .single {
+                        it.eventType == AuditEventType.ADMIN_BOT_CHECK_UPDATED
+                    }.details["adminUsername"],
             )
 
             client.post("$ws/authentication/sign-up") {
@@ -689,7 +692,7 @@ class AdminSignUpPasswordsTest {
             assertEquals(
                 "admin",
                 auditLogPort.events
-                    .last {
+                    .single {
                         it.eventType == AuditEventType.ADMIN_TENANT_UPDATED
                     }.details["adminUsername"],
             )

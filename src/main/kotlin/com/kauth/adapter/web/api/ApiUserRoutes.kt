@@ -309,7 +309,7 @@ internal fun Route.apiUserRoutes(
                             tenantId = tenantId,
                             userId = userId,
                             applicationId = appId,
-                            actorId = null,
+                            actor = null,
                             ipAddress = call.request.origin.remoteAddress,
                         )
                     if (!revoked) {

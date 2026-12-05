@@ -199,7 +199,7 @@ fun Route.adminSettingsRoutes(
                 if (providerRaw != null && provider == null) {
                     AdminResult.Failure(AdminError.Validation("Unknown bot check provider."))
                 } else {
-                    botCheckSettingsService.update(workspace.id, patch, actorUserId = UserId(session.userId))
+                    botCheckSettingsService.update(workspace.id, patch, actor = call.adminActor())
                 }
             when (result) {
                 is AdminResult.Success ->

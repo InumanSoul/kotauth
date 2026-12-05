@@ -1,5 +1,6 @@
 package com.kauth.domain.service
 
+import com.kauth.domain.model.AuditActor
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.FactorChange
@@ -9,6 +10,7 @@ import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
+import com.kauth.domain.model.by
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.IdentityProviderRepository
 import com.kauth.domain.port.SocialAccountRepository
@@ -82,7 +84,7 @@ class LinkedIdentityService(
         tenantId: TenantId,
         userId: UserId,
         provider: ProviderKey,
-        actorId: UserId,
+        actor: AuditActor?,
         ipAddress: String?,
     ): UnlinkResult {
         users.findById(userId, tenantId) ?: return UnlinkResult.NotLinked
@@ -91,13 +93,13 @@ class LinkedIdentityService(
         auditLog.record(
             AuditEvent(
                 tenantId = tenantId,
-                userId = actorId,
+                userId = userId,
                 clientId = null,
                 eventType = AuditEventType.ADMIN_IDENTITY_UNLINKED,
                 ipAddress = ipAddress,
                 userAgent = null,
                 details = details(link) + ("targetUser" to userId.value.toString()),
-            ),
+            ).by(actor),
         )
         factorChangeNotifier?.notify(userId, tenantId, FactorChange.IDENTITY_UNLINKED_BY_ADMIN)
         return UnlinkResult.Unlinked

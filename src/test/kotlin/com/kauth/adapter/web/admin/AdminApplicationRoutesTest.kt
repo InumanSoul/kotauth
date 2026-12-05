@@ -220,7 +220,7 @@ class AdminApplicationRoutesTest {
             assertEquals(
                 "admin",
                 auditLogPort.events
-                    .last {
+                    .single {
                         it.eventType == AuditEventType.ADMIN_CLIENT_CREATED
                     }.details["adminUsername"],
             )

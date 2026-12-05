@@ -410,7 +410,7 @@ fun Route.adminRbacRoutes(
                 val roleId =
                     call.receiveParameters().typedId("roleId", ::RoleId)
                         ?: return@post call.respond(HttpStatusCode.BadRequest)
-                val result = roleGroupService.unassignRoleFromGroup(groupId, roleId, workspace.id)
+                val result = roleGroupService.unassignRoleFromGroup(groupId, roleId, workspace.id, call.adminActor())
                 call.redirectOrRefuseGroup(
                     result,
                     detail,

@@ -168,7 +168,7 @@ class AdminSignInMethodsPageTest : AuthenticationPageTestSupport() {
             assertEquals(
                 "admin",
                 auditLogPort.events
-                    .last {
+                    .single {
                         it.eventType == AuditEventType.ADMIN_TENANT_UPDATED
                     }.details["adminUsername"],
             )
@@ -280,6 +280,9 @@ class AdminSignInMethodsPageTest : AuthenticationPageTestSupport() {
                 stored(),
             )
             assertEquals(1, auditLogPort.countOf(AuditEventType.ADMIN_TENANT_UPDATED))
+            val security = auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_SECURITY_CONFIG_UPDATED }
+            assertEquals("passwordLoginEnabled", security.details["field"])
+            assertEquals("admin", security.details["adminUsername"])
         }
 
     @Test

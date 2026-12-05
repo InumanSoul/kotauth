@@ -654,6 +654,7 @@ class RoleGroupService(
         groupId: GroupId,
         roleId: RoleId,
         tenantId: TenantId,
+        actor: AuditActor? = null,
     ): AdminResult<Unit> {
         val group =
             groupRepository.findById(groupId)
@@ -662,7 +663,22 @@ class RoleGroupService(
             return AdminResult.Failure(AdminError.NotFound("Group not found in this workspace."))
         }
 
+        val assigned = roleId in groupRepository.findRoleIdsForGroup(groupId)
         groupRepository.unassignRoleFromGroup(groupId, roleId)
+        if (!assigned) return AdminResult.Success(Unit)
+
+        val role = roleRepository.findById(roleId)
+        auditLog.record(
+            AuditEvent(
+                tenantId = tenantId,
+                userId = null,
+                clientId = role?.clientId,
+                eventType = AuditEventType.ADMIN_GROUP_ROLE_UNASSIGNED,
+                ipAddress = null,
+                userAgent = null,
+                details = mapOf("groupName" to group.name, "roleName" to role?.name.orEmpty()),
+            ).by(actor),
+        )
         return AdminResult.Success(Unit)
     }
 
