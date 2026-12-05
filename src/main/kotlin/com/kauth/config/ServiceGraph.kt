@@ -583,6 +583,7 @@ data class ServiceGraph(
                     tokenPort = tokenAdapter,
                     auditLog = auditLogAdapter,
                 )
+            val webAuthnCredentialRepository: WebAuthnCredentialRepository = PostgresWebAuthnCredentialRepository()
             val mfaService =
                 MfaService(
                     mfaRepository = mfaRepository,
@@ -591,6 +592,7 @@ data class ServiceGraph(
                     passwordHasher = passwordHasher,
                     auditLog = auditLogAdapter,
                     factorChangeNotifier = factorChangeNotifier,
+                    passkeys = webAuthnCredentialRepository,
                 )
             val apiKeyService =
                 ApiKeyService(
@@ -649,7 +651,6 @@ data class ServiceGraph(
                 )
 
             // -- WebAuthn (passkeys) ------------------------------------------
-            val webAuthnCredentialRepository: WebAuthnCredentialRepository = PostgresWebAuthnCredentialRepository()
             val rpHost = java.net.URI(config.baseUrl).host
             val yubicoRelyingParty: RelyingParty =
                 RelyingParty

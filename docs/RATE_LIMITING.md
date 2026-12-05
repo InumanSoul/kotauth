@@ -9,7 +9,7 @@ Kotauth protects authentication endpoints with a sliding-window rate limiter. Ea
 | Endpoint | Key format | Limit | Window |
 |---|---|---|---|
 | `POST /t/{slug}/authorize` (login) | `login:{ip}:{slug}` | 5 requests | 60 seconds |
-| `POST /t/{slug}/mfa-challenge` | `mfa:{ip}:{slug}` | 5 requests | 5 minutes |
+| `POST /t/{slug}/mfa-challenge`, `POST /t/{slug}/mfa-challenge/passkey/finish` | `mfa:{ip}:{slug}` (shared) | 5 requests | 5 minutes |
 | `POST /t/{slug}/register` | `register:{ip}:{slug}` | 3 requests | 5 minutes |
 | `POST /t/{slug}/forgot-password` | `forgot:{ip}:{slug}` | 3 requests | 5 minutes |
 | `POST /t/{slug}/reset-password` | `reset:{ip}:{slug}` | 3 requests | 5 minutes |
@@ -122,7 +122,7 @@ Where `<bucket>` is one of `login`, `register`, `token`, `mfa`. The `<key>` port
 When a request is rate-limited:
 
 - **Login (`POST /authorize`)** — returns the login page with an error message asking the user to try again later.
-- **MFA challenge (`POST /mfa-challenge`)** — returns the MFA page with an error message. The 5-attempt limit prevents brute-forcing the 6-digit TOTP code within the 5-minute MFA pending window.
+- **MFA challenge (`POST /mfa-challenge`)** — returns the MFA page with an error message. The 5-attempt limit prevents brute-forcing the 6-digit TOTP code within the 5-minute MFA pending window. A passkey answer (`POST /mfa-challenge/passkey/finish`) counts against the same limit and gets `429` with `Retry-After`.
 - **Registration (`POST /register`)** — returns the registration page with an error message.
 - **Forgot password (`POST /forgot-password`)** — silently redirects to the "sent" confirmation page (does not reveal whether the rate limit was hit, to prevent email enumeration).
 - **Reset password (`POST /reset-password`)** — returns the reset page with an error message. Prevents repeated password attempts against a leaked reset token.

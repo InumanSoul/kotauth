@@ -11,6 +11,7 @@ import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.IdentityProvider
 import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.SecurityConfig
+import com.kauth.domain.model.SecondFactor
 import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.model.TenantTheme
 import com.kauth.domain.service.JitRefusal
@@ -1627,10 +1628,12 @@ object AuthView {
             }
         }
 
+    /** The second-factor step. [factor] decides whether it asks for a code, a passkey, or either. */
     fun mfaChallengePage(
         tenantSlug: String,
         ctx: ViewContext,
         error: String? = null,
+        factor: SecondFactor = SecondFactor.AUTHENTICATOR,
     ): HTML.() -> Unit =
         {
             head { authHead(ctx.t("AUTH_PAGE_TITLE_MFA", ctx.workspaceName), ctx.theme) }
@@ -1644,29 +1647,37 @@ object AuthView {
                 ) {
                     div("card") {
                         h1("card-title") { +ctx.t("MFA_VERIFY_IDENTITY") }
-                        p("card-subtitle") { +ctx.t("MFA_SUBTITLE") }
+                        p("card-subtitle") {
+                            +ctx.t(if (factor.acceptsCode) "MFA_SUBTITLE" else "MFA_PASSKEY_SUBTITLE")
+                        }
 
                         if (error != null) {
                             div("alert alert-error") { +error }
                         }
 
-                        form(action = "/t/$tenantSlug/mfa-challenge", method = FormMethod.post) {
-                            div("field") {
-                                label {
-                                    htmlFor = "code"
-                                    +ctx.t("MFA_CODE_LABEL")
+                        if (factor.acceptsCode) {
+                            form(action = "/t/$tenantSlug/mfa-challenge", method = FormMethod.post) {
+                                div("field") {
+                                    label {
+                                        htmlFor = "code"
+                                        +ctx.t("MFA_CODE_LABEL")
+                                    }
+                                    input(type = InputType.text, name = "code") {
+                                        id = "code"
+                                        placeholder = ctx.t("MFA_CODE_PLACEHOLDER")
+                                        autoComplete = "off"
+                                        autoFocus = true
+                                        attributes["inputmode"] = "numeric"
+                                        attributes["pattern"] = "[0-9a-fA-F]*"
+                                    }
                                 }
-                                input(type = InputType.text, name = "code") {
-                                    id = "code"
-                                    placeholder = ctx.t("MFA_CODE_PLACEHOLDER")
-                                    autoComplete = "off"
-                                    autoFocus = true
-                                    attributes["inputmode"] = "numeric"
-                                    attributes["pattern"] = "[0-9a-fA-F]*"
-                                }
-                            }
 
-                            button(type = ButtonType.submit, classes = "btn") { +ctx.t("MFA_VERIFY_BUTTON") }
+                                button(type = ButtonType.submit, classes = "btn") { +ctx.t("MFA_VERIFY_BUTTON") }
+                            }
+                        }
+
+                        if (factor.acceptsPasskey) {
+                            mfaPasskeyStep(ctx, alternative = factor.acceptsCode)
                         }
 
                         div("footer-link") {
@@ -1682,8 +1693,49 @@ object AuthView {
                         a(href = "https://kotauth.com", target = "_blank") { +ctx.t("AUTH_KOTAUTH_LINK") }
                     }
                 }
+                if (factor.acceptsPasskey) {
+                    script(src = "/static/js/kotauth-passkeys.min.js?v=${AppInfo.assetVersion}") {
+                        JsIntegrity.passkeys?.let { attributes["integrity"] = it }
+                        attributes["crossorigin"] = "anonymous"
+                        attributes["data-passkey-base"] = "/t/$tenantSlug/mfa-challenge/passkey"
+                        attributes["data-passkey-mode"] = "second-factor"
+                        attributes["data-passkey-error-generic"] = ctx.t("PASSKEY_ERROR_GENERIC")
+                        attributes["data-passkey-error-cancelled"] = ctx.t("PASSKEY_ERROR_CANCELLED")
+                        attributes["data-passkey-error-verification"] = ctx.t("PASSKEY_ERROR_VERIFICATION")
+                        attributes["data-passkey-error-unsupported"] = ctx.t("PASSKEY_ERROR_UNSUPPORTED")
+                    }
+                }
             }
         }
+
+    /** The passkey answer to the challenge: the only one, or [alternative] to the code form. */
+    private fun FlowContent.mfaPasskeyStep(
+        ctx: ViewContext,
+        alternative: Boolean,
+    ) {
+        if (alternative) {
+            div("auth-divider") { span { +ctx.t("AUTH_OR") } }
+        }
+        div("alert alert-error") {
+            id = "passkey-error"
+            attributes["hidden"] = "hidden"
+            attributes["role"] = "alert"
+        }
+        // passkey-confirm-btn is the script's hook.
+        if (alternative) {
+            div("auth-methods") {
+                button(type = ButtonType.button, classes = "btn-method passkey-confirm-btn") {
+                    methodIcon(iconName = "key")
+                    span { +ctx.t("MFA_USE_PASSKEY_INSTEAD") }
+                }
+            }
+        } else {
+            button(type = ButtonType.button, classes = "btn passkey-confirm-btn") {
+                autoFocus = true
+                +ctx.t("MFA_PASSKEY_BUTTON")
+            }
+        }
+    }
 
     // -------------------------------------------------------------------------
     // Second-factor setup inside the sign-in (workspace requires MFA, user has none)

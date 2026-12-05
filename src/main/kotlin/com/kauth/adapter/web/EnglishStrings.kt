@@ -1520,6 +1520,9 @@ object EnglishStrings {
     const val MFA_CODE_LABEL = "Authentication code"
     const val MFA_CODE_PLACEHOLDER = "Enter 6-digit code or recovery code"
     const val MFA_VERIFY_BUTTON = "Verify"
+    const val MFA_PASSKEY_SUBTITLE = "Confirm it's you with one of your passkeys."
+    const val MFA_PASSKEY_BUTTON = "Confirm with your passkey"
+    const val MFA_USE_PASSKEY_INSTEAD = "Use a passkey instead"
 
     // Second-factor setup during sign-in. {0} = workspace name.
     const val MFA_ENROLL_TITLE = "Set up two-factor authentication"

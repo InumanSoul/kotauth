@@ -7,6 +7,8 @@ import com.kauth.domain.model.MfaEnrollment
 import com.kauth.domain.model.MfaMethod
 import com.kauth.domain.model.MfaRecoveryCode
 import com.kauth.domain.model.Role
+import com.kauth.domain.model.SecondFactor
+import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.UserId
 import com.kauth.domain.port.AuditLogPort
@@ -14,6 +16,7 @@ import com.kauth.domain.port.MfaRepository
 import com.kauth.domain.port.PasswordHasher
 import com.kauth.domain.port.TenantRepository
 import com.kauth.domain.port.UserRepository
+import com.kauth.domain.port.WebAuthnCredentialRepository
 import com.kauth.domain.util.SecureTokens
 import com.kauth.infrastructure.TotpUtil
 import java.time.Clock
@@ -41,6 +44,7 @@ class MfaService(
     private val auditLog: AuditLogPort,
     private val clock: Clock = Clock.systemUTC(),
     private val factorChangeNotifier: FactorChangeNotifier? = null,
+    private val passkeys: WebAuthnCredentialRepository? = null,
 ) {
     companion object {
         /** Number of one-time recovery codes generated per enrollment. */
@@ -487,6 +491,21 @@ class MfaService(
     fun shouldChallengeMfa(userId: UserId): Boolean {
         val enrollment = mfaRepository.findEnrollmentByUserId(userId)
         return enrollment != null && enrollment.verified && enrollment.enabled
+    }
+
+    /**
+     * The second factors [userId] can answer a sign-in with in [tenant]. A passkey counts only
+     * while the workspace has passkeys on (ADR-34).
+     */
+    fun secondFactorFor(
+        userId: UserId,
+        tenant: Tenant,
+    ): SecondFactor {
+        val enrollment = mfaRepository.findEnrollmentByUserId(userId)
+        val authenticator =
+            enrollment != null && enrollment.verified && enrollment.enabled && enrollment.tenantId == tenant.id
+        val passkey = tenant.passkeysEnabled && passkeys?.findByUserId(userId, tenant.id)?.isNotEmpty() == true
+        return SecondFactor.of(code = authenticator, passkey = passkey)
     }
 
     // -----------------------------------------------------------------------

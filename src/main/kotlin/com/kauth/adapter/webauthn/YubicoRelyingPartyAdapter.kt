@@ -14,6 +14,7 @@ import com.yubico.webauthn.StartRegistrationOptions
 import com.yubico.webauthn.data.AuthenticatorSelectionCriteria
 import com.yubico.webauthn.data.PublicKeyCredential
 import com.yubico.webauthn.data.PublicKeyCredentialCreationOptions
+import com.yubico.webauthn.data.PublicKeyCredentialDescriptor
 import com.yubico.webauthn.data.ResidentKeyRequirement
 import com.yubico.webauthn.data.UserIdentity
 import com.yubico.webauthn.data.UserVerificationRequirement
@@ -131,6 +132,23 @@ class YubicoRelyingPartyAdapter(
         val json = assertionRequest.toCredentialsGetJson()
         val challenge = assertionRequest.publicKeyCredentialRequestOptions.challenge.base64Url
         return json to challenge
+    }
+
+    override fun startSecondFactorAssertion(allowCredentialIds: List<String>): Pair<String, String> {
+        val started =
+            relyingParty.startAssertion(
+                StartAssertionOptions.builder().userVerification(UserVerificationRequirement.REQUIRED).build(),
+            )
+        val options =
+            started.publicKeyCredentialRequestOptions
+                .toBuilder()
+                .allowCredentials(
+                    allowCredentialIds.map {
+                        PublicKeyCredentialDescriptor.builder().id(YubiByteArray.fromBase64Url(it)).build()
+                    },
+                ).build()
+        val assertionRequest = started.toBuilder().publicKeyCredentialRequestOptions(options).build()
+        return assertionRequest.toCredentialsGetJson() to options.challenge.base64Url
     }
 
     override fun finishAssertion(

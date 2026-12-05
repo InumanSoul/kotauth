@@ -93,6 +93,18 @@ class FakeRelyingPartyAdapter : RelyingPartyAdapter {
         return """{"publicKey":{"challenge":"$challenge"}}""" to challenge
     }
 
+    /** The `allowCredentials` of each second-factor challenge handed out, in order. */
+    val secondFactorAllowLists = mutableListOf<List<String>>()
+
+    override fun startSecondFactorAssertion(allowCredentialIds: List<String>): Pair<String, String> {
+        secondFactorAllowLists += allowCredentialIds
+        val challenge = nextAssertionChallenges.removeFirstOrNull() ?: CANNED_CHALLENGE
+        val allow = allowCredentialIds.joinToString(",") { """{"type":"public-key","id":"$it"}""" }
+        val json =
+            """{"publicKey":{"challenge":"$challenge","allowCredentials":[$allow],"userVerification":"required"}}"""
+        return json to challenge
+    }
+
     override fun finishAssertion(
         assertionRequestJson: String,
         credentialResponseJson: String,

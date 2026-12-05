@@ -122,7 +122,13 @@ fun Route.authRoutes(
                     )
                 }
             }
-        val mfaGate = MfaGate(mfaService, roleRepository, emailConfirmationService)
+        val mfaGate =
+            MfaGate(
+                mfaService,
+                roleRepository,
+                emailConfirmationService,
+                passkeyStepAvailable = webAuthnService != null,
+            )
         install(authTenantPlugin)
 
         registerRoutes(
@@ -221,11 +227,23 @@ fun Route.authRoutes(
         mfaRoutes(
             oauthService = oauthService,
             mfaService = mfaService,
+            mfaGate = mfaGate,
             encryptionService = encryptionService,
             mfaRateLimiter = mfaRateLimiter,
             ssoTtlSeconds = ssoTtlSeconds,
             secure = baseUrl.startsWith("https://", ignoreCase = true),
         )
+
+        if (webAuthnService != null) {
+            passkeySecondFactorRoutes(
+                webAuthnService = webAuthnService,
+                oauthService = oauthService,
+                encryptionService = encryptionService,
+                mfaRateLimiter = mfaRateLimiter,
+                ssoTtlSeconds = ssoTtlSeconds,
+                secure = baseUrl.startsWith("https://", ignoreCase = true),
+            )
+        }
 
         mfaEnrollmentRoutes(
             oauthService = oauthService,

@@ -147,21 +147,7 @@ class WebAuthnService(
 
         if (stored.tenantId != tenant.id) return WebAuthnResult.Failure(WebAuthnError.TenantMismatch)
 
-        if (assertion.newSignCounter <= stored.signCounter && stored.signCounter > 0) {
-            credentialRepository.delete(stored.id!!, stored.userId)
-            auditLog.record(
-                AuditEvent(
-                    tenantId = tenant.id,
-                    userId = stored.userId,
-                    clientId = null,
-                    eventType = AuditEventType.PASSKEY_REPLAY_REJECTED,
-                    ipAddress = null,
-                    userAgent = null,
-                    details = mapOf("credentialId" to stored.id.toString()),
-                ),
-            )
-            return WebAuthnResult.Failure(WebAuthnError.CounterReplayDetected)
-        }
+        counterReplay(stored, assertion.newSignCounter, tenant.id)?.let { return it }
 
         val user =
             userRepository.findById(stored.userId, tenant.id)
@@ -187,6 +173,112 @@ class WebAuthnService(
         )
 
         return WebAuthnResult.Success(AuthenticationOutcome(stored.userId, stored, assertion.userVerified))
+    }
+
+    /**
+     * A passkey asked for as the second factor of [userId]'s sign-in: only their own credentials
+     * are allowed and user verification is required (ADR-34).
+     */
+    fun startSecondFactor(
+        userId: UserId,
+        tenant: Tenant,
+    ): WebAuthnResult<AuthenticationOptions> {
+        if (!tenant.passkeysEnabled) return WebAuthnResult.Failure(WebAuthnError.PasskeysDisabledForTenant)
+        val own = credentialRepository.findByUserId(userId, tenant.id)
+        if (own.isEmpty()) return WebAuthnResult.Failure(WebAuthnError.CredentialNotFound)
+        val (optionsJson, challenge) = relyingParty.startSecondFactorAssertion(own.map { it.credentialId })
+        return WebAuthnResult.Success(AuthenticationOptions(optionsJson, challenge))
+    }
+
+    /**
+     * Verifies the second-factor assertion started by [startSecondFactor] at [challengeIssuedAt].
+     * It passes only for one of [userId]'s own credentials, with user verification, that has not
+     * been used since the challenge was issued, so an answered challenge cannot be answered again.
+     */
+    fun finishSecondFactor(
+        userId: UserId,
+        tenant: Tenant,
+        assertionRequestJson: String,
+        request: AuthenticationFinishRequest,
+        challengeIssuedAt: Instant,
+    ): WebAuthnResult<AuthenticationOutcome> {
+        if (!tenant.passkeysEnabled) return WebAuthnResult.Failure(WebAuthnError.PasskeysDisabledForTenant)
+        val failed = { error: WebAuthnError, reason: String ->
+            recordSecondFactorFailure(tenant.id, userId, reason)
+            WebAuthnResult.Failure(error)
+        }
+        val assertion =
+            try {
+                relyingParty.finishAssertion(assertionRequestJson, request.credentialJson, tenant.publicBaseUrl)
+            } catch (e: Exception) {
+                val reason = e.message ?: "verification failed"
+                return failed(WebAuthnError.VerificationFailed(reason), reason)
+            }
+        val stored = credentialRepository.findByCredentialId(assertion.credentialId)
+        if (stored == null || stored.tenantId != tenant.id || stored.userId != userId) {
+            return failed(WebAuthnError.CredentialNotFound, "not the user's credential")
+        }
+        if (!assertion.userVerified) return failed(WebAuthnError.UserVerificationRequired, "no user verification")
+        if (stored.lastUsedAt?.isBefore(challengeIssuedAt) == false) {
+            return failed(WebAuthnError.InvalidChallenge, "challenge already answered")
+        }
+        counterReplay(stored, assertion.newSignCounter, tenant.id)?.let { return it }
+        val user = userRepository.findById(userId, tenant.id)
+        if (user == null || !user.enabled) return failed(WebAuthnError.UserDisabled, "user disabled")
+
+        credentialRepository.updateCounter(stored.id!!, assertion.newSignCounter, Instant.now(clock))
+        auditLog.record(
+            AuditEvent(
+                tenantId = tenant.id,
+                userId = userId,
+                clientId = null,
+                eventType = AuditEventType.MFA_CHALLENGE_SUCCESS,
+                ipAddress = null,
+                userAgent = null,
+                details = mapOf("method" to "passkey", "credentialId" to stored.id.toString()),
+            ),
+        )
+        return WebAuthnResult.Success(AuthenticationOutcome(userId, stored, assertion.userVerified))
+    }
+
+    private fun recordSecondFactorFailure(
+        tenantId: TenantId,
+        userId: UserId,
+        reason: String,
+    ) {
+        auditLog.record(
+            AuditEvent(
+                tenantId = tenantId,
+                userId = userId,
+                clientId = null,
+                eventType = AuditEventType.MFA_CHALLENGE_FAILED,
+                ipAddress = null,
+                userAgent = null,
+                details = mapOf("method" to "passkey", "reason" to reason),
+            ),
+        )
+    }
+
+    /** A sign counter that went backwards: the credential is removed as cloned (WebAuthn §6.1.1). */
+    private fun counterReplay(
+        stored: WebAuthnCredential,
+        newSignCounter: Long,
+        tenantId: TenantId,
+    ): WebAuthnResult.Failure? {
+        if (newSignCounter > stored.signCounter || stored.signCounter == 0L) return null
+        credentialRepository.delete(stored.id!!, stored.userId)
+        auditLog.record(
+            AuditEvent(
+                tenantId = tenantId,
+                userId = stored.userId,
+                clientId = null,
+                eventType = AuditEventType.PASSKEY_REPLAY_REJECTED,
+                ipAddress = null,
+                userAgent = null,
+                details = mapOf("credentialId" to stored.id.toString()),
+            ),
+        )
+        return WebAuthnResult.Failure(WebAuthnError.CounterReplayDetected)
     }
 
     fun listForUser(
@@ -295,6 +387,8 @@ sealed class WebAuthnError {
     data object TenantMismatch : WebAuthnError()
 
     data object PasskeysDisabledForTenant : WebAuthnError()
+
+    data object UserVerificationRequired : WebAuthnError()
 
     data class VerificationFailed(
         val reason: String,

@@ -64,6 +64,8 @@ count toward the user's TOTP lockout. If the workspace requires MFA and the user
 has not enrolled, `/auth/verify-otp` answers `403` with
 `mfa_enrollment_required`; the user enrolls by signing in once through the hosted
 pages (or the account portal), which walk them through setting up an authenticator app.
+The API can't ask for a passkey, so a user whose only second factor is a passkey is
+treated here as having none; the hosted pages ask them for it instead (ADR-34).
 
 This mirrors Auth0's `mfa_required` / `mfa_token` exchange, so the second factor
 can never be skipped by signing in through the API instead of the hosted pages.

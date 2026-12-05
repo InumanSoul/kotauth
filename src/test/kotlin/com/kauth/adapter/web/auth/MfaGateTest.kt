@@ -6,6 +6,7 @@ import com.kauth.domain.model.SecurityConfig
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.UserId
+import com.kauth.domain.model.WebAuthnCredential
 import com.kauth.domain.service.MfaService
 import com.kauth.fakes.FakeAuditLogPort
 import com.kauth.fakes.FakeMfaRepository
@@ -13,25 +14,30 @@ import com.kauth.fakes.FakePasswordHasher
 import com.kauth.fakes.FakeRoleRepository
 import com.kauth.fakes.FakeTenantRepository
 import com.kauth.fakes.FakeUserRepository
+import com.kauth.fakes.FakeWebAuthnCredentialRepository
 import com.kauth.infrastructure.PortalClientProvisioning
+import java.time.Instant
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class MfaGateTest {
     private val mfaRepository = FakeMfaRepository()
+    private val passkeys = FakeWebAuthnCredentialRepository()
     private val roles = FakeRoleRepository()
-    private val gate =
-        MfaGate(
-            MfaService(
-                mfaRepository,
-                FakeUserRepository(),
-                FakeTenantRepository(),
-                FakePasswordHasher(),
-                FakeAuditLogPort(),
-            ),
-            roles,
+    private val mfaService =
+        MfaService(
+            mfaRepository,
+            FakeUserRepository(),
+            FakeTenantRepository(),
+            FakePasswordHasher(),
+            FakeAuditLogPort(),
+            passkeys = passkeys,
         )
+    private val gate = MfaGate(mfaService, roles, passkeyStepAvailable = true)
+
+    /** The headless email-code API, which cannot run a WebAuthn ceremony. */
+    private val apiGate = MfaGate(mfaService, roles)
     private val alice = UserId(10)
 
     private fun workspace(policy: String) =
@@ -54,10 +60,56 @@ class MfaGateTest {
         roles.assignRoleToUser(alice, admin.id!!)
     }
 
+    private fun givePasskeyToAlice() {
+        passkeys.save(
+            WebAuthnCredential(
+                userId = alice,
+                tenantId = TenantId(1),
+                credentialId = "alice-phone",
+                publicKeyCose = ByteArray(4),
+                signCounter = 0,
+                aaguid = null,
+                transports = emptyList(),
+                name = "Phone",
+                backupEligible = true,
+                backupState = true,
+                createdAt = Instant.now(),
+                lastUsedAt = null,
+            ),
+        )
+    }
+
     @BeforeTest
     fun reset() {
         mfaRepository.clear()
+        passkeys.clear()
         roles.clear()
+    }
+
+    @Test
+    fun `a user with only a passkey is challenged under every policy, not sent to set up an app`() {
+        givePasskeyToAlice()
+        listOf("optional", "required", "required_admins").forEach { policy ->
+            assertEquals(MfaStep.CHALLENGE, gate.stepFor(alice, workspace(policy), "spa-app"), policy)
+        }
+        assertEquals(MfaStep.CHALLENGE, gate.stepFor(alice, workspace("optional"), "spa-app", true))
+    }
+
+    @Test
+    fun `with passkeys off a passkey-only user is treated as having no second factor`() {
+        givePasskeyToAlice()
+        val off = { policy: String -> workspace(policy).copy(passkeysEnabled = false) }
+        assertEquals(MfaStep.ENROLLMENT_REQUIRED, gate.stepFor(alice, off("required"), "spa-app"))
+        assertEquals(MfaStep.PROCEED, gate.stepFor(alice, off("optional"), "spa-app"))
+    }
+
+    @Test
+    fun `where no passkey step can run a passkey-only user is treated as having no second factor`() {
+        givePasskeyToAlice()
+        assertEquals(MfaStep.ENROLLMENT_REQUIRED, apiGate.stepFor(alice, workspace("required"), "spa-app"))
+        assertEquals(MfaStep.PROCEED, apiGate.stepFor(alice, workspace("optional"), "spa-app"))
+        enrollAlice()
+        assertEquals(MfaStep.CHALLENGE, apiGate.stepFor(alice, workspace("optional"), "spa-app"))
     }
 
     @Test

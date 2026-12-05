@@ -32,6 +32,13 @@ object AuthMethods {
     fun withSecondFactor(firstFactor: List<String>): List<String> =
         (firstFactor - MULTI_FACTOR + ONE_TIME_CODE + MULTI_FACTOR).distinct()
 
+    /** The `amr` of a first factor completed by a passkey with user verification (ADR-34). */
+    fun withPasskeySecondFactor(
+        firstFactor: List<String>,
+        synced: Boolean,
+    ): List<String> =
+        (firstFactor - MULTI_FACTOR + (if (synced) SOFTWARE_KEY else HARDWARE_KEY) + MULTI_FACTOR).distinct()
+
     fun isMultiFactor(amr: List<String>): Boolean = MULTI_FACTOR in amr
 
     /** The `acr` an `amr` earns, or null for a single-factor sign-in. */
