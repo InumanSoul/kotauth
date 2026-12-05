@@ -47,7 +47,7 @@ class PasskeyRecoveryCodesLifecycleTest {
             auditLog = auditLog,
             userRepository = users,
             tenantRepository = tenants,
-            recoveryCodes = mfa.recoveryCodes,
+            recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(mfaRepo, passkeys),
         )
 
     private val alice = UserId(10)
@@ -98,13 +98,13 @@ class PasskeyRecoveryCodesLifecycleTest {
     @Test
     fun `revoking the last passkey deletes the codes, and the next passkey shows a new set`() {
         val first = addPasskey("cred-1")
-        val old = assertNotNull(mfa.recoveryCodes.forFirstPasskey(alice, workspace))
+        val old = assertNotNull(mfa.recoveryCodesForFirstPasskey(alice, workspace))
 
         webAuthn.revoke(alice, first, workspace)
         assertEquals(0, mfa.recoveryCodesLeft(alice, workspace))
 
         addPasskey("cred-2")
-        val fresh = assertNotNull(mfa.recoveryCodes.forFirstPasskey(alice, workspace))
+        val fresh = assertNotNull(mfa.recoveryCodesForFirstPasskey(alice, workspace))
         assertEquals(MfaService.RECOVERY_CODE_COUNT, fresh.size)
         old.forEach { assertIs<MfaResult.Failure>(mfa.verifyRecoveryCode(alice, it)) }
     }
@@ -123,7 +123,7 @@ class PasskeyRecoveryCodesLifecycleTest {
     @Test
     fun `revoking one of two passkeys deletes the codes`() {
         val first = addPasskey("cred-1")
-        val old = assertNotNull(mfa.recoveryCodes.forFirstPasskey(alice, workspace))
+        val old = assertNotNull(mfa.recoveryCodesForFirstPasskey(alice, workspace))
         addPasskey("cred-2")
 
         webAuthn.revoke(alice, first, workspace, byAdmin = true)
@@ -135,7 +135,7 @@ class PasskeyRecoveryCodesLifecycleTest {
     @Test
     fun `revoking a passkey deletes the codes of a user who keeps an authenticator app`() {
         val first = addPasskey("cred-1")
-        val old = assertNotNull(mfa.recoveryCodes.forFirstPasskey(alice, workspace))
+        val old = assertNotNull(mfa.recoveryCodesForFirstPasskey(alice, workspace))
         addAuthenticator()
 
         assertIs<WebAuthnResult.Success<Int>>(webAuthn.revoke(alice, first, workspace))
@@ -148,7 +148,7 @@ class PasskeyRecoveryCodesLifecycleTest {
     @Test
     fun `codes an attacker got with a passkey stop working once the victim revokes it`() {
         val attackerPasskey = addPasskey("attacker")
-        val attackerCodes = assertNotNull(mfa.recoveryCodes.forFirstPasskey(alice, workspace))
+        val attackerCodes = assertNotNull(mfa.recoveryCodesForFirstPasskey(alice, workspace))
         assertTrue(enrollAuthenticator().isEmpty(), "Unused codes are kept and none are shown")
         assertEquals(MfaService.RECOVERY_CODE_COUNT, mfa.recoveryCodesLeft(alice, workspace))
 
@@ -164,7 +164,7 @@ class PasskeyRecoveryCodesLifecycleTest {
         val bobsPasskey = addPasskey("bob", userId = bob)
         val otherWorkspacePasskey = addPasskey("elsewhere", tenantId = TenantId(2))
         addPasskey("cred-1")
-        mfa.recoveryCodes.forFirstPasskey(alice, workspace)
+        mfa.recoveryCodesForFirstPasskey(alice, workspace)
 
         listOf(bobsPasskey, otherWorkspacePasskey, 999_999L).forEach {
             assertEquals(
@@ -180,7 +180,7 @@ class PasskeyRecoveryCodesLifecycleTest {
     @Test
     fun `an admin reset deletes the codes of a user who keeps an authenticator app`() {
         addPasskey("cred-1")
-        mfa.recoveryCodes.forFirstPasskey(alice, workspace)
+        mfa.recoveryCodesForFirstPasskey(alice, workspace)
         addAuthenticator()
 
         webAuthn.adminResetAll(workspace, alice)
@@ -203,7 +203,7 @@ class PasskeyRecoveryCodesLifecycleTest {
     @Test
     fun `removing a cloned passkey deletes the codes of a user who keeps an authenticator app`() {
         addPasskey(FakeRelyingPartyAdapter.CANNED_CREDENTIAL_ID, signCounter = 5)
-        mfa.recoveryCodes.forFirstPasskey(alice, workspace)
+        mfa.recoveryCodesForFirstPasskey(alice, workspace)
         addAuthenticator()
         relyingParty.queueAssertion(
             AssertionResultData(
@@ -238,7 +238,7 @@ class PasskeyRecoveryCodesLifecycleTest {
         assertEquals(0, mfa.recoveryCodesLeft(alice, workspace))
 
         addPasskey("cred-3")
-        assertNotNull(mfa.recoveryCodes.forFirstPasskey(alice, workspace))
+        assertNotNull(mfa.recoveryCodesForFirstPasskey(alice, workspace))
         old.forEach { assertIs<MfaResult.Failure>(mfa.verifyRecoveryCode(alice, it)) }
     }
 }

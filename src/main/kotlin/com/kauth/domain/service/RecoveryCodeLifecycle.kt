@@ -15,7 +15,7 @@ class RecoveryCodeLifecycle(
     private val passkeys: WebAuthnCredentialRepository? = null,
 ) {
     /** Replaces the user's codes in [tenantId] with a new set and returns it in plaintext, to show once. */
-    fun replace(
+    internal fun replace(
         userId: UserId,
         tenantId: TenantId,
     ): List<String> {
@@ -44,18 +44,8 @@ class RecoveryCodeLifecycle(
         return if (first) replace(userId, tenantId) else null
     }
 
-    /** Deletes the user's codes once no second factor is left for them to stand in for. */
-    fun dropIfUnprotected(
-        userId: UserId,
-        tenantId: TenantId,
-    ) {
-        if (!hasAuthenticator(userId, tenantId) && !hasPasskey(userId, tenantId)) {
-            mfaRepository.deleteRecoveryCodes(tenantId, userId)
-        }
-    }
-
-    /** Deletes all of the user's codes in [tenantId], as any passkey removal does, and returns how many were unused. */
-    fun drop(
+    /** Deletes all of the user's codes in [tenantId], as removing any second factor does, and returns how many were unused. */
+    internal fun drop(
         userId: UserId,
         tenantId: TenantId,
     ): Int {
@@ -64,7 +54,7 @@ class RecoveryCodeLifecycle(
         return unused
     }
 
-    fun hasAuthenticator(
+    internal fun hasAuthenticator(
         userId: UserId,
         tenantId: TenantId,
     ): Boolean =
@@ -72,7 +62,7 @@ class RecoveryCodeLifecycle(
             it != null && it.verified && it.enabled && it.tenantId == tenantId
         }
 
-    fun hasPasskey(
+    internal fun hasPasskey(
         userId: UserId,
         tenantId: TenantId,
     ): Boolean = passkeys?.findByUserId(userId, tenantId)?.isNotEmpty() == true

@@ -26,16 +26,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   getting `mfa_enrollment_required`. `recovery-code` is listed for a passkey-only user only while
   they hold unused codes.
 - **Recovery codes for passkey users.** A passkey that is a user's first second factor now comes
-  with 8 recovery codes, shown once in the account portal, whatever the MFA policy. Codes are
-  deleted when the user's last second factor goes.
-  Removing any passkey also deletes them, so codes that came with someone else's passkey stop
-  working.
+  with 8 recovery codes, shown once in the account portal, whatever the MFA policy. Removing a
+  passkey or the authenticator app deletes the recovery codes; generate a new set from the account
+  portal. After revoking a passkey there, a user who still has a second factor sees a notice that
+  links to it, and the revoke, reset and cloned-key events record `recoveryCodesRevoked`, a count.
   A passkey-only user can sign in with one through **Use a recovery code instead** on the
   challenge page. The portal's two-factor page shows how many codes are left, and **Generate new
   codes** replaces them after a fresh check with the user's authenticator app or passkey, recorded
-  as `MFA_RECOVERY_CODES_REGENERATED`, and limited per IP and per user. Removing the authenticator
-  app no longer deletes the codes of a user who still has a passkey. An impersonating administrator
-  can't see or replace them. A user who added a passkey before this release has no codes yet: they
+  as `MFA_RECOVERY_CODES_REGENERATED`, and limited per IP and per user. An impersonating
+  administrator can't see or replace them. A user who added a passkey before this release has no codes yet: they
   can generate them from **Generate new codes** in the account portal, and starting an
   authenticator app there gives them a set too.
 - **API key changes are audited.** Creating, revoking and deleting an API key, and changing its SCIM
@@ -259,6 +258,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Revoking a passkey in the console is scoped to its workspace:** a user id from another
+  workspace no longer reaches that workspace's passkeys. Every console and REST route under
+  `/users/{userId}` now answers `404` for a user outside the route's workspace before doing
+  anything, so **Reset all** and **Reset** of the authenticator app write no audit row for them, and
+  `GET /users/{userId}/passkeys` no longer answers an empty list.
 - **An impersonating administrator can't change the user's sign-in factors.** In the account
   portal, adding or revoking a passkey and setting up, confirming or removing an authenticator app
   now answer `403` during impersonation, as changing the password and deleting the account do, and

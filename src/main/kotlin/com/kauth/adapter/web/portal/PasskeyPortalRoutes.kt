@@ -253,7 +253,7 @@ fun Route.passkeyRegistrationFinishRoute(
                     )
                     // Shown once, here: the user's first second factor.
                     val codes =
-                        mfaService.recoveryCodes.forFirstPasskey(UserId(session.userId), TenantId(session.tenantId))
+                        mfaService.recoveryCodesForFirstPasskey(UserId(session.userId), TenantId(session.tenantId))
                     call.respond(
                         HttpStatusCode.Created,
                         buildJsonObject {

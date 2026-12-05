@@ -107,6 +107,7 @@ class PasskeyAuthRoutesTest {
 
     private fun buildWebAuthnService(startLimiter: InMemoryRateLimiter = limiter) =
         WebAuthnService(
+            recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(),
             secondFactorStartLimiter =
                 com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
             startLimiter = startLimiter,

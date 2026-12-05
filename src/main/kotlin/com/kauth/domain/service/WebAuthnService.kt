@@ -38,7 +38,7 @@ class WebAuthnService(
     private val tenantRepository: TenantRepository? = null,
     private val clock: Clock = Clock.systemUTC(),
     private val factorChangeNotifier: FactorChangeNotifier? = null,
-    private val recoveryCodes: RecoveryCodeLifecycle? = null,
+    private val recoveryCodes: RecoveryCodeLifecycle,
 ) {
     /**
      * Derives a stable 32-byte user handle for WebAuthn from the tenant + user + secret key.
@@ -349,7 +349,7 @@ class WebAuthnService(
     ): WebAuthnResult.Failure? {
         if (newSignCounter > stored.signCounter || stored.signCounter == 0L) return null
         val removed = credentialRepository.delete(stored.id!!, stored.userId)
-        val codesRevoked = if (removed) recoveryCodes?.drop(stored.userId, tenantId) ?: 0 else 0
+        val codesRevoked = if (removed) recoveryCodes.drop(stored.userId, tenantId) else 0
         auditLog.record(
             AuditEvent(
                 tenantId = tenantId,
@@ -409,7 +409,7 @@ class WebAuthnService(
             }
         }
         return if (credentialRepository.delete(credentialPk, userId)) {
-            val codesRevoked = recoveryCodes?.drop(userId, tenantId) ?: 0
+            val codesRevoked = recoveryCodes.drop(userId, tenantId)
             auditLog.record(
                 AuditEvent(
                     tenantId = tenantId,
@@ -452,7 +452,7 @@ class WebAuthnService(
         actor: AuditActor? = null,
     ): WebAuthnResult<Int> {
         val count = credentialRepository.deleteAllByUserId(userId, tenantId)
-        val codesRevoked = if (count > 0) recoveryCodes?.drop(userId, tenantId) ?: 0 else 0
+        val codesRevoked = if (count > 0) recoveryCodes.drop(userId, tenantId) else 0
         auditLog.record(
             AuditEvent(
                 tenantId = tenantId,

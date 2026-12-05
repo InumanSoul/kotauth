@@ -146,7 +146,7 @@ class PasskeyRecoveryCodesE2ETest {
                     secretKey = "e2e-test-secret-key-32-chars-minimum",
                     auditLog = auditLog,
                     userRepository = users,
-                    recoveryCodes = mfaService.recoveryCodes,
+                    recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(mfaRepository, passkeys),
                 )
             server =
                 embeddedServer(Netty, port = port) {
@@ -354,7 +354,7 @@ class PasskeyRecoveryCodesE2ETest {
     @Test
     fun `a passkey user confirms with their passkey and gets a new set that replaces the old`() {
         holdAlicesPasskey()
-        val old = mfaService.recoveryCodes.forFirstPasskey(alice.id!!, tenant.id)!!
+        val old = mfaService.recoveryCodesForFirstPasskey(alice.id!!, tenant.id)!!
         page.navigate("$baseUrl/test-portal-login", Page.NavigateOptions().setWaitUntil(WaitUntilState.LOAD))
         page.navigate("$baseUrl/t/acme/account/mfa", Page.NavigateOptions().setWaitUntil(WaitUntilState.LOAD))
 
@@ -377,7 +377,7 @@ class PasskeyRecoveryCodesE2ETest {
     @Test
     fun `revoking a passkey while an authenticator remains retires the codes and points to a new set`() {
         holdAlicesPasskey()
-        mfaService.recoveryCodes.forFirstPasskey(alice.id!!, tenant.id)
+        mfaService.recoveryCodesForFirstPasskey(alice.id!!, tenant.id)
         mfaRepository.saveEnrollment(
             com.kauth.domain.model.MfaEnrollment(
                 userId = alice.id!!,
@@ -401,7 +401,7 @@ class PasskeyRecoveryCodesE2ETest {
     @Test
     fun `a limited check shows the rate-limit message`() {
         holdAlicesPasskey()
-        mfaService.recoveryCodes.forFirstPasskey(alice.id!!, tenant.id)
+        mfaService.recoveryCodesForFirstPasskey(alice.id!!, tenant.id)
         page.navigate("$baseUrl/test-portal-login", Page.NavigateOptions().setWaitUntil(WaitUntilState.LOAD))
         page.navigate("$baseUrl/t/acme/account/mfa", Page.NavigateOptions().setWaitUntil(WaitUntilState.LOAD))
         page.route("**/recovery-codes/passkey/start") { route ->

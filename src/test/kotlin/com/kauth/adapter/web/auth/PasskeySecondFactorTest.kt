@@ -20,6 +20,7 @@ import com.kauth.domain.service.IdentifierCollisionCheck
 import com.kauth.domain.service.MfaService
 import com.kauth.domain.service.OAuthService
 import com.kauth.domain.service.UserIdentifierResolver
+import com.kauth.domain.service.WebAuthnResult
 import com.kauth.domain.service.WebAuthnService
 import com.kauth.fakes.FakeApplicationRepository
 import com.kauth.fakes.FakeAuditLogPort
@@ -199,6 +200,7 @@ class PasskeySecondFactorTest {
                     mfaRateLimiter = mfaRateLimiter,
                     webAuthnService =
                         WebAuthnService(
+                            recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(),
                             secondFactorStartLimiter = secondFactorStartLimiter,
                             startLimiter = startLimiter,
                             challenges = challenges,
@@ -636,7 +638,7 @@ class PasskeySecondFactorTest {
             setUp()
             passkeyFor(alice.id!!)
             val mfa = MfaService(mfaRepository, users, tenants, hasher, auditLog, passkeys = passkeys)
-            val codes = mfa.recoveryCodes.forFirstPasskey(alice.id!!, acme.id)!!
+            val codes = mfa.recoveryCodesForFirstPasskey(alice.id!!, acme.id)!!
             val browser = browser()
             browser.signInWithPassword()
 
@@ -649,5 +651,36 @@ class PasskeySecondFactorTest {
             assertTrue(response.headers["Location"].orEmpty().startsWith("https://app.example.com/callback?code="))
             assertEquals(listOf("pwd", "otp", "mfa"), issuedAmr())
             assertEquals(MfaService.RECOVERY_CODE_COUNT - 1, mfa.recoveryCodesLeft(alice.id!!, acme.id))
+        }
+
+    @Test
+    fun `an old recovery code is refused at the challenge once a passkey is revoked`() =
+        testApplication {
+            setUp()
+            val passkey = passkeyFor(alice.id!!)
+            val mfa = MfaService(mfaRepository, users, tenants, hasher, auditLog, passkeys = passkeys)
+            val codes = mfa.recoveryCodesForFirstPasskey(alice.id!!, acme.id)!!
+            enrollAuthenticator()
+            val webAuthn =
+                WebAuthnService(
+                    secondFactorStartLimiter = limiter,
+                    startLimiter = limiter,
+                    challenges = challenges,
+                    credentialRepository = passkeys,
+                    relyingParty = relyingParty,
+                    secretKey = "test-secret-key-32-chars-minimum-len",
+                    auditLog = auditLog,
+                    userRepository = users,
+                    recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(mfaRepository, passkeys),
+                )
+            assertTrue(webAuthn.revoke(alice.id!!, passkey.id!!, acme.id) is WebAuthnResult.Success)
+            val browser = browser()
+            browser.signInWithPassword()
+
+            val response = browser.post("/t/acme/mfa-challenge", mapOf("code" to codes.first()))
+
+            assertTrue(response.headers["Location"].isNullOrEmpty(), "The old code signs nobody in")
+            assertTrue(authCodes.all().isEmpty())
+            assertTrue(response.bodyAsText().contains("name=\"code\""), "The challenge is shown again")
         }
 }

@@ -50,7 +50,7 @@ class MfaService(
     private val factorChangeNotifier: FactorChangeNotifier? = null,
     private val passkeys: WebAuthnCredentialRepository? = null,
     private val overview: MfaOverviewQuery? = null,
-    val recoveryCodes: RecoveryCodeLifecycle = RecoveryCodeLifecycle(mfaRepository, passwordHasher, passkeys),
+    private val recoveryCodes: RecoveryCodeLifecycle = RecoveryCodeLifecycle(mfaRepository, passwordHasher, passkeys),
 ) {
     companion object {
         /** Number of one-time recovery codes generated per enrollment. */
@@ -255,6 +255,12 @@ class MfaService(
         return result
     }
 
+    /** A new set to show once when the passkey just added is the user's first second factor, else null. */
+    fun recoveryCodesForFirstPasskey(
+        userId: UserId,
+        tenantId: TenantId,
+    ): List<String>? = recoveryCodes.forFirstPasskey(userId, tenantId)
+
     /** How many of the user's recovery codes in [tenantId] are still unused. */
     fun recoveryCodesLeft(
         userId: UserId,
@@ -417,9 +423,9 @@ class MfaService(
     // -----------------------------------------------------------------------
 
     /**
-     * Disables MFA for a user — removes the authenticator app, and the recovery codes unless a
-     * passkey still uses them. [byAdmin] marks a reset by an administrator, which the user is told
-     * about as such.
+     * Disables MFA for a user — removes the authenticator app and all their recovery codes, as
+     * removing any second factor does (ADR-34). [byAdmin] marks a reset by an administrator, which
+     * the user is told about as such.
      */
     fun disableMfa(
         userId: UserId,
@@ -435,7 +441,7 @@ class MfaService(
         val hadActiveFactor = shouldChallengeMfa(userId)
 
         mfaRepository.deleteEnrollmentsByUser(userId)
-        recoveryCodes.dropIfUnprotected(userId, tenantId)
+        recoveryCodes.drop(userId, tenantId)
         userRepository.update(user.copy(mfaEnabled = false))
 
         record(tenantId, userId, AuditEventType.MFA_DISABLED, ipAddress, userAgent)

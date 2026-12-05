@@ -32,6 +32,7 @@ class WebAuthnSecondFactorTest {
     private val audit = FakeAuditLogPort()
     private val service =
         WebAuthnService(
+            recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(),
             secondFactorStartLimiter =
                 com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
             startLimiter = com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
@@ -116,6 +117,7 @@ class WebAuthnSecondFactorTest {
         val limiter = com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1, windowSeconds = 300)
         val limited =
             WebAuthnService(
+                recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(),
                 startLimiter = com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 0, windowSeconds = 60),
                 secondFactorStartLimiter = limiter,
                 challenges = com.kauth.fakes.FakeWebAuthnChallengeRepository(),

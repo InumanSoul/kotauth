@@ -129,7 +129,7 @@ class ApiPasskeyRoutesTest {
             auditLog = auditLogPort,
             userRepository = userRepo,
             tenantRepository = tenantRepo,
-            recoveryCodes = mfaService.recoveryCodes,
+            recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(mfaRepo, credentialRepo),
         )
 
     private val accountSelfService =
@@ -225,6 +225,16 @@ class ApiPasskeyRoutesTest {
         credentialRepo.clear()
 
         tenantRepo.add(tenant)
+        userRepo.add(
+            com.kauth.domain.model.User(
+                id = UserId(10),
+                tenantId = TenantId(1),
+                username = "alice",
+                email = "alice@acme.dev",
+                fullName = "Alice",
+                passwordHash = "x",
+            ),
+        )
 
         rawApiKey =
             (
@@ -307,6 +317,27 @@ class ApiPasskeyRoutesTest {
             assertEquals(2, data.size)
             val names = data.map { it.jsonObject["name"]!!.jsonPrimitive.content }.toSet()
             assertEquals(setOf("iPhone 15", "YubiKey 5"), names)
+        }
+
+    @Test
+    fun `GET users userId passkeys answers 404 for a user of another workspace`() =
+        testApplication {
+            application { installTestApp() }
+            userRepo.add(
+                com.kauth.domain.model.User(
+                    id = UserId(99),
+                    tenantId = TenantId(2),
+                    username = "outsider",
+                    email = "outsider@globex.dev",
+                    fullName = "Outsider",
+                    passwordHash = "x",
+                ),
+            )
+            seedCredential(UserId(99), tenantId = TenantId(2))
+
+            val response = client.get("/t/acme/api/v1/users/99/passkeys") { bearerAuth(rawApiKey) }
+
+            assertEquals(HttpStatusCode.NotFound, response.status)
         }
 
     @Test

@@ -135,6 +135,7 @@ class RecoveryCodePortalRoutesTest {
                 mfaService = mfaService,
                 webAuthnService =
                     WebAuthnService(
+                        recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(),
                         credentialRepository = passkeys,
                         relyingParty = relyingParty,
                         challenges = challenges,
@@ -296,7 +297,7 @@ class RecoveryCodePortalRoutesTest {
         testApplication {
             setUp()
             addPasskey()
-            mfaService.recoveryCodes.forFirstPasskey(alice, tenant.id)
+            mfaService.recoveryCodesForFirstPasskey(alice, tenant.id)
             val before = mfaRepo.findUnusedRecoveryCodes(alice)
             val first = signedIn(portalSessionId = 1)
             val second = signedIn(portalSessionId = 2)

@@ -62,6 +62,7 @@ class FactorChangeNotificationTest {
     private val mfa = MfaService(mfaRepo, users, tenants, hasher, auditLog, factorChangeNotifier = notifier)
     private val passkeys =
         WebAuthnService(
+            recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(),
             secondFactorStartLimiter =
                 com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
             startLimiter = com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),

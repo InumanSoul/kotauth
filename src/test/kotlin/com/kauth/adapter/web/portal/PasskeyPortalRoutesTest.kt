@@ -95,7 +95,7 @@ class PasskeyPortalRoutesTest {
             secretKey = "test-secret-key-32chars-long-xxxx",
             auditLog = auditLog,
             userRepository = userRepo,
-            recoveryCodes = mfaService.recoveryCodes,
+            recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(mfaRepo, credentialRepo),
         )
 
     @BeforeTest

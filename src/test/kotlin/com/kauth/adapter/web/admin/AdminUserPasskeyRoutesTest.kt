@@ -185,7 +185,7 @@ class AdminUserPasskeyRoutesTest {
             secretKey = "test-secret-key-32chars-long-xxxx",
             auditLog = auditLogPort,
             userRepository = userRepo,
-            recoveryCodes = mfaService.recoveryCodes,
+            recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(mfaRepo, credentialRepo),
         )
 
     private val mfaService =
@@ -376,6 +376,49 @@ class AdminUserPasskeyRoutesTest {
 
             assertEquals(HttpStatusCode.Found, response.status)
             assertEquals(0, mfaService.recoveryCodesLeft(UserId(10), TenantId(2)))
+        }
+
+    @Test
+    fun `Reset all and MFA reset on a user of another workspace answer 404 and change nothing`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+            val outsider = UserId(20)
+            userRepo.add(alice.copy(id = outsider, tenantId = TenantId(1), username = "outsider"))
+            val acmeCopy = seedPasskey(outsider)
+            credentialRepo.delete(acmeCopy.id!!, outsider)
+            credentialRepo.save(acmeCopy.copy(id = null, tenantId = TenantId(1)))
+            mfaRepo.saveEnrollment(
+                com.kauth.domain.model.MfaEnrollment(
+                    userId = outsider,
+                    tenantId = TenantId(1),
+                    secret = "s",
+                    verified = true,
+                ),
+            )
+            auditLogPort.clear()
+
+            val resetAll =
+                authed.submitForm(
+                    url = "/admin/workspaces/acme/users/20/passkeys/reset-all",
+                    formParameters = Parameters.build {},
+                )
+            val mfaReset =
+                authed.submitForm(
+                    url = "/admin/workspaces/acme/users/20/mfa/reset",
+                    formParameters = Parameters.build {},
+                )
+
+            assertEquals(HttpStatusCode.NotFound, resetAll.status)
+            assertEquals(HttpStatusCode.NotFound, mfaReset.status)
+            assertTrue(auditLogPort.events.isEmpty(), "No audit row: ${auditLogPort.events.map { it.eventType }}")
+            assertTrue(credentialRepo.findByUserId(outsider, TenantId(1)).isNotEmpty())
+            assertTrue(mfaRepo.findEnrollmentByUserId(outsider) != null)
         }
 
     // =========================================================================

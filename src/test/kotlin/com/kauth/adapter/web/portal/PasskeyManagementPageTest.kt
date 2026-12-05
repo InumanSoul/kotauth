@@ -86,7 +86,7 @@ class PasskeyManagementPageTest {
             secretKey = "test-secret-key-32chars-long-xxxx",
             auditLog = auditLog,
             userRepository = userRepo,
-            recoveryCodes = mfaService.recoveryCodes,
+            recoveryCodes = com.kauth.fakes.fakeRecoveryCodes(mfaRepo, credentialRepo),
         )
 
     private val mfaRepo = com.kauth.fakes.FakeMfaRepository()
@@ -221,7 +221,7 @@ class PasskeyManagementPageTest {
             application { installTestApp() }
             val client = createClient { install(HttpCookies) }
             val passkey = seedPasskey("phone")
-            mfaService.recoveryCodes.forFirstPasskey(UserId(10), TenantId(1))
+            mfaService.recoveryCodesForFirstPasskey(UserId(10), TenantId(1))
             addAuthenticator()
             client.post("/test-portal-login")
 
@@ -241,7 +241,7 @@ class PasskeyManagementPageTest {
             application { installTestApp() }
             val client = createClient { install(HttpCookies) }
             val passkey = seedPasskey("phone")
-            mfaService.recoveryCodes.forFirstPasskey(UserId(10), TenantId(1))
+            mfaService.recoveryCodesForFirstPasskey(UserId(10), TenantId(1))
             client.post("/test-portal-login")
 
             val withCodes = client.get("/t/acme/account/passkeys?notice=recovery-codes-revoked").bodyAsText()

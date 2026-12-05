@@ -28,6 +28,7 @@ import com.kauth.domain.service.WebAuthnService
 import com.kauth.infrastructure.CachingClaimMapperService
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.html.respondHtml
 import io.ktor.server.plugins.origin
 import io.ktor.server.request.receiveParameters
@@ -66,6 +67,18 @@ private fun createdUserName(
         listOfNotNull(givenName, familyName).joinToString(" ")
     } else {
         fullName
+    }
+
+/** A user id outside the route's workspace answers 404 before any handler runs: no change, no audit row. */
+private fun userInWorkspace(adminUserService: com.kauth.domain.service.AdminUserService) =
+    createRouteScopedPlugin("AdminUserInWorkspace") {
+        onCall { call ->
+            if (call.response.isCommitted) return@onCall
+            val userId = call.parameters.typedId("userId", ::UserId) ?: return@onCall
+            if (adminUserService.getUser(userId, call.attributes[WorkspaceAttr].id) is AdminResult.Failure) {
+                call.respond(HttpStatusCode.NotFound)
+            }
+        }
     }
 
 fun Route.adminUserRoutes(
@@ -229,6 +242,7 @@ fun Route.adminUserRoutes(
         }
 
         route("/{userId}") {
+            install(userInWorkspace(adminUserService))
             get {
                 val userId =
                     call.parameters.typedId("userId", ::UserId)
