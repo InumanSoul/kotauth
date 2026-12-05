@@ -21,7 +21,8 @@ object EnglishStrings {
     const val EMPTY_ROLES = "No roles in this workspace yet."
     const val EMPTY_GROUPS = "No groups in this workspace yet."
     const val EMPTY_API_KEYS = "No API keys yet."
-    const val EMPTY_WORKSPACE_SESSIONS = "No active sessions in this workspace."
+    const val EMPTY_WORKSPACE_SESSIONS = "No active sessions."
+    const val EMPTY_SESSIONS_NO_MATCH = "No sessions match."
     const val EMPTY_AUDIT_FILTERED = "No events match this filter."
     const val EMPTY_AUDIT = "No audit events recorded yet."
     const val EMPTY_USER_SESSIONS = "No active sessions."
@@ -1101,6 +1102,19 @@ object EnglishStrings {
     const val ACCOUNT_PORTAL_ADDRESS_SECTION = "Portal address"
     const val ACCOUNT_PORTAL_OPEN = "Open portal"
     const val ACCOUNT_PORTAL_LAYOUT_INVALID = "Not a recognised portal layout."
+
+    // Admin — Sessions page
+    const val SESSIONS_REVOKE_ALL = "Revoke all…"
+    const val SESSIONS_REVOKE_ALL_SUBMIT = "Revoke all"
+    const val SESSIONS_REVOKE_ALL_CONFIRM =
+        "Revoke all {count} sessions? Everyone, including you in other browsers, is signed out."
+    const val SESSIONS_REVOKE_ALL_CONFIRM_ONE =
+        "Revoke the only active session? Everyone, including you in other browsers, is signed out."
+    const val SESSIONS_REVOKE_CONFIRM = "Revoke this session for {user}?"
+    const val SESSIONS_FILTER_LABEL = "Filter sessions"
+    const val SESSIONS_FILTER_PLACEHOLDER = "Filter by user, application or IP address"
+    const val SESSIONS_COL_USER = "User"
+    const val SESSIONS_MACHINE = "Machine to machine"
 
     // Admin — Sessions page: the per-application limit card
     const val SESSION_LIMIT_SECTION = "Session limit"

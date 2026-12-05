@@ -571,8 +571,6 @@ fun Route.adminRoutes(
                 adminAuthenticationRoutes(
                     workspaceSettingsService = workspaceSettingsService,
                     sessionRepository = sessionRepository,
-                    adminUserService = adminUserService,
-                    applicationRepository = applicationRepository,
                 )
 
                 adminApplicationRoutes(

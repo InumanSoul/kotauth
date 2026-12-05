@@ -1,18 +1,25 @@
 package com.kauth.fakes
 
+import com.kauth.domain.model.ActiveSessionRow
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.Session
 import com.kauth.domain.model.SessionId
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.UserId
+import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.SessionRepository
+import com.kauth.domain.port.UserRepository
 import java.time.Instant
 
 /**
  * In-memory SessionRepository for unit tests.
  * Supports all lifecycle operations: save, revoke, query, oldest-eviction.
+ * [users] and [applications] supply the names [searchActive] joins in; without them a row has none.
  */
-class FakeSessionRepository : SessionRepository {
+class FakeSessionRepository(
+    private val users: UserRepository? = null,
+    private val applications: ApplicationRepository? = null,
+) : SessionRepository {
     private val store = mutableMapOf<Int, Session>()
     private var nextId = 1
 
@@ -80,8 +87,9 @@ class FakeSessionRepository : SessionRepository {
     override fun revokeAllForTenant(
         tenantId: TenantId,
         revokedAt: Instant,
+        exceptSessionId: SessionId?,
     ): Int {
-        val active = store.values.filter { it.tenantId == tenantId && it.isActive }
+        val active = store.values.filter { it.tenantId == tenantId && it.isActive && it.id != exceptSessionId }
         active.forEach { store[it.id!!.value] = it.copy(revokedAt = revokedAt) }
         return active.size
     }
@@ -115,6 +123,39 @@ class FakeSessionRepository : SessionRepository {
         .filter { userId == null || it.userId == userId }
         .filter { applicationId == null || it.clientId == applicationId }
         .size
+
+    override fun searchActive(
+        tenantId: TenantId,
+        query: String?,
+        limit: Int,
+        offset: Int,
+    ): List<ActiveSessionRow> =
+        activeRows(tenantId, query)
+            .sortedWith(
+                compareByDescending<ActiveSessionRow> {
+                    it.session.createdAt
+                }.thenByDescending { it.session.id?.value },
+            ).drop(offset)
+            .take(limit)
+
+    override fun countActive(
+        tenantId: TenantId,
+        query: String?,
+    ): Int = activeRows(tenantId, query).size
+
+    private fun activeRows(
+        tenantId: TenantId,
+        query: String?,
+    ): List<ActiveSessionRow> {
+        val term = query?.trim().orEmpty()
+        return store.values
+            .filter { it.tenantId == tenantId && it.isActive }
+            .map { s ->
+                val user = s.userId?.let { users?.findById(it, tenantId) }
+                val app = s.clientId?.let { applications?.findById(it) }?.takeIf { it.tenantId == tenantId }
+                ActiveSessionRow(s, user?.username, user?.email, app?.name)
+            }.filter { term.isEmpty() || it.matches(term) }
+    }
 
     override fun findUsableByUserAndClient(
         tenantId: TenantId,

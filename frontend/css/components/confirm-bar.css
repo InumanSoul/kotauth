@@ -1,0 +1,52 @@
+/* frontend/css/components/confirm-bar.css
+ *
+ * Confirm bar — an inline confirmation under the page header that works without JS.
+ * A <details class="confirm-bar"> placed right after .page-header: its summary is the header's
+ * danger action, lifted into the header's right edge; its panel opens under the header.
+ *
+ * .confirm-bar__toggle  — the summary, a .btn.btn--danger
+ * .confirm-bar__panel   — the red bar with the question
+ * .confirm-bar__message — the question
+ * .confirm-bar__actions — Cancel and the danger submit
+ */
+
+.confirm-bar { position: relative; }
+
+.confirm-bar > summary { list-style: none; }
+.confirm-bar > summary::-webkit-details-marker { display: none; }
+
+/* Sits on the header's bottom edge: the bar starts one header margin below it. */
+.confirm-bar__toggle {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-6));
+  cursor: pointer;
+  user-select: none;
+}
+
+.confirm-bar__toggle:focus-visible {
+  outline: 1px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Keeps the header's title clear of the lifted button. */
+.page-header:has(+ .confirm-bar) { padding-right: var(--space-20); }
+
+.confirm-bar__panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-red-bg);
+  border: 0.5px solid var(--color-red-border);
+}
+
+.confirm-bar__message { margin: 0; color: var(--color-text); }
+
+.confirm-bar__actions {
+  display: flex;
+  gap: var(--space-2);
+}

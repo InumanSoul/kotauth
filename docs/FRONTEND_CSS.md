@@ -640,6 +640,15 @@ action on the right. Destructive actions are never in the primary position.
 ghost button. Confirmations use the in-page confirm dialog (see
 `FRONTEND_COMPONENTS.md`); workspace delete keeps its typed confirmation.
 
+### Confirm bar — `details.confirm-bar`
+
+A destructive page-wide action that needs a confirmation but no dialog ("Revoke all…" on
+Sessions) is a `<details class="confirm-bar">` placed right after the page header
+(`confirm-bar.css`). Its summary is the action, `.btn.btn--danger`, lifted into the header's
+right edge; opening it shows a red bar under the header with the question, a Cancel link back
+to the page and a danger submit that POSTs the action. It works without JS, and the header
+keeps room for the button through `.page-header:has(+ .confirm-bar)`.
+
 ### Dates — `timestamp`
 
 Every point in time goes through `timestamp(instant)` (or `timestampOr(instant, "—")` when
@@ -689,7 +698,8 @@ summary and a Clear filters link under the table in `div.list-footer` (`table.cs
 filter is a `nav.segmented` of plain links, one per view of the list, the current one marked
 `aria-current="true"` (`segmented.css`); it works without JS. On the user list the search
 box swaps `#user-list-content` through htmx and refreshes the filter links out of band, so a
-link keeps the search term typed since the page loaded.
+link keeps the search term typed since the page loaded. Sessions uses the same search box, swapping
+`#session-list-content`; its search runs on the server over every active session.
 
 ### Console layout rules
 
@@ -702,7 +712,7 @@ link keeps the search term typed since the page loaded.
 | Rows | A table row is one link to the item. No "View" buttons. Inline row buttons only for destructive actions, as red text. |
 | Empty states | One muted line with an inline action (`emptyLine`). Never a second copy of the header's primary button. `emptyState` only for a whole page's first run. |
 | Booleans | Switch to turn a feature on or off; radio list to pick one; checkboxes for a list of requirements. |
-| Danger | Red text or red outline, never the primary position. Confirm with the in-page dialog. |
+| Danger | Red text or red outline, never the primary position. Confirm with the in-page dialog, or a confirm bar for a page-wide action. |
 | Text | Sentence case for every button, heading, section label, form label, page title, breadcrumb and sidebar item. Proper nouns and acronyms keep their case (SMTP, API, SCIM, OAuth, OIDC, MFA, JWT, Google, GitHub). |
 | Dates | One format, `Dec 3, 2026 21:48`, in the viewer's time zone, exact timestamp on hover (`timestamp`). Without JS: the same format in UTC, suffixed " UTC". |
 
@@ -717,7 +727,8 @@ link keeps the search term typed since the page loaded.
 | `.segmented` | `segmented.css` | Row of links showing one list several ways (All / Active / Disabled) |
 | `.setup-steps` | `directory-detail.css` | Numbered setup steps in a card (`__step` with `id="step-N"`, `__num`, `__title`, `__hint`, `__form`), a status line under them (`__status`) |
 | `.badge` | `badge.css` | Status pills (`--active`, `--inactive`, `--confidential`, `--danger`) |
-| `.page-header` | `content.css` | Page title with breadcrumb and action buttons |
+| `.page-header` | `content.css` | Page title with breadcrumb and action buttons; `__count` is a list's count beside its title |
+| `.confirm-bar` | `confirm-bar.css` | Inline, no-JS confirmation under the page header (`__toggle`, `__panel`, `__message`, `__actions`) |
 | `.breadcrumb` | `content.css` | Navigation breadcrumb trail |
 
 ---

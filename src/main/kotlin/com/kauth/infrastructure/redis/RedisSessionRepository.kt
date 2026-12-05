@@ -1,11 +1,14 @@
 package com.kauth.infrastructure.redis
 
+import com.kauth.domain.model.ActiveSessionRow
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.Session
 import com.kauth.domain.model.SessionId
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.UserId
+import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.SessionRepository
+import com.kauth.domain.port.UserRepository
 import io.lettuce.core.api.sync.RedisCommands
 import java.time.Instant
 
@@ -26,6 +29,8 @@ import java.time.Instant
 class RedisSessionRepository(
     private val commands: RedisCommands<String, String>,
     private val retentionDays: Int = 7,
+    private val userRepository: UserRepository? = null,
+    private val applicationRepository: ApplicationRepository? = null,
 ) : SessionRepository {
     override fun save(session: Session): Session {
         val id = SessionId(commands.incr(RedisKeys.ID_COUNTER).toInt())
@@ -103,10 +108,12 @@ class RedisSessionRepository(
     override fun revokeAllForTenant(
         tenantId: TenantId,
         revokedAt: Instant,
+        exceptSessionId: SessionId?,
     ): Int =
         commands
             .zrange(RedisKeys.activeTenantSet(tenantId), 0, -1)
             .mapNotNull { it.toIntOrNull() }
+            .filter { it != exceptSessionId?.value }
             .count { revokeAndReport(SessionId(it), revokedAt) }
 
     /**
@@ -162,6 +169,54 @@ class RedisSessionRepository(
     ): Int =
         activeTenantSessions(tenantId, userId, newestFirst = false)
             .count { applicationId == null || it.clientId == applicationId }
+
+    /**
+     * Users and applications live in Postgres, so the rows are matched in memory: the tenant's
+     * active sessions, then one batched user lookup and one application lookup.
+     */
+    override fun searchActive(
+        tenantId: TenantId,
+        query: String?,
+        limit: Int,
+        offset: Int,
+    ): List<ActiveSessionRow> = activeRows(tenantId, query).drop(offset).take(limit)
+
+    override fun countActive(
+        tenantId: TenantId,
+        query: String?,
+    ): Int = activeRows(tenantId, query).size
+
+    private fun activeRows(
+        tenantId: TenantId,
+        query: String?,
+    ): List<ActiveSessionRow> {
+        val active = activeTenantSessions(tenantId, userId = null, newestFirst = true)
+        if (active.isEmpty()) return emptyList()
+        val userIds = active.mapNotNull { it.userId }.distinct()
+        val users =
+            if (userIds.isEmpty()) {
+                emptyMap()
+            } else {
+                userRepository
+                    ?.findByIds(
+                        userIds,
+                        tenantId,
+                    ).orEmpty()
+                    .associateBy { it.id }
+            }
+        val apps =
+            if (active.none { it.clientId != null }) {
+                emptyMap()
+            } else {
+                applicationRepository?.findByTenantId(tenantId).orEmpty().associateBy { it.id }
+            }
+        val term = query?.trim().orEmpty()
+        return active
+            .map { s ->
+                val user = s.userId?.let { users[it] }
+                ActiveSessionRow(s, user?.username, user?.email, s.clientId?.let { apps[it] }?.name)
+            }.filter { term.isEmpty() || it.matches(term) }
+    }
 
     /**
      * Active sessions for [tenantId], scoped to [userId]'s per-user ZSET when provided

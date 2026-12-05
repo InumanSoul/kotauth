@@ -362,7 +362,7 @@ class AdminSignUpPasswordsTest {
     // ─── Sessions: the per-application limit ───────────────────────────────
 
     @Test
-    fun `the sessions page carries the limit in its own tracked card above the list`() =
+    fun `the sessions page carries the limit in its own tracked card below the list`() =
         adminTest { client ->
             val html = client.get("$ws/sessions").bodyAsText()
 
@@ -375,8 +375,8 @@ class AdminSignUpPasswordsTest {
                 "the limit keeps its own Save in its card",
             )
             assertTrue(
-                html.indexOf("id=\"session-limit\"") < html.indexOf(EnglishStrings.EMPTY_WORKSPACE_SESSIONS),
-                "the card sits above the list",
+                html.indexOf(EnglishStrings.EMPTY_WORKSPACE_SESSIONS) < html.indexOf("id=\"session-limit\""),
+                "the card sits below the list",
             )
         }
 

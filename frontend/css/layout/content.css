@@ -118,6 +118,13 @@
   line-height: var(--leading-tight);
 }
 
+/* A list's count beside its title. */
+.page-header__count {
+  font-size: var(--text-base);
+  font-weight: var(--weight-normal);
+  color: var(--color-muted);
+}
+
 .page-header__meta {
   display: flex;
   align-items: center;

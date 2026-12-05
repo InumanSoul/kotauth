@@ -9,7 +9,6 @@ import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.SignInFlow
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.WorkspaceSettingsUpdate
-import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.AuditLogRepository
 import com.kauth.domain.port.MfaRepository
 import com.kauth.domain.port.SessionRepository
@@ -17,7 +16,6 @@ import com.kauth.domain.port.UserRepository
 import com.kauth.domain.port.WebAuthnCredentialRepository
 import com.kauth.domain.service.AdminError
 import com.kauth.domain.service.AdminResult
-import com.kauth.domain.service.AdminUserService
 import com.kauth.domain.service.IdentityProviderService
 import com.kauth.domain.service.SecurityMethodsService
 import com.kauth.domain.service.WorkspaceSettingsService
@@ -80,8 +78,6 @@ private fun AdminResult<*>.andThen(next: () -> AdminResult<*>?): AdminResult<*> 
 fun Route.adminAuthenticationRoutes(
     workspaceSettingsService: WorkspaceSettingsService,
     sessionRepository: SessionRepository,
-    adminUserService: AdminUserService,
-    applicationRepository: ApplicationRepository,
 ) {
     route("/authentication") {
         signUpRoutes(workspaceSettingsService)
@@ -103,8 +99,6 @@ fun Route.adminAuthenticationRoutes(
             is AdminResult.Failure ->
                 call.respondSessionsPage(
                     sessionRepository,
-                    adminUserService,
-                    applicationRepository,
                     status = HttpStatusCode.UnprocessableEntity,
                     limitValue = raw.orEmpty(),
                     limitError = result.error.message,

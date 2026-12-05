@@ -10,7 +10,6 @@ import com.kauth.domain.model.Group
 import com.kauth.domain.model.PortalLayout
 import com.kauth.domain.model.IdentityProvider
 import com.kauth.domain.model.Role
-import com.kauth.domain.model.Session
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantKey
 import com.kauth.domain.model.User
@@ -294,29 +293,10 @@ object AdminView {
     // ── Sessions & Audit ────────────────────────────────────────────────
 
     fun activeSessionsPage(
-        workspace: Tenant,
-        sessions: List<Session>,
+        page: SessionsPage,
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
-        userMap: Map<UserId, String> = emptyMap(),
-        clientMap: Map<ApplicationId, String> = emptyMap(),
-        savedParam: String? = null,
-        totalCount: Int = 0,
-        limitValue: String = workspace.maxConcurrentSessions?.toString().orEmpty(),
-        limitError: String? = null,
-    ): HTML.() -> Unit =
-        activeSessionsPageImpl(
-            workspace,
-            sessions,
-            allWorkspaces,
-            loggedInAs,
-            userMap,
-            clientMap,
-            savedParam,
-            totalCount,
-            limitValue,
-            limitError,
-        )
+    ): HTML.() -> Unit = activeSessionsPageImpl(page, allWorkspaces, loggedInAs)
 
     fun auditLogPage(
         workspace: Tenant,

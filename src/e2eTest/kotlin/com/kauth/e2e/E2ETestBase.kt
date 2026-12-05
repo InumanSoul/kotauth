@@ -84,7 +84,7 @@ abstract class E2ETestBase {
         val tenantRepo = FakeTenantRepository()
         val userRepo = FakeUserRepository()
         val appRepo = FakeApplicationRepository()
-        val sessionRepo = FakeSessionRepository()
+        val sessionRepo = FakeSessionRepository(userRepo, appRepo)
         val roleRepo = FakeRoleRepository()
         val groupRepo = FakeGroupRepository()
         val auditLogRepo = FakeAuditLogRepository()

@@ -82,13 +82,16 @@ abstract class AuthenticationPageTestSupport {
     protected val passkeyRepo = FakeWebAuthnCredentialRepository()
     protected val auditLogPort = FakeAuditLogPort()
     protected val emailPort = FakeEmailPort()
-    private val appRepo = FakeApplicationRepository()
-    private val sessionRepo = FakeSessionRepository()
+    protected val appRepo = FakeApplicationRepository()
+    protected val sessionRepo = FakeSessionRepository(userRepo, appRepo)
     private val roleRepo = FakeRoleRepository()
     private val groupRepo = FakeGroupRepository()
     private val hasher = FakePasswordHasher()
 
     protected val ws = "/admin/workspaces/acme"
+
+    /** The console session's row in the sessions table, which the real sign-in callback records. */
+    protected var adminSessionId: Int? = null
     protected val workspaceId = TenantId(2)
 
     @BeforeTest
@@ -245,7 +248,9 @@ abstract class AuthenticationPageTestSupport {
             )
         routing {
             post("/test-admin-login") {
-                call.sessions.set(AdminSession(userId = 1, tenantId = 1, username = "admin"))
+                call.sessions.set(
+                    AdminSession(userId = 1, tenantId = 1, username = "admin", adminSessionId = adminSessionId),
+                )
                 call.respond(HttpStatusCode.OK, "session set")
             }
             adminRoutes(

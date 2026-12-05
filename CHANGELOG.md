@@ -133,7 +133,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Authentication → MFA and passkeys:** who needs a second factor, on one page with the
     enrolment links and each user's authenticator app and passkey (formerly the separate MFA and
     Passkeys pages).
-  - **Authentication → Sessions:** the concurrent session limit, in a card above the list.
+  - **Authentication → Sessions:** "Active sessions" with the true count, a filter that searches
+    every active session by user, email, application or IP address, and the concurrent session
+    limit in a card below the list. **Revoke all…** asks in a bar under the header, which works
+    without JavaScript, states how many sessions it revokes, and keeps your own console session
+    when used on the master workspace.
   - **Settings → Account portal:** the portal layout and whether users can change their own
     username.
   - **Settings → General** keeps the name, public domain, issuer, token lifetimes and the danger
@@ -147,6 +151,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Revoking a session is scoped to its workspace.** The console's revoke now answers `404` for a
+  session from another workspace, which stays active, and records `ADMIN_SESSION_REVOKED` with the
+  session's user and application and the admin who revoked it. **Revoke all** records the admin
+  too.
 - A refused application edit no longer loses what you typed: the form re-renders with your values
   and the reason, instead of the stored ones.
 - The REST API docs page (`/api/docs`) loads again; a description in the spec broke parsing.

@@ -256,7 +256,13 @@ data class ServiceGraph(
             val resourceServerRepository = PostgresResourceServerRepository()
             val tenantKeyRepository = PostgresTenantKeyRepository(encryptionService)
             val sessionRepository: SessionRepository =
-                redisClientHolder?.let { RedisSessionRepository(it.commands) }
+                redisClientHolder?.let {
+                    RedisSessionRepository(
+                        it.commands,
+                        userRepository = userRepository,
+                        applicationRepository = applicationRepository,
+                    )
+                }
                     ?: PostgresSessionRepository()
             val authCodeRepository = PostgresAuthorizationCodeRepository()
             val auditLogRepository = PostgresAuditLogRepository()
