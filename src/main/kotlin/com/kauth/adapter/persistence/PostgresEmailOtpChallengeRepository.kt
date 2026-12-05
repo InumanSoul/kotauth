@@ -101,6 +101,14 @@ class PostgresEmailOtpChallengeRepository : EmailOtpChallengeRepository {
             }
         }
 
+    override fun deleteVerified(challengeId: String): Int =
+        transaction {
+            EmailOtpChallengesTable.deleteWhere {
+                (EmailOtpChallengesTable.challengeId eq challengeId) and
+                    EmailOtpChallengesTable.consumedAt.isNotNull()
+            }
+        }
+
     override fun deleteExpired(now: Instant): Int =
         transaction {
             EmailOtpChallengesTable.deleteWhere {

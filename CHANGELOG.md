@@ -11,6 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Passkey step in the headless sign-in API.** When a user who signed in with an email code owes a
+  second factor, `mfa_required` now lists `passkey` in `mfaRequirements` for users with a passkey
+  while the workspace has passkeys on. `POST /auth/mfa/passkey/start` takes the `mfaToken` and
+  returns WebAuthn request options for the user's own passkeys with user verification required;
+  `POST /auth/mfa/passkey/finish` takes the token and the assertion and returns the same code as
+  `/auth/verify-mfa`, with `amr` naming the passkey and `mfa`. Both need `auth:verify-otp`. A
+  passkey-only user on a workspace that requires MFA is asked for their passkey here instead of
+  getting `mfa_enrollment_required`. `recovery-code` is listed for a passkey-only user only while
+  they hold unused codes.
 - **Recovery codes for passkey users.** A passkey that is a user's first second factor now comes
   with 8 recovery codes, shown once in the account portal, whatever the MFA policy. Codes are
   deleted when the user's last second factor goes.
@@ -236,6 +245,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An `mfaToken` answers once.** The code it is exchanged for spends it, so `/auth/verify-mfa` or
+  the passkey step answers `401 invalid_mfa_token` to a second exchange. Before, the token could be
+  exchanged again with another TOTP or recovery code until it expired.
 - **Admin audit events record who acted.** Workspace settings, application, role, group, API, user,
   email-delivery, backup-import and MFA or passkey reset events from the console now carry the
   administrator and their address, as session revocation already did, including the API key on

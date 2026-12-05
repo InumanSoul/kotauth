@@ -67,5 +67,6 @@ asking for multi-factor, and `required_admins` all get the same answer as a fres
   `amr`/`acr` until the user signs in again. Those tokens never claim more than was proven.
 - Silent auth for an enrolled user whose SSO session predates their enrollment now challenges
   instead of passing. That is stricter, and it is what a fresh sign-in would do.
-- The API email-code flow (`/auth/verify-otp`, `/auth/verify-mfa`) has no `acr_values`. Its codes
-  carry `otp`, plus `mfa` when the second factor was verified.
+- The API email-code flow (`/auth/verify-otp`, `/auth/verify-mfa`, `/auth/mfa/passkey/finish`) has
+  no `acr_values`. Its codes carry `otp`, plus `mfa` when the second factor was verified, and `swk`
+  or `hwk` when that factor was a passkey (ADR-34).

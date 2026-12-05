@@ -222,11 +222,12 @@ fun Route.apiRoutes(
                 otpEmailRateLimiter,
                 otpIpRateLimiter,
                 OtpApiMfa(
-                    gate = MfaGate(mfaService, roleRepository),
+                    gate = MfaGate(mfaService, roleRepository, passkeyStepAvailable = true),
                     mfaService = mfaService,
                     tenantRepository = tenantRepository,
                     encryptionService = encryptionService,
                     limiter = mfaRateLimiter,
+                    webAuthnService = webAuthnService,
                 ),
             )
             apiKeyManagementRoutes(apiKeyService)

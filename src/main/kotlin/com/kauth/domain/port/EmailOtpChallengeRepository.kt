@@ -22,5 +22,11 @@ interface EmailOtpChallengeRepository {
     /** Deletes one unconsumed challenge: the code a browser held before asking for a new one. */
     fun deleteActive(challengeId: String): Int
 
+    /**
+     * Deletes a verified challenge as it is exchanged for an authorization code. Of any number of
+     * concurrent exchanges exactly one gets 1, so a verified challenge yields at most one code.
+     */
+    fun deleteVerified(challengeId: String): Int
+
     fun deleteExpired(now: Instant = Instant.now()): Int
 }

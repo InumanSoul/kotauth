@@ -160,12 +160,20 @@ with `method: passkey` and, on failure, a reason. A sign counter that went backw
 - A recovery code left from an abandoned authenticator-app enrollment is still accepted on the
   challenge. It is the user's own secret, so this is not a bypass.
 - A passkey that cannot do user verification (an old U2F-only key) can't answer the step.
-- The headless email-code API (`/auth/verify-otp`) can't run a WebAuthn ceremony. There, a
-  passkey-only user is treated as having no second factor: `mfa_enrollment_required` when the
-  workspace requires MFA, and a code for the email code alone when it doesn't, as before. Its
-  MFA gate is built without the passkey step. The MFA and passkeys page counts users the way the
-  browser sign-in does, so under `required` a passkey-only user it counts as protected is still sent
-  to setup by this API.
+- The headless email-code API offers the same step. Its MFA gate is built with the passkey step,
+  so `mfa_required` lists `passkey` in `mfaRequirements` for a user who can answer with one, and a
+  passkey-only user on a workspace that requires MFA gets `mfa_required` instead of
+  `mfa_enrollment_required`. `POST /auth/mfa/passkey/start` and `/finish` take the `mfaToken`
+  instead of the pending cookie, with scope `auth:verify-otp`. The challenge is bound to
+  `api:{challengeId}`, the email challenge the token names, so it answers that one sign-in only.
+  The finish runs `finishSecondFactor` with the same checks and audit events. A token for another
+  workspace is refused with `401` before any challenge is read, and one for another user can't
+  consume this user's challenge, whose record names the user. The code's `amr` is `otp` plus
+  `swk` or `hwk` and `mfa`. Finishes share the per-user `mfa:api:{tenantId}:{userId}` budget with
+  `/auth/verify-mfa`; starts are limited by `passkey_2fa_start`, as on the hosted page. The
+  exchange deletes the verified email challenge, so an `mfaToken` yields one code, whichever
+  factor answered. `recovery-code` is listed for a passkey-only user only while they hold unused
+  codes; an authenticator user is offered `otp` and `recovery-code` as before.
 - Every passkey ceremony writes one row and deletes it. All replicas share it through Postgres,
   so a challenge started on one replica can be answered on another, and only once.
 - A passkey sign-in started before the upgrade has no server record and must be started again.

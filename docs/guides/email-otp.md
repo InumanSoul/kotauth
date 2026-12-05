@@ -64,8 +64,27 @@ count toward the user's TOTP lockout. If the workspace requires MFA and the user
 has not enrolled, `/auth/verify-otp` answers `403` with
 `mfa_enrollment_required`; the user enrolls by signing in once through the hosted
 pages (or the account portal), which walk them through setting up an authenticator app.
-The API can't ask for a passkey, so a user whose only second factor is a passkey is
-treated here as having none; the hosted pages ask them for it instead (ADR-34).
+
+A user with a passkey can answer with it while the workspace has passkeys on, and
+`mfaRequirements` then lists `passkey`. A passkey-only user is asked for it only when the
+workspace requires MFA (ADR-34). Start the step with the token:
+
+```json
+POST /t/{tenantSlug}/api/v1/auth/mfa/passkey/start
+{ "mfaToken": "…" }
+```
+
+Pass the returned `publicKey` options to `navigator.credentials.get()` and send the result:
+
+```json
+POST /t/{tenantSlug}/api/v1/auth/mfa/passkey/finish
+{ "mfaToken": "…", "credential": { "id": "…", "rawId": "…", "type": "public-key", "response": { … } } }
+```
+
+The success response is the same as `/auth/verify-mfa`'s, with `amr` naming the passkey and
+`mfa`. Each challenge answers once; a refused answer (`422 invalid_passkey`) starts again. The
+step answers `403 passkey_not_allowed` when passkeys are off or the user has none. An `mfaToken`
+answers one second factor: once a code is issued for it, it is spent.
 
 This mirrors Auth0's `mfa_required` / `mfa_token` exchange, so the second factor
 can never be skipped by signing in through the API instead of the hosted pages.

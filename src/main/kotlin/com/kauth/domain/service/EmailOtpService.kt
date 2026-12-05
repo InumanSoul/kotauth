@@ -369,13 +369,14 @@ class EmailOtpService(
      * Issues the authorization code for a challenge whose email code was already verified, once
      * the caller has settled the second factor. Verifying the code and issuing the authorization
      * code are separate steps so that nothing a client can redeem exists before MFA passes.
-     * [secondFactorDone] records that the caller verified a second factor, for the `amr` claim.
+     * [withSecondFactor] adds the second factor the caller verified to the email code's `amr`. The
+     * challenge is spent by the code, so it is exchanged at most once.
      */
     fun issueAuthorizationCode(
         tenantSlug: String,
         challengeId: String,
         userId: UserId,
-        secondFactorDone: Boolean = false,
+        withSecondFactor: (firstFactor: List<String>) -> List<String> = { it },
     ): OtpCodeResult {
         val tenant =
             tenantRepository.findBySlug(tenantSlug)
@@ -388,7 +389,7 @@ class EmailOtpService(
         if (clock.instant().isAfter(verifiedAt.plusSeconds(VERIFIED_CHALLENGE_TTL_SECONDS))) {
             return OtpCodeResult.Failure(OtpError.ChallengeExpired)
         }
-        return issueAuthorizationCodeFor(tenant, userId, challenge, secondFactorDone)
+        return issueAuthorizationCodeFor(tenant, userId, challenge, withSecondFactor)
     }
 
     /**
@@ -439,7 +440,7 @@ class EmailOtpService(
         tenant: Tenant,
         userId: UserId,
         challenge: EmailOtpChallenge,
-        secondFactorDone: Boolean,
+        withSecondFactor: (List<String>) -> List<String>,
     ): OtpCodeResult {
         val invalidClient = OtpCodeResult.Failure(OtpError.InvalidClient)
         val clientIdString = challenge.originatingClientId
@@ -458,6 +459,9 @@ class EmailOtpService(
         if (narrowing is OAuthService.ScopeNarrowing.InvalidScope) {
             return OtpCodeResult.Failure(OtpError.InvalidScope)
         }
+        if (challengeRepository.deleteVerified(challenge.challengeId) != 1) {
+            return OtpCodeResult.Failure(OtpError.InvalidOtp)
+        }
 
         val now = clock.instant()
         val authCode =
@@ -473,10 +477,7 @@ class EmailOtpService(
                     createdAt = now,
                     authTime = now,
                     resources = resources.map { it.identifier },
-                    amr =
-                        listOf(AuthMethods.ONE_TIME_CODE).let {
-                            if (secondFactorDone) AuthMethods.withSecondFactor(it) else it
-                        },
+                    amr = withSecondFactor(listOf(AuthMethods.ONE_TIME_CODE)),
                 ),
             )
         userRepository.recordSignIn(userId, now)

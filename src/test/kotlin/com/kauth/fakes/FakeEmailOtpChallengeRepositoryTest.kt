@@ -97,4 +97,16 @@ class FakeEmailOtpChallengeRepositoryTest {
         assertNotNull(repo.findByChallengeId("future"))
         assertNull(repo.findByChallengeId("past"))
     }
+
+    @Test
+    fun `deleteVerified removes a verified challenge once and leaves an unverified one`() {
+        val verified = repo.create(newChallenge(challengeId = "verified"))
+        repo.create(newChallenge(challengeId = "unverified"))
+        repo.markConsumed(verified.id!!, Instant.now())
+
+        assertEquals(1, repo.deleteVerified("verified"))
+        assertEquals(0, repo.deleteVerified("verified"))
+        assertEquals(0, repo.deleteVerified("unverified"))
+        assertNotNull(repo.findByChallengeId("unverified"))
+    }
 }
