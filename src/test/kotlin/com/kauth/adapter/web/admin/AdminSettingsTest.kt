@@ -498,6 +498,38 @@ class AdminSettingsTest {
             }
         }
 
+    @Test
+    fun `an SMTP port outside 1 to 65535 is refused with what was typed, enabled or not`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            val before = tenantRepo.findBySlug("acme")
+
+            for (bad in listOf("0", "65536", "99999")) {
+                for (enabled in listOf("true", "false")) {
+                    val response =
+                        authed.submitForm(
+                            url = "/admin/workspaces/acme/settings/email",
+                            formParameters =
+                                Parameters.build {
+                                    append("smtpHost", "smtp.typed.example")
+                                    append("smtpPort", bad)
+                                    append("smtpFromAddress", "no-reply@acme.dev")
+                                    append("smtpEnabled", enabled)
+                                },
+                        )
+
+                    assertEquals(HttpStatusCode.UnprocessableEntity, response.status, "port '$bad' enabled=$enabled")
+                    val body = response.bodyAsText()
+                    assertTrue(body.contains(com.kauth.adapter.web.EnglishStrings.EMAIL_DELIVERY_PORT_INVALID))
+                    assertTrue(body.contains("""value="$bad""""), "the typed port is kept")
+                    assertTrue(body.contains("smtp.typed.example"), "the typed host is kept")
+                }
+            }
+            assertEquals(before, tenantRepo.findBySlug("acme"))
+        }
+
     // =========================================================================
     // Unsaved changes: save bar and sidebar dot
     // =========================================================================

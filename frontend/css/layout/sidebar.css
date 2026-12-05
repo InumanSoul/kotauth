@@ -70,8 +70,6 @@
 }
 
 .sidebar__dot--unsaved { background: var(--color-amber); }
-.sidebar__dot[hidden] { display: none; }
-
 /* Visual divider between sidebar item groups */
 .sidebar__divider {
   height: 0.5px;

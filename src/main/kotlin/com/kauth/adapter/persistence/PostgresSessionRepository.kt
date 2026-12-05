@@ -129,7 +129,10 @@ class PostgresSessionRepository : SessionRepository {
         transaction {
             val ts = revokedAt.toOffsetDateTime()
             SessionsTable.update({
-                val inTenant = (SessionsTable.tenantId eq tenantId.value) and (SessionsTable.revokedAt.isNull())
+                val inTenant =
+                    (SessionsTable.tenantId eq tenantId.value) and
+                        (SessionsTable.revokedAt.isNull()) and
+                        (SessionsTable.expiresAt greater ts)
                 if (exceptSessionId == null) inTenant else inTenant and (SessionsTable.id neq exceptSessionId.value)
             }) {
                 it[SessionsTable.revokedAt] = ts

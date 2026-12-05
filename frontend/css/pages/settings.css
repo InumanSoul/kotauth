@@ -126,7 +126,6 @@ label.toggle-row__title { cursor: pointer; }
 .method-item .toggle-row { border-bottom: none; }
 .method-item__setting .edit-row { padding-left: var(--space-8); border-bottom: none; }
 .provider-held { color: var(--color-error); }
-.provider-held[hidden] { display: none; }
 .provider-row__switch { display: flex; align-items: center; margin: 0; }
 .row-locked { display: inline-flex; gap: 4px; align-items: center; color: var(--color-amber); }
 .row-locked a { text-decoration: underline; }
@@ -171,8 +170,6 @@ label.toggle-row__title { cursor: pointer; }
 .disclosure[open] > summary::before { transform: rotate(90deg); }
 .disclosure > summary:hover { color: var(--color-text); }
 
-/* ── Sign-up ──
- * A part that depends on a switch is hidden with the attribute, so it must beat any display rule. */
-[data-show-when][hidden] { display: none; }
+/* ── Sign-up ── */
 .form-fields { list-style: none; margin: 0; padding: var(--space-3) var(--space-4); display: grid; gap: var(--space-2); }
 .form-fields li { font-size: var(--text-sm); color: var(--color-text); }

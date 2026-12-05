@@ -76,7 +76,6 @@
   font-size: var(--text-sm);
   color: var(--color-red);
 }
-.image-slot__error[hidden] { display: none; }
 
 .image-slot__url > summary {
   cursor: pointer;

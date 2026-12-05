@@ -17,10 +17,7 @@ internal val DURATION_UNIT_FORMS: String =
 
 /** "= 2 hours", the note beside a lifetime field; empty for a count the browser would not read either. */
 internal fun durationNote(seconds: Long?): String =
-    if (seconds == null ||
-        seconds < 0
-    ) {
-        ""
-    } else {
-        EnglishStrings.DURATION_NOTE.replace("{text}", readableDuration(seconds))
-    }
+    seconds
+        ?.takeIf { it >= 0 }
+        ?.let { EnglishStrings.DURATION_NOTE.replace("{text}", readableDuration(it)) }
+        .orEmpty()

@@ -164,6 +164,7 @@ private fun Route.signUpRoutes(
             when {
                 nameFormatRaw != null && nameFormat == null -> EnglishStrings.ADMIN_NAME_FORMAT_INVALID
                 botCheckPosted && provider == null -> EnglishStrings.ADMIN_BOT_CHECK_UNKNOWN_PROVIDER
+                botCheckPosted && botCheck.missingKeys(params, workspace) -> EnglishStrings.ADMIN_BOT_CHECK_NEEDS_KEYS
                 else -> null
             }
         call.saveWorkspaceSettings(
@@ -172,21 +173,17 @@ private fun Route.signUpRoutes(
             savedUrl = "/admin/workspaces/${workspace.slug}/authentication/sign-up?saved=true",
             refusal = refusal,
             afterSave = {
-                if (!botCheckPosted || botCheckSettingsService == null) {
-                    null
-                } else {
-                    botCheckSettingsService.update(
-                        workspace.id,
-                        BotCheckPatch(
-                            enabled = botCheck.enabled,
-                            provider = botCheck.provider,
-                            siteKey = botCheck.siteKey,
-                            secretKey = params[BotCheckFields.SECRET_KEY],
-                            failOpen = botCheck.failOpen,
-                        ),
-                        actorUserId = UserId(session.userId),
-                    )
-                }
+                botCheckSettingsService?.takeIf { botCheckPosted }?.update(
+                    workspace.id,
+                    BotCheckPatch(
+                        enabled = botCheck.enabled,
+                        provider = botCheck.provider,
+                        siteKey = botCheck.siteKey,
+                        secretKey = params[BotCheckFields.SECRET_KEY],
+                        failOpen = botCheck.failOpen,
+                    ),
+                    actorUserId = UserId(session.userId),
+                )
             },
         ) { error ->
             AdminView.signUpPage(
@@ -410,4 +407,13 @@ internal fun Route.adminMfaRoutes(
             savedUrl = "/admin/workspaces/${workspace.slug}/authentication/mfa?saved=true",
         ) { error -> call.page(policy, error) }
     }
+}
+
+// Checked before any write, so a bot check that can't be turned on saves nothing at all.
+private fun BotCheckFormValues.missingKeys(
+    params: Parameters,
+    workspace: Tenant,
+): Boolean {
+    val noSecret = params[BotCheckFields.SECRET_KEY].isNullOrBlank() && workspace.botCheck.secretKey.isNullOrBlank()
+    return enabled && (siteKey.isBlank() || noSecret)
 }

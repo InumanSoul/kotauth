@@ -287,8 +287,8 @@ fun Route.adminSettingsRoutes(
                 fromAddress = params["smtpFromAddress"]?.trim().orEmpty(),
                 fromName = params["smtpFromName"]?.trim().orEmpty(),
             )
-        // A port that is not a number is refused, never swapped for 587.
-        val port = values.port.toIntOrNull()
+        // A port that is not a valid port number is refused, never swapped for 587, enabled or not.
+        val port = values.port.toIntOrNull()?.takeIf { it in 1..65535 }
         val failure: String? =
             if (port == null) {
                 EnglishStrings.EMAIL_DELIVERY_PORT_INVALID

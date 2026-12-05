@@ -1,5 +1,6 @@
 package com.kauth.adapter.persistence
 
+import com.kauth.domain.model.AdminActor
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.GrantType
 import com.kauth.domain.model.Session
@@ -10,6 +11,9 @@ import com.kauth.domain.model.UserId
 import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.SessionRepository
 import com.kauth.domain.port.UserRepository
+import com.kauth.domain.service.AdminResult
+import com.kauth.domain.service.AdminSessionService
+import com.kauth.fakes.FakeAuditLogPort
 import java.time.Instant
 import java.util.UUID
 import kotlin.test.Test
@@ -197,5 +201,30 @@ abstract class SessionSearchContract {
         assertEquals(1, revoked)
         assertNull(assertNotNull(sessions.findById(kept.id!!)).revokedAt)
         assertNotNull(assertNotNull(sessions.findById(gone.id!!)).revokedAt)
+    }
+
+    @Test
+    fun `revoke all leaves expired sessions alone and the audited count leaves them out`() {
+        val tenant = newTenant("expired-${unique()}")
+        val ada = user(tenant, "ada-${unique()}")
+        val live = session(tenant, ada, null)
+        val expired =
+            session(
+                tenant,
+                ada,
+                null,
+                createdAt = Instant.now().minusSeconds(7200),
+                expiresAt = Instant.now().minusSeconds(60),
+            )
+        val auditLog = FakeAuditLogPort()
+
+        val result =
+            AdminSessionService(sessions, auditLog)
+                .revokeAllSessions(tenant, AdminActor(UserId(1), "admin"), keepSessionId = null)
+
+        assertEquals(AdminResult.Success(1), result)
+        assertEquals("1", auditLog.events.single().details["sessionsRevoked"])
+        assertNotNull(assertNotNull(sessions.findById(live.id!!)).revokedAt)
+        assertNull(assertNotNull(sessions.findById(expired.id!!)).revokedAt, "an expired session is not stamped")
     }
 }

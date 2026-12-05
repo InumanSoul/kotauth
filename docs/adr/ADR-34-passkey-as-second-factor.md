@@ -134,6 +134,8 @@ with `method: passkey` and, on failure, a reason. A sign counter that went backw
   their passkeys (**Reset all** on the user's page, or `reset-admin-passkeys`), and their next
   sign-in follows the policy as for any user without a second factor. This bites only where a
   second factor is required.
+- A recovery code left from an abandoned authenticator-app enrollment is still accepted on the
+  challenge. It is the user's own secret, so this is not a bypass.
 - A passkey that cannot do user verification (an old U2F-only key) can't answer the step.
 - The headless email-code API (`/auth/verify-otp`) can't run a WebAuthn ceremony. There, a
   passkey-only user is treated as having no second factor: `mfa_enrollment_required` when the

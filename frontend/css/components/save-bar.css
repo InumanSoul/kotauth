@@ -26,8 +26,6 @@
   padding-bottom: 0;
 }
 
-.save-bar .btn[hidden] { display: none; }
-
 /* A field the admin has touched that the browser won't accept. */
 .content-inner :is(input, select, textarea):user-invalid {
   border-color: var(--color-error);

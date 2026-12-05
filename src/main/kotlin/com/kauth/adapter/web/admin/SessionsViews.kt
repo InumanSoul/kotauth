@@ -18,6 +18,8 @@ data class SessionsPage(
     val query: String?,
     /** Every active session in the workspace: what "Revoke all" revokes, whatever the filter. */
     val totalActive: Int,
+    /** How many "Revoke all" revokes: [totalActive] less the admin's own console session when it is here. */
+    val revokeAllCount: Int = totalActive,
     val page: Int = 1,
     val totalPages: Int = 1,
     val savedParam: String? = null,
@@ -56,7 +58,7 @@ internal fun activeSessionsPageImpl(
                     title = EnglishStrings.ADMIN_SESSIONS_TITLE,
                     titleSuffix = { span("page-header__count") { +page.totalActive.toString() } },
                 )
-                if (page.totalActive > 0) revokeAllBar(page)
+                if (page.revokeAllCount > 0) revokeAllBar(page)
                 if (page.totalActive > 0) sessionsFilter(page)
                 div {
                     id = "session-list-content"
@@ -88,13 +90,13 @@ private fun DIV.revokeAllBar(page: SessionsPage) {
     details("confirm-bar") {
         summary("confirm-bar__toggle btn btn--danger") { +EnglishStrings.SESSIONS_REVOKE_ALL }
         div("confirm-bar__panel") {
-            attributes["role"] = "alertdialog"
+            attributes["role"] = "group"
             attributes["aria-label"] = EnglishStrings.SESSIONS_REVOKE_ALL_SUBMIT
             p("confirm-bar__message") {
-                +if (page.totalActive == 1) {
+                +if (page.revokeAllCount == 1) {
                     EnglishStrings.SESSIONS_REVOKE_ALL_CONFIRM_ONE
                 } else {
-                    EnglishStrings.SESSIONS_REVOKE_ALL_CONFIRM.replace("{count}", page.totalActive.toString())
+                    EnglishStrings.SESSIONS_REVOKE_ALL_CONFIRM.replace("{count}", page.revokeAllCount.toString())
                 }
             }
             form(action = "${page.base}/revoke-all", method = FormMethod.post, classes = "confirm-bar__actions") {
@@ -180,7 +182,6 @@ private fun DIV.sessionsTable(page: SessionsPage) {
     }
 }
 
-
 private fun sessionsToast(savedParam: String?): String? =
     when (savedParam) {
         "revoked" -> EnglishStrings.TOAST_SESSION_REVOKED
@@ -191,7 +192,7 @@ private fun sessionsToast(savedParam: String?): String? =
 
 internal const val SESSION_LIMIT_FORM_ID = "session-limit-form"
 
-/** The per-application session limit: its own small form above the list, saved from its card. */
+/** The per-application session limit: its own small form below the list, saved from its card. */
 private fun FlowContent.sessionLimitCard(
     slug: String,
     value: String,

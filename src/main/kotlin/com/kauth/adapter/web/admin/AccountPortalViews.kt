@@ -56,9 +56,14 @@ internal fun accountPortalPageImpl(
                     attributes["data-dirty-form"] = ""
 
                     div("ov-card") {
-                        h2("ov-card__section-label") { +EnglishStrings.ACCOUNT_PORTAL_LAYOUT_SECTION }
+                        h2("ov-card__section-label") {
+                            id = "portal-layout-heading"
+                            +EnglishStrings.ACCOUNT_PORTAL_LAYOUT_SECTION
+                        }
                         p("edit-row__hint") { +EnglishStrings.ACCOUNT_PORTAL_LAYOUT_DESC }
                         div("layout-choice-group") {
+                            attributes["role"] = "radiogroup"
+                            attributes["aria-labelledby"] = "portal-layout-heading"
                             layoutChoice(
                                 "portalLayout",
                                 PortalLayout.SIDEBAR.name,

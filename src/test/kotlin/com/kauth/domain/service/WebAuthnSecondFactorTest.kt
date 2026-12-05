@@ -91,8 +91,7 @@ class WebAuthnSecondFactorTest {
     private fun start(
         userId: UserId = alice,
         binding: String = pendingSignIn,
-    ): String =
-        (service.startSecondFactor(userId, tenant, binding) as WebAuthnResult.Success).value.challenge
+    ): String = (service.startSecondFactor(userId, tenant, binding) as WebAuthnResult.Success).value.challenge
 
     private fun finish(
         challenge: String = start(),

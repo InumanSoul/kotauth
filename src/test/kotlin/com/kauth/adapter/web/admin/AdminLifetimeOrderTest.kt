@@ -16,8 +16,7 @@ class AdminLifetimeOrderTest : AuthenticationPageTestSupport() {
     private fun errorSlot(
         html: String,
         name: String,
-    ): String =
-        Regex("""<p[^>]*data-error-for="$name"[^>]*>[^<]*</p>""").find(html)?.value ?: error("no slot $name")
+    ): String = Regex("""<p[^>]*data-error-for="$name"[^>]*>[^<]*</p>""").find(html)?.value ?: error("no slot $name")
 
     @Test
     fun `a workspace stored with equal lifetimes still saves its other pages`() =

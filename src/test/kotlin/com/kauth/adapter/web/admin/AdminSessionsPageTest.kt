@@ -136,6 +136,36 @@ class AdminSessionsPageTest : AuthenticationPageTestSupport() {
         }
 
     @Test
+    fun `on master the bar counts what it revokes, leaving out the admin's console session`() {
+        val console = session(tenantId = master, userId = 1)
+        adminSessionId = console.id!!.value
+        session(tenantId = master, userId = 2)
+        session(tenantId = master, userId = 3)
+        adminTest { client ->
+            val html = client.get("/admin/workspaces/master/sessions").bodyAsText()
+
+            val bar = Regex("""<details[^>]*class="confirm-bar".*?</details>""", RegexOption.DOT_MATCHES_ALL).find(html)
+            assertNotNull(bar)
+            assertContains(bar.value, EnglishStrings.SESSIONS_REVOKE_ALL_CONFIRM.replace("{count}", "2"))
+            assertContains(bar.value, """role="group"""")
+            assertContains(html, """<span class="page-header__count">3</span>""")
+        }
+    }
+
+    @Test
+    fun `the console session counts in another workspace's bar only if it lives there`() {
+        val console = session(tenantId = master, userId = 1)
+        adminSessionId = console.id!!.value
+        session()
+        session()
+        adminTest { client ->
+            val html = client.get("$ws/sessions").bodyAsText()
+
+            assertContains(html, EnglishStrings.SESSIONS_REVOKE_ALL_CONFIRM.replace("{count}", "2"))
+        }
+    }
+
+    @Test
     fun `there is nothing to revoke when no session is active`() =
         adminTest { client ->
             val html = client.get("$ws/sessions").bodyAsText()

@@ -301,8 +301,9 @@ class AdminSignUpPasswordsTest {
         }
 
     @Test
-    fun `turning the bot check on without keys is refused with what was typed and the other settings saved`() =
+    fun `turning the bot check on without keys is refused with what was typed and nothing saved`() =
         adminTest { client ->
+            val before = stored()
             val response =
                 client.post("$ws/authentication/sign-up") {
                     append("registrationEnabled", "true")
@@ -314,14 +315,37 @@ class AdminSignUpPasswordsTest {
 
             assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
             val html = response.bodyAsText()
-            assertContains(html, "The bot check needs a site key and a secret key before it can be turned on.")
-            assertContains(html, "Your other changes were saved, but this one was not")
+            assertContains(html, EnglishStrings.ADMIN_BOT_CHECK_NEEDS_KEYS)
+            assertFalse(html.contains("Your other changes were saved"))
             assertContains(inputTag(html, "botCheckSiteKey"), """value="only-a-site-key"""")
             assertTrue(inputTag(html, "botCheckEnabled").contains("checked"))
             assertTrue(inputTag(html, "botCheckFailOpen").contains("checked"))
-            assertFalse(stored().botCheck.enabled)
-            assertTrue(stored().registrationEnabled)
+            assertEquals(before, stored())
             assertEquals(0, auditLogPort.countOf(AuditEventType.ADMIN_BOT_CHECK_UPDATED))
+            assertEquals(0, auditLogPort.countOf(AuditEventType.ADMIN_TENANT_UPDATED))
+        }
+
+    @Test
+    fun `a typed secret with a site key, or a stored secret, lets the bot check turn on`() =
+        adminTest { client ->
+            val typed =
+                client.post("$ws/authentication/sign-up") {
+                    append("botCheckEnabled", "true")
+                    append("botCheckProvider", "TURNSTILE")
+                    append("botCheckSiteKey", "site-key")
+                    append("botCheckSecretKey", "secret-key")
+                }
+            assertEquals(HttpStatusCode.Found, typed.status)
+            assertTrue(stored().botCheck.enabled)
+
+            val keptSecret =
+                client.post("$ws/authentication/sign-up") {
+                    append("botCheckEnabled", "true")
+                    append("botCheckProvider", "TURNSTILE")
+                    append("botCheckSiteKey", "site-key-2")
+                }
+            assertEquals(HttpStatusCode.Found, keptSecret.status)
+            assertEquals("site-key-2", stored().botCheck.siteKey)
         }
 
     @Test
@@ -530,6 +554,11 @@ class AdminSignUpPasswordsTest {
             assertEquals(2, radios.size)
             assertTrue(radios.all { it.contains("""name="portalLayout"""") && it.contains("layout-choice__input") })
             assertEquals(2, Regex("""<label class="layout-choice">""").findAll(html).count())
+            assertContains(
+                html,
+                """<div class="layout-choice-group" role="radiogroup" aria-labelledby="portal-layout-heading">""",
+            )
+            assertContains(html, """id="portal-layout-heading"""")
             assertEquals(
                 2,
                 Regex("<svg").findAll(html.substringAfter("layout-choice-group").substringBefore("</form>")).count(),

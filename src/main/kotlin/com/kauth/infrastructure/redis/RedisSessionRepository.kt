@@ -114,11 +114,11 @@ class RedisSessionRepository(
             .zrange(RedisKeys.activeTenantSet(tenantId), 0, -1)
             .mapNotNull { it.toIntOrNull() }
             .filter { it != exceptSessionId?.value }
-            .count { revokeAndReport(SessionId(it), revokedAt) }
+            .count { revokeAndReport(SessionId(it), revokedAt, skipExpired = true) }
 
     /**
      * Returns true when a live session was revoked, false when the id either
-     * has no record (orphan ZSET member) or is already revoked. Callers that
+     * has no record (orphan ZSET member), is already revoked, or with [skipExpired] has expired. Callers that
      * report a count to the UI / audit log must use this instead of the raw
      * ZSET cardinality.
      */
@@ -126,9 +126,10 @@ class RedisSessionRepository(
         sessionId: SessionId,
         revokedAt: Instant,
         reason: String? = null,
+        skipExpired: Boolean = false,
     ): Boolean {
         val current = findById(sessionId) ?: return false
-        if (current.isRevoked) return false
+        if (current.isRevoked || (skipExpired && current.isExpired)) return false
         val updated = current.copy(revokedAt = revokedAt, revocationReason = reason)
         val nowEpoch = Instant.now().epochSecond
         commands.setex(

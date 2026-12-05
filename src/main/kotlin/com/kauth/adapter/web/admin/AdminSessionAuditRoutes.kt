@@ -115,8 +115,13 @@ internal suspend fun ApplicationCall.respondSessionsPage(
         request.queryParameters["q"]
             ?.trim()
             ?.takeIf { it.isNotEmpty() }
-    val totalActive = sessionRepository.countActive(workspace.id, null)
+    val totalActive = sessionRepository.countActiveByTenant(workspace.id)
     val matching = if (query == null) totalActive else sessionRepository.countActive(workspace.id, query)
+    // Revoke all keeps the admin's own console session, which only the master workspace holds.
+    val keptConsoleSession =
+        session.adminSessionId
+            ?.let { sessionRepository.findById(SessionId(it)) }
+            ?.takeIf { it.isActive && it.tenantId == workspace.id }
     val totalPages = ((matching + SESSIONS_PAGE_SIZE - 1) / SESSIONS_PAGE_SIZE).coerceAtLeast(1)
     val page =
         (
@@ -139,6 +144,7 @@ internal suspend fun ApplicationCall.respondSessionsPage(
                 rows = rows,
                 query = query,
                 totalActive = totalActive,
+                revokeAllCount = if (keptConsoleSession != null) totalActive - 1 else totalActive,
                 page = page,
                 totalPages = totalPages,
                 savedParam = request.queryParameters["saved"],
