@@ -48,14 +48,6 @@ internal fun passwordsPageImpl(
                 )
                 if (error != null) errorNotice(error)
 
-                div("ov-card") {
-                    h2("ov-card__section-label") { +EnglishStrings.PASSWORDS_SUMMARY_SECTION }
-                    p("edit-row__hint") { +EnglishStrings.PASSWORDS_SUMMARY_DESC }
-                    div("ov-card__row") {
-                        span("ov-card__value") { +storedPolicySummary(workspace) }
-                    }
-                }
-
                 form(
                     action = "/admin/workspaces/$slug/authentication/passwords",
                     encType = FormEncType.applicationXWwwFormUrlEncoded,
@@ -63,6 +55,8 @@ internal fun passwordsPageImpl(
                 ) {
                     id = PASSWORDS_FORM_ID
                     attributes["data-dirty-form"] = ""
+
+                    summaryCard(workspace, values)
 
                     div("ov-card") {
                         h2("ov-card__section-label") { +EnglishStrings.PASSWORDS_LENGTH_SECTION }
@@ -86,6 +80,13 @@ internal fun passwordsPageImpl(
                             min = 0,
                             max = 24,
                             hint = EnglishStrings.PASSWORDS_HISTORY_HINT,
+                            after = {
+                                zeroNote(
+                                    "passwordPolicyHistoryCount",
+                                    EnglishStrings.PASSWORDS_NOTE_REUSE,
+                                    values.passwordPolicyHistoryCount,
+                                )
+                            },
                         )
                         numberRow(
                             name = "passwordPolicyMaxAgeDays",
@@ -94,6 +95,13 @@ internal fun passwordsPageImpl(
                             min = 0,
                             max = 365,
                             hint = EnglishStrings.PASSWORDS_EXPIRY_HINT,
+                            after = {
+                                zeroNote(
+                                    "passwordPolicyMaxAgeDays",
+                                    EnglishStrings.PASSWORDS_NOTE_NEVER_EXPIRES,
+                                    values.passwordPolicyMaxAgeDays,
+                                )
+                            },
                         )
                     }
 
@@ -153,12 +161,60 @@ internal fun passwordsPageImpl(
         }
     }
 
-/** The sentence the hosted pages show under a new-password field, plus the common-password rule. */
-private fun storedPolicySummary(workspace: Tenant): String {
+/**
+ * What users are told, for the policy as the form shows it. The fragments come from the same
+ * translation keys as [passwordHintText] and ride along as data attributes; live-text.js only joins them.
+ */
+private fun FlowContent.summaryCard(
+    workspace: Tenant,
+    values: WorkspaceSettingsUpdate,
+) {
     val ctx = ViewContext.englishOnly(workspace.theme, workspace.displayName, EnglishOnlyTranslation())
-    val policy = workspace.securityConfig
-    val base = passwordHintText(ctx, policy)
-    return if (policy.passwordBlacklistEnabled) "$base ${EnglishStrings.PASSWORDS_SUMMARY_COMMON}" else base
+    val shown =
+        workspace.securityConfig.copy(
+            passwordMinLength = values.passwordPolicyMinLength,
+            passwordRequireUppercase = values.passwordPolicyRequireUppercase,
+            passwordRequireNumber = values.passwordPolicyRequireNumber,
+            passwordRequireSpecial = values.passwordPolicyRequireSpecial,
+        )
+    div("ov-card") {
+        attributes["data-pw-summary"] = ""
+        attributes["data-length"] = ctx.t("PASSWORD_HINT_LENGTH")
+        attributes["data-length-including"] = ctx.t("PASSWORD_HINT_LENGTH_INCLUDING")
+        attributes["data-upper"] = ctx.t("PASSWORD_HINT_UPPERCASE")
+        attributes["data-number"] = ctx.t("PASSWORD_HINT_NUMBER")
+        attributes["data-special"] = ctx.t("PASSWORD_HINT_SPECIAL")
+        attributes["data-and"] = ctx.t("PASSWORD_HINT_AND")
+        attributes["data-pending"] = EnglishStrings.PASSWORDS_SUMMARY_PENDING
+        h2("ov-card__section-label") { +EnglishStrings.PASSWORDS_SUMMARY_SECTION }
+        p("edit-row__hint") { +EnglishStrings.PASSWORDS_SUMMARY_DESC }
+        div("ov-card__row") {
+            span("ov-card__value") {
+                span {
+                    attributes["data-pw-sentence"] = ""
+                    +passwordHintText(ctx, shown)
+                }
+                span {
+                    attributes["data-pw-common"] = ""
+                    hidden = !values.passwordPolicyBlacklistEnabled
+                    +" ${EnglishStrings.PASSWORDS_SUMMARY_COMMON}"
+                }
+            }
+        }
+    }
+}
+
+/** An inline note beside a field, shown while the field reads 0 (live-text.js toggles it). */
+internal fun FlowContent.zeroNote(
+    name: String,
+    text: String,
+    value: Int?,
+) {
+    span("edit-row__note") {
+        attributes["data-zero-note"] = name
+        hidden = value != 0
+        +text
+    }
 }
 
 /** A labelled number field with its hint, laid out as an edit row. */
@@ -171,6 +227,21 @@ internal fun FlowContent.numberRow(
     hint: String,
     required: Boolean = false,
     placeholder: String? = null,
+    after: (FlowContent.() -> Unit)? = null,
+) = numberRowText(name, label, value?.toString().orEmpty(), min, max, hint, required, placeholder, after = after)
+
+/** [numberRow] with the field's text as typed, so a value the page could not parse is shown back. */
+internal fun FlowContent.numberRowText(
+    name: String,
+    label: String,
+    text: String,
+    min: Int,
+    max: Int?,
+    hint: String,
+    required: Boolean = false,
+    placeholder: String? = null,
+    inputAttributes: Map<String, String> = emptyMap(),
+    after: (FlowContent.() -> Unit)? = null,
 ) {
     val fieldId = "field-$name"
     div("edit-row") {
@@ -183,12 +254,14 @@ internal fun FlowContent.numberRow(
                 id = fieldId
                 classes = setOf("edit-row__field", "edit-row__field--mono")
                 attributes["min"] = min.toString()
-                attributes["max"] = max.toString()
+                if (max != null) attributes["max"] = max.toString()
                 attributes["aria-describedby"] = "$fieldId-hint"
+                inputAttributes.forEach { (k, v) -> attributes[k] = v }
                 if (required) this.required = true
                 if (placeholder != null) this.placeholder = placeholder
-                this.value = value?.toString().orEmpty()
+                this.value = text
             }
+            after?.invoke(this@div)
             div("edit-row__hint") {
                 id = "$fieldId-hint"
                 +hint

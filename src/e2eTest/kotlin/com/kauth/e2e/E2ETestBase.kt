@@ -84,7 +84,7 @@ abstract class E2ETestBase {
         val tenantRepo = FakeTenantRepository()
         val userRepo = FakeUserRepository()
         val appRepo = FakeApplicationRepository()
-        val sessionRepo = FakeSessionRepository()
+        val sessionRepo = FakeSessionRepository(userRepo, appRepo)
         val roleRepo = FakeRoleRepository()
         val groupRepo = FakeGroupRepository()
         val auditLogRepo = FakeAuditLogRepository()
@@ -274,6 +274,15 @@ abstract class E2ETestBase {
                             resourceServerService =
                                 com.kauth.domain.service
                                     .ResourceServerService(resourceServerRepo, auditLogPort),
+                            mfaService =
+                                com.kauth.domain.service.MfaService(
+                                    mfaRepository = com.kauth.fakes.FakeMfaRepository(),
+                                    userRepository = userRepo,
+                                    tenantRepository = tenantRepo,
+                                    passwordHasher = hasher,
+                                    auditLog = auditLogPort,
+                                    roles = roleRepo,
+                                ),
                         )
                     }
                 }

@@ -25,6 +25,13 @@ class FakeGroupRepository :
 
     fun add(group: Group): Group = save(group)
 
+    /** Everyone in at least one group, for a fake that resolves roles through membership. */
+    fun memberIds(): Set<UserId> =
+        groupMembers.values
+            .flatten()
+            .map { UserId(it) }
+            .toSet()
+
     /**
      * [nextId] is deliberately not captured: a database sequence does not give back the ids a
      * rolled-back insert consumed, so neither does this.

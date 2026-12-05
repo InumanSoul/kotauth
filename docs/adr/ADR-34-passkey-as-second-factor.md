@@ -1,0 +1,148 @@
+# ADR-34 — A passkey answers the MFA step after another first factor
+
+**Status:** Accepted. Amends [ADR-16](ADR-16-passkeys-sibling-to-password.md).
+
+## Context
+
+ADR-16 made passkeys a first factor. A passkey sign-in with user verification is multi-factor on
+its own, so it skips the MFA step. A passkey couldn't answer that step, though. A user with a
+passkey and no authenticator app who signed in with a password, an email code, an email link or
+an identity provider was sent to set up an authenticator app when the workspace required MFA, as
+if they had no second factor at all. A workspace that wanted to move people onto passkeys had to
+make them enroll an authenticator app too.
+
+How others do it:
+
+- **Auth0** offers WebAuthn as an MFA factor, with security keys and device biometrics, after the
+  first factor. A user with more than one factor picks one on the challenge, and the result carries
+  `amr: ["mfa"]`.
+- **Keycloak** has a separate *WebAuthn* authenticator for two-factor flows, next to *WebAuthn
+  Passwordless*, each with its own policy, including whether user verification is required.
+- **Clerk** treats passkeys as a first factor. Its second factors are authenticator codes, SMS
+  codes and backup codes. A passkey sign-in doesn't ask for one, and there is no passkey answer
+  to the second-factor step.
+
+## Decision
+
+**A passkey counts as a second factor while the workspace has passkeys on.**
+`MfaService.secondFactorFor(userId, tenant)` returns `AUTHENTICATOR`, `PASSKEY`, `BOTH` or `NONE`.
+A verified, enabled authenticator app in the workspace counts. So does at least one passkey in
+the workspace, but only while `Tenant.passkeysEnabled` is on. The method is pure domain code with
+no HTTP, so other callers such as an MFA impact count can use it.
+
+**A passkey satisfies the requirement; it doesn't create one.** The MFA gate asks
+`secondFactorFor` and decides:
+
+| User has | MFA required for this sign-in | Not required |
+|---|---|---|
+| Authenticator app (alone or with a passkey) | Challenge | Challenge, as before |
+| Passkey only | Passkey step | Proceed, as before |
+| Nothing | Set up an authenticator app | Proceed |
+
+"Required" means policy `required`, policy `required_admins` for a user holding `admin`, or
+`acr_values` asking for multi-factor (ADR-24). So under `optional` a passkey-only user's password
+sign-in and silent SSO behave exactly as before. With passkeys off, a passkey-only user is
+treated as having nothing, as before this ADR.
+
+**The step is a second step, never a skip.** A password alone never completes a sign-in that owes
+the second factor. The challenge page asks for whatever the user can answer with:
+
+| Second factor | Challenge page |
+|---|---|
+| Authenticator app | The code form, as before |
+| Passkey | *Confirm with your passkey* |
+| Both | The code form, and *Use a passkey instead* |
+
+**The assertion is the pending user's, with user verification.**
+`POST /t/{slug}/mfa-challenge/passkey/start` builds WebAuthn request options with
+`allowCredentials` set to the pending user's own credentials and `userVerification: required`. The
+Yubico verifier enforces both: it refuses a credential outside the list and an assertion without
+the UV flag. `WebAuthnService.finishSecondFactor` then checks again, in the domain, that the
+credential belongs to that user in that workspace and that the assertion is user-verified. It
+reuses the passkey sign-in's verification, sign-counter check and cloned-credential removal.
+
+**The step is bound to the MFA-pending cookie.** Both endpoints need a valid, unexpired
+`KOTAUTH_MFA_PENDING` for the workspace. A success clears it.
+
+**The server holds each challenge until its one answer.** A challenge kept only in a cookie can
+be replayed with a captured assertion, and synced passkeys usually report a sign counter of zero,
+so the counter doesn't catch that. As Keycloak keeps the challenge in its authentication session,
+`WebAuthnService` stores every assertion challenge it issues through `WebAuthnChallengeRepository`
+(table `webauthn_challenges`):
+
+- The key is the SHA-256 of the challenge, never the challenge. The row holds the workspace, the
+  purpose (`SIGN_IN` or `SECOND_FACTOR`), the request options, and an expiry 300 seconds out,
+  the ceremony's timeout. Times come from the domain `Clock`.
+- A second-factor challenge is bound to the pending user and to the pending sign-in: the
+  pending cookie's issue time. It answers that one pending sign-in only.
+- The finish reads the challenge the authenticator signed from `clientDataJSON` and consumes it
+  before verification with one conditional `DELETE ... RETURNING` that matches the hash, the
+  workspace, the purpose, the user, the binding and an unexpired expiry. Of any number of
+  concurrent finishes, exactly one gets the row; every other, and every later one, is refused
+  with `InvalidChallenge`. A failed or cancelled attempt spends its challenge too, so it starts
+  again.
+- The hourly cleanup that purges expired sessions and email codes deletes expired challenges.
+- Starting a challenge is limited, so a caller can't write rows without a bound. Both limits are
+  enforced by `WebAuthnService` before it stores anything, through the usual limiter (Redis when
+  configured, failing closed), and a limited start answers `429` and stores nothing.
+  - The passkey sign-in start is anonymous, so it is limited per IP:
+    `PASSKEY_START_LIMIT_PER_MINUTE` (30) starts per minute (`passkey_start:{ip}`). The limit is
+    generous because the sign-in page's autofill calls start on every load; a limited autofill
+    stays quiet and the password form works as usual.
+  - The second-factor start needs a pending sign-in, but one pending sign-in lasts 300 seconds and
+    could start any number of challenges. It has its own limit keyed by the pending user and
+    workspace: `PASSKEY_SECOND_FACTOR_START_LIMIT` (10) starts per 5 minutes
+    (`passkey_2fa_start:{slug}:{userId}`). Keeping it out of the per-IP bucket means autofill on a
+    shared IP can't use up a signed-in user's second step.
+
+The same store backs the passkey sign-in (ADR-16). Its `KOTAUTH_PASSKEY_AUTH` cookie still ties
+the ceremony to the browser that started it, and the finish removes the answered challenge from
+it, but the server's record decides whether the challenge can be answered.
+
+**`amr` names both factors.** On success the code carries the first factor's `amr` plus `swk`
+(synced) or `hwk` (device-bound) and `mfa`, through `AuthMethods.withPasskeySecondFactor`. So
+`isMultiFactor` holds, the `acr` is the PAPE multi-factor URI, and `acr_values` step-up requests
+are satisfied (ADR-24). `auth_time` is when the second factor completed, as with the authenticator
+code.
+
+**Same rate limit as the code.** A finish counts against the challenge's `mfa:{ip}:{slug}`
+limiter. The code form and the passkey share that budget.
+
+**Same audit events.** A passkey answer records `MFA_CHALLENGE_SUCCESS` or `MFA_CHALLENGE_FAILED`
+with `method: passkey` and, on failure, a reason. A sign counter that went backwards still records
+`PASSKEY_REPLAY_REJECTED` and removes the credential.
+
+## Alternatives considered
+
+- **Let a passkey on file skip the step.** That would let a password alone complete the sign-in
+  of anyone who once enrolled a passkey. Rejected.
+- **Make the passkey sign-in itself the only way.** Users of other first factors would still be
+  sent to set up an app. That's the problem this ADR solves.
+- **Allow assertions without user verification, as Auth0's security-key factor can be set to.** The
+  password already proves knowledge, so possession alone would make two factors. Kotauth's
+  passkeys are enrolled as discoverable, user-verifying credentials for passwordless sign-in, and
+  the step promises the same multi-factor `amr` the passkey sign-in earns. Requiring UV keeps one
+  meaning for `swk`/`hwk` + `mfa`.
+
+## Consequences
+
+- Only sign-ins that already owed a second factor change: a passkey-only user is asked for their
+  passkey where they used to be sent to set up an authenticator app. Under `optional`, nothing
+  changes for them unless a client asks for multi-factor through `acr_values`. Enrolling a passkey
+  never makes later sign-ins stricter, unlike enrolling an authenticator app.
+- A user who loses every passkey has no recovery codes for this step. An administrator removes
+  their passkeys (**Reset all** on the user's page, or `reset-admin-passkeys`), and their next
+  sign-in follows the policy as for any user without a second factor. This bites only where a
+  second factor is required.
+- A recovery code left from an abandoned authenticator-app enrollment is still accepted on the
+  challenge. It is the user's own secret, so this is not a bypass.
+- A passkey that cannot do user verification (an old U2F-only key) can't answer the step.
+- The headless email-code API (`/auth/verify-otp`) can't run a WebAuthn ceremony. There, a
+  passkey-only user is treated as having no second factor: `mfa_enrollment_required` when the
+  workspace requires MFA, and a code for the email code alone when it doesn't, as before. Its
+  MFA gate is built without the passkey step. The MFA and passkeys page counts users the way the
+  browser sign-in does, so under `required` a passkey-only user it counts as protected is still sent
+  to setup by this API.
+- Every passkey ceremony writes one row and deletes it. All replicas share it through Postgres,
+  so a challenge started on one replica can be answered on another, and only once.
+- A passkey sign-in started before the upgrade has no server record and must be started again.

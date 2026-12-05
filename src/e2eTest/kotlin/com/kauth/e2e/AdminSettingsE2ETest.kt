@@ -115,6 +115,61 @@ class AdminSettingsE2ETest : E2ETestBase() {
         assertEquals("20", page.locator("input[name=magicLinkTokenTtlMinutes]").inputValue())
     }
 
+    @Test
+    fun `turning every method off holds Save with the reason and turning one on clears it`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/authentication/sign-in-methods")
+        val status = page.locator("[data-save-status=sign-in-methods-form]")
+        val save = page.locator("button[type=submit][form=sign-in-methods-form]")
+        val switches = page.locator("input[data-method-switch]")
+        val force = Locator.SetCheckedOptions().setForce(true)
+
+        for (i in 0 until switches.count()) switches.nth(i).setChecked(false, force)
+
+        val reason = "Turn on at least one method, or nobody will be able to sign in."
+        assertEquals(reason, status.textContent())
+        assertEquals("invalid", status.getAttribute("data-state"))
+        assertEquals("true", save.getAttribute("aria-disabled"))
+        assertEquals("0 of 4 on", page.locator("[data-method-count]").textContent())
+
+        switches.first().setChecked(true, force)
+        assertEquals(null, save.getAttribute("aria-disabled"))
+        assertEquals("1 of 4 on", page.locator("[data-method-count]").textContent())
+    }
+
+    @Test
+    fun `a stricter MFA policy says how many users it sends to setup before saving`() {
+        listOf(10, 11).forEach { id ->
+            userRepo.add(
+                com.kauth.domain.model.User(
+                    id =
+                        com.kauth.domain.model
+                            .UserId(id),
+                    tenantId = workspace.id,
+                    username = "user$id",
+                    email = "user$id@example.test",
+                    fullName = "User $id",
+                    passwordHash = "x",
+                ),
+            )
+        }
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/authentication/mfa")
+        val impact = page.locator("[data-mfa-impact]")
+        assertTrue(isHidden(impact))
+
+        page.locator("input[name=mfaPolicy][value=required]").check()
+        assertFalse(isHidden(impact))
+        assertEquals("2 users will be asked to set up a second factor at next sign-in.", impact.textContent())
+
+        // Nobody here is an admin, so requiring it of admins affects no one.
+        page.locator("input[name=mfaPolicy][value=required_admins]").check()
+        assertTrue(isHidden(impact))
+
+        page.locator("input[name=mfaPolicy][value=optional]").check()
+        assertTrue(isHidden(impact))
+    }
+
     // Stylesheets are not served here, so read the attribute rather than the layout.
     private fun isHidden(locator: Locator) = locator.getAttribute("hidden") != null
 
@@ -159,6 +214,57 @@ class AdminSettingsE2ETest : E2ETestBase() {
     }
 
     @Test
+    fun `an access lifetime the refresh lifetime does not exceed holds Save and says why`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings")
+        val status = page.locator("[data-save-status=general-form]")
+        val error = page.locator("[data-error-for=refreshTokenExpirySeconds]")
+
+        assertTrue(isHidden(error))
+        assertEquals("= 1 hour", page.locator("[data-duration-for=tokenExpirySeconds]").textContent())
+
+        page.locator("input[name=tokenExpirySeconds]").fill("86400")
+        assertEquals("= 1 day", page.locator("[data-duration-for=tokenExpirySeconds]").textContent())
+        assertEquals("Must be longer than the access token.", error.textContent())
+        assertEquals("Fix the highlighted fields", status.textContent())
+
+        page.locator("[data-discard][form=general-form]").click()
+        assertTrue(isHidden(error))
+        assertEquals("No unsaved changes", status.textContent())
+    }
+
+    @Test
+    fun `the zero notes show only while their field reads 0`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/authentication/passwords")
+
+        // Stylesheets are served here only if display is read from the browser, so check the computed style.
+        fun shown(name: String) =
+            page.locator("[data-zero-note=$name]").evaluate("e => getComputedStyle(e).display !== 'none'") as Boolean
+
+        listOf("passwordPolicyHistoryCount", "passwordPolicyMaxAgeDays").forEach { name ->
+            page.fill("input[name=$name]", "5")
+            assertFalse(shown(name), "$name note hidden at 5")
+            page.fill("input[name=$name]", "0")
+            assertTrue(shown(name), "$name note shown at 0")
+        }
+    }
+
+    @Test
+    fun `the sentence users are told follows the password form`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/authentication/passwords")
+        val sentence = page.locator("[data-pw-sentence]")
+
+        page.fill("input[name=passwordPolicyMinLength]", "14")
+        page.locator("input[name=passwordPolicyRequireNumber]").check()
+        assertEquals("At least 14 characters, including a number.", sentence.textContent())
+
+        page.fill("input[name=passwordPolicyMinLength]", "3")
+        assertEquals("\u2026", sentence.textContent())
+    }
+
+    @Test
     fun `a switch toggled by its label counts as a change and Discard turns it back`() {
         loginAsAdmin()
         navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings")
@@ -176,26 +282,56 @@ class AdminSettingsE2ETest : E2ETestBase() {
     }
 
     @Test
-    fun `a bot check edit marks its own card and leaves the Sign-up header clean`() {
+    fun `a bot check edit counts on the Sign-up form and Discard restores it`() {
         loginAsAdmin()
         navigateSafe("$baseUrl/admin/workspaces/settings-ws/authentication/sign-up")
-        val signUp = page.locator("[data-save-status=sign-up-form]")
-        val botCheck = page.locator("[data-save-status=bot-check-form]")
-        val discard = page.locator("[data-discard][form=bot-check-form]")
+        val status = page.locator("[data-save-status=sign-up-form]")
+        val discard = page.locator("[data-discard][form=sign-up-form]")
         val dot = page.locator("[data-unsaved-dot]")
 
-        assertEquals("No unsaved changes", botCheck.textContent())
-        page.locator("input[name=siteKey]").fill("site-key-123")
-        assertEquals("1 unsaved change", botCheck.textContent())
-        assertEquals("No unsaved changes", signUp.textContent())
-        assertTrue(isHidden(page.locator("[data-discard][form=sign-up-form]")))
+        val open = page.locator("input[role=switch][name=registrationEnabled]")
+        val siteKey = page.locator("input[name=botCheckSiteKey]")
+
+        assertEquals("No unsaved changes", status.textContent())
+        val opened = !open.isChecked
+        if (opened) page.locator("label[for=switch-registrationEnabled]").click()
+        assertFalse(siteKey.isVisible, "the keys follow the bot check switch")
+        page.locator("label[for=switch-botCheckEnabled]").click()
+        siteKey.fill("site-key-123")
+        assertEquals(if (opened) "3 unsaved changes" else "2 unsaved changes", status.textContent())
         assertFalse(isHidden(discard))
-        assertFalse(isHidden(dot), "the sidebar dot covers every tracked form on the page")
+        assertFalse(isHidden(dot))
 
         discard.click()
-        assertEquals("", page.locator("input[name=siteKey]").inputValue())
-        assertEquals("No unsaved changes", botCheck.textContent())
+        assertEquals("", siteKey.inputValue())
+        assertFalse(siteKey.isVisible, "Discard turns the switch back off and hides the keys again")
+        assertEquals("No unsaved changes", status.textContent())
         assertTrue(isHidden(dot))
+    }
+
+    @Test
+    fun `the sign-up sections follow the open switch and the field list follows the name fields`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/settings-ws/authentication/sign-up")
+        val open = page.locator("input[role=switch][name=registrationEnabled]")
+        val botCheck = page.locator("input[name=botCheckEnabled]")
+        val wasOn = open.isChecked
+
+        page.locator("label[for=switch-registrationEnabled]").click()
+        assertEquals(!wasOn, botCheck.isVisible, "the bot check shows only while sign-up is open")
+        assertFalse(botCheck.isDisabled, "hidden, never disabled")
+
+        page.locator("input[name=nameFormat]:not(:checked)").check()
+        assertTrue(
+            page
+                .locator("[data-save-status=sign-up-form]")
+                .textContent()
+                .orEmpty()
+                .contains("unsaved changes"),
+        )
+        page.locator("[data-discard][form=sign-up-form]").click()
+        assertEquals(wasOn, open.isChecked)
+        assertEquals(wasOn, botCheck.isVisible)
     }
 
     @Test

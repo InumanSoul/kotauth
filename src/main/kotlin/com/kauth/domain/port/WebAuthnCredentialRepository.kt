@@ -39,8 +39,9 @@ interface WebAuthnCredentialRepository {
         tenantId: TenantId,
     ): Int
 
-    fun countEnrolledUsersByTenantId(tenantId: TenantId): Int
-
     /** Returns the set of user IDs that have at least one credential in [tenantId]. */
     fun findUserIdsWithCredential(tenantId: TenantId): Set<UserId>
+
+    /** How many passkeys each user in [tenantId] has; a user without one is absent. One query. */
+    fun countCredentialsByUser(tenantId: TenantId): Map<UserId, Int>
 }

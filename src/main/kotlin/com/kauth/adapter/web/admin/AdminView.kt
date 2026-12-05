@@ -10,7 +10,6 @@ import com.kauth.domain.model.Group
 import com.kauth.domain.model.PortalLayout
 import com.kauth.domain.model.IdentityProvider
 import com.kauth.domain.model.Role
-import com.kauth.domain.model.Session
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantKey
 import com.kauth.domain.model.User
@@ -19,6 +18,7 @@ import com.kauth.domain.model.UserStatusFilter
 import com.kauth.domain.model.WebhookDelivery
 import com.kauth.domain.model.WebhookEndpoint
 import com.kauth.domain.model.WorkspaceSettingsUpdate
+import com.kauth.domain.service.MfaPolicyImpact
 import kotlinx.html.*
 
 /**
@@ -87,7 +87,21 @@ object AdminView {
         values: WorkspaceSettingsUpdate = WorkspaceSettingsUpdate.from(workspace),
         error: String? = null,
         saved: Boolean = false,
-    ): HTML.() -> Unit = workspaceSettingsPageImpl(workspace, allWorkspaces, loggedInAs, values, error, saved)
+        typedLifetimes: Pair<String, String>? = null,
+        deleteTyped: String? = null,
+        lifetimeError: Pair<String, String>? = null,
+    ): HTML.() -> Unit =
+        workspaceSettingsPageImpl(
+            workspace,
+            allWorkspaces,
+            loggedInAs,
+            values,
+            error,
+            saved,
+            typedLifetimes,
+            deleteTyped,
+            lifetimeError,
+        )
 
     fun signUpPage(
         workspace: Tenant,
@@ -96,9 +110,9 @@ object AdminView {
         values: WorkspaceSettingsUpdate = WorkspaceSettingsUpdate.from(workspace),
         error: String? = null,
         saved: Boolean = false,
-        botCheckSaved: Boolean = false,
+        botCheck: BotCheckFormValues = BotCheckFormValues.from(workspace.botCheck),
     ): HTML.() -> Unit =
-        signUpPageImpl(workspace, allWorkspaces, loggedInAs, values, error, saved, botCheckSaved)
+        signUpPageImpl(workspace, allWorkspaces, loggedInAs, values, error, saved, botCheck)
 
     fun passwordsPage(
         workspace: Tenant,
@@ -150,12 +164,14 @@ object AdminView {
         workspace: Tenant,
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
-        factors: SecondFactors,
+        impact: MfaPolicyImpact,
         baseUrl: String,
         policy: String = workspace.mfaPolicy,
+        filter: MfaUserFilter = MfaUserFilter.ALL,
         error: String? = null,
         saved: Boolean = false,
-    ): HTML.() -> Unit = mfaPageImpl(workspace, allWorkspaces, loggedInAs, factors, baseUrl, policy, error, saved)
+    ): HTML.() -> Unit =
+        mfaPageImpl(workspace, allWorkspaces, loggedInAs, impact, baseUrl, policy, filter, error, saved)
 
     fun brandingPage(
         workspace: Tenant,
@@ -294,29 +310,10 @@ object AdminView {
     // ── Sessions & Audit ────────────────────────────────────────────────
 
     fun activeSessionsPage(
-        workspace: Tenant,
-        sessions: List<Session>,
+        page: SessionsPage,
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
-        userMap: Map<UserId, String> = emptyMap(),
-        clientMap: Map<ApplicationId, String> = emptyMap(),
-        savedParam: String? = null,
-        totalCount: Int = 0,
-        limitValue: String = workspace.maxConcurrentSessions?.toString().orEmpty(),
-        limitError: String? = null,
-    ): HTML.() -> Unit =
-        activeSessionsPageImpl(
-            workspace,
-            sessions,
-            allWorkspaces,
-            loggedInAs,
-            userMap,
-            clientMap,
-            savedParam,
-            totalCount,
-            limitValue,
-            limitError,
-        )
+    ): HTML.() -> Unit = activeSessionsPageImpl(page, allWorkspaces, loggedInAs)
 
     fun auditLogPage(
         workspace: Tenant,
@@ -357,7 +354,8 @@ object AdminView {
         loggedInAs: String,
         error: String? = null,
         savedParam: String? = null,
-    ): HTML.() -> Unit = smtpSettingsPageImpl(workspace, allWorkspaces, loggedInAs, error, savedParam)
+        values: SmtpFormValues = SmtpFormValues.from(workspace),
+    ): HTML.() -> Unit = smtpSettingsPageImpl(workspace, allWorkspaces, loggedInAs, error, savedParam, values)
 
     // ── RBAC ────────────────────────────────────────────────────────────
 
@@ -432,7 +430,9 @@ object AdminView {
         loggedInAs: String,
         newKeyRaw: String? = null,
         error: String? = null,
-    ): HTML.() -> Unit = apiKeysListPageImpl(workspace, apiKeys, allWorkspaces, loggedInAs, newKeyRaw, error)
+        toastMessage: String? = null,
+    ): HTML.() -> Unit =
+        apiKeysListPageImpl(workspace, apiKeys, allWorkspaces, loggedInAs, newKeyRaw, error, toastMessage)
 
     fun createApiKeyPage(
         workspace: Tenant,

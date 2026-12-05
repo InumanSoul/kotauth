@@ -25,7 +25,18 @@ fun Route.adminApiKeyRoutes(apiKeyService: ApiKeyService?) {
         val keys = apiKeyService?.listForTenant(workspace.id) ?: emptyList()
         call.respondHtml(
             HttpStatusCode.OK,
-            AdminView.apiKeysListPage(workspace, keys, wsPairs, session.username),
+            AdminView.apiKeysListPage(
+                workspace,
+                keys,
+                wsPairs,
+                session.username,
+                toastMessage =
+                    when (call.request.queryParameters["saved"]) {
+                        "revoked" -> EnglishStrings.TOAST_API_KEY_REVOKED
+                        "deleted" -> EnglishStrings.TOAST_API_KEY_DELETED
+                        else -> null
+                    },
+            ),
         )
     }
 
@@ -165,7 +176,7 @@ fun Route.adminApiKeyRoutes(apiKeyService: ApiKeyService?) {
         }
         when (val result = svc.revoke(keyId, workspace.id)) {
             is com.kauth.domain.service.ApiKeyResult.Success ->
-                call.respondRedirect("/admin/workspaces/$slug/settings/api-keys")
+                call.respondRedirect("/admin/workspaces/$slug/settings/api-keys?saved=revoked")
             is com.kauth.domain.service.ApiKeyResult.Failure ->
                 call.respond(HttpStatusCode.NotFound, result.error.message)
         }
@@ -185,7 +196,7 @@ fun Route.adminApiKeyRoutes(apiKeyService: ApiKeyService?) {
         }
         when (val result = svc.delete(keyId, workspace.id)) {
             is com.kauth.domain.service.ApiKeyResult.Success ->
-                call.respondRedirect("/admin/workspaces/$slug/settings/api-keys")
+                call.respondRedirect("/admin/workspaces/$slug/settings/api-keys?saved=deleted")
             is com.kauth.domain.service.ApiKeyResult.Failure ->
                 call.respond(HttpStatusCode.NotFound, result.error.message)
         }

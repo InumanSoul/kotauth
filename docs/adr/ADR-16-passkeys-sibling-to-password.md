@@ -1,6 +1,7 @@
 # ADR-16 — Passkeys as sibling to password, not MFA method
 
-**Status:** Accepted (v1.20.0)
+**Status:** Accepted (v1.20.0). Amended by [ADR-34](ADR-34-passkey-as-second-factor.md): a passkey
+also answers the MFA step after another first factor.
 
 ## Context
 

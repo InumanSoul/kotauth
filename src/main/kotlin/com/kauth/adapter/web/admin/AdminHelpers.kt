@@ -1,6 +1,8 @@
 package com.kauth.adapter.web.admin
 
+import com.kauth.domain.model.AdminActor
 import com.kauth.domain.model.Tenant
+import com.kauth.domain.model.UserId
 import io.ktor.http.Parameters
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.plugins.origin
@@ -48,6 +50,17 @@ fun ApplicationCall.adminContext(): AdminRouteContext =
         workspace = attributes[WorkspaceAttr],
         wsPairs = attributes[WsPairsAttr],
     )
+
+/** The signed-in administrator, as recorded on the audit event of what they do. */
+fun ApplicationCall.adminActor(): AdminActor {
+    val session = sessions.get<AdminSession>()!!
+    return AdminActor(
+        userId = UserId(session.userId),
+        username = session.username,
+        ipAddress = request.origin.remoteAddress,
+        userAgent = request.headers["User-Agent"],
+    )
+}
 
 /**
  * Extracts a typed integer ID from a path parameter.

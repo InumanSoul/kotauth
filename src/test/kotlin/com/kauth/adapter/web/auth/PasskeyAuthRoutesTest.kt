@@ -24,6 +24,7 @@ import com.kauth.infrastructure.EncryptionService
 import com.kauth.infrastructure.EnglishOnlyTranslation
 import com.kauth.infrastructure.InMemoryRateLimiter
 import io.ktor.client.plugins.cookies.HttpCookies
+import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -64,6 +65,7 @@ class PasskeyAuthRoutesTest {
     private val tokenPort = FakeTokenPort()
     private val limiter = InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60)
     private val blockedLimiter = InMemoryRateLimiter(maxRequests = 0, windowSeconds = 60)
+    private val challenges = com.kauth.fakes.FakeWebAuthnChallengeRepository()
 
     private val tenant =
         Tenant(
@@ -103,8 +105,12 @@ class PasskeyAuthRoutesTest {
             lastUsedAt = null,
         )
 
-    private fun buildWebAuthnService() =
+    private fun buildWebAuthnService(startLimiter: InMemoryRateLimiter = limiter) =
         WebAuthnService(
+            secondFactorStartLimiter =
+                com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
+            startLimiter = startLimiter,
+            challenges = challenges,
             credentialRepository = credentialRepo,
             relyingParty = relyingParty,
             secretKey = "test-secret-key-32chars-long-xxxx",
@@ -138,6 +144,7 @@ class PasskeyAuthRoutesTest {
         userRepo.add(alice)
         credentialRepo.save(seededCredential)
         relyingParty.throwOnFinishAssertion = null
+        challenges.clear()
     }
 
     private val mfaRepository = com.kauth.fakes.FakeMfaRepository()
@@ -145,6 +152,7 @@ class PasskeyAuthRoutesTest {
     private fun appBlock(
         rateLimiter: InMemoryRateLimiter = limiter,
         mfa: com.kauth.domain.service.MfaService? = null,
+        startLimiter: InMemoryRateLimiter = limiter,
     ): io.ktor.server.application.Application.() -> Unit =
         {
             install(ContentNegotiation) { json() }
@@ -181,7 +189,7 @@ class PasskeyAuthRoutesTest {
                         ),
                     encryptionService = encryptionService,
                     translationPort = EnglishOnlyTranslation(),
-                    webAuthnService = buildWebAuthnService(),
+                    webAuthnService = buildWebAuthnService(startLimiter),
                     passkeyRateLimiter = rateLimiter,
                     mfaService = mfa,
                 )
@@ -191,6 +199,59 @@ class PasskeyAuthRoutesTest {
     // =========================================================================
     // POST /passkeys/authenticate/start
     // =========================================================================
+
+    @Test
+    fun `starts past the per-IP limit answer 429 and store no challenge`() =
+        testApplication {
+            application(appBlock(startLimiter = InMemoryRateLimiter(maxRequests = 2, windowSeconds = 60)))
+            relyingParty.nextAssertionChallenges.addAll(listOf("YzE", "YzI", "YzM"))
+            repeat(2) {
+                assertEquals(HttpStatusCode.OK, client.post("/t/acme/passkeys/authenticate/start").status)
+            }
+
+            val limited = client.post("/t/acme/passkeys/authenticate/start")
+
+            assertEquals(HttpStatusCode.TooManyRequests, limited.status)
+            assertEquals("60", limited.headers[HttpHeaders.RetryAfter])
+            assertTrue(
+                limited.headers
+                    .getAll(HttpHeaders.SetCookie)
+                    .orEmpty()
+                    .none { it.startsWith("KOTAUTH_PASSKEY_AUTH=") },
+            )
+            assertEquals(2, challenges.all.size, "the limited start stored nothing")
+        }
+
+    @Test
+    fun `the sign-in page still renders and signs in with a password while starts are limited`() =
+        testApplication {
+            application(appBlock(startLimiter = blockedLimiter))
+            addSpaApp()
+            val browser =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            assertEquals(HttpStatusCode.TooManyRequests, browser.post("/t/acme/passkeys/authenticate/start").status)
+
+            val page =
+                browser.get(
+                    "/t/acme/authorize?response_type=code&client_id=spa-app&scope=openid" +
+                        "&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback",
+                )
+            assertEquals(HttpStatusCode.OK, page.status)
+            val html = page.bodyAsText()
+            assertTrue("name=\"password\"" in html && "data-passkey-mode=\"login\"" in html)
+
+            val signIn =
+                browser.post("/t/acme/authorize") {
+                    contentType(ContentType.Application.FormUrlEncoded)
+                    setBody("username=alice&password=secret")
+                }
+            assertEquals(HttpStatusCode.Found, signIn.status)
+            assertTrue(signIn.headers[HttpHeaders.Location]!!.startsWith("https://app.example.com/callback?code="))
+            assertTrue(challenges.all.isEmpty())
+        }
 
     @Test
     fun `POST passkeys authenticate start returns options and sets challenge cookie`() =
@@ -332,10 +393,10 @@ class PasskeyAuthRoutesTest {
         }
 
     @Test
-    fun `a challenge cookie from before several could be pending is still accepted`() =
+    fun `a signed challenge cookie the server holds no record of is refused`() =
         testApplication {
             application(appBlock())
-            val legacy =
+            val forged =
                 encryptionService.signCookie(
                     java.util.Base64
                         .getUrlEncoder()
@@ -345,12 +406,48 @@ class PasskeyAuthRoutesTest {
 
             val response =
                 client.post("/t/acme/passkeys/authenticate/finish") {
-                    header(HttpHeaders.Cookie, "KOTAUTH_PASSKEY_AUTH=$legacy")
+                    header(HttpHeaders.Cookie, "KOTAUTH_PASSKEY_AUTH=$forged")
                     contentType(ContentType.Application.Json)
                     setBody(credentialSigning(FakeRelyingPartyAdapter.CANNED_CHALLENGE))
                 }
 
-            assertEquals(HttpStatusCode.OK, response.status)
+            assertEquals(HttpStatusCode.BadRequest, response.status)
+            assertTrue(relyingParty.verifiedAssertionRequests.isEmpty())
+        }
+
+    @Test
+    fun `a replayed finish with the same cookie and assertion is refused`() =
+        testApplication {
+            application(appBlock())
+            val start = client.post("/t/acme/passkeys/authenticate/start")
+            val cookie =
+                start.headers
+                    .getAll(HttpHeaders.SetCookie)!!
+                    .single { it.startsWith("KOTAUTH_PASSKEY_AUTH=") }
+                    .substringBefore(';')
+            val finish = {
+                kotlinx.coroutines.runBlocking {
+                    client.post("/t/acme/passkeys/authenticate/finish") {
+                        header(HttpHeaders.Cookie, cookie)
+                        contentType(ContentType.Application.Json)
+                        setBody(credentialSigning(FakeRelyingPartyAdapter.CANNED_CHALLENGE))
+                    }
+                }
+            }
+
+            assertEquals(HttpStatusCode.OK, finish().status)
+            val replay = finish()
+
+            assertEquals(HttpStatusCode.BadRequest, replay.status)
+            assertEquals(
+                "InvalidChallenge",
+                Json
+                    .parseToJsonElement(replay.bodyAsText())
+                    .jsonObject["error"]
+                    ?.jsonPrimitive
+                    ?.content,
+            )
+            assertEquals(1, relyingParty.verifiedAssertionRequests.size, "the replay never reached verification")
         }
 
     @Test
@@ -499,7 +596,7 @@ class PasskeyAuthRoutesTest {
         )
     }
 
-    private suspend fun io.ktor.server.testing.ApplicationTestBuilder.finishWithOAuthContext(): String {
+    private fun addSpaApp() {
         apps.add(
             com.kauth.domain.model.Application(
                 id =
@@ -517,6 +614,10 @@ class PasskeyAuthRoutesTest {
                         .defaultsFor(com.kauth.domain.model.AccessType.CONFIDENTIAL),
             ),
         )
+    }
+
+    private suspend fun io.ktor.server.testing.ApplicationTestBuilder.finishWithOAuthContext(): String {
+        addSpaApp()
         val plainClient = createClient { followRedirects = false }
         val startResponse = plainClient.post("/t/acme/passkeys/authenticate/start")
         val challengeCookieValue =

@@ -9,6 +9,7 @@ import com.kauth.domain.model.AuthorizationCode
 import com.kauth.domain.model.GrantType
 import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.ResourceServer
+import com.kauth.domain.model.SecondFactor
 import com.kauth.domain.model.Session
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
@@ -240,7 +241,7 @@ class AuthRoutesTest {
     fun `POST authorize redirects to mfa-challenge when user has MFA enabled`() =
         testApplication {
             resetFixtures()
-            every { mfaService.shouldChallengeMfa(UserId(10)) } returns true
+            every { mfaService.secondFactorFor(UserId(10), any()) } returns SecondFactor.AUTHENTICATOR
 
             application {
                 install(ContentNegotiation) { json() }
@@ -303,7 +304,7 @@ class AuthRoutesTest {
     fun `POST authorize sets Secure on KOTAUTH_MFA_PENDING when baseUrl is HTTPS`() =
         testApplication {
             resetFixtures()
-            every { mfaService.shouldChallengeMfa(UserId(10)) } returns true
+            every { mfaService.secondFactorFor(UserId(10), any()) } returns SecondFactor.AUTHENTICATOR
 
             application {
                 install(ContentNegotiation) { json() }
@@ -368,7 +369,7 @@ class AuthRoutesTest {
             val expiredTenant = tenant.copy(securityConfig = tenant.securityConfig.copy(passwordMaxAgeDays = 90))
             tenantRepo.clear()
             tenantRepo.add(expiredTenant)
-            every { mfaService.shouldChallengeMfa(any()) } returns false
+            every { mfaService.secondFactorFor(any(), any()) } returns SecondFactor.NONE
 
             application {
                 install(ContentNegotiation) { json() }
@@ -424,7 +425,7 @@ class AuthRoutesTest {
     fun `POST authorize without KOTAUTH_AUTH_CONTEXT cookie redirects to authorize with session_expired`() =
         testApplication {
             resetFixtures()
-            every { mfaService.shouldChallengeMfa(any()) } returns false
+            every { mfaService.secondFactorFor(any(), any()) } returns SecondFactor.NONE
 
             application {
                 install(ContentNegotiation) { json() }
@@ -468,7 +469,7 @@ class AuthRoutesTest {
     fun `POST authorize with tampered KOTAUTH_AUTH_CONTEXT cookie redirects to authorize with session_expired`() =
         testApplication {
             resetFixtures()
-            every { mfaService.shouldChallengeMfa(any()) } returns false
+            every { mfaService.secondFactorFor(any(), any()) } returns SecondFactor.NONE
 
             application {
                 install(ContentNegotiation) { json() }
@@ -527,7 +528,7 @@ class AuthRoutesTest {
     fun `POST authorize with correct credentials issues auth code and redirects to redirect_uri`() =
         testApplication {
             resetFixtures()
-            every { mfaService.shouldChallengeMfa(any()) } returns false
+            every { mfaService.secondFactorFor(any(), any()) } returns SecondFactor.NONE
 
             application {
                 install(ContentNegotiation) { json() }
@@ -593,7 +594,7 @@ class AuthRoutesTest {
     fun `POST authorize URL-encodes state containing reserved characters`() =
         testApplication {
             resetFixtures()
-            every { mfaService.shouldChallengeMfa(any()) } returns false
+            every { mfaService.secondFactorFor(any(), any()) } returns SecondFactor.NONE
 
             application {
                 install(ContentNegotiation) { json() }
@@ -654,7 +655,7 @@ class AuthRoutesTest {
     fun `POST authorize on success clears KOTAUTH_AUTH_CONTEXT cookie with maxAge=0`() =
         testApplication {
             resetFixtures()
-            every { mfaService.shouldChallengeMfa(any()) } returns false
+            every { mfaService.secondFactorFor(any(), any()) } returns SecondFactor.NONE
 
             application {
                 install(ContentNegotiation) { json() }
@@ -724,7 +725,7 @@ class AuthRoutesTest {
     fun `POST authorize with wrong password returns 401 and re-renders login page`() =
         testApplication {
             resetFixtures()
-            every { mfaService.shouldChallengeMfa(any()) } returns false
+            every { mfaService.secondFactorFor(any(), any()) } returns SecondFactor.NONE
 
             application {
                 install(ContentNegotiation) { json() }
@@ -3609,7 +3610,7 @@ class AuthRoutesTest {
     fun `POST authorize with resource in cookie binds resource identifiers on issued code`() =
         testApplication {
             resetFixtures()
-            every { mfaService.shouldChallengeMfa(any()) } returns false
+            every { mfaService.secondFactorFor(any(), any()) } returns SecondFactor.NONE
 
             application {
                 install(ContentNegotiation) { json() }

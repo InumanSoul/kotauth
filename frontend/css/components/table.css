@@ -311,3 +311,8 @@ tr:hover td      { background: var(--color-row-hover); }
 }
 
 .included-mark svg { width: 14px; height: 14px; }
+
+/* Column widths for tables whose cells hold a badge, a mark or one button. */
+.data-table__col--status { width: 140px; }
+.data-table__col--flag { width: 120px; }
+.data-table__col--actions { width: 100px; }

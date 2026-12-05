@@ -50,8 +50,73 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   refused, records nothing. API events carry the API's identifier and its scope count; an
   application's events carry its client ID and the APIs added or removed. Never a secret.
 
+- **A passkey satisfies the MFA requirement.** When a sign-in needs a second factor (the workspace
+  requires MFA for the user, or the application asks for multi-factor through `acr_values`), a user
+  with a passkey but no authenticator app who signs in with a password, an email code, an email link
+  or an identity provider is asked to **Confirm with your passkey** instead of being sent to set up
+  an authenticator app. Where no second factor is needed, they sign in as before. A password alone
+  still never completes the sign-in. A user with both sees the code form and **Use a passkey
+  instead**. The passkey must be one of the user's own and must verify the user (PIN or biometric).
+  The step lives as long as the pending sign-in and shares the code's rate limit. The code carries
+  the first factor's `amr` plus `swk` or `hwk` and `mfa`. Successes and failures are recorded as
+  `MFA_CHALLENGE_SUCCESS` and `MFA_CHALLENGE_FAILED` with `method: passkey`. This applies only while
+  the workspace has passkeys on; with them off, nothing changes. The headless email-code API can't
+  ask for a passkey, so there a passkey-only user is still treated as having no second factor. See
+  ADR-34.
+- **Search every active session.** The filter on Authentication → Sessions matches user, email,
+  application or IP address across all active sessions in the workspace, not only the ones on the
+  page.
+- **See who a stricter MFA policy affects before saving.** Choosing a stricter policy on MFA and
+  passkeys shows how many users it will send to set up a second factor at their next sign-in. The
+  count leaves out disabled users and counts a passkey as a second factor only while passkey
+  sign-in is on.
+- **An MFA policy change is recorded in the audit log** as `ADMIN_SECURITY_CONFIG_UPDATED` with
+  `field: mfaPolicy`, the old and new values (`from`, `to`) and the administrator who made it
+  (`adminUserId`, `adminUsername`). Saving the same policy records nothing.
+- **Starting a passkey challenge is rate-limited.** Passkey sign-in allows 30 starts per minute per
+  IP, shared across workspaces; past the limit the sign-in page's passkey autofill stays quiet and
+  the password form keeps working. The passkey second factor has its own limit of 10 starts per 5
+  minutes for each pending user, so a busy shared IP can't block it. Both answer `429` with
+  `Retry-After` and store nothing. See the rate limiting guide.
+
 ### Changed
 
+- **Sign-up is redesigned.** The page opens with one switch, **Let people create their own account**,
+  whose hint follows it. While it is off, the email code sign-up, the bot check and the new
+  **What the form asks for** list are hidden; **Name fields** and **Verify the email address** stay,
+  because invited and admin-created users follow them too. Hidden settings keep their stored values
+  when you save. The bot check is now **Check for bots** with its provider, keys and fail-open
+  setting under it, saved by the page's own Save; a blank secret key still keeps the stored one, and
+  `ADMIN_BOT_CHECK_UPDATED` is still recorded. **What the form asks for** follows the name fields as
+  you pick them and leaves out Username when sign-in is by email.
+- **Passwords and General are redesigned.** On Passwords, **What users are told** follows the form
+  as you edit it, shows "…" while the minimum length is out of range, and keeps the same wording as
+  the sign-up and password-change pages. A history of 0 reads "= reuse allowed" and an expiry of 0
+  "= never expires". The breached-password check is its own switch and says it asks an outside
+  service. On General, the workspace's slug is shown (it cannot be changed), each token lifetime
+  shows a readable duration ("= 2 hours") and its error beside the field, and **Delete
+  workspace...** opens the typed confirmation in place. The minimum password length is still 8.
+- **A refresh token must outlive its access token.** Changing either token lifetime, on General or
+  through the REST API, is refused when the refresh lifetime would be equal to or shorter than the
+  access lifetime ("Must be longer than the access token."). A workspace that stored equal
+  lifetimes keeps saving its other pages and API fields, but is refused on its next save of
+  General until the refresh lifetime is raised.
+- **Sign-in methods is redesigned.** Each method is a switch row under an "N of 4 on" counter, with
+  the email link expiry and the email code lockout under their switches. When every method and
+  every identity provider is off, the page says so in red and holds Save; the server still refuses
+  the save. Identity providers are a list with **Configure** and a switch that saves at once, and
+  **Add provider** is a menu (Google, GitHub, OpenID Connect) instead of a grid of tiles.
+- **MFA and passkeys is redesigned.** The users table can be filtered to **No second factor** or **Protected**, shows when each person
+  enrolled their authenticator app and how many passkeys they have, and each row opens the user.
+  The enrollment links copy with a **Copy** button.
+- **Account portal and the other settings pages follow the same layout.** Account portal chooses
+  the portal layout from two thumbnail cards (Sidebar or Tabs) with a copy button for the portal
+  address. Email delivery, Signing keys, API keys, Claim mappers and Backup and import use the same
+  sentence case, form layout, status badges and in-page confirmations as the rest of the console.
+  A revoked or deleted API key now confirms with a message on the list.
+- **Elements marked hidden stay hidden.** In the console, the hosted sign-in pages and the account
+  portal, a part of a page turned off by a switch or a script can no longer show through because a
+  style gave it a display of its own.
 - **The application page is redesigned.** It opens with an overview of the application, then
   cards for redirect URIs, authorized APIs, sign-in and token settings, with the client secret
   and the application's status in side cards. The client secret is shown masked; **Regenerate**
@@ -133,7 +198,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Authentication → MFA and passkeys:** who needs a second factor, on one page with the
     enrolment links and each user's authenticator app and passkey (formerly the separate MFA and
     Passkeys pages).
-  - **Authentication → Sessions:** the concurrent session limit, in a card above the list.
+  - **Authentication → Sessions:** "Active sessions" with the session filter, and the concurrent
+    session limit in a card below the list. **Revoke all…** asks in a bar under the header, which works
+    without JavaScript, states how many sessions it revokes, and keeps your own console session
+    when used on the master workspace.
   - **Settings → Account portal:** the portal layout and whether users can change their own
     username.
   - **Settings → General** keeps the name, public domain, issuer, token lifetimes and the danger
@@ -147,6 +215,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Token lifetimes no longer reset silently.** Saving General with a lifetime that is empty or not
+  a whole number is refused with the reason and what you typed kept; before, it was replaced with
+  3600 or 86400 seconds.
+- **Email delivery keeps what you typed and refuses a bad port.** A refused save re-renders the
+  form with every value you entered (except the password), and a port that is not a number between
+  1 and 65535 is refused with a message; before, it was replaced with 587.
+- **"Revoke all" says the real number.** The Sessions heading and the **Revoke all** confirmation
+  count every active session in the workspace, not only the ones on the page. On the master
+  workspace the confirmation leaves out your own console session, which **Revoke all** keeps.
+- **Revoking a session is scoped to its workspace.** The console's revoke now answers `404` for a
+  session from another workspace, which stays active, and records `ADMIN_SESSION_REVOKED` with the
+  session's user and application and the admin who revoked it. **Revoke all** records the admin
+  too.
 - A refused application edit no longer loses what you typed: the form re-renders with your values
   and the reason, instead of the stored ones.
 - The REST API docs page (`/api/docs`) loads again; a description in the spec broke parsing.
@@ -170,9 +251,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   failed; the provider's page opens with the reason, such as a missing client secret.
 - Signing in to an application with an existing sign-in now checks the account again. A user disabled since gets the sign-in page (or `login_required` for `prompt=none`) instead of a code the application could not exchange, and a deleted one no longer causes a server error. Their sign-in cookie is cleared. No authorization code is issued to a missing or disabled user on any path.
 
+- **A passkey challenge can be answered once.** Each passkey sign-in and passkey second-factor
+  challenge is now held on the server until its answer. The finish consumes it in one step, so a
+  captured answer can't be replayed, even with a synced passkey whose sign counter stays at zero.
+  A challenge also expires with the 300-second ceremony, and a second-factor challenge answers only
+  the pending sign-in it was issued for. A passkey sign-in started before the upgrade must be
+  started again.
+
 ### Migrations
 
 - `V85__assets.sql` — the `assets` table that holds uploaded images.
+- `V86__webauthn_challenges.sql` — the `webauthn_challenges` table that holds passkey challenges
+  until their one answer. Only a hash of each challenge is stored; expired rows are purged hourly.
 
 ### Notes
 

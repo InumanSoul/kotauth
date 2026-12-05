@@ -77,6 +77,10 @@ class PasskeyManagementPageTest {
 
     private fun buildWebAuthnService() =
         WebAuthnService(
+            secondFactorStartLimiter =
+                com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
+            startLimiter = com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
+            challenges = com.kauth.fakes.FakeWebAuthnChallengeRepository(),
             credentialRepository = credentialRepo,
             relyingParty = relyingParty,
             secretKey = "test-secret-key-32chars-long-xxxx",

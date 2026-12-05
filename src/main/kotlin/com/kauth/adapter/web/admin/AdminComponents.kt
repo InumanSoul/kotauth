@@ -456,7 +456,8 @@ fun TR.rowChevronCell() {
 
 /**
  * A switch: a real checkbox with `role="switch"` inside its label, so the form posts without JS.
- * [value] null posts the browser default "on".
+ * [value] null posts the browser default "on". [inputAttrs] are extra attributes on the checkbox
+ * (data hooks for a page's script).
  */
 fun FlowContent.switchControl(
     name: String,
@@ -467,6 +468,7 @@ fun FlowContent.switchControl(
     inputId: String? = null,
     ariaLabel: String? = null,
     describedBy: String? = null,
+    inputAttrs: Map<String, String> = emptyMap(),
     visibleLabel: (LABEL.() -> Unit)? = null,
 ) {
     label("toggle") {
@@ -477,11 +479,35 @@ fun FlowContent.switchControl(
             if (form != null) attributes["form"] = form
             if (ariaLabel != null) attributes["aria-label"] = ariaLabel
             if (describedBy != null) attributes["aria-describedby"] = describedBy
+            attributes.putAll(inputAttrs)
             if (checked) this.checked = true
             if (disabled) this.disabled = true
         }
         span("toggle__track") { span("toggle__thumb") {} }
         visibleLabel?.invoke(this)
+    }
+}
+
+/**
+ * One choice in a `.layout-choice-group`: a real radio inside its label, a sketch of the layout
+ * ([sketchSvg] is trusted markup from the caller, never user input), a title and "Best when" copy.
+ */
+fun FlowContent.layoutChoice(
+    name: String,
+    value: String,
+    checked: Boolean,
+    title: String,
+    description: String,
+    sketchSvg: String,
+) {
+    label("layout-choice") {
+        input(type = InputType.radio, name = name, classes = "layout-choice__input") {
+            this.value = value
+            this.checked = checked
+        }
+        span("layout-choice__figure") { unsafe { +sketchSvg } }
+        span("layout-choice__title") { +title }
+        span("layout-choice__desc") { +description }
     }
 }
 
@@ -493,6 +519,8 @@ fun FlowContent.switchRow(
     description: String? = null,
     disabled: Boolean = false,
     form: String? = null,
+    inputAttrs: Map<String, String> = emptyMap(),
+    descAttrs: Map<String, String> = emptyMap(),
 ) {
     val inputId = "switch-${form?.let { "$it-" }.orEmpty()}$name"
     val descId = description?.let { "$inputId-desc" }
@@ -505,6 +533,7 @@ fun FlowContent.switchRow(
             if (descId != null) {
                 div("toggle-row__desc") {
                     id = descId
+                    attributes.putAll(descAttrs)
                     +description.orEmpty()
                 }
             }
@@ -516,6 +545,7 @@ fun FlowContent.switchRow(
             disabled = disabled,
             inputId = inputId,
             describedBy = descId,
+            inputAttrs = inputAttrs,
         )
     }
 }

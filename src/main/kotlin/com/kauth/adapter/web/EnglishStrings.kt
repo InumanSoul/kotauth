@@ -21,7 +21,8 @@ object EnglishStrings {
     const val EMPTY_ROLES = "No roles in this workspace yet."
     const val EMPTY_GROUPS = "No groups in this workspace yet."
     const val EMPTY_API_KEYS = "No API keys yet."
-    const val EMPTY_WORKSPACE_SESSIONS = "No active sessions in this workspace."
+    const val EMPTY_WORKSPACE_SESSIONS = "No active sessions."
+    const val EMPTY_SESSIONS_NO_MATCH = "No sessions match."
     const val EMPTY_AUDIT_FILTERED = "No events match this filter."
     const val EMPTY_AUDIT = "No audit events recorded yet."
     const val EMPTY_USER_SESSIONS = "No active sessions."
@@ -887,22 +888,27 @@ object EnglishStrings {
     // Workspace delete (Settings → General danger zone).
     const val WORKSPACE_DELETE_TITLE = "Delete this workspace"
     const val WORKSPACE_DELETE_DESC =
-        "Its sign-in pages, tokens, discovery document and admin API stop answering, and every " +
-            "session is signed out. Its data and audit log are kept, and its slug can't be used again. " +
-            "Export it first if you need a copy."
+        "Signs everyone out and stops its sign-in pages, tokens and admin API. Export a backup first."
+    const val WORKSPACE_DELETE_EFFECT_STOPS =
+        "Its sign-in pages, tokens, discovery document and admin API stop answering."
+    const val WORKSPACE_DELETE_EFFECT_SESSIONS = "Every session is signed out."
+    const val WORKSPACE_DELETE_EFFECT_KEPT = "Its data and audit log are kept, and its slug can't be used again."
+    const val WORKSPACE_DELETE_REVEAL = "Delete workspace\u2026"
     const val WORKSPACE_DELETE_CONFIRM_LABEL = "Type the workspace slug to confirm the delete"
     const val WORKSPACE_DELETE_BUTTON = "Delete workspace"
     const val TOAST_WORKSPACE_DELETED = "Workspace deleted."
-
-    // Sign-in methods table columns.
-    const val AUTH_METHODS_TABLE_COL_METHOD = "Method"
-    const val AUTH_METHODS_TABLE_COL_ENABLED = "Enabled"
 
     // Sign-in methods page
     const val SIGN_IN_METHODS_PAGE_SUB = "How people sign in to this workspace's applications."
     const val SIGN_IN_FLOW_HINT = "Whether the sign-in page asks for the identifier on its own first."
     const val SIGN_IN_METHODS_SECTION = "Methods"
-    const val SIGN_IN_METHODS_HINT = "Anyone enrolled in MFA is still challenged, whichever method they use."
+    const val SIGN_IN_METHODS_HINT =
+        "Anyone enrolled in MFA is asked for a second factor after a password, email or social sign-in. " +
+            "A passkey already counts as two."
+    const val SIGN_IN_METHODS_PROVIDER_HELD = "Save or discard your changes above before switching a provider."
+    const val SIGN_IN_METHODS_COUNT = "{count} of {total} on"
+    const val SIGN_IN_METHODS_NONE_ON = "Turn on at least one method, or nobody will be able to sign in."
+    const val SIGN_IN_METHODS_PROVIDERS_FOOTER = "Google, GitHub and any OpenID Connect provider are supported."
     const val SIGN_IN_METHODS_LINK_TTL_LABEL = "Link expiry"
     const val SIGN_IN_METHODS_LINK_TTL_HINT =
         "Minutes a sign-in link stays valid after it is sent, from {min} to {max}. " +
@@ -968,6 +974,87 @@ object EnglishStrings {
     const val ADMIN_NAV_BRANDING = "Branding"
     const val ADMIN_NAV_ACCOUNT_PORTAL = "Account portal"
     const val ADMIN_NAV_EMAIL = "Email delivery"
+
+    // Admin — Signing keys
+    const val SIGNING_KEYS_SUBTITLE = "RS256 key pairs used to sign JWTs for this workspace."
+    const val SIGNING_KEYS_ROTATE = "Rotate signing key"
+    const val SIGNING_KEYS_ROTATE_CONFIRM =
+        "Generate a new signing key? The current key will remain active for verification until manually retired."
+    const val SIGNING_KEYS_COL_KEY_ID = "Key ID"
+    const val SIGNING_KEYS_ACTIVE = "Active"
+    const val SIGNING_KEYS_VERIFICATION_ONLY = "Verification only"
+    const val SIGNING_KEYS_RETIRED = "Retired"
+    const val SIGNING_KEYS_RETIRE = "Retire"
+    const val SIGNING_KEYS_RETIRE_CONFIRM =
+        "Retire this key? Active sessions and tokens signed by it will immediately stop working. " +
+            "This cannot be undone."
+
+    // Admin — API keys
+    const val API_KEYS_SUBTITLE = "Machine-to-machine authentication."
+    const val API_KEYS_CREATE = "Create API key"
+    const val API_KEYS_CREATED = "API key created."
+    const val API_KEYS_COPY = "Copy"
+    const val API_KEYS_COL_PREFIX = "Prefix"
+    const val API_KEYS_COL_SCOPES = "Scopes"
+    const val API_KEYS_COL_LAST_USED = "Last used"
+    const val API_KEYS_NEVER = "Never"
+    const val API_KEYS_BOOTSTRAPPED = "Bootstrapped"
+    const val API_KEYS_ACTIVE = "Active"
+    const val API_KEYS_REVOKED = "Revoked"
+    const val API_KEYS_ENV_MANAGED = "Env-managed"
+    const val API_KEYS_ENV_MANAGED_HINT = "Managed via KAUTH_BOOTSTRAP_API_KEYS. Edit the env var to rotate or revoke."
+    const val API_KEYS_ENV_MANAGED_ICON = "Bootstrap key information"
+    const val API_KEYS_REVOKE = "Revoke"
+    const val API_KEYS_REVOKE_CONFIRM = "Revoke this API key? This cannot be undone."
+    const val API_KEYS_DELETE = "Delete"
+    const val API_KEYS_DELETE_CONFIRM = "Delete this key? It is already revoked, so nothing that uses it will change."
+    const val API_KEYS_DETAILS_SECTION = "Key details"
+    const val API_KEYS_NAME = "Name"
+    const val API_KEYS_NAME_PLACEHOLDER = "e.g. CI/CD pipeline"
+    const val API_KEYS_NAME_HINT = "A descriptive label to identify this key."
+    const val API_KEYS_EXPIRY = "Expiry"
+    const val API_KEYS_EXPIRY_HINT = "Leave blank for keys that never expire."
+    const val API_KEYS_SCOPES_SECTION = "Scopes"
+    const val API_KEYS_SCOPES_PROMPT = "Select permissions for this key"
+    const val API_KEYS_SCOPES_COUNT = "{selected} / {total} selected"
+    const val API_KEYS_SCOPES_ALL = "All"
+    const val API_KEYS_SCOPES_NONE = "None"
+    const val TOAST_API_KEY_REVOKED = "API key revoked."
+    const val TOAST_API_KEY_DELETED = "API key deleted."
+
+    // Admin — Claim mappers
+    const val CLAIM_MAPPERS_SUBTITLE =
+        "Control which user attributes appear as claims in access and ID tokens. " +
+            "Changes take effect on the next token issuance."
+    const val CLAIM_MAPPERS_CREATE = "Create mapper"
+    const val CLAIM_MAPPERS_EDIT = "Edit mapper"
+    const val CLAIM_MAPPERS_COL_ATTRIBUTE = "Attribute key"
+    const val CLAIM_MAPPERS_COL_CLAIM = "Claim name"
+    const val CLAIM_MAPPERS_COL_ACCESS = "Access token"
+    const val CLAIM_MAPPERS_COL_ID = "ID token"
+    const val CLAIM_MAPPERS_DELETE = "Delete"
+    const val CLAIM_MAPPERS_DELETE_CONFIRM =
+        "Delete the mapper for '{attribute}'? The '{claim}' claim will stop appearing in tokens."
+    const val CLAIM_MAPPERS_INCLUDED = "Included"
+    const val CLAIM_MAPPERS_NOT_INCLUDED = "Not included"
+    const val CLAIM_MAPPERS_FORM_SUBTITLE = "Project a user attribute into JWT claims under a custom name."
+    const val CLAIM_MAPPERS_DETAILS_SECTION = "Mapper details"
+    const val CLAIM_MAPPERS_ATTRIBUTE_HINT = "Must match exactly the key set on users via the attributes API."
+    const val CLAIM_MAPPERS_CLAIM_HINT =
+        "Avoid reserved OIDC names (sub, iss, aud, exp, iat, email, etc.). " +
+            "Prefix with 'custom:' to prevent collisions."
+    const val CLAIM_MAPPERS_VISIBILITY_SECTION = "Token visibility"
+    const val CLAIM_MAPPERS_ACCESS_DESC =
+        "Include this claim in the short-lived bearer token sent with API requests."
+    const val CLAIM_MAPPERS_ID_DESC =
+        "Include this claim in the OIDC id_token consumed by clients to display user info."
+
+    // Admin — Backup and import
+    const val BACKUP_OPTIONAL_SECTION = "Optional"
+    const val BACKUP_SLUG_LABEL = "Workspace slug"
+    const val IMPORT_SOURCE_SECTION = "Source"
+    const val IMPORT_DESTINATION_SECTION = "Destination"
+
     const val ADMIN_NAV_SIGNING_KEYS = "Signing keys"
     const val ADMIN_NAV_API_KEYS = "API keys"
     const val ADMIN_NAV_WEBHOOKS = "Webhooks"
@@ -985,6 +1072,7 @@ object EnglishStrings {
     const val EMAIL_DELIVERY_SERVER = "Server"
     const val EMAIL_DELIVERY_HOST = "Host"
     const val EMAIL_DELIVERY_PORT = "Port"
+    const val EMAIL_DELIVERY_PORT_INVALID = "The SMTP port must be a number between 1 and 65535."
     const val EMAIL_DELIVERY_PORT_HINT = "Common: 25 (SMTP), 465 (SMTPS), 587 (STARTTLS)."
     const val EMAIL_DELIVERY_TLS = "Enable TLS / STARTTLS"
     const val EMAIL_DELIVERY_AUTH = "Authentication"
@@ -1012,17 +1100,10 @@ object EnglishStrings {
     // Admin — Account portal: self-service username change
     const val ADMIN_USERNAME_CHANGE_LABEL = "Username"
     const val ADMIN_USERNAME_CHANGE_DESC =
-        "Adds an edit field to the profile page. A user can rename themselves once every 30 days. " +
+        "Adds an edit field to the profile page. A user can rename themselves once every {days} days. " +
             "Their sessions stay signed in, and tokens issued afterwards carry the new preferred_username."
 
     // Admin — register-page bot check (Sign-up page)
-    const val ADMIN_BOT_CHECK_SECTION = "Bot check on sign-up"
-    const val ADMIN_BOT_CHECK_DESC =
-        "Asks the hosted register page to tell people from bots before an account is created. " +
-            "The page loads the provider's widget only while this is on."
-    const val ADMIN_BOT_CHECK_ENABLED_LABEL = "Check for bots on the register page"
-    const val ADMIN_BOT_CHECK_ENABLED_DESC =
-        "Every sign-up must pass the provider's check, verified on the server, and leave a hidden field empty."
     const val ADMIN_BOT_CHECK_PROVIDER = "Provider"
     const val ADMIN_BOT_CHECK_SITE_KEY = "Site key"
     const val ADMIN_BOT_CHECK_SECRET_KEY = "Secret key"
@@ -1031,21 +1112,37 @@ object EnglishStrings {
     const val ADMIN_BOT_CHECK_FAIL_OPEN_LABEL = "Let sign-ups through when the provider can't be reached"
     const val ADMIN_BOT_CHECK_FAIL_OPEN_DESC =
         "Off (recommended): sign-up waits until the provider answers. On: an outage lets sign-ups in unchecked."
-    const val ADMIN_BOT_CHECK_SAVE = "Save bot check"
+    const val ADMIN_BOT_CHECK_UNKNOWN_PROVIDER = "Unknown bot check provider."
+    const val ADMIN_BOT_CHECK_NEEDS_KEYS =
+        "The bot check needs a site key and a secret key before it can be turned on."
 
     // Admin — Sign-up page
     const val SIGN_UP_TITLE = "Sign-up"
     const val SIGN_UP_SUBTITLE = "Who can create an account, and what is checked before it can be used."
     const val SIGN_UP_REGISTRATION_SECTION = "Registration"
     const val SIGN_UP_OPEN_LABEL = "Let people create their own account"
-    const val SIGN_UP_OPEN_DESC =
-        "On: the sign-in page shows a link to the register page. " +
-            "Off: accounts are created by an admin, by invitation or through provisioning."
+    const val SIGN_UP_OPEN_DESC_ON = "The sign-in page shows a link to the register page."
+    const val SIGN_UP_OPEN_DESC_OFF = "Accounts are created by an admin, by invitation or through provisioning."
     const val SIGN_UP_EMAIL_OTP_LABEL = "Create an account from an email code"
+    const val SIGN_UP_NAME_FIELDS_INTRO =
+        "Also shapes invite and profile forms. Applications receive the names as given_name and family_name."
     const val SIGN_UP_CHECKS_SECTION = "Checks before the account is usable"
     const val SIGN_UP_VERIFY_EMAIL_LABEL = "Verify the email address"
     const val SIGN_UP_VERIFY_EMAIL_DESC =
         "New users confirm their address before they can sign in. Needs email delivery to be working."
+    const val SIGN_UP_BOT_LABEL = "Check for bots"
+    const val SIGN_UP_BOT_DESC =
+        "Asks the register page to tell people from bots before an account is created. " +
+            "The provider's widget loads only while this is on."
+    const val SIGN_UP_FORM_SECTION = "What the form asks for"
+    const val SIGN_UP_FIELD_FULL_NAME = "Full name"
+    const val SIGN_UP_FIELD_FIRST_NAME = "First name"
+    const val SIGN_UP_FIELD_LAST_NAME = "Last name"
+    const val SIGN_UP_FIELD_USERNAME = "Username"
+    const val SIGN_UP_FIELD_EMAIL = "Email"
+    const val SIGN_UP_FIELD_PASSWORD = "Password"
+    const val SIGN_UP_USERNAME_NOTE = "Username is not asked for, because sign-in is by email."
+    const val SIGN_UP_FORM_FOLLOWS = "Follows the name fields above and the identifier chosen in "
 
     // Admin — Passwords page
     const val PASSWORDS_TITLE = "Passwords"
@@ -1100,7 +1197,22 @@ object EnglishStrings {
         "Name, password, authenticator app, passkeys and sessions are always available."
     const val ACCOUNT_PORTAL_ADDRESS_SECTION = "Portal address"
     const val ACCOUNT_PORTAL_OPEN = "Open portal"
+    const val ACCOUNT_PORTAL_COPY = "Copy"
+    const val ACCOUNT_PORTAL_COPIED = "Copied"
     const val ACCOUNT_PORTAL_LAYOUT_INVALID = "Not a recognised portal layout."
+
+    // Admin — Sessions page
+    const val SESSIONS_REVOKE_ALL = "Revoke all…"
+    const val SESSIONS_REVOKE_ALL_SUBMIT = "Revoke all"
+    const val SESSIONS_REVOKE_ALL_CONFIRM =
+        "Revoke all {count} sessions? Everyone, including you in other browsers, is signed out."
+    const val SESSIONS_REVOKE_ALL_CONFIRM_ONE =
+        "Revoke the only active session? Everyone, including you in other browsers, is signed out."
+    const val SESSIONS_REVOKE_CONFIRM = "Revoke this session for {user}?"
+    const val SESSIONS_FILTER_LABEL = "Filter sessions"
+    const val SESSIONS_FILTER_PLACEHOLDER = "Filter by user, application or IP address"
+    const val SESSIONS_COL_USER = "User"
+    const val SESSIONS_MACHINE = "Machine to machine"
 
     // Admin — Sessions page: the per-application limit card
     const val SESSION_LIMIT_SECTION = "Session limit"
@@ -1115,6 +1227,34 @@ object EnglishStrings {
         "Off by default. Turn on only if a single-page app sends cookies cross-origin to Kotauth " +
             "(the backend-for-frontend pattern). Public clients using PKCE and bearer tokens don't need it."
     const val GENERAL_SUBTITLE = "The workspace's name, addresses and token lifetimes."
+    const val GENERAL_TITLE = "General"
+    const val GENERAL_WORKSPACE_SECTION = "Workspace"
+    const val GENERAL_WORKSPACE_DESC = "How this workspace is named and where its sign-in pages live."
+    const val GENERAL_NAME_LABEL = "Display name"
+    const val GENERAL_SLUG_LABEL = "Slug"
+    const val GENERAL_SLUG_FIXED = "Cannot be changed"
+    const val GENERAL_PUBLIC_DOMAIN_PLACEHOLDER = "https://auth.example.com"
+    const val GENERAL_ISSUER_LABEL = "Issuer URL"
+    const val GENERAL_ISSUER_HINT =
+        "The iss claim in tokens. Blank uses the public domain and the slug. " +
+            "Changing it invalidates every token already issued."
+    const val GENERAL_TOKENS_SECTION = "Token lifetimes"
+    const val GENERAL_TOKENS_INTRO = "Defaults for every application. An application can set its own."
+    const val GENERAL_ACCESS_LABEL = "Access token"
+    const val GENERAL_ACCESS_HINT = "In seconds, at least 60. Typical: 3600 (1 hour)."
+    const val GENERAL_REFRESH_LABEL = "Refresh token"
+    const val GENERAL_REFRESH_HINT = "In seconds, longer than the access token. Typical: 86400 (1 day)."
+    const val GENERAL_LIFETIME_MIN = "Must be at least 60 seconds."
+    const val GENERAL_LIFETIME_ORDER = "Must be longer than the access token."
+    const val GENERAL_LIFETIME_INVALID = "Token lifetimes must be whole numbers of seconds."
+    const val GENERAL_LIFETIME_ORDER_REFUSED = "Refresh token expiry must be longer than the access token expiry."
+
+    // A readable duration beside a field: "= 2 hours" (readableDuration, mirrored in live-text.js).
+    const val DURATION_NOTE = "= {text}"
+
+    const val PASSWORDS_NOTE_REUSE = "= reuse allowed"
+    const val PASSWORDS_NOTE_NEVER_EXPIRES = "= never expires"
+    const val PASSWORDS_SUMMARY_PENDING = "\u2026"
 
     const val ADMIN_NAME_FORMAT_SECTION = "Name fields"
     const val ADMIN_NAME_FORMAT_FULL_LABEL = "Full name"
@@ -1137,9 +1277,10 @@ object EnglishStrings {
     const val ADMIN_SIGNIN_IDENTIFIER_SECTION = "What users type to identify themselves"
     const val ADMIN_SIGNIN_IDENTIFIER_HINT = "Applies to every method below that asks for an identifier."
     const val ADMIN_SIGNIN_IDENTIFIER_USERNAME_LABEL = "Username"
-    const val ADMIN_SIGNIN_IDENTIFIER_USERNAME_DESC = "Users sign in with their username. This is the default."
+    const val ADMIN_SIGNIN_IDENTIFIER_USERNAME_DESC = "Users sign in with their username."
     const val ADMIN_SIGNIN_IDENTIFIER_EMAIL_LABEL = "Email address"
-    const val ADMIN_SIGNIN_IDENTIFIER_EMAIL_DESC = "Users sign in with their email address."
+    const val ADMIN_SIGNIN_IDENTIFIER_EMAIL_DESC =
+        "Users sign in with their email. The username field is hidden at sign-up."
     const val ADMIN_SIGNIN_IDENTIFIER_EITHER_LABEL = "Username or email"
     const val ADMIN_SIGNIN_IDENTIFIER_EITHER_DESC =
         "Either works. If a value matches one account's username and another's email, " +
@@ -1149,7 +1290,7 @@ object EnglishStrings {
     const val MFA_PAGE_SUBTITLE = "Who needs a second factor, and who has one."
     const val MFA_POLICY_SECTION = "Who needs a second factor"
     const val MFA_POLICY_OPTIONAL_LABEL = "Optional"
-    const val MFA_POLICY_OPTIONAL_DESC = "Users may set up an authenticator app, but are not asked to."
+    const val MFA_POLICY_OPTIONAL_DESC = "Users may add an authenticator app or passkey, but are not asked to."
     const val MFA_POLICY_ADMINS_LABEL = "Required for admins"
     const val MFA_POLICY_ADMINS_DESC =
         "Admins need a second factor and set it up the next time they sign in. Other users may opt in."
@@ -1174,10 +1315,21 @@ object EnglishStrings {
     const val MFA_COL_USER = "User"
     const val MFA_COL_EMAIL = "Email"
     const val MFA_COL_AUTHENTICATOR = "Authenticator app"
-    const val MFA_COL_PASSKEY = "Passkey"
-    const val MFA_ENROLLED = "Set up"
+    const val MFA_COL_PASSKEYS = "Passkeys"
+    const val MFA_AUTHENTICATOR_ENROLLED = "Enrolled {date}"
     const val MFA_NOT_ENROLLED = "Not set up"
+    const val MFA_PASSKEYS_ONE = "1 passkey"
+    const val MFA_PASSKEYS_MANY = "{count} passkeys"
+    const val MFA_PASSKEYS_NONE = "None"
     const val MFA_EMPTY_USERS_LINE = "No users in this workspace."
+    const val MFA_EMPTY_FILTER_LINE = "Nobody in this group."
+    const val MFA_FILTER_LABEL = "Show users by second factor"
+    const val MFA_FILTER_ALL = "All"
+    const val MFA_FILTER_NONE = "No second factor"
+    const val MFA_FILTER_PROTECTED = "Protected"
+    const val MFA_IMPACT_ONE = "1 user will be asked to set up a second factor at next sign-in."
+    const val MFA_IMPACT_MANY = "{count} users will be asked to set up a second factor at next sign-in."
+    const val MFA_ENROLL_LINK_COPY = "Copy"
 
     const val TOAST_BACKUP_EXPORTED = "Backup exported. Download started."
     const val TOAST_BACKUP_IMPORTED = "Workspace imported successfully."
@@ -1466,6 +1618,9 @@ object EnglishStrings {
     const val MFA_CODE_LABEL = "Authentication code"
     const val MFA_CODE_PLACEHOLDER = "Enter 6-digit code or recovery code"
     const val MFA_VERIFY_BUTTON = "Verify"
+    const val MFA_PASSKEY_SUBTITLE = "Confirm it's you with one of your passkeys."
+    const val MFA_PASSKEY_BUTTON = "Confirm with your passkey"
+    const val MFA_USE_PASSKEY_INSTEAD = "Use a passkey instead"
 
     // Second-factor setup during sign-in. {0} = workspace name.
     const val MFA_ENROLL_TITLE = "Set up two-factor authentication"
@@ -2023,8 +2178,6 @@ object EnglishStrings {
         "This is the user's only way to sign in. After unlinking, they can't sign in until you set a " +
             "temporary password or send a reset email. Unlink anyway?"
 
-    const val IDP_COL_PROVIDER = "Provider"
-    const val IDP_COL_STATUS = "Status"
     const val IDP_BUILT_IN = "Built-in adapter"
     const val IDP_JIT_OFF = "JIT off"
     const val IDP_STATUS_ENABLED = "Enabled"

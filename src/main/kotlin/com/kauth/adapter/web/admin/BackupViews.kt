@@ -36,7 +36,7 @@ internal fun workspaceBackupPageImpl(
                 adminPage(
                     "Workspaces" to "/admin",
                     slug to "/admin/workspaces/$slug",
-                    "Settings" to "/admin/workspaces/$slug/settings",
+                    EnglishStrings.ADMIN_RAIL_SETTINGS to "/admin/workspaces/$slug/settings",
                     title = EnglishStrings.BACKUP_PAGE_TITLE,
                     subtitle = EnglishStrings.BACKUP_PAGE_SUBTITLE,
                     sticky = true,
@@ -105,7 +105,7 @@ internal fun workspaceBackupPageImpl(
 
                     // Optional includes
                     div("ov-card") {
-                        h2("ov-card__section-label") { +"Optional" }
+                        h2("ov-card__section-label") { +EnglishStrings.BACKUP_OPTIONAL_SECTION }
                         label("check-row") {
                             input(type = InputType.checkBox, name = "includeSigningKeys") {
                                 attributes["value"] = "true"
@@ -132,7 +132,7 @@ internal fun workspaceBackupPageImpl(
                         div("edit-row") {
                             label("edit-row__label") {
                                 htmlFor = "field-confirmSlug"
-                                +"Workspace slug"
+                                +EnglishStrings.BACKUP_SLUG_LABEL
                             }
                             div {
                                 input(type = InputType.text, name = "confirmSlug") {
@@ -218,7 +218,7 @@ internal fun importTenantPageImpl(
                     id = "backup-import-form"
 
                     div("ov-card") {
-                        h2("ov-card__section-label") { +"Source" }
+                        h2("ov-card__section-label") { +EnglishStrings.IMPORT_SOURCE_SECTION }
                         div("edit-row") {
                             label("edit-row__label") {
                                 htmlFor = "field-envelope"
@@ -249,7 +249,7 @@ internal fun importTenantPageImpl(
                     }
 
                     div("ov-card") {
-                        h2("ov-card__section-label") { +"Destination" }
+                        h2("ov-card__section-label") { +EnglishStrings.IMPORT_DESTINATION_SECTION }
                         div("edit-row") {
                             label("edit-row__label") {
                                 htmlFor = "field-newSlug"

@@ -43,6 +43,14 @@ interface RelyingPartyAdapter {
     fun startAssertion(): Pair<String, String>
 
     /**
+     * Build assertion-options JSON for a passkey asked for as a second factor: `allowCredentials`
+     * lists [allowCredentialIds] (base64url) and user verification is required, so verification
+     * refuses any other credential and any assertion without it.
+     * Returns (publicKeyOptionsJson, challenge base64url).
+     */
+    fun startSecondFactorAssertion(allowCredentialIds: List<String>): Pair<String, String>
+
+    /**
      * Verify an assertion response.
      * Yubico's [com.yubico.webauthn.RelyingParty.finishAssertion] internally calls the
      * injected [com.yubico.webauthn.CredentialRepository] (implemented by

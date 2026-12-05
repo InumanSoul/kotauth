@@ -275,7 +275,9 @@ class AdminApiKeysTest {
                 )
 
             assertEquals(HttpStatusCode.Found, response.status)
-            assertTrue(response.headers["Location"]?.contains("/settings/api-keys") == true)
+            assertEquals("/admin/workspaces/acme/settings/api-keys?saved=revoked", response.headers["Location"])
+            val page = authed.get("/admin/workspaces/acme/settings/api-keys?saved=revoked").bodyAsText()
+            assertTrue(page.contains(com.kauth.adapter.web.EnglishStrings.TOAST_API_KEY_REVOKED))
         }
 
     @Test
@@ -299,7 +301,9 @@ class AdminApiKeysTest {
                 )
 
             assertEquals(HttpStatusCode.Found, response.status)
-            assertTrue(response.headers["Location"]?.contains("/settings/api-keys") == true)
+            assertEquals("/admin/workspaces/acme/settings/api-keys?saved=deleted", response.headers["Location"])
+            val page = authed.get("/admin/workspaces/acme/settings/api-keys?saved=deleted").bodyAsText()
+            assertTrue(page.contains(com.kauth.adapter.web.EnglishStrings.TOAST_API_KEY_DELETED))
         }
 
     // =========================================================================

@@ -4,6 +4,7 @@ import com.kauth.domain.model.AccessType
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.GrantType
+import com.kauth.domain.model.SecondFactor
 import com.kauth.domain.model.SecurityConfig
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
@@ -251,7 +252,7 @@ class SsoCookieTest {
     @Test
     fun `password login sets a signed KOTAUTH_SSO cookie with mfaCompleted=false`() =
         testApplication {
-            every { mfaService.shouldChallengeMfa(any()) } returns false
+            every { mfaService.secondFactorFor(any(), any()) } returns SecondFactor.NONE
             application(appBlock())
 
             val noFollow = createClient { followRedirects = false }
@@ -423,7 +424,7 @@ class SsoCookieTest {
     @Test
     fun `KOTAUTH_SSO cookie is NOT set on failed password login`() =
         testApplication {
-            every { mfaService.shouldChallengeMfa(any()) } returns false
+            every { mfaService.secondFactorFor(any(), any()) } returns SecondFactor.NONE
             application(appBlock())
 
             val noFollow = createClient { followRedirects = false }

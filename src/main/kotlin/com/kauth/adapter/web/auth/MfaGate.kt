@@ -2,6 +2,7 @@ package com.kauth.adapter.web.auth
 
 import com.kauth.adapter.web.EnglishStrings
 import com.kauth.domain.model.AuthMethods
+import com.kauth.domain.model.SecondFactor
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
@@ -15,7 +16,13 @@ import io.ktor.server.response.respondRedirect
 import java.time.Instant
 
 internal const val MFA_PENDING_COOKIE = "KOTAUTH_MFA_PENDING"
-private const val MFA_PENDING_TTL_SECONDS = 300L
+internal const val MFA_PENDING_TTL_SECONDS = 300L
+
+// The pending MFA challenge: `userId|slug|timestampMillis|firstFactorAmr` (amr comma-separated).
+private const val MFA_PENDING_FIELD_COUNT = 4
+private const val MFA_PENDING_SLUG = 1
+private const val MFA_PENDING_ISSUED_AT = 2
+private const val MFA_PENDING_FIRST_FACTOR = 3
 
 internal enum class MfaStep { PROCEED, CHALLENGE, ENROLLMENT_REQUIRED }
 
@@ -28,6 +35,8 @@ internal class MfaGate(
     private val mfaService: MfaService?,
     private val roleRepository: RoleRepository?,
     private val emailConfirmation: EmailConfirmationService? = null,
+    /** Whether this caller can ask for a passkey as the second factor; the headless API cannot. */
+    private val passkeyStepAvailable: Boolean = false,
 ) {
     /** The user whose sign-in waits for their email to be confirmed, or null to go on. */
     fun heldForEmail(
@@ -42,7 +51,11 @@ internal class MfaGate(
         tenant: Tenant,
     ): Boolean = emailConfirmation?.hasConfirmed(userId, tenant) != false
 
-    /** [multiFactorRequested] is a client asking for a multi-factor sign-in through `acr_values`. */
+    /**
+     * [multiFactorRequested] is a client asking for a multi-factor sign-in through `acr_values`.
+     * An authenticator app is always challenged. A passkey alone is asked for only when this
+     * sign-in requires a second factor: it satisfies the requirement, it doesn't create one (ADR-34).
+     */
     fun stepFor(
         userId: UserId,
         tenant: Tenant,
@@ -50,17 +63,39 @@ internal class MfaGate(
         multiFactorRequested: Boolean = false,
     ): MfaStep {
         val service = mfaService ?: return MfaStep.PROCEED
-        if (service.shouldChallengeMfa(userId)) return MfaStep.CHALLENGE
-        if (multiFactorRequested) return MfaStep.ENROLLMENT_REQUIRED
+        val factor = secondFactorFor(userId, tenant)
+        if (factor.acceptsCode) return MfaStep.CHALLENGE
+        val required = multiFactorRequested || policyRequires(service, userId, tenant)
+        return when {
+            !required -> MfaStep.PROCEED
+            factor.acceptsPasskey -> MfaStep.CHALLENGE
+            else -> MfaStep.ENROLLMENT_REQUIRED
+        }
+    }
+
+    private fun policyRequires(
+        service: MfaService,
+        userId: UserId,
+        tenant: Tenant,
+    ): Boolean {
         val policy = tenant.mfaPolicy
-        if (policy == "optional") return MfaStep.PROCEED
+        if (policy == "optional") return false
         val roles =
             if (policy == "required_admins") {
                 roleRepository?.resolveEffectiveRoles(userId, tenant.id).orEmpty()
             } else {
                 emptyList()
             }
-        return if (service.isMfaRequired(policy, roles)) MfaStep.ENROLLMENT_REQUIRED else MfaStep.PROCEED
+        return service.isMfaRequired(policy, roles)
+    }
+
+    /** The second factors [userId] can answer this caller's challenge with. */
+    fun secondFactorFor(
+        userId: UserId,
+        tenant: Tenant,
+    ): SecondFactor {
+        val factor = mfaService?.secondFactorFor(userId, tenant) ?: return SecondFactor.NONE
+        return if (passkeyStepAvailable) factor else factor.withoutPasskey()
     }
 }
 
@@ -182,4 +217,50 @@ private fun ApplicationCall.startMfaChallenge(
     // through the provider round trip in its own state, so it is written fresh here for every path.
     setAuthContextCookie(oauthParams, slug, encryptionService, secure)
     return "/t/$slug/mfa-challenge"
+}
+
+/** A sign-in whose first factor has passed and that waits on its second, read from [MFA_PENDING_COOKIE]. */
+internal data class MfaPending(
+    val userId: UserId,
+    val issuedAtMillis: Long,
+    val firstFactor: List<String>,
+) {
+    fun isExpired(nowMillis: Long = System.currentTimeMillis()): Boolean =
+        nowMillis - issuedAtMillis > MFA_PENDING_TTL_SECONDS * 1000
+
+    /** Ties a passkey challenge to this one pending sign-in: the moment it was issued. */
+    val binding: String get() = issuedAtMillis.toString()
+}
+
+/**
+ * The pending sign-in of this workspace, or null when the cookie is missing, unsigned, malformed
+ * or minted for another workspace. The signature proves only that we minted it; comparing the
+ * slug is what makes it this workspace's.
+ */
+internal fun ApplicationCall.mfaPending(
+    encryptionService: EncryptionService,
+    slug: String,
+): MfaPending? {
+    val raw = request.cookies[MFA_PENDING_COOKIE]?.takeIf { it.isNotBlank() } ?: return null
+    val parts = encryptionService.verifyCookie(raw)?.split("|") ?: return null
+    if (parts.size != MFA_PENDING_FIELD_COUNT || parts[MFA_PENDING_SLUG] != slug) return null
+    return MfaPending(
+        userId = UserId(parts[0].toIntOrNull() ?: return null),
+        issuedAtMillis = parts[MFA_PENDING_ISSUED_AT].toLongOrNull() ?: return null,
+        firstFactor = parts[MFA_PENDING_FIRST_FACTOR].split(",").filter { it.isNotBlank() },
+    )
+}
+
+internal fun ApplicationCall.clearMfaPending(
+    slug: String,
+    secure: Boolean,
+) {
+    response.cookies.append(
+        name = MFA_PENDING_COOKIE,
+        value = "",
+        maxAge = 0L,
+        path = "/t/$slug",
+        httpOnly = true,
+        secure = secure,
+    )
 }

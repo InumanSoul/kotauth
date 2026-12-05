@@ -1,6 +1,7 @@
 package com.kauth.domain.service
 
 import com.kauth.domain.model.AccessType
+import com.kauth.domain.model.AdminActor
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEventType
@@ -223,6 +224,13 @@ class AdminServicesTest {
         val result = callUpdateSettings(tokenExpirySeconds = 3600, refreshTokenExpirySeconds = 1800)
         assertIs<AdminResult.Failure>(result)
         assertIs<AdminError.Validation>(result.error)
+    }
+
+    @Test
+    fun `updateWorkspaceSettings - refresh expiry equal to access expiry is refused`() {
+        val result = callUpdateSettings(tokenExpirySeconds = 3600, refreshTokenExpirySeconds = 3600)
+        assertIs<AdminResult.Failure>(result)
+        assertEquals("Refresh token expiry must be longer than the access token expiry.", result.error.message)
     }
 
     @Test
@@ -2027,6 +2035,40 @@ class AdminServicesTest {
     fun `updateWorkspaceSettings does not fire ADMIN_SECURITY_CONFIG_UPDATED when toggle unchanged`() {
         callUpdateSettings(passwordLoginEnabled = true)
         assertTrue(!auditLog.hasEvent(AuditEventType.ADMIN_SECURITY_CONFIG_UPDATED))
+    }
+
+    @Test
+    fun `an MFA policy change records the field with its old and new value`() {
+        val before = tenants.findBySlug("acme")!!
+        val actor = AdminActor(UserId(7), "root", ipAddress = "203.0.113.9", userAgent = "Browser")
+        wsSvc.updateWorkspaceSettings(
+            "acme",
+            WorkspaceSettingsUpdate.from(before).copy(mfaPolicy = "required"),
+            actor,
+        )
+
+        val event = auditLog.events.single { it.eventType == AuditEventType.ADMIN_SECURITY_CONFIG_UPDATED }
+        assertEquals(
+            mapOf(
+                "adminUserId" to "7",
+                "adminUsername" to "root",
+                "field" to "mfaPolicy",
+                "from" to before.mfaPolicy,
+                "to" to "required",
+            ),
+            event.details,
+        )
+        assertEquals(before.id, event.tenantId)
+        assertEquals("203.0.113.9", event.ipAddress)
+    }
+
+    @Test
+    fun `an unchanged or refused MFA policy records no security change`() {
+        val before = tenants.findBySlug("acme")!!
+        wsSvc.updateWorkspaceSettings("acme", WorkspaceSettingsUpdate.from(before))
+        wsSvc.updateWorkspaceSettings("acme", WorkspaceSettingsUpdate.from(before).copy(mfaPolicy = "sometimes"))
+
+        assertFalse(auditLog.hasEvent(AuditEventType.ADMIN_SECURITY_CONFIG_UPDATED))
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.kauth.domain.service
 
+import com.kauth.domain.model.AdminActor
 import com.kauth.domain.model.AssetSlot
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
@@ -86,9 +87,11 @@ class WorkspaceSettingsService(
         return AdminResult.Success(tenant)
     }
 
+    /** [actor] is the console administrator making the change, recorded on its security events. */
     fun updateWorkspaceSettings(
         slug: String,
         update: WorkspaceSettingsUpdate,
+        actor: AdminActor? = null,
     ): AdminResult<Tenant> {
         val tenant =
             tenantRepository.findBySlug(slug)
@@ -103,7 +106,7 @@ class WorkspaceSettingsService(
         if (saved.publicBaseUrl != tenant.publicBaseUrl) onPublicOriginChanged(saved)
 
         corsPort?.invalidate(slug)
-        recordWorkspaceSettingsAudit(tenant, update)
+        recordWorkspaceSettingsAudit(tenant, update, actor)
 
         return AdminResult.Success(saved)
     }
@@ -249,18 +252,13 @@ class WorkspaceSettingsService(
         if (update.displayName.isBlank()) {
             return AdminError.Validation("Display name is required.")
         }
-        if (update.tokenExpirySeconds < 60) {
-            return AdminError.Validation("Token expiry must be at least 60 seconds.")
-        }
-        if (update.refreshTokenExpirySeconds < update.tokenExpirySeconds) {
-            return AdminError.Validation("Refresh token expiry must be ≥ access token expiry.")
-        }
+        validateLifetimes(update, tenant)?.let { return it }
         // NIST SP 800-63B's floor. Checked only on a change, so a workspace saved lower before keeps saving.
         val minLengthChanged = update.passwordPolicyMinLength != tenant.securityConfig.passwordMinLength
         if (minLengthChanged && update.passwordPolicyMinLength !in PASSWORD_MIN_LENGTH_RANGE) {
             return AdminError.Validation("Password minimum length must be between 8 and 128.")
         }
-        if (update.mfaPolicy !in listOf("optional", "required", "required_admins")) {
+        if (update.mfaPolicy !in MFA_POLICIES) {
             return AdminError.Validation("MFA policy must be 'optional', 'required', or 'required_admins'.")
         }
         // Refused rather than coerced: a negative attempt count used to become 0, which turns lockout
@@ -362,6 +360,7 @@ class WorkspaceSettingsService(
     private fun recordWorkspaceSettingsAudit(
         before: Tenant,
         update: WorkspaceSettingsUpdate,
+        actor: AdminActor?,
     ) {
         auditLog.record(
             AuditEvent(
@@ -389,6 +388,22 @@ class WorkspaceSettingsService(
                             "field" to "passwordLoginEnabled",
                             "value" to update.passwordLoginEnabled.toString(),
                         ),
+                ),
+            )
+        }
+
+        if (before.mfaPolicy != update.mfaPolicy) {
+            auditLog.record(
+                AuditEvent(
+                    tenantId = before.id,
+                    userId = null,
+                    clientId = null,
+                    eventType = AuditEventType.ADMIN_SECURITY_CONFIG_UPDATED,
+                    ipAddress = actor?.ipAddress,
+                    userAgent = actor?.userAgent,
+                    details =
+                        actor?.auditDetails.orEmpty() +
+                            mapOf("field" to "mfaPolicy", "from" to before.mfaPolicy, "to" to update.mfaPolicy),
                 ),
             )
         }
@@ -446,3 +461,21 @@ class WorkspaceSettingsService(
 private val WORKSPACE_IMAGE_SLOTS = listOf(AssetSlot.LOGO, AssetSlot.FAVICON, AssetSlot.LOGIN_BACKGROUND)
 
 const val APP_ICON_NOT_WORKSPACE_IMAGE = "Set an application's icon on that application's page."
+
+private fun validateLifetimes(
+    update: WorkspaceSettingsUpdate,
+    tenant: Tenant,
+): AdminError? {
+    if (update.tokenExpirySeconds < 60) {
+        return AdminError.Validation("Token expiry must be at least 60 seconds.")
+    }
+    // Checked only when a lifetime changes, so a workspace stored with equal lifetimes still saves
+    // its other settings; the General page refuses it on its own save.
+    val lifetimesChanged =
+        update.tokenExpirySeconds != tenant.tokenExpirySeconds ||
+            update.refreshTokenExpirySeconds != tenant.refreshTokenExpirySeconds
+    if (lifetimesChanged && update.refreshTokenExpirySeconds <= update.tokenExpirySeconds) {
+        return AdminError.Validation("Refresh token expiry must be longer than the access token expiry.")
+    }
+    return null
+}

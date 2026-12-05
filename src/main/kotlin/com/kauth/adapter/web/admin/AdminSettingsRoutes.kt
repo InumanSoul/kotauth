@@ -79,21 +79,46 @@ fun Route.adminSettingsRoutes(
         val session = call.sessions.get<AdminSession>()!!
         val workspace = call.attributes[WorkspaceAttr]
         val params = call.receiveParameters()
+        val rawAccess = params["tokenExpirySeconds"]?.trim().orEmpty()
+        val rawRefresh = params["refreshTokenExpirySeconds"]?.trim().orEmpty()
+        val access = rawAccess.toLongOrNull()
+        val refresh = rawRefresh.toLongOrNull()
         val values =
             WorkspaceSettingsUpdate.from(workspace).copy(
                 displayName = params["displayName"]?.trim() ?: "",
                 issuerUrl = params["issuerUrl"]?.trim()?.takeIf { it.isNotBlank() },
                 publicBaseUrl = params["publicBaseUrl"]?.trim()?.takeIf { it.isNotBlank() },
-                tokenExpirySeconds = params["tokenExpirySeconds"]?.toLongOrNull() ?: 3600L,
-                refreshTokenExpirySeconds = params["refreshTokenExpirySeconds"]?.toLongOrNull() ?: 86400L,
+                tokenExpirySeconds = access ?: workspace.tokenExpirySeconds,
+                refreshTokenExpirySeconds = refresh ?: workspace.refreshTokenExpirySeconds,
                 corsAllowCredentials = params.switch("corsAllowCredentials"),
             )
+        // A lifetime the form could not parse is refused, never swapped for a default.
+        val unparsed = access == null || refresh == null
+        val lifetimeError = if (unparsed) null else lifetimeError(values)
+        // General stays strict: a lifetime with an inline error is refused here even when unchanged.
+        val refusal =
+            when {
+                unparsed -> EnglishStrings.GENERAL_LIFETIME_INVALID
+                lifetimeError?.second == EnglishStrings.GENERAL_LIFETIME_ORDER ->
+                    EnglishStrings.GENERAL_LIFETIME_ORDER_REFUSED
+                lifetimeError != null -> lifetimeError.second
+                else -> null
+            }
         call.saveWorkspaceSettings(
             workspaceSettingsService,
             values,
             savedUrl = "/admin/workspaces/${workspace.slug}/settings?saved=true",
+            refusal = refusal,
         ) { error ->
-            AdminView.workspaceSettingsPage(workspace, call.attributes[WsPairsAttr], session.username, values, error)
+            AdminView.workspaceSettingsPage(
+                workspace,
+                call.attributes[WsPairsAttr],
+                session.username,
+                values,
+                error,
+                typedLifetimes = (rawAccess to rawRefresh).takeIf { unparsed },
+                lifetimeError = lifetimeError,
+            )
         }
     }
 
@@ -171,7 +196,7 @@ fun Route.adminSettingsRoutes(
             when (result) {
                 is AdminResult.Success ->
                     call.respondRedirect(
-                        "/admin/workspaces/${workspace.slug}/authentication/sign-up?botCheckSaved=true#bot-check",
+                        "/admin/workspaces/${workspace.slug}/authentication/sign-up?saved=true",
                     )
                 is AdminResult.Failure ->
                     call.respondHtml(
@@ -226,6 +251,7 @@ fun Route.adminSettingsRoutes(
                             call.attributes[WsPairsAttr],
                             session.username,
                             error = result.error.message,
+                            deleteTyped = params["confirmSlug"].orEmpty(),
                         ),
                     )
             }
@@ -252,34 +278,49 @@ fun Route.adminSettingsRoutes(
         val workspace = call.attributes[WorkspaceAttr]
         val slug = workspace.slug
         val params = call.receiveParameters()
-        when (
-            val result =
-                accountService.updateSmtpConfig(
-                    slug = slug,
-                    smtpHost = params["smtpHost"]?.trim()?.takeIf { it.isNotBlank() },
-                    smtpPort = params["smtpPort"]?.toIntOrNull() ?: 587,
-                    smtpUsername = params["smtpUsername"]?.trim()?.takeIf { it.isNotBlank() },
-                    smtpPassword = params["smtpPassword"]?.takeIf { it.isNotBlank() },
-                    smtpFromAddress = params["smtpFromAddress"]?.trim()?.takeIf { it.isNotBlank() },
-                    smtpFromName = params["smtpFromName"]?.trim()?.takeIf { it.isNotBlank() },
-                    smtpTlsEnabled = params["smtpTlsEnabled"] == "true",
-                    smtpEnabled = params["smtpEnabled"] == "true",
-                )
-        ) {
-            is AdminResult.Success ->
-                call.respondRedirect("/admin/workspaces/$slug/settings/email?saved=true")
-            is AdminResult.Failure -> {
-                val wsPairs = call.attributes[WsPairsAttr]
-                call.respondHtml(
-                    HttpStatusCode.UnprocessableEntity,
-                    AdminView.smtpSettingsPage(
-                        workspace,
-                        wsPairs,
-                        session.username,
-                        error = result.error.message,
-                    ),
-                )
+        val values =
+            SmtpFormValues(
+                enabled = params.switch("smtpEnabled"),
+                host = params["smtpHost"]?.trim().orEmpty(),
+                port = params["smtpPort"]?.trim().orEmpty(),
+                tls = params.switch("smtpTlsEnabled"),
+                username = params["smtpUsername"]?.trim().orEmpty(),
+                fromAddress = params["smtpFromAddress"]?.trim().orEmpty(),
+                fromName = params["smtpFromName"]?.trim().orEmpty(),
+            )
+        // A port that is not a valid port number is refused, never swapped for 587, enabled or not.
+        val port = values.port.toIntOrNull()?.takeIf { it in 1..65535 }
+        val failure: String? =
+            if (port == null) {
+                EnglishStrings.EMAIL_DELIVERY_PORT_INVALID
+            } else {
+                (
+                    accountService.updateSmtpConfig(
+                        slug = slug,
+                        smtpHost = values.host.takeIf { it.isNotBlank() },
+                        smtpPort = port,
+                        smtpUsername = values.username.takeIf { it.isNotBlank() },
+                        smtpPassword = params["smtpPassword"]?.takeIf { it.isNotBlank() },
+                        smtpFromAddress = values.fromAddress.takeIf { it.isNotBlank() },
+                        smtpFromName = values.fromName.takeIf { it.isNotBlank() },
+                        smtpTlsEnabled = values.tls,
+                        smtpEnabled = values.enabled,
+                    ) as? AdminResult.Failure
+                )?.error?.message
             }
+        if (failure == null) {
+            call.respondRedirect("/admin/workspaces/$slug/settings/email?saved=true")
+        } else {
+            call.respondHtml(
+                HttpStatusCode.UnprocessableEntity,
+                AdminView.smtpSettingsPage(
+                    workspace,
+                    call.attributes[WsPairsAttr],
+                    session.username,
+                    error = failure,
+                    values = values,
+                ),
+            )
         }
     }
 
@@ -635,7 +676,6 @@ fun Route.adminSettingsRoutes(
     // Sign-in methods lists the identity providers, so it is wired here, beside their service.
     route("/authentication") {
         signInMethodsRoutes(workspaceSettingsService, securityMethodsService, idpService, auditLogRepository)
-        adminMfaRoutes(workspaceSettingsService, userRepository, mfaRepository, webAuthnCredentialRepository, baseUrl)
     }
 }
 
@@ -747,3 +787,17 @@ internal fun AuditLogRepository?.recentSignInFailures(tenantId: TenantId) =
 
 /** Read across every provider, then trimmed per provider by the view. */
 private const val RECENT_SIGN_IN_FAILURES = 200
+
+/** The lifetime field a General save would fail on and its inline message, or null. */
+private fun lifetimeError(values: WorkspaceSettingsUpdate): Pair<String, String>? =
+    when {
+        values.tokenExpirySeconds < MIN_LIFETIME_SECONDS ->
+            "tokenExpirySeconds" to EnglishStrings.GENERAL_LIFETIME_MIN
+        values.refreshTokenExpirySeconds < MIN_LIFETIME_SECONDS ->
+            "refreshTokenExpirySeconds" to EnglishStrings.GENERAL_LIFETIME_MIN
+        values.refreshTokenExpirySeconds <= values.tokenExpirySeconds ->
+            "refreshTokenExpirySeconds" to EnglishStrings.GENERAL_LIFETIME_ORDER
+        else -> null
+    }
+
+private const val MIN_LIFETIME_SECONDS = 60L

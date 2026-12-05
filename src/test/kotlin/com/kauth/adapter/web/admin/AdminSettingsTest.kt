@@ -439,6 +439,97 @@ class AdminSettingsTest {
             assertEquals("/admin/workspaces/acme/settings/email?saved=true", response.headers["Location"])
         }
 
+    @Test
+    fun `a refused email delivery save keeps what was typed and never echoes the password`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val response =
+                authed.submitForm(
+                    url = "/admin/workspaces/acme/settings/email",
+                    formParameters =
+                        Parameters.build {
+                            append("smtpHost", "mail.typed.test")
+                            append("smtpPort", "2525")
+                            append("smtpUsername", "typed-user")
+                            append("smtpPassword", "typed-secret-pw")
+                            append("smtpFromAddress", "not-an-address")
+                            append("smtpFromName", "Typed Name")
+                            append("smtpEnabled", "true")
+                        },
+                )
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            val body = response.bodyAsText()
+            assertTrue(body.contains("mail.typed.test"))
+            assertTrue(body.contains("2525"))
+            assertTrue(body.contains("typed-user"))
+            assertTrue(body.contains("Typed Name"))
+            assertTrue(body.contains("not-an-address"))
+            assertTrue(!body.contains("typed-secret-pw"), "the SMTP password is write-only")
+        }
+
+    @Test
+    fun `a bad SMTP port is refused with 422 and is not defaulted to 587`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            for (bad in listOf("abc", "")) {
+                val response =
+                    authed.submitForm(
+                        url = "/admin/workspaces/acme/settings/email",
+                        formParameters =
+                            Parameters.build {
+                                append("smtpHost", "smtp.example.com")
+                                append("smtpPort", bad)
+                                append("smtpFromAddress", "no-reply@acme.dev")
+                                append("smtpEnabled", "true")
+                            },
+                    )
+
+                assertEquals(HttpStatusCode.UnprocessableEntity, response.status, "port '$bad'")
+                val body = response.bodyAsText()
+                assertTrue(body.contains(com.kauth.adapter.web.EnglishStrings.EMAIL_DELIVERY_PORT_INVALID))
+                assertTrue(!body.contains("""value="587""""), "the port is not defaulted")
+            }
+        }
+
+    @Test
+    fun `an SMTP port outside 1 to 65535 is refused with what was typed, enabled or not`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            val before = tenantRepo.findBySlug("acme")
+
+            for (bad in listOf("0", "65536", "99999")) {
+                for (enabled in listOf("true", "false")) {
+                    val response =
+                        authed.submitForm(
+                            url = "/admin/workspaces/acme/settings/email",
+                            formParameters =
+                                Parameters.build {
+                                    append("smtpHost", "smtp.typed.example")
+                                    append("smtpPort", bad)
+                                    append("smtpFromAddress", "no-reply@acme.dev")
+                                    append("smtpEnabled", enabled)
+                                },
+                        )
+
+                    assertEquals(HttpStatusCode.UnprocessableEntity, response.status, "port '$bad' enabled=$enabled")
+                    val body = response.bodyAsText()
+                    assertTrue(body.contains(com.kauth.adapter.web.EnglishStrings.EMAIL_DELIVERY_PORT_INVALID))
+                    assertTrue(body.contains("""value="$bad""""), "the typed port is kept")
+                    assertTrue(body.contains("smtp.typed.example"), "the typed host is kept")
+                }
+            }
+            assertEquals(before, tenantRepo.findBySlug("acme"))
+        }
+
     // =========================================================================
     // Unsaved changes: save bar and sidebar dot
     // =========================================================================
@@ -540,7 +631,7 @@ class AdminSettingsTest {
         }
 
     @Test
-    fun `the sign-up page shows the bot check card without the stored secret`() =
+    fun `the sign-up page shows the bot check fields without the stored secret`() =
         testApplication {
             application { installTestApp() }
             val authed =
@@ -557,20 +648,6 @@ class AdminSettingsTest {
 
             val body = authed.get("/admin/workspaces/acme/authentication/sign-up").bodyAsText()
 
-            assertTrue(body.contains("id=\"bot-check\""))
-            assertTrue(body.contains("/admin/workspaces/acme/settings/bot-check"))
-            assertTrue(
-                Regex("""<form[^>]*id="bot-check-form"[^>]*data-dirty-form""").containsMatchIn(body),
-                "the bot check is tracked for unsaved changes on its own",
-            )
-            val card = Regex("""id="bot-check".*?</form>""", RegexOption.DOT_MATCHES_ALL).find(body)!!.value
-            val status = tagWith(card, """data-save-status="bot-check-form"""")
-            assertContains(status, """data-state="clean"""")
-            assertContains(tagWith(card, "data-discard"), """form="bot-check-form"""")
-            assertTrue(
-                Regex("""<button[^>]*type="submit"[^>]*form="bot-check-form"""").containsMatchIn(card),
-                "the bot check keeps its own Save in its card",
-            )
             assertTrue(body.contains("value=\"site-key-123\""))
             assertFalse(body.contains("secret-456"), "the secret key is never sent back")
         }
@@ -622,40 +699,6 @@ class AdminSettingsTest {
             val stored = tenantRepo.findBySlug("acme")!!.botCheck
             assertEquals("secret-456", stored.secretKey)
             assertTrue(stored.failOpen)
-        }
-
-    @Test
-    fun `a bot check save reads Saved in its card and leaves the Sign-up header alone`() =
-        testApplication {
-            application { installTestApp() }
-            val authed =
-                createClient {
-                    install(HttpCookies)
-                    followRedirects = false
-                }
-            login(authed)
-
-            val response =
-                authed.submitForm(
-                    url = "/admin/workspaces/acme/settings/bot-check",
-                    formParameters = Parameters.build { append("siteKey", "site-key-123") },
-                )
-            assertEquals(HttpStatusCode.Found, response.status)
-            assertEquals(
-                "/admin/workspaces/acme/authentication/sign-up?botCheckSaved=true#bot-check",
-                response.headers["Location"],
-            )
-
-            val body = authed.get("/admin/workspaces/acme/authentication/sign-up?botCheckSaved=true").bodyAsText()
-            val signUp = tagWith(body, """data-save-status="sign-up-form"""")
-            assertContains(signUp, """data-state="clean"""")
-            assertTrue(body.contains("$signUp</span>"), "the Sign-up header does not claim a save it didn't make")
-            val botCheck = tagWith(body, """data-save-status="bot-check-form"""")
-            assertContains(botCheck, """data-state="saved"""")
-            assertTrue(
-                body.contains("$botCheck${EnglishStrings.SAVE_BAR_SAVED}</span>"),
-                "the bot check card reads Saved",
-            )
         }
 
     @Test
@@ -1575,7 +1618,7 @@ class AdminSettingsTest {
 
             // One grey badge for both states told the operator a configured-but-off provider had
             // never been set up, which is the opposite of the action it needs.
-            assertContains(body, EnglishStrings.IDP_STATUS_DISABLED)
+            assertContains(body, "data-provider=\"oriana\"")
             assertFalse(
                 EnglishStrings.IDP_STATUS_NOT_CONFIGURED in body,
                 "A stored provider has been configured, whatever its switch says",

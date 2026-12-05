@@ -100,3 +100,19 @@
   font-size: 12px;
   color: var(--color-muted);
 }
+
+/* A copy button that reads "Copy", then "Copied". */
+.copy-field__btn--text {
+  font-size: 12px;
+  font-weight: var(--weight-medium);
+  color: var(--color-accent);
+  white-space: nowrap;
+}
+
+/* How many users a stricter policy would send to setup, under the policy radio. */
+.mfa-impact {
+  padding: var(--space-3) var(--space-4);
+  font-size: 12px;
+  line-height: var(--leading-relaxed);
+  color: var(--color-amber);
+}

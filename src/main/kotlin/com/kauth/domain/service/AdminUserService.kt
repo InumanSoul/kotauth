@@ -36,6 +36,9 @@ class AdminUserService(
 ) {
     private val usernameRules = UsernameRules(userRepository, collisionCheck)
 
+    /** Revoking sessions from the console. */
+    val sessions = AdminSessionService(sessionRepository, auditLog)
+
     /** The user whose `sub` is exactly [subject] in [tenantId], or null. */
     fun findBySubject(
         tenantId: TenantId,
@@ -415,22 +418,6 @@ class AdminUserService(
         } catch (e: Exception) {
             AdminResult.Failure(AdminError.Validation("Failed to send test email: ${e.message}"))
         }
-    }
-
-    fun revokeAllSessions(tenantId: TenantId): AdminResult<Int> {
-        val count = sessionRepository.revokeAllForTenant(tenantId)
-        auditLog.record(
-            AuditEvent(
-                tenantId = tenantId,
-                userId = null,
-                clientId = null,
-                eventType = AuditEventType.ADMIN_SESSIONS_REVOKED_ALL,
-                ipAddress = null,
-                userAgent = null,
-                details = mapOf("sessionsRevoked" to count.toString()),
-            ),
-        )
-        return AdminResult.Success(count)
     }
 
     fun updateUser(

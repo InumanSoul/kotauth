@@ -1,6 +1,8 @@
 package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.EnglishStrings
+import com.kauth.domain.model.BotCheckPatch
+import com.kauth.domain.model.BotCheckProvider
 import com.kauth.domain.model.EMAIL_OTP_LOCKOUT_THRESHOLD
 import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.model.MAGIC_LINK_TTL_MINUTES
@@ -8,17 +10,17 @@ import com.kauth.domain.model.MethodKey
 import com.kauth.domain.model.NameFormat
 import com.kauth.domain.model.SignInFlow
 import com.kauth.domain.model.Tenant
+import com.kauth.domain.model.UserId
 import com.kauth.domain.model.WorkspaceSettingsUpdate
-import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.AuditLogRepository
-import com.kauth.domain.port.MfaRepository
 import com.kauth.domain.port.SessionRepository
 import com.kauth.domain.port.UserRepository
-import com.kauth.domain.port.WebAuthnCredentialRepository
 import com.kauth.domain.service.AdminError
 import com.kauth.domain.service.AdminResult
-import com.kauth.domain.service.AdminUserService
+import com.kauth.domain.service.BotCheckSettingsService
 import com.kauth.domain.service.IdentityProviderService
+import com.kauth.domain.service.MfaPolicyImpact
+import com.kauth.domain.service.MfaService
 import com.kauth.domain.service.SecurityMethodsService
 import com.kauth.domain.service.WorkspaceSettingsService
 import io.ktor.http.HttpStatusCode
@@ -58,7 +60,7 @@ internal suspend fun ApplicationCall.saveWorkspaceSettings(
         if (refusal != null) {
             AdminResult.Failure(AdminError.Validation(refusal))
         } else {
-            service.updateWorkspaceSettings(slug, values).andThen(afterSave)
+            service.updateWorkspaceSettings(slug, values, adminActor()).andThen(afterSave)
         }
     when (result) {
         is AdminResult.Success -> respondRedirect(savedUrl)
@@ -74,18 +76,21 @@ private fun AdminResult<*>.andThen(next: () -> AdminResult<*>?): AdminResult<*> 
 }
 
 /**
- * Authentication → Sign-up and Passwords, and the session limit on the Sessions page. Sign-in
- * methods and MFA are wired from [adminSettingsRoutes], which holds their services.
+ * Authentication → Sign-up, Passwords and MFA and passkeys, and the session limit on the Sessions
+ * page. Sign-in methods is wired from [adminSettingsRoutes], which holds the identity providers.
  */
 fun Route.adminAuthenticationRoutes(
     workspaceSettingsService: WorkspaceSettingsService,
     sessionRepository: SessionRepository,
-    adminUserService: AdminUserService,
-    applicationRepository: ApplicationRepository,
+    userRepository: UserRepository,
+    botCheckSettingsService: BotCheckSettingsService? = null,
+    mfaService: MfaService? = null,
+    baseUrl: String = "",
 ) {
     route("/authentication") {
-        signUpRoutes(workspaceSettingsService)
+        signUpRoutes(workspaceSettingsService, botCheckSettingsService)
         passwordsRoutes(workspaceSettingsService)
+        adminMfaRoutes(workspaceSettingsService, userRepository, mfaService, baseUrl)
     }
     post("/sessions/limit") {
         val workspace = call.attributes[WorkspaceAttr]
@@ -103,8 +108,6 @@ fun Route.adminAuthenticationRoutes(
             is AdminResult.Failure ->
                 call.respondSessionsPage(
                     sessionRepository,
-                    adminUserService,
-                    applicationRepository,
                     status = HttpStatusCode.UnprocessableEntity,
                     limitValue = raw.orEmpty(),
                     limitError = result.error.message,
@@ -113,7 +116,10 @@ fun Route.adminAuthenticationRoutes(
     }
 }
 
-private fun Route.signUpRoutes(workspaceSettingsService: WorkspaceSettingsService) {
+private fun Route.signUpRoutes(
+    workspaceSettingsService: WorkspaceSettingsService,
+    botCheckSettingsService: BotCheckSettingsService?,
+) {
     get("/sign-up") {
         val session = call.sessions.get<AdminSession>()!!
         call.respondHtml(
@@ -123,7 +129,6 @@ private fun Route.signUpRoutes(workspaceSettingsService: WorkspaceSettingsServic
                 call.attributes[WsPairsAttr],
                 session.username,
                 saved = call.request.queryParameters["saved"] == "true",
-                botCheckSaved = call.request.queryParameters["botCheckSaved"] == "true",
             ),
         )
     }
@@ -141,13 +146,54 @@ private fun Route.signUpRoutes(workspaceSettingsService: WorkspaceSettingsServic
                 emailOtpSignupEnabled = params.switch("emailOtpSignupEnabled"),
                 nameFormat = nameFormat ?: workspace.nameFormat,
             )
+        // Only a post from the rendered form carries the bot check fields; without them it is left as stored.
+        val botCheckPosted = params[BotCheckFields.PROVIDER_FIELD] != null
+        val provider = BotCheckProvider.parseOrNull(params[BotCheckFields.PROVIDER_FIELD])
+        val botCheck =
+            if (botCheckPosted) {
+                BotCheckFormValues(
+                    enabled = params.switch(BotCheckFields.ENABLED),
+                    provider = provider ?: workspace.botCheck.provider,
+                    siteKey = params[BotCheckFields.SITE_KEY].orEmpty().trim(),
+                    failOpen = params.switch(BotCheckFields.FAIL_OPEN),
+                )
+            } else {
+                BotCheckFormValues.from(workspace.botCheck)
+            }
+        val refusal =
+            when {
+                nameFormatRaw != null && nameFormat == null -> EnglishStrings.ADMIN_NAME_FORMAT_INVALID
+                botCheckPosted && provider == null -> EnglishStrings.ADMIN_BOT_CHECK_UNKNOWN_PROVIDER
+                botCheckPosted && botCheck.missingKeys(params, workspace) -> EnglishStrings.ADMIN_BOT_CHECK_NEEDS_KEYS
+                else -> null
+            }
         call.saveWorkspaceSettings(
             workspaceSettingsService,
             values,
             savedUrl = "/admin/workspaces/${workspace.slug}/authentication/sign-up?saved=true",
-            refusal = EnglishStrings.ADMIN_NAME_FORMAT_INVALID.takeIf { nameFormatRaw != null && nameFormat == null },
+            refusal = refusal,
+            afterSave = {
+                botCheckSettingsService?.takeIf { botCheckPosted }?.update(
+                    workspace.id,
+                    BotCheckPatch(
+                        enabled = botCheck.enabled,
+                        provider = botCheck.provider,
+                        siteKey = botCheck.siteKey,
+                        secretKey = params[BotCheckFields.SECRET_KEY],
+                        failOpen = botCheck.failOpen,
+                    ),
+                    actorUserId = UserId(session.userId),
+                )
+            },
         ) { error ->
-            AdminView.signUpPage(workspace, call.attributes[WsPairsAttr], session.username, values, error)
+            AdminView.signUpPage(
+                workspace,
+                call.attributes[WsPairsAttr],
+                session.username,
+                values,
+                error,
+                botCheck = botCheck,
+            )
         }
     }
 }
@@ -195,6 +241,8 @@ private fun Route.passwordsRoutes(workspaceSettingsService: WorkspaceSettingsSer
         }
     }
 }
+
+private val SWITCH_ON = setOf("true", "on")
 
 /** Authentication → Sign-in methods: identifier, flow and methods in one form; providers listed below. */
 internal fun Route.signInMethodsRoutes(
@@ -275,8 +323,8 @@ internal class SignInMethodsForm private constructor(
             val identifier = LoginIdentifierMode.parseOrNull(identifierRaw)
             val flowRaw = params["signInFlow"]
             val flow = SignInFlow.parseOrNull(flowRaw)
-            // No value attribute on the switches: the browser posts "on" for a checked one.
-            val methods = GRID_METHODS.associateWith { params["enabled_${it.name.lowercase()}"] == "on" }
+            // A checked switch posts "true" (switchRow) or the browser default "on".
+            val methods = GRID_METHODS.associateWith { params["enabled_${it.name.lowercase()}"] in SWITCH_ON }
 
             // An unparseable number is passed on as out of range so it is refused, not ignored.
             fun number(name: String) = params[name]?.trim()?.let { it.toIntOrNull() ?: -1 }
@@ -313,8 +361,7 @@ internal class SignInMethodsForm private constructor(
 internal fun Route.adminMfaRoutes(
     workspaceSettingsService: WorkspaceSettingsService,
     userRepository: UserRepository,
-    mfaRepository: MfaRepository?,
-    webAuthnCredentialRepository: WebAuthnCredentialRepository?,
+    mfaService: MfaService?,
     baseUrl: String,
 ) {
     fun ApplicationCall.page(
@@ -323,24 +370,25 @@ internal fun Route.adminMfaRoutes(
         saved: Boolean = false,
     ): HTML.() -> Unit {
         val workspace = attributes[WorkspaceAttr]
-        val users = userRepository.findByTenantId(workspace.id, null)
-        val factors =
-            SecondFactors(
-                users = users,
-                authenticator =
-                    users
-                        .filter { u -> mfaRepository?.findEnrollmentByUserId(u.id!!)?.verified == true }
-                        .mapNotNull { it.id }
-                        .toSet(),
-                passkey = webAuthnCredentialRepository?.findUserIdsWithCredential(workspace.id).orEmpty(),
-            )
+        // Nullable because adminRoutes takes it as optional; production always wires it. Without it,
+        // nobody has a second factor to show.
+        val impact =
+            mfaService?.policyImpact(workspace)
+                ?: MfaPolicyImpact(
+                    users = userRepository.findByTenantId(workspace.id, null),
+                    authenticatorSince = emptyMap(),
+                    passkeyCounts = emptyMap(),
+                    admins = emptySet(),
+                    passkeysEnabled = workspace.passkeysEnabled,
+                )
         return AdminView.mfaPage(
             workspace,
             attributes[WsPairsAttr],
             sessions.get<AdminSession>()!!.username,
-            factors,
+            impact,
             baseUrl = workspace.publicOrigin(baseUrl),
             policy = policy ?: workspace.mfaPolicy,
+            filter = MfaUserFilter.of(request.queryParameters["f"]),
             error = error,
             saved = saved,
         )
@@ -359,4 +407,13 @@ internal fun Route.adminMfaRoutes(
             savedUrl = "/admin/workspaces/${workspace.slug}/authentication/mfa?saved=true",
         ) { error -> call.page(policy, error) }
     }
+}
+
+// Checked before any write, so a bot check that can't be turned on saves nothing at all.
+private fun BotCheckFormValues.missingKeys(
+    params: Parameters,
+    workspace: Tenant,
+): Boolean {
+    val noSecret = params[BotCheckFields.SECRET_KEY].isNullOrBlank() && workspace.botCheck.secretKey.isNullOrBlank()
+    return enabled && (siteKey.isBlank() || noSecret)
 }

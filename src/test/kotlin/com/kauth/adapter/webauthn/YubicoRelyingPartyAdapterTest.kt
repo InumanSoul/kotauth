@@ -1,12 +1,14 @@
 package com.kauth.adapter.webauthn
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.yubico.webauthn.AssertionRequest
 import com.yubico.webauthn.CredentialRepository
 import com.yubico.webauthn.RegisteredCredential
 import com.yubico.webauthn.RelyingParty
 import com.yubico.webauthn.data.PublicKeyCredentialCreationOptions
 import com.yubico.webauthn.data.PublicKeyCredentialDescriptor
 import com.yubico.webauthn.data.RelyingPartyIdentity
+import com.yubico.webauthn.data.UserVerificationRequirement
 import java.util.Optional
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -102,5 +104,25 @@ class YubicoRelyingPartyAdapterTest {
         val (json, _) = adapter.startAssertion()
 
         assertTrue(json.contains("\"rpId\":\"${relyingParty.identity.id}\""), json)
+    }
+
+    @Test
+    fun `a second-factor challenge lists only the given credentials and requires user verification`() {
+        val ids = listOf("YWxpY2UtcGhvbmU", "YWxpY2UtbGFwdG9w")
+        val (json, challenge) = adapter.startSecondFactorAssertion(ids)
+
+        // The same reconstruction finishAssertion performs, so verification sees both restrictions.
+        val mapper = ObjectMapper()
+        val wrapped = mapper.createObjectNode()
+        wrapped.set<com.fasterxml.jackson.databind.JsonNode>(
+            "publicKeyCredentialRequestOptions",
+            mapper.readTree(json).get("publicKey"),
+        )
+        val request = AssertionRequest.fromJson(mapper.writeValueAsString(wrapped))
+        val options = request.publicKeyCredentialRequestOptions
+
+        assertEquals(ids, options.allowCredentials.get().map { it.id.base64Url })
+        assertEquals(Optional.of(UserVerificationRequirement.REQUIRED), options.userVerification)
+        assertEquals(challenge, options.challenge.base64Url)
     }
 }

@@ -30,7 +30,6 @@
 /* ── Nested surfaces ───────────────────────────────────────────────────── */
 
 .ov-card > .data-table,
-.ov-card > .method-table,
 .ov-card > .notice {
   border: none;
   margin-bottom: 0;
@@ -38,6 +37,9 @@
 
 /* A table filling the card meets its edges, so its own outer rules are redundant. */
 .ov-card > .data-table tbody tr:last-child td { border-bottom: none; }
+
+/* A card whose header holds a dropdown menu must not clip its list. */
+.ov-card--menu { overflow: visible; }
 
 /* ── Section label (divider heading row) ───────────────────────────────── */
 
@@ -58,6 +60,17 @@
   gap: var(--space-3);
 }
 
+
+/* A heading inside the label row, beside a count or an action. */
+.ov-card__title { font: inherit; letter-spacing: inherit; margin: 0; }
+.ov-card__count { font-size: var(--text-sm); font-weight: var(--weight-normal); color: var(--color-muted); }
+.ov-card__footer {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  padding: var(--space-3) var(--space-4);
+  margin: 0;
+  border-top: 0.5px solid var(--color-border);
+}
 
 /* A sentence under a section label saying what the card is for. */
 .ov-card__intro {

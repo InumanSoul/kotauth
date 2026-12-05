@@ -1,6 +1,6 @@
 # Rate Limiting
 
-Kotauth protects authentication endpoints with a sliding-window rate limiter. Each protected endpoint tracks requests per IP address per tenant and rejects with `429 Too Many Requests` when the limit is exceeded.
+Kotauth protects authentication endpoints with a sliding-window rate limiter. Each protected endpoint tracks requests per IP address and per tenant (except `passkey_start`, per IP only, and `passkey_2fa_start`, per pending user), and rejects with `429 Too Many Requests` when the limit is exceeded.
 
 ---
 
@@ -9,13 +9,15 @@ Kotauth protects authentication endpoints with a sliding-window rate limiter. Ea
 | Endpoint | Key format | Limit | Window |
 |---|---|---|---|
 | `POST /t/{slug}/authorize` (login) | `login:{ip}:{slug}` | 5 requests | 60 seconds |
-| `POST /t/{slug}/mfa-challenge` | `mfa:{ip}:{slug}` | 5 requests | 5 minutes |
+| `POST /t/{slug}/mfa-challenge`, `POST /t/{slug}/mfa-challenge/passkey/finish` | `mfa:{ip}:{slug}` (shared) | 5 requests | 5 minutes |
+| `POST /t/{slug}/passkeys/authenticate/start` | `passkey_start:{ip}` (shared, all workspaces) | 30 requests | 60 seconds |
+| `POST /t/{slug}/mfa-challenge/passkey/start` | `passkey_2fa_start:{slug}:{userId}` (the pending user) | 10 requests | 5 minutes |
 | `POST /t/{slug}/register` | `register:{ip}:{slug}` | 3 requests | 5 minutes |
 | `POST /t/{slug}/forgot-password` | `forgot:{ip}:{slug}` | 3 requests | 5 minutes |
 | `POST /t/{slug}/reset-password` | `reset:{ip}:{slug}` | 3 requests | 5 minutes |
 | `POST /t/{slug}/protocol/openid-connect/token` | `token:{ip}:{slug}` | 20 requests | 60 seconds |
 
-Limits are configured in `ServiceGraph.kt` and apply per-IP per-tenant. A user on IP `1.2.3.4` hitting the `acme` workspace login is tracked independently from the same IP hitting the `demo` workspace.
+Limits are configured in `ServiceGraph.kt` and apply per-IP per-tenant, except `passkey_start`, which is per IP and shared across workspaces (one IP gets one budget however many workspaces it starts challenges in), and `passkey_2fa_start`, which is per pending user: the second-factor start needs a pending sign-in, so it is keyed by who signed in rather than where from. A user on IP `1.2.3.4` hitting the `acme` workspace login is tracked independently from the same IP hitting the `demo` workspace.
 
 ---
 
@@ -113,7 +115,7 @@ The startup probe (`RedisHealthProbe`) catches a misconfigured or downed Redis b
 kauth:rl:<bucket>:<key>
 ```
 
-Where `<bucket>` is one of `login`, `register`, `token`, `mfa`. The `<key>` portion is the same `{ip}:{slug}` shape as in the InMemory implementation. The prefix lets multiple Kotauth deployments share a Redis instance safely if they namespace by Redis DB or use distinct hosts.
+Where `<bucket>` is one of `login`, `register`, `token`, `mfa`, `passkey_start`, `passkey_2fa_start`. The `<key>` portion is the same shape as in the InMemory implementation: `{ip}:{slug}`, `{ip}` for `passkey_start`, `{slug}:{userId}` for `passkey_2fa_start`. The prefix lets multiple Kotauth deployments share a Redis instance safely if they namespace by Redis DB or use distinct hosts.
 
 ---
 
@@ -122,7 +124,8 @@ Where `<bucket>` is one of `login`, `register`, `token`, `mfa`. The `<key>` port
 When a request is rate-limited:
 
 - **Login (`POST /authorize`)** — returns the login page with an error message asking the user to try again later.
-- **MFA challenge (`POST /mfa-challenge`)** — returns the MFA page with an error message. The 5-attempt limit prevents brute-forcing the 6-digit TOTP code within the 5-minute MFA pending window.
+- **MFA challenge (`POST /mfa-challenge`)** — returns the MFA page with an error message. The 5-attempt limit prevents brute-forcing the 6-digit TOTP code within the 5-minute MFA pending window. A passkey answer (`POST /mfa-challenge/passkey/finish`) counts against the same limit and gets `429` with `Retry-After`.
+- **Passkey start** — `429` with `Retry-After` and no challenge stored. Each start stores a challenge on the server, so the limit bounds what an anonymous caller can write. It is generous because the sign-in page's passkey autofill calls start on every load; a limited autofill fails silently and the password form keeps working. The second-factor start (`passkey_2fa_start`) answers the same way; its own per-user bucket means passkey autofill on a shared IP can't use up a signed-in user's second step. Like every bucket they fail closed when Redis is unreachable.
 - **Registration (`POST /register`)** — returns the registration page with an error message.
 - **Forgot password (`POST /forgot-password`)** — silently redirects to the "sent" confirmation page (does not reveal whether the rate limit was hit, to prevent email enumeration).
 - **Reset password (`POST /reset-password`)** — returns the reset page with an error message. Prevents repeated password attempts against a leaked reset token.

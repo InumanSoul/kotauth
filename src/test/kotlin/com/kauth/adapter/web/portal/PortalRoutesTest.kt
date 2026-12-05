@@ -504,6 +504,10 @@ class PortalRoutesTest {
             )
             val webAuthnSvc =
                 WebAuthnService(
+                    secondFactorStartLimiter =
+                        com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
+                    startLimiter = com.kauth.infrastructure.InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60),
+                    challenges = com.kauth.fakes.FakeWebAuthnChallengeRepository(),
                     credentialRepository = credRepo,
                     relyingParty = FakeRelyingPartyAdapter(),
                     secretKey = "test-secret-key-32-chars-minimum!!",

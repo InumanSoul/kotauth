@@ -29,6 +29,7 @@ import com.kauth.adapter.persistence.PostgresTenantRepository
 import com.kauth.adapter.persistence.PostgresThemeRepository
 import com.kauth.adapter.persistence.PostgresUserAttributeRepository
 import com.kauth.adapter.persistence.PostgresUserRepository
+import com.kauth.adapter.persistence.PostgresWebAuthnChallengeRepository
 import com.kauth.adapter.persistence.PostgresWebAuthnCredentialRepository
 import com.kauth.adapter.persistence.PostgresWebhookDeliveryRepository
 import com.kauth.adapter.persistence.PostgresWebhookEndpointRepository
@@ -97,6 +98,9 @@ import com.kauth.domain.service.LauncherService
 import com.kauth.domain.service.MfaService
 import com.kauth.domain.service.OAuthService
 import com.kauth.domain.service.OidcTokenValidator
+import com.kauth.domain.service.PASSKEY_SECOND_FACTOR_START_LIMIT
+import com.kauth.domain.service.PASSKEY_SECOND_FACTOR_START_WINDOW_SECONDS
+import com.kauth.domain.service.PASSKEY_START_LIMIT_PER_MINUTE
 import com.kauth.domain.service.ResourceServerService
 import com.kauth.domain.service.RoleGroupService
 import com.kauth.domain.service.SecurityMethodsService
@@ -256,7 +260,13 @@ data class ServiceGraph(
             val resourceServerRepository = PostgresResourceServerRepository()
             val tenantKeyRepository = PostgresTenantKeyRepository(encryptionService)
             val sessionRepository: SessionRepository =
-                redisClientHolder?.let { RedisSessionRepository(it.commands) }
+                redisClientHolder?.let {
+                    RedisSessionRepository(
+                        it.commands,
+                        userRepository = userRepository,
+                        applicationRepository = applicationRepository,
+                    )
+                }
                     ?: PostgresSessionRepository()
             val authCodeRepository = PostgresAuthorizationCodeRepository()
             val auditLogRepository = PostgresAuditLogRepository()
@@ -577,6 +587,7 @@ data class ServiceGraph(
                     tokenPort = tokenAdapter,
                     auditLog = auditLogAdapter,
                 )
+            val webAuthnCredentialRepository: WebAuthnCredentialRepository = PostgresWebAuthnCredentialRepository()
             val mfaService =
                 MfaService(
                     mfaRepository = mfaRepository,
@@ -585,6 +596,8 @@ data class ServiceGraph(
                     passwordHasher = passwordHasher,
                     auditLog = auditLogAdapter,
                     factorChangeNotifier = factorChangeNotifier,
+                    passkeys = webAuthnCredentialRepository,
+                    roles = roleRepository,
                 )
             val apiKeyService =
                 ApiKeyService(
@@ -643,7 +656,6 @@ data class ServiceGraph(
                 )
 
             // -- WebAuthn (passkeys) ------------------------------------------
-            val webAuthnCredentialRepository: WebAuthnCredentialRepository = PostgresWebAuthnCredentialRepository()
             val rpHost = java.net.URI(config.baseUrl).host
             val yubicoRelyingParty: RelyingParty =
                 RelyingParty
@@ -664,6 +676,19 @@ data class ServiceGraph(
             val webAuthnService =
                 WebAuthnService(
                     credentialRepository = webAuthnCredentialRepository,
+                    challenges = PostgresWebAuthnChallengeRepository(),
+                    startLimiter =
+                        buildRateLimiter(
+                            max = PASSKEY_START_LIMIT_PER_MINUTE,
+                            windowSecs = 60,
+                            prefix = "passkey_start",
+                        ),
+                    secondFactorStartLimiter =
+                        buildRateLimiter(
+                            max = PASSKEY_SECOND_FACTOR_START_LIMIT,
+                            windowSecs = PASSKEY_SECOND_FACTOR_START_WINDOW_SECONDS,
+                            prefix = "passkey_2fa_start",
+                        ),
                     userRepository = userRepository,
                     tenantRepository = tenantRepository,
                     relyingParty = relyingPartyAdapter,

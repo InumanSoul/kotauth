@@ -36,6 +36,91 @@ class AdminSignInMethodsPageTest : AuthenticationPageTestSupport() {
         }
 
     @Test
+    fun `the methods card counts what is on and carries what the all-off hold needs`() =
+        adminTest { client ->
+            seedEverythingOn()
+            idpRepo.seed(workspaceId, provider = "google")
+            idpRepo.seed(workspaceId, provider = "oriana", enabled = false)
+
+            val html = client.get(page).bodyAsText()
+
+            assertContains(html, """data-providers-on="1"""")
+            assertContains(html, """data-message="${EnglishStrings.SIGN_IN_METHODS_NONE_ON}"""")
+            assertContains(html, """data-method-count="">4 of 4 on</span>""")
+            assertContains(html, """data-method-total="4"""")
+            assertContains(html, EnglishStrings.SIGN_IN_METHODS_HINT)
+            assertContains(html, "data-provider-held")
+            assertTrue(inputTag(html, "enabled_password").contains("data-method-switch"))
+        }
+
+    @Test
+    fun `the total counts every method row, including one that needs SMTP`() =
+        adminTest { client ->
+            tenantRepo.update(stored().copy(smtpEnabled = false))
+
+            val html = client.get(page).bodyAsText()
+
+            val rows = Regex("""data-method-key="""").findAll(html).count()
+            assertContains(html, """data-method-total="$rows"""")
+            assertContains(html, "of $rows on")
+        }
+
+    @Test
+    fun `the providers card has an add menu and its footer, and no tile grid`() =
+        adminTest { client ->
+            idpRepo.seed(workspaceId, provider = "google")
+
+            val html = client.get(page).bodyAsText()
+            val providers = html.substringAfter("id=\"providers\"")
+
+            assertContains(providers, "details class=\"menu\"")
+            assertContains(providers, """href="$ws/settings/identity-providers/github"""")
+            assertContains(providers, """href="$ws/settings/identity-providers/new"""")
+            val menu =
+                providers
+                    .substringAfter(
+                        ">${EnglishStrings.SIGN_IN_METHODS_ADD_PROVIDER}<",
+                    ).substringBefore("</details>")
+            assertFalse(
+                menu.contains("identity-providers/google\""),
+                "a configured built-in is in the list, not the menu",
+            )
+            assertContains(providers, EnglishStrings.SIGN_IN_METHODS_PROVIDERS_FOOTER)
+            assertFalse(html.contains("provider-tile"))
+        }
+
+    @Test
+    fun `the switches post true and a checked one is read as on`() =
+        adminTest { client ->
+            seedEverythingOn()
+
+            val response =
+                client.post(page) {
+                    append("enabled_password", "true")
+                    append("enabled_passkey", "true")
+                }
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertTrue(stored().securityConfig.passwordLoginEnabled)
+            assertTrue(stored().passkeysEnabled)
+            assertFalse(stored().securityConfig.magicLinkEnabled)
+        }
+
+    @Test
+    fun `a provider that is switched off does not count as a way to sign in`() =
+        adminTest { client ->
+            idpRepo.seed(workspaceId, provider = "oriana", enabled = false)
+            val before = seedEverythingOn()
+
+            val response = client.post(page) { append("loginIdentifierMode", "USERNAME") }
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertContains(response.bodyAsText(), AdminError.NoMethodsEnabled.message)
+            assertEquals(before, stored())
+            assertEquals(0, auditLogPort.countOf(AuditEventType.ADMIN_TENANT_UPDATED))
+        }
+
+    @Test
     fun `the stored identifier and flow are checked`() =
         adminTest { client ->
             seedEverythingOn()

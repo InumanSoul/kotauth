@@ -19,3 +19,6 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
+
+/* An element marked hidden stays hidden, whatever display a component gives its class. */
+[hidden] { display: none !important; }

@@ -10,9 +10,12 @@ import com.kauth.domain.port.RoleRepository
 
 /**
  * In-memory RoleRepository for unit tests.
- * Supports composite roles, user assignments, and effective role resolution.
+ * Supports composite roles, user assignments, and effective role resolution. Given [groups], it
+ * also resolves roles held through a group or an ancestor group, as the Postgres adapter does.
  */
-class FakeRoleRepository : RoleRepository {
+class FakeRoleRepository(
+    private val groups: FakeGroupRepository? = null,
+) : RoleRepository {
     private val store = mutableMapOf<Int, Role>()
     private var nextId = 1
 
@@ -37,6 +40,7 @@ class FakeRoleRepository : RoleRepository {
         userRoles.clear()
         clientDefaultRoles.clear()
         nextId = 1
+        findUserIdsWithEffectiveRoleCalls = 0
     }
 
     override fun findById(id: RoleId): Role? = store[id.value]
@@ -134,7 +138,7 @@ class FakeRoleRepository : RoleRepository {
         userId: UserId,
         tenantId: TenantId,
     ): List<Role> {
-        val directRoleIds = userRoles[userId.value] ?: emptySet()
+        val directRoleIds = userRoles[userId.value].orEmpty() + groupRoleIds(userId)
         val allRoleIds = mutableSetOf<Int>()
         val queue = ArrayDeque(directRoleIds.toList())
         while (queue.isNotEmpty()) {
@@ -144,6 +148,29 @@ class FakeRoleRepository : RoleRepository {
             }
         }
         return allRoleIds.mapNotNull { store[it] }.filter { it.tenantId == tenantId }
+    }
+
+    private fun groupRoleIds(userId: UserId): Set<Int> {
+        val repo = groups ?: return emptySet()
+        return repo
+            .findGroupsForUser(userId)
+            .flatMap { listOf(it.id!!) + repo.findAncestorGroupIds(it.id!!) }
+            .flatMap { repo.findRoleIdsForGroup(it) }
+            .map { it.value }
+            .toSet()
+    }
+
+    /** How many times [findUserIdsWithEffectiveRole] ran. */
+    var findUserIdsWithEffectiveRoleCalls = 0
+        private set
+
+    override fun findUserIdsWithEffectiveRole(
+        tenantId: TenantId,
+        roleName: String,
+    ): Set<UserId> {
+        findUserIdsWithEffectiveRoleCalls++
+        val candidates = userRoles.keys.map { UserId(it) }.toSet() + groups?.memberIds().orEmpty()
+        return candidates.filter { id -> resolveEffectiveRoles(id, tenantId).any { it.name == roleName } }.toSet()
     }
 
     override fun findDefaultRolesForClient(clientId: ApplicationId): List<Role> =

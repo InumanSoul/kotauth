@@ -131,16 +131,6 @@ class PostgresWebAuthnCredentialRepository(
             }
         }
 
-    override fun countEnrolledUsersByTenantId(tenantId: TenantId): Int =
-        transaction {
-            WebAuthnCredentialsTable
-                .select(WebAuthnCredentialsTable.userId)
-                .where { WebAuthnCredentialsTable.tenantId eq tenantId.value }
-                .withDistinct()
-                .count()
-                .toInt()
-        }
-
     override fun findUserIdsWithCredential(tenantId: TenantId): Set<UserId> =
         transaction {
             WebAuthnCredentialsTable
@@ -149,6 +139,16 @@ class PostgresWebAuthnCredentialRepository(
                 .withDistinct()
                 .map { UserId(it[WebAuthnCredentialsTable.userId]) }
                 .toSet()
+        }
+
+    override fun countCredentialsByUser(tenantId: TenantId): Map<UserId, Int> =
+        transaction {
+            val count = WebAuthnCredentialsTable.id.count()
+            WebAuthnCredentialsTable
+                .select(WebAuthnCredentialsTable.userId, count)
+                .where { WebAuthnCredentialsTable.tenantId eq tenantId.value }
+                .groupBy(WebAuthnCredentialsTable.userId)
+                .associate { UserId(it[WebAuthnCredentialsTable.userId]) to it[count].toInt() }
         }
 
     private fun ResultRow.toCredential(): WebAuthnCredential {

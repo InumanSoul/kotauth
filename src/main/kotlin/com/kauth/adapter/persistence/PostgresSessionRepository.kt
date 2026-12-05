@@ -1,5 +1,6 @@
 package com.kauth.adapter.persistence
 
+import com.kauth.domain.model.ActiveSessionRow
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.Session
 import com.kauth.domain.model.SessionId
@@ -123,16 +124,93 @@ class PostgresSessionRepository : SessionRepository {
     override fun revokeAllForTenant(
         tenantId: TenantId,
         revokedAt: Instant,
+        exceptSessionId: SessionId?,
     ): Int =
         transaction {
             val ts = revokedAt.toOffsetDateTime()
             SessionsTable.update({
-                (SessionsTable.tenantId eq tenantId.value) and
-                    (SessionsTable.revokedAt.isNull())
+                val inTenant =
+                    (SessionsTable.tenantId eq tenantId.value) and
+                        (SessionsTable.revokedAt.isNull()) and
+                        (SessionsTable.expiresAt greater ts)
+                if (exceptSessionId == null) inTenant else inTenant and (SessionsTable.id neq exceptSessionId.value)
             }) {
                 it[SessionsTable.revokedAt] = ts
             }
         }
+
+    // One query: sessions joined to their user and application, both pinned to the same tenant.
+    override fun searchActive(
+        tenantId: TenantId,
+        query: String?,
+        limit: Int,
+        offset: Int,
+    ): List<ActiveSessionRow> =
+        transaction {
+            activeSearchQuery(tenantId, query)
+                .orderBy(SessionsTable.createdAt to SortOrder.DESC, SessionsTable.id to SortOrder.DESC)
+                .limit(limit)
+                .offset(offset.toLong())
+                .map {
+                    ActiveSessionRow(
+                        session = it.toSession(),
+                        username = it.getOrNull(UsersTable.username),
+                        email = it.getOrNull(UsersTable.email),
+                        applicationName = it.getOrNull(ClientsTable.name),
+                    )
+                }
+        }
+
+    override fun countActive(
+        tenantId: TenantId,
+        query: String?,
+    ): Int = transaction { activeSearchQuery(tenantId, query).count().toInt() }
+
+    private fun activeSearchQuery(
+        tenantId: TenantId,
+        query: String?,
+    ): Query {
+        val joined =
+            SessionsTable
+                .join(
+                    UsersTable,
+                    JoinType.LEFT,
+                    additionalConstraint = {
+                        (UsersTable.id eq SessionsTable.userId) and (UsersTable.tenantId eq SessionsTable.tenantId)
+                    },
+                ).join(
+                    ClientsTable,
+                    JoinType.LEFT,
+                    additionalConstraint = {
+                        (ClientsTable.id eq SessionsTable.clientId) and
+                            (ClientsTable.tenantId eq SessionsTable.tenantId)
+                    },
+                )
+        val select =
+            joined
+                .selectAll()
+                .where {
+                    (SessionsTable.tenantId eq tenantId.value) and
+                        (SessionsTable.revokedAt.isNull()) and
+                        (SessionsTable.expiresAt greater OffsetDateTime.now())
+                }
+        val term = query?.trim()?.lowercase()
+        if (!term.isNullOrEmpty()) {
+            val pattern = LikePattern("%" + term.escapeLike() + "%", LIKE_ESCAPE)
+            select.andWhere {
+                (UsersTable.username.lowerCase() like pattern) or
+                    (UsersTable.email.lowerCase() like pattern) or
+                    (ClientsTable.name.lowerCase() like pattern) or
+                    (SessionsTable.ipAddress.lowerCase() like pattern)
+            }
+        }
+        return select
+    }
+
+    private fun String.escapeLike(): String =
+        replace("$LIKE_ESCAPE", "$LIKE_ESCAPE$LIKE_ESCAPE")
+            .replace("%", "$LIKE_ESCAPE%")
+            .replace("_", "${LIKE_ESCAPE}_")
 
     override fun findActiveByUser(
         tenantId: TenantId,
@@ -301,4 +379,8 @@ class PostgresSessionRepository : SessionRepository {
         )
 
     private fun Instant.toOffsetDateTime(): OffsetDateTime = OffsetDateTime.ofInstant(this, ZoneOffset.UTC)
+
+    private companion object {
+        const val LIKE_ESCAPE = '\\'
+    }
 }

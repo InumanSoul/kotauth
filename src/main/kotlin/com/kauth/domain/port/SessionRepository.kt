@@ -1,5 +1,6 @@
 package com.kauth.domain.port
 
+import com.kauth.domain.model.ActiveSessionRow
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.Session
 import com.kauth.domain.model.SessionId
@@ -52,10 +53,11 @@ interface SessionRepository {
     /** Returns a session by its DB id, regardless of state. */
     fun findById(id: SessionId): Session?
 
-    /** Revokes all active sessions across all users in a tenant. */
+    /** Revokes all active sessions across all users in a tenant, except [exceptSessionId] when given. */
     fun revokeAllForTenant(
         tenantId: TenantId,
         revokedAt: Instant = Instant.now(),
+        exceptSessionId: SessionId? = null,
     ): Int
 
     /**
@@ -78,6 +80,24 @@ interface SessionRepository {
         tenantId: TenantId,
         userId: UserId? = null,
         applicationId: ApplicationId? = null,
+    ): Int
+
+    /**
+     * Active sessions in [tenantId], newest first, with their user's username and email and their
+     * application's name. A non-blank [query] keeps the rows whose username, email, application
+     * name or IP address contains it, ignoring case ([ActiveSessionRow.matches]).
+     */
+    fun searchActive(
+        tenantId: TenantId,
+        query: String?,
+        limit: Int,
+        offset: Int,
+    ): List<ActiveSessionRow>
+
+    /** The number of rows [searchActive] has for [tenantId] and [query] across all pages. */
+    fun countActive(
+        tenantId: TenantId,
+        query: String?,
     ): Int
 
     /**

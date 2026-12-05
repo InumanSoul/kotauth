@@ -177,7 +177,7 @@ private fun FlowContent.providerButtons(
     }
 }
 
-private fun FlowOrPhrasingContent.methodIcon(iconName: String) {
+internal fun FlowOrPhrasingContent.methodIcon(iconName: String) {
     span("btn-method__icon") { inlineSvgIcon(iconName = iconName, ariaLabel = "", decorative = true) }
 }
 

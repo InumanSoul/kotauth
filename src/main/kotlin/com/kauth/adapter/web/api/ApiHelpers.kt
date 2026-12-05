@@ -249,6 +249,7 @@ internal suspend fun ApplicationCall.respondWebAuthnError(error: WebAuthnError):
             respondProblem(HttpStatusCode.UnprocessableEntity, "User disabled", "The user is not enabled.")
         WebAuthnError.InvalidChallenge,
         WebAuthnError.CounterReplayDetected,
+        WebAuthnError.UserVerificationRequired,
         is WebAuthnError.VerificationFailed,
         is WebAuthnError.RateLimited,
         ->

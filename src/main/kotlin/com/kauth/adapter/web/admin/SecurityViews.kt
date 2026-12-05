@@ -17,11 +17,12 @@ import kotlinx.html.*
 
 /**
  * The identity providers on the sign-in methods page: what is configured, each with a way to its own
- * page, and the catalog of what can be added.
+ * page and its own switch, and a menu of what can be added.
  *
  * Configuration lives on a per-provider route rather than expanded inline: the save idiom is
  * POST-redirect-GET, which would collapse an inline disclosure on every save. Each row carries a
- * recent-failure count, since a list that hides a broken provider is worse than none.
+ * recent-failure count, since a list that hides a broken provider is worse than none. A switch is
+ * its own write, so the rows sit outside the page's dirty form.
  */
 internal fun FlowContent.identityProvidersSection(
     slug: String,
@@ -30,89 +31,74 @@ internal fun FlowContent.identityProvidersSection(
 ) {
     val base = "/admin/workspaces/$slug/settings/identity-providers"
     val configured = providers.sortedBy { it.provider.value }
-    div("ov-card") {
+    div("ov-card ov-card--menu") {
         id = "providers"
-        h2("ov-card__section-label") { +EnglishStrings.SIGN_IN_METHODS_PROVIDERS_SECTION }
+        div("ov-card__section-label") {
+            h2("ov-card__title") { +EnglishStrings.SIGN_IN_METHODS_PROVIDERS_SECTION }
+            addProviderMenu(base, configured.map { it.provider }.toSet())
+        }
         p("ov-card__intro") { +EnglishStrings.SIGN_IN_METHODS_PROVIDERS_HINT }
+        p("ov-card__intro provider-held") {
+            attributes["data-provider-held"] = ""
+            attributes["role"] = "status"
+            hidden = true
+            +EnglishStrings.SIGN_IN_METHODS_PROVIDER_HELD
+        }
         if (configured.isEmpty()) {
             emptyLine(EnglishStrings.SIGN_IN_METHODS_PROVIDERS_NONE)
         } else {
-            table("data-table") {
-                thead {
-                    tr {
-                        th { +EnglishStrings.IDP_COL_PROVIDER }
-                        th { +EnglishStrings.IDP_COL_STATUS }
-                        th { +"" }
-                    }
-                }
-                tbody {
-                    configured.forEach { provider ->
-                        providerRow(base, provider, failures[provider.provider].orEmpty())
-                    }
-                }
+            configured.forEach { provider ->
+                providerRow(base, provider, failures[provider.provider].orEmpty())
             }
         }
-
-        h3("ov-card__section-label") { +EnglishStrings.SIGN_IN_METHODS_ADD_PROVIDER }
-        div("provider-grid") {
-            // The reserved keys are a fixed set, so their tiles go straight to the provider's own
-            // page; once configured they are in the list above instead. Anything else needs a key.
-            val configuredKeys = configured.map { it.provider }.toSet()
-            if (ProviderKey.GOOGLE !in configuredKeys) {
-                providerTile(
-                    href = "$base/${ProviderKey.GOOGLE.value}",
-                    iconName = "google-logo",
-                    name = EnglishStrings.providerDisplayName(ProviderKey.GOOGLE),
-                    hint = EnglishStrings.IDP_TILE_OAUTH2_HINT,
-                )
-            }
-            if (ProviderKey.GITHUB !in configuredKeys) {
-                providerTile(
-                    href = "$base/${ProviderKey.GITHUB.value}",
-                    iconName = "github-logo",
-                    name = EnglishStrings.providerDisplayName(ProviderKey.GITHUB),
-                    hint = EnglishStrings.IDP_TILE_OAUTH2_HINT,
-                )
-            }
-            providerTile(
-                href = "$base/new",
-                // The same mark the sign-in page shows for every brokered provider.
-                iconName = "globe",
-                name = EnglishStrings.IDP_KIND_OIDC,
-                hint = EnglishStrings.IDP_TILE_OIDC_HINT,
-            )
-        }
+        p("ov-card__footer") { +EnglishStrings.SIGN_IN_METHODS_PROVIDERS_FOOTER }
     }
 }
 
-/** One configured provider: its name and what it is, its health and state, and its two actions. */
-private fun TBODY.providerRow(
+/**
+ * The reserved keys are a fixed set, so their items go straight to the provider's own page; once
+ * configured they are in the list instead. Anything else needs a key, which the add page asks for.
+ */
+private fun FlowContent.addProviderMenu(
+    base: String,
+    configuredKeys: Set<ProviderKey>,
+) {
+    dropdownMenu(EnglishStrings.SIGN_IN_METHODS_ADD_PROVIDER) {
+        listOf(ProviderKey.GOOGLE, ProviderKey.GITHUB)
+            .filter { it !in configuredKeys }
+            .forEach { key ->
+                link(
+                    "$base/${key.value}",
+                    EnglishStrings.providerDisplayName(key),
+                    hint = EnglishStrings.IDP_TILE_OAUTH2_HINT,
+                )
+            }
+        link("$base/new", EnglishStrings.IDP_KIND_OIDC, hint = EnglishStrings.IDP_TILE_OIDC_HINT)
+    }
+}
+
+/** One configured provider: its name and what it is, any recent failures, Configure, and its switch. */
+private fun FlowContent.providerRow(
     base: String,
     provider: IdentityProvider,
     failures: List<SignInFailureRow>,
 ) {
     val href = "$base/${provider.provider.value}"
-    tr {
+    val name = provider.displayName?.takeIf { it.isNotBlank() } ?: EnglishStrings.providerDisplayName(provider.provider)
+    div("toggle-row provider-row") {
         attributes["data-provider"] = provider.provider.value
-        td {
-            a(href, classes = "data-table__name") {
-                +(provider.displayName?.takeIf { it.isNotBlank() } ?: EnglishStrings.providerDisplayName(provider.provider))
+        div("toggle-row__body") {
+            span("toggle-row__title") {
+                +name
+                if (failures.isNotEmpty()) {
+                    +" "
+                    span("badge badge--danger") { +EnglishStrings.recentFailures(failures.size) }
+                }
             }
-            div("data-table__meta") { +providerSummary(provider) }
+            div("toggle-row__desc") { +providerSummary(provider) }
         }
-        td {
-            providerStatusBadge(provider)
-            if (failures.isNotEmpty()) {
-                +" "
-                span("badge badge--danger") { +EnglishStrings.recentFailures(failures.size) }
-            }
-        }
-        td {
-            div("data-table__actions") {
-                a(href, classes = "btn btn--ghost btn--sm") { +EnglishStrings.SIGN_IN_METHODS_CONFIGURE }
-                providerEnabledToggle("$href/enabled", provider, returnToSignInMethods = true)
-            }
-        }
+        a(href, classes = "btn btn--ghost btn--sm") { +EnglishStrings.SIGN_IN_METHODS_CONFIGURE }
+        providerEnabledSwitch("$href/enabled", provider, name)
     }
 }
 
@@ -128,11 +114,10 @@ private fun providerSummary(provider: IdentityProvider): String {
     return "${issuerHost ?: EnglishStrings.IDP_BUILT_IN} · $jit"
 }
 
-/** [returnToSignInMethods] brings the browser back to the list it was pressed in, not the provider's page. */
+/** The provider page's own Enable or Disable button; the sign-in methods list uses a switch instead. */
 private fun FlowContent.providerEnabledToggle(
     action: String,
     existing: IdentityProvider,
-    returnToSignInMethods: Boolean = false,
 ) {
     form(
         action = action,
@@ -140,10 +125,41 @@ private fun FlowContent.providerEnabledToggle(
         method = FormMethod.post,
     ) {
         hiddenInput(name = "enabled") { value = (!existing.enabled).toString() }
-        if (returnToSignInMethods) hiddenInput(name = "from") { value = "sign-in-methods" }
         button(type = ButtonType.submit) {
             classes = setOf("btn", "btn--ghost", "btn--sm")
             +(if (existing.enabled) EnglishStrings.IDP_DISABLE_ACTION else EnglishStrings.IDP_ENABLE_ACTION)
+        }
+    }
+}
+
+/**
+ * A switch that saves on its own: it posts the opposite of the stored state to [action] the moment
+ * it changes (settings.js, `data-autosubmit`). Without JS a visible button does the same.
+ */
+private fun FlowContent.providerEnabledSwitch(
+    action: String,
+    existing: IdentityProvider,
+    name: String,
+) {
+    form(
+        action = action,
+        encType = FormEncType.applicationXWwwFormUrlEncoded,
+        method = FormMethod.post,
+        classes = "provider-row__switch",
+    ) {
+        hiddenInput(name = "enabled") { value = (!existing.enabled).toString() }
+        hiddenInput(name = "from") { value = "sign-in-methods" }
+        switchControl(
+            name = "switch",
+            checked = existing.enabled,
+            value = null,
+            ariaLabel = name,
+            inputAttrs = mapOf("data-autosubmit" to ""),
+        )
+        noScript {
+            button(type = ButtonType.submit, classes = "btn btn--ghost btn--sm") {
+                +(if (existing.enabled) EnglishStrings.IDP_DISABLE_ACTION else EnglishStrings.IDP_ENABLE_ACTION)
+            }
         }
     }
 }
@@ -157,20 +173,6 @@ private fun FlowContent.providerStatusBadge(provider: IdentityProvider?) {
         provider == null -> span("badge badge--inactive") { +EnglishStrings.IDP_STATUS_NOT_CONFIGURED }
         provider.enabled -> span("badge badge--active") { +EnglishStrings.IDP_STATUS_ENABLED }
         else -> span("badge badge--warn") { +EnglishStrings.IDP_STATUS_DISABLED }
-    }
-}
-
-/** A whole-tile link in the "add a provider" grid. */
-private fun FlowContent.providerTile(
-    href: String,
-    iconName: String,
-    name: String,
-    hint: String,
-) {
-    a(href, classes = "provider-tile") {
-        span("provider-tile__logo") { inlineSvgIcon(iconName, name) }
-        span("provider-tile__name") { +name }
-        span("provider-tile__hint") { +hint }
     }
 }
 
@@ -659,11 +661,12 @@ internal fun apiKeysListPageImpl(
     loggedInAs: String,
     newKeyRaw: String? = null,
     error: String? = null,
+    toastMessage: String? = null,
 ): HTML.() -> Unit = {
     val slug = workspace.slug
 
     adminShell(
-        pageTitle = "API keys · ${workspace.displayName}",
+        pageTitle = "${EnglishStrings.ADMIN_NAV_API_KEYS} · ${workspace.displayName}",
         activeRail = Rail.SETTINGS,
         allWorkspaces = allWorkspaces,
         workspaceName = workspace.displayName,
@@ -671,21 +674,23 @@ internal fun apiKeysListPageImpl(
         workspaceLogoUrl = workspace.theme.logoUrl,
         loggedInAs = loggedInAs,
         activeAppSection = "api-keys",
+        toastMessage = toastMessage,
     ) {
             pageBody(PageKind.WIDE) {
         adminPage(
             "Workspaces" to "/admin",
             slug to "/admin/workspaces/$slug",
-            "Settings" to "/admin/workspaces/$slug/settings",
-            title = "API keys",
+            EnglishStrings.ADMIN_RAIL_SETTINGS to "/admin/workspaces/$slug/settings",
+            title = EnglishStrings.ADMIN_NAV_API_KEYS,
             subtitleContent = {
-                +"Machine-to-machine authentication. "
+                +EnglishStrings.API_KEYS_SUBTITLE
+                +" "
                 +EnglishStrings.API_KEY_SHOWN_ONCE
             },
             actions = {
                 primaryLink(
                     "/admin/workspaces/$slug/settings/api-keys/new",
-                    "Create API key",
+                    EnglishStrings.API_KEYS_CREATE,
                     "plus",
                 )
             },
@@ -695,7 +700,8 @@ internal fun apiKeysListPageImpl(
         if (newKeyRaw != null) {
             notice(modifier = "notice--success", iconName = "check-circle") {
                 p {
-                    +"API key created. "
+                    +EnglishStrings.API_KEYS_CREATED
+                    +" "
                     +EnglishStrings.SECRET_SHOWN_ONCE
                 }
                 div("copy-field") {
@@ -703,8 +709,8 @@ internal fun apiKeysListPageImpl(
                     button(type = ButtonType.button) {
                         classes = setOf("copy-field__btn")
                         attributes["data-copy"] = newKeyRaw
-                        title = "Copy"
-                        inlineSvgIcon("copy", "Copy")
+                        title = EnglishStrings.API_KEYS_COPY
+                        inlineSvgIcon("copy", EnglishStrings.API_KEYS_COPY)
                     }
                 }
             }
@@ -722,12 +728,12 @@ internal fun apiKeysListPageImpl(
                 thead {
                     tr {
                         th { +EnglishStrings.COL_NAME }
-                        th { +"Prefix" }
-                        th { +"Scopes" }
-                        th { +"Last used" }
+                        th { +EnglishStrings.API_KEYS_COL_PREFIX }
+                        th { +EnglishStrings.API_KEYS_COL_SCOPES }
+                        th { +EnglishStrings.API_KEYS_COL_LAST_USED }
                         th { +EnglishStrings.COL_EXPIRES }
                         th { +EnglishStrings.COL_STATUS }
-                        th { +"" }
+                        th(classes = "data-table__col--actions") {}
                     }
                 }
                 tbody {
@@ -736,7 +742,7 @@ internal fun apiKeysListPageImpl(
                             td {
                                 span("data-table__name") { +key.name }
                                 if (key.bootstrapName != null) {
-                                    span("badge badge--muted badge--inline") { +"Bootstrapped" }
+                                    span("badge badge--muted badge--inline") { +EnglishStrings.API_KEYS_BOOTSTRAPPED }
                                 }
                             }
                             td { span("data-table__meta") { +"${key.keyPrefix}\u2026" } }
@@ -745,54 +751,48 @@ internal fun apiKeysListPageImpl(
                             }
                             td {
                                 span("data-table__meta") {
-                                    timestampOr(key.lastUsedAt, "Never", dateOnly = true)
+                                    timestampOr(key.lastUsedAt, EnglishStrings.API_KEYS_NEVER, dateOnly = true)
                                 }
                             }
                             td {
                                 span("data-table__meta") {
-                                    timestampOr(key.expiresAt, "Never", dateOnly = true)
+                                    timestampOr(key.expiresAt, EnglishStrings.API_KEYS_NEVER, dateOnly = true)
                                 }
                             }
                             td {
                                 val badgeCls = if (key.enabled) "badge badge--active" else "badge badge--inactive"
-                                span(badgeCls) { +(if (key.enabled) "Active" else "Revoked") }
+                                span(badgeCls) { +(if (key.enabled) EnglishStrings.API_KEYS_ACTIVE else EnglishStrings.API_KEYS_REVOKED) }
                             }
-                            td {
+                            td("data-table__actions") {
                                 when {
                                     key.bootstrapName != null -> {
-                                        val bootstrapHint =
-                                            "Managed via KAUTH_BOOTSTRAP_API_KEYS \u2014 edit the env var to rotate or revoke."
+                                        val bootstrapHint = EnglishStrings.API_KEYS_ENV_MANAGED_HINT
                                         span("data-table__meta data-table__meta--with-icon") {
                                             attributes["aria-label"] = bootstrapHint
-                                            +"Env-managed "
+                                            +"${EnglishStrings.API_KEYS_ENV_MANAGED} "
                                             span("inline-help") {
                                                 title = bootstrapHint
-                                                inlineSvgIcon("info", "Bootstrap key information")
+                                                inlineSvgIcon("info", EnglishStrings.API_KEYS_ENV_MANAGED_ICON)
                                             }
                                         }
                                     }
                                     key.enabled ->
-                                        form(
-                                            action = "/admin/workspaces/$slug/settings/api-keys/${key.id}/revoke",
-                                            method = FormMethod.post,
-                                        ) {
-                                            button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--danger-text", "btn--sm")
-                                                attributes["data-confirm"] =
-                                                    "Revoke this API key? This cannot be undone."
-                                                +"Revoke"
-                                            }
+                                        div {
+                                            postButton(
+                                                action = "/admin/workspaces/$slug/settings/api-keys/${key.id}/revoke",
+                                                label = EnglishStrings.API_KEYS_REVOKE,
+                                                btnClass = "btn btn--danger-text btn--sm",
+                                                confirmMessage = EnglishStrings.API_KEYS_REVOKE_CONFIRM,
+                                            )
                                         }
                                     else ->
-                                        form(
-                                            action = "/admin/workspaces/$slug/settings/api-keys/${key.id}/delete",
-                                            method = FormMethod.post,
-                                        ) {
-                                            button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--danger-text", "btn--sm")
-                                                attributes["data-confirm"] = "Delete this key?"
-                                                +"Delete"
-                                            }
+                                        div {
+                                            postButton(
+                                                action = "/admin/workspaces/$slug/settings/api-keys/${key.id}/delete",
+                                                label = EnglishStrings.API_KEYS_DELETE,
+                                                btnClass = "btn btn--danger-text btn--sm",
+                                                confirmMessage = EnglishStrings.API_KEYS_DELETE_CONFIRM,
+                                            )
                                         }
                                 }
                             }
@@ -818,7 +818,7 @@ internal fun createApiKeyPageImpl(
     val totalScopes = scopes.size
 
     adminShell(
-        pageTitle = "Create API key · ${workspace.displayName}",
+        pageTitle = "${EnglishStrings.API_KEYS_CREATE} · ${workspace.displayName}",
         activeRail = Rail.SETTINGS,
         allWorkspaces = allWorkspaces,
         workspaceName = workspace.displayName,
@@ -831,15 +831,15 @@ internal fun createApiKeyPageImpl(
         adminPage(
             "Workspaces" to "/admin",
             slug to "/admin/workspaces/$slug",
-            "Settings" to "/admin/workspaces/$slug/settings",
+            EnglishStrings.ADMIN_RAIL_SETTINGS to "/admin/workspaces/$slug/settings",
             "API keys" to "/admin/workspaces/$slug/settings/api-keys",
-            title = "Create API key",
+            title = EnglishStrings.API_KEYS_CREATE,
             subtitle = EnglishStrings.API_KEY_SHOWN_ONCE,
             sticky = true,
             actions = {
                 button(type = ButtonType.submit, classes = "btn btn--primary") {
                     attributes["form"] = "create-api-key-form"
-                    +"Create API key"
+                    +EnglishStrings.API_KEYS_CREATE
                 }
             },
         )
@@ -850,7 +850,7 @@ internal fun createApiKeyPageImpl(
 
         // ── Form ─────────────────────────────────────────────────
         div("ov-card") {
-            h2("ov-card__section-label") { +"Key details" }
+            h2("ov-card__section-label") { +EnglishStrings.API_KEYS_DETAILS_SECTION }
             form(
                 action = "/admin/workspaces/$slug/settings/api-keys",
                 method = FormMethod.post,
@@ -861,31 +861,31 @@ internal fun createApiKeyPageImpl(
                 div("edit-row") {
                     label("edit-row__label") {
                         htmlFor = "field-name"
-                        +"Name"
+                        +EnglishStrings.API_KEYS_NAME
                     }
                     div {
                         input(type = InputType.text, name = "name") {
                             this.id = "field-name"
                             classes = setOf("edit-row__field")
-                            placeholder = "e.g. CI/CD pipeline"
+                            placeholder = EnglishStrings.API_KEYS_NAME_PLACEHOLDER
                             required = true
                             maxLength = "128"
                         }
-                        div("edit-row__hint") { +"A descriptive label to identify this key." }
+                        div("edit-row__hint") { +EnglishStrings.API_KEYS_NAME_HINT }
                     }
                 }
 
                 div("edit-row") {
                     label("edit-row__label") {
                         htmlFor = "field-expiresAt"
-                        +"Expiry"
+                        +EnglishStrings.API_KEYS_EXPIRY
                     }
                     div {
                         input(type = InputType.date, name = "expiresAt") {
                             this.id = "field-expiresAt"
                             classes = setOf("edit-row__field")
                         }
-                        div("edit-row__hint") { +"Leave blank for keys that never expire." }
+                        div("edit-row__hint") { +EnglishStrings.API_KEYS_EXPIRY_HINT }
                     }
                 }
             }
@@ -893,24 +893,24 @@ internal fun createApiKeyPageImpl(
 
         // ── Scopes card ──────────────────────────────────────────
         div("ov-card") {
-            h2("ov-card__section-label") { +"Scopes" }
+            h2("ov-card__section-label") { +EnglishStrings.API_KEYS_SCOPES_SECTION }
             div {
                 div("chip-grid__header") {
-                    span("chip-grid__header-label") { +"Select permissions for this key" }
+                    span("chip-grid__header-label") { +EnglishStrings.API_KEYS_SCOPES_PROMPT }
                     div("chip-grid__header-actions") {
                         span("chip-grid__count") {
                             id = "scopes-count"
-                            +"0 / $totalScopes selected"
+                            +EnglishStrings.API_KEYS_SCOPES_COUNT.replace("{selected}", "0").replace("{total}", "$totalScopes")
                         }
                         button(type = ButtonType.button) {
                             classes = setOf("chip-grid__toggle")
                             attributes["data-chips-all"] = "scopes-grid"
-                            +"All"
+                            +EnglishStrings.API_KEYS_SCOPES_ALL
                         }
                         button(type = ButtonType.button) {
                             classes = setOf("chip-grid__toggle")
                             attributes["data-chips-none"] = "scopes-grid"
-                            +"None"
+                            +EnglishStrings.API_KEYS_SCOPES_NONE
                         }
                     }
                 }

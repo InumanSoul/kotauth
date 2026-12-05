@@ -2,7 +2,9 @@ package com.kauth.domain.port
 
 import com.kauth.domain.model.MfaEnrollment
 import com.kauth.domain.model.MfaRecoveryCode
+import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.UserId
+import java.time.Instant
 
 /**
  * Port for MFA persistence — enrollments and recovery codes.
@@ -20,6 +22,9 @@ interface MfaRepository {
     ): MfaEnrollment?
 
     fun findEnrollmentById(id: Int): MfaEnrollment?
+
+    /** Everyone in [tenantId] with a verified, enabled authenticator app, and when they set it up. One query. */
+    fun findActiveEnrollments(tenantId: TenantId): Map<UserId, Instant>
 
     fun saveEnrollment(enrollment: MfaEnrollment): MfaEnrollment
 

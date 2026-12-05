@@ -51,6 +51,18 @@ The hosted login page renders two signals when `passkeysEnabled` is on:
 
 Passkey authentication inherently satisfies MFA per FIDO2 (device possession + user verification). Users with `mfa_policy=required` who sign in with a passkey skip the TOTP challenge.
 
+## A passkey as the second factor
+
+While the workspace has passkeys on, a passkey also satisfies the MFA requirement of a sign-in that started with something else: a password, an email code, an email link or an identity provider. A passkey-only user is asked for it only when the sign-in needs a second factor: policy `required`, `required_admins` for an admin, or an application asking for multi-factor through `acr_values`. Otherwise they sign in as before. A user with an authenticator app is challenged as always.
+
+- A user with only a passkey, where a second factor is needed, sees **Confirm with your passkey** on the challenge page. They are not sent to set up an authenticator app.
+- A user with both sees the code form and **Use a passkey instead**.
+- The browser is asked only for that user's own passkeys, with user verification (PIN or biometric) required. Another user's passkey, or one that doesn't verify the user, is refused.
+- The step lives as long as the pending sign-in (five minutes) and shares the authenticator code's rate limit. A failed or cancelled attempt issues nothing and leaves the user on the challenge.
+- The issued code's `amr` is the first factor's plus `swk` or `hwk` and `mfa`, so `acr_values` asking for multi-factor is satisfied.
+
+With passkeys off, a passkey-only user is treated as having no second factor: they are sent to set up an authenticator app when the workspace requires MFA. A user who loses every passkey has no recovery codes for this step; an administrator resets their passkeys from the user's page. See [ADR-34](../adr/ADR-34-passkey-as-second-factor.md).
+
 ## Admin management
 
 Operators manage a user's credentials in the **Sign-in** section of the user's page (**Directory → Users**, or a user row on **Authentication → MFA and passkeys**):
@@ -73,7 +85,7 @@ Passkey credentials are **not included in backups**. After a restore to a differ
 
 ## Architecture
 
-- Domain service: `com.kauth.domain.service.WebAuthnService` (parallel to `AuthService`, not layered on `MfaService`).
+- Domain service: `com.kauth.domain.service.WebAuthnService` (parallel to `AuthService`, not layered on `MfaService`). `MfaService.secondFactorFor` reads the credential port to tell whether a passkey can answer the MFA step.
 - Yubico integration confined to `com.kauth.adapter.webauthn.*` behind the `RelyingPartyAdapter` port.
 - Multi-tenant RP ID: single global RP ID derived from the origin of `KAUTH_BASE_URL`. Slug routing (`/t/<slug>`) does not create per-tenant RP IDs.
 - User handle: deterministic SHA-256 of `${tenantId}:${userId}:${KAUTH_SECRET_KEY}` — no PII exposed to authenticators, and stable across DB restores.
@@ -83,5 +95,5 @@ See [ADR-16](../adr/ADR-16-passkeys-sibling-to-password.md) for the design ratio
 ## Known limitations (v1.20.1)
 
 - **Enterprise attestation is off.** All authenticators are accepted (`attestation=none`). FIDO MDS blocklist verification is a future candidate.
-- **User verification is `preferred`.** Modern platform authenticators always provide it; older U2F-only hardware keys can enroll without. Per-tenant `required` override is a future candidate.
+- **User verification is `preferred` at enrollment and sign-in.** Modern platform authenticators always provide it; older U2F-only hardware keys can enroll without. Such a key can't answer the MFA step, which requires it. Per-tenant `required` override is a future candidate.
 - **AAGUID display table is bundled.** ~11 common device names ship in `webauthn/aaguid-names.json`. Unknown devices render as "Unknown authenticator". Future release: sync from Yubico Metadata Service.

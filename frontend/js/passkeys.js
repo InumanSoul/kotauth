@@ -96,10 +96,10 @@
     }
   }
 
-  async function signInWithPasskey(basePath, oauthContext) {
-    abortConditionalMediation();
-    const startResp = await fetch(basePath + '/authenticate/start', { method: 'POST', credentials: 'include' });
-    if (!startResp.ok) throw new Error('start failed');
+  // Runs one assertion ceremony against a start/finish pair and follows the finish's redirect.
+  async function assertWithPasskey(startUrl, finishUrl, oauthContext) {
+    const startResp = await fetch(startUrl, { method: 'POST', credentials: 'include' });
+    if (!startResp.ok) throw await serverError(startResp, 'start failed');
     const optionsJson = await startResp.json();
     const options = decodeGetOptions(optionsJson);
     const credential = await navigator.credentials.get({ publicKey: options });
@@ -108,13 +108,13 @@
     }
     const finishBody = { credential: serializeAssertion(credential) };
     if (oauthContext) finishBody.oauth_context = oauthContext;
-    const finishResp = await fetch(basePath + '/authenticate/finish', {
+    const finishResp = await fetch(finishUrl, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(finishBody),
     });
-    if (!finishResp.ok) throw new Error('finish failed');
+    if (!finishResp.ok) throw await serverError(finishResp, 'finish failed');
     const result = await finishResp.json();
     if (result.redirect_url) {
       window.location.assign(result.redirect_url);
@@ -123,6 +123,29 @@
     } else {
       throw new Error('Unexpected finish response');
     }
+  }
+
+  // An Error carrying the server's error type, when the response names one.
+  async function serverError(resp, message) {
+    const err = new Error(message);
+    err.status = resp.status;
+    try {
+      const body = await resp.json();
+      if (body && body.error) err.serverType = body.error;
+    } catch (e) {
+      // not JSON
+    }
+    return err;
+  }
+
+  async function signInWithPasskey(basePath, oauthContext) {
+    abortConditionalMediation();
+    await assertWithPasskey(basePath + '/authenticate/start', basePath + '/authenticate/finish', oauthContext);
+  }
+
+  // A passkey as the second factor of a sign-in that already passed its first.
+  async function confirmWithPasskey(basePath) {
+    await assertWithPasskey(basePath + '/start', basePath + '/finish');
   }
 
   async function startConditionalMediation(basePath) {
@@ -166,6 +189,8 @@
     var map = {
       'AlreadyEnrolled': strings.errorAlreadyEnrolled,
       'VerificationFailed': strings.errorVerification,
+      'UserVerificationRequired': strings.errorVerification,
+      'CredentialNotFound': strings.errorVerification,
     };
     return map[serverErrorType] || strings.errorGeneric;
   }
@@ -196,6 +221,7 @@
   Kotauth.passkeys = {
     enrollPasskey,
     signInWithPasskey,
+    confirmWithPasskey,
     startConditionalMediation,
     showError,
     clearError,
@@ -212,6 +238,7 @@
       errorVerification:   scriptEl.getAttribute('data-passkey-error-verification')      || 'Your device could not be verified. Try a different passkey.',
       errorAlreadyEnrolled: scriptEl.getAttribute('data-passkey-error-already-enrolled') || 'That passkey is already registered on this account.',
       errorUnsupported:    scriptEl.getAttribute('data-passkey-error-unsupported')       || 'This browser doesn’t support passkeys.',
+      errorRateLimited:    scriptEl.getAttribute('data-passkey-error-rate-limited')      || 'Too many attempts. Please wait a few minutes and try again.',
     };
 
     if (mode === 'login' && base) {
@@ -223,13 +250,41 @@
             try {
               await Kotauth.passkeys.signInWithPasskey(base);
             } catch (err) {
-              showError(classifyException(err, strings));
+              showError(err && err.status === 429 ? strings.errorRateLimited : classifyException(err, strings));
               // Put autofill back, so the username field still offers passkeys after a failed press.
               Kotauth.passkeys.startConditionalMediation(base);
             }
           });
         });
         Kotauth.passkeys.startConditionalMediation(base);
+      });
+    }
+
+    if (mode === 'second-factor' && base) {
+      var restart = scriptEl.getAttribute('data-passkey-restart');
+      document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.passkey-confirm-btn').forEach(function (btn) {
+          btn.addEventListener('click', async function (e) {
+            e.preventDefault();
+            clearError();
+            btn.disabled = true;
+            try {
+              await Kotauth.passkeys.confirmWithPasskey(base);
+            } catch (err) {
+              // The pending sign-in expired or is gone: start again, as the code form does.
+              if (err && err.serverType === 'NoPendingSignIn' && restart) {
+                window.location.assign(restart);
+                return;
+              }
+              if (err && err.status === 429) {
+                showError(strings.errorRateLimited);
+              } else {
+                showError(err && err.serverType ? resolveErrorMessage(err.serverType, strings) : classifyException(err, strings));
+              }
+              btn.disabled = false;
+            }
+          });
+        });
       });
     }
 

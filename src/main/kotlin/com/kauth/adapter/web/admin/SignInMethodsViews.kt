@@ -82,7 +82,7 @@ internal fun signInMethodsPageImpl(
                     }
 
                     div {
-                        with(AuthMethodsGridView) { render(rows, slug, values) }
+                        with(AuthMethodsGridView) { render(rows, slug, values, providers.count { it.enabled }) }
                     }
                 }
 

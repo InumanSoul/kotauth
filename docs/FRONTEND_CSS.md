@@ -88,6 +88,7 @@ project-root/
 │       │   ├── toggle.css             ← .toggle switch component (BEM)
 │       │   ├── check-row.css          ← .check-row checkbox row (BEM)
 │       │   ├── radio-row.css          ← .radio-row radio button row (BEM)
+│       │   ├── layout-choice.css      ← .layout-choice thumbnail radio cards
 │       │   ├── chip-grid.css          ← .chip-grid, .scope-chip multi-select chips (BEM)
 │       │   └── demo-banner.css        ← .demo-banner fixed top bar (both bundles)
 │       │
@@ -349,7 +350,7 @@ Most existing classes in the admin console use a single-dash modifier convention
 | File | Bundle | Responsibility |
 |---|---|---|
 | `base/tokens.css` | Admin | All CSS custom properties — single source of truth for admin design values |
-| `base/reset.css` | Both | Box-sizing reset, base body rules |
+| `base/reset.css` | Both | Box-sizing reset, base body rules, the global `[hidden]` rule |
 | `base/typography.css` | Admin | Font stack, link color, code font |
 | `layout/shell.css` | Admin | `.shell`, `.shell-body`, body overflow |
 | `layout/topbar.css` | Admin | Topbar, workspace switcher dropdown, search, avatar |
@@ -374,6 +375,7 @@ Most existing classes in the admin console use a single-dash modifier convention
 | `components/toggle.css` | Admin | `.toggle` switch component |
 | `components/check-row.css` | Admin | `.check-row` labeled checkbox with global rule resets |
 | `components/radio-row.css` | Admin | `.radio-row` labeled radio with global rule resets |
+| `components/layout-choice.css` | Admin | `.layout-choice` thumbnail radio cards; ring through `:checked`, no JS |
 | `components/chip-grid.css` | Admin | `.chip-grid`, `.scope-chip` multi-select chip grid |
 | `components/demo-banner.css` | Both | `.demo-banner` sticky top bar for demo mode; scoped `.badge` + layout offsets for `.shell` and `.portal-shell` |
 | `pages/workspace-overview.css` | Admin | Workspace overview page |
@@ -567,7 +569,7 @@ pins the header to the top of the content scroller (its negative `top` and
 `margin-top` equal `--content-pad-top`, so it sits flush with the scroller's edge) and
 becomes static below 900px. From 900px up, a scroller holding a sticky header gets
 `scroll-padding-top: var(--sticky-header-clearance)`, so a focused field, a
-`reportValidity()` jump or an anchor target (`#bot-check`) lands below the band, not
+`reportValidity()` jump or an anchor target lands below the band, not
 under it (WCAG 2.4.11). Raise the token if a header grows taller.
 
 ### Save bar and unsaved changes — `saveBarActions` + `dirty-form.js`
@@ -575,13 +577,10 @@ under it (WCAG 2.4.11). Raise the token if a header grows taller.
 Settings pages put `saveBarActions(formId, saved)` in their sticky header's `actions`.
 The form carries `id` and `data-dirty-form`; the header's buttons join it with `form=`.
 
-A second form on the page that saves on its own (the bot check on Sign-up,
-`bot-check-form`, or the session limit card on Sessions, `session-limit-form`) is tracked
-the same way: it carries its own `id` and `data-dirty-form`
+A second form on the page that saves on its own (the session limit card on Sessions,
+`session-limit-form`) is tracked the same way: it carries its own `id` and `data-dirty-form`
 and calls `saveBarActions` in its card's `.ov-card__actions`, so its status, Discard and
-Save sit in the card and the header keeps speaking for the main form only. The bot check
-redirects with its own flag (`?botCheckSaved=true#bot-check`), so only its card reads
-"Saved".
+Save sit in the card and the header keeps speaking for the main form only.
 
 - **Status** (`.save-bar__status`, `aria-live="polite"`): "No unsaved changes" (muted),
   "N unsaved change(s)" (amber), "Fix the highlighted fields" when the form is invalid,
@@ -626,7 +625,40 @@ value is kept instead of being replaced by the stored one.
 A switch turns one feature on or off. It is a real checkbox with `role="switch"` inside
 `label.toggle` (`.toggle__track`, `.toggle__thumb`), so the form posts the same field
 without JS. `switchRow(name, checked, label, description)` lays out title and
-description on the left and the switch on the right (`.toggle-row`).
+description on the left and the switch on the right (`.toggle-row`). Both take `inputAttrs`,
+extra attributes on the checkbox for a page's script: `data-autosubmit` makes `settings.js` submit
+the switch's own form on change (a provider's switch on Sign-in methods, with a `<noscript>`
+button as its no-JS fallback), and `data-method-switch` feeds `sign-in-methods.js`, which holds
+Save while every method and provider is off.
+
+`data-show-when` (`show-when.js`) shows a part of a form only while a control in the same form is
+on: `data-show-when="name"` follows a checkbox, `data-show-when="name=VALUE"` a radio. A hidden
+part is hidden with the `hidden` attribute and its inputs stay enabled, never disabled or removed:
+a switch posts nothing when off, so a disabled one would be saved as off. Render the part visible
+from the server whenever the stored value is on, so the page works without JS. `descAttrs` on
+`switchRow` carries `data-hint-for`, `data-hint-on` and `data-hint-off` for a hint that follows its
+switch.
+
+`mfa-impact.js` keeps the line under the MFA policy radios current: `data-mfa-impact="name"` carries
+the saved policy (`data-stored`), every policy least strict first (`data-policies`), how many users
+each would send to set up a second factor (`data-counts`) and the one/many sentences
+(`data-one`, `data-many` with `{count}`). It shows only while the chosen policy is stricter than the
+saved one and affects someone, and re-runs on `kotauth:discard`. The server renders the line first.
+
+`live-text.js` keeps text derived from a form current. The server renders every one of these first,
+so a page without JS reads right: `data-pw-summary` joins the password fragments (carried as data
+attributes from the same keys as `passwordHintText`), `data-zero-note` shows a note while a number
+field reads 0, `data-duration-for` writes "= 2 hours" for a seconds field, and `data-min-message`
+and `data-gt-field` set a field's custom validity so the save bar holds while a lifetime is wrong.
+
+An element with the `hidden` attribute stays hidden in the console, the hosted pages and the
+portal: `base/reset.css` ends with `[hidden] { display: none !important; }`, so a component class
+that sets `display` can no longer show it. Use `hidden`, never a
+component's own modifier, for anything a script or the server turns off.
+
+A card whose header holds a `dropdownMenu` takes `.ov-card--menu` so the list is not clipped; the
+header is `div.ov-card__section-label` with an `h2.ov-card__title` and the menu or an
+`.ov-card__count`.
 
 Use a radio list to pick one of several options, and plain checkboxes for a list of
 requirements (password rules, roles).
@@ -639,6 +671,21 @@ action on the right. Destructive actions are never in the primary position.
 `enableToggleButtonClass(currentlyEnabled)` gives Disable the red outline and Enable a
 ghost button. Confirmations use the in-page confirm dialog (see
 `FRONTEND_COMPONENTS.md`); workspace delete keeps its typed confirmation.
+
+**Delete workspace** is a `<details class="workspace-delete">` inside the zone. Its summary is the
+danger item ("Delete workspace…") and its body is the same `typedDeleteCard` that Delete
+application and Delete API use (`typed-delete.css`), so the typed confirmation reads the same on
+all three. It works without JS; a refused delete re-renders the page with the section open and
+what was typed kept.
+
+### Confirm bar — `details.confirm-bar`
+
+A destructive page-wide action that needs a confirmation but no dialog ("Revoke all…" on
+Sessions) is a `<details class="confirm-bar">` placed right after the page header
+(`confirm-bar.css`). Its summary is the action, `.btn.btn--danger`, lifted into the header's
+right edge; opening it shows a red bar under the header with the question, a Cancel link back
+to the page and a danger submit that POSTs the action. It works without JS, and the header
+keeps room for the button through `.page-header:has(+ .confirm-bar)`.
 
 ### Dates — `timestamp`
 
@@ -689,7 +736,8 @@ summary and a Clear filters link under the table in `div.list-footer` (`table.cs
 filter is a `nav.segmented` of plain links, one per view of the list, the current one marked
 `aria-current="true"` (`segmented.css`); it works without JS. On the user list the search
 box swaps `#user-list-content` through htmx and refreshes the filter links out of band, so a
-link keeps the search term typed since the page loaded.
+link keeps the search term typed since the page loaded. Sessions uses the same search box, swapping
+`#session-list-content`; its search runs on the server over every active session.
 
 ### Console layout rules
 
@@ -702,7 +750,7 @@ link keeps the search term typed since the page loaded.
 | Rows | A table row is one link to the item. No "View" buttons. Inline row buttons only for destructive actions, as red text. |
 | Empty states | One muted line with an inline action (`emptyLine`). Never a second copy of the header's primary button. `emptyState` only for a whole page's first run. |
 | Booleans | Switch to turn a feature on or off; radio list to pick one; checkboxes for a list of requirements. |
-| Danger | Red text or red outline, never the primary position. Confirm with the in-page dialog. |
+| Danger | Red text or red outline, never the primary position. Confirm with the in-page dialog, or a confirm bar for a page-wide action. |
 | Text | Sentence case for every button, heading, section label, form label, page title, breadcrumb and sidebar item. Proper nouns and acronyms keep their case (SMTP, API, SCIM, OAuth, OIDC, MFA, JWT, Google, GitHub). |
 | Dates | One format, `Dec 3, 2026 21:48`, in the viewer's time zone, exact timestamp on hover (`timestamp`). Without JS: the same format in UTC, suffixed " UTC". |
 
@@ -713,11 +761,13 @@ link keeps the search term typed since the page loaded.
 | `.toggle` | `toggle.css` | On/off switch (label + track + thumb); render with `switchControl` / `switchRow` |
 | `.check-row` | `check-row.css` | Labeled checkbox with description |
 | `.radio-row` | `radio-row.css` | Labeled radio button with description |
+| `.layout-choice` | `layout-choice.css` | Thumbnail radio card with an inline SVG sketch and "Best when" copy |
 | `.notice` | `notice.css` | Alert banner (`--success`, `--error`) |
 | `.segmented` | `segmented.css` | Row of links showing one list several ways (All / Active / Disabled) |
 | `.setup-steps` | `directory-detail.css` | Numbered setup steps in a card (`__step` with `id="step-N"`, `__num`, `__title`, `__hint`, `__form`), a status line under them (`__status`) |
 | `.badge` | `badge.css` | Status pills (`--active`, `--inactive`, `--confidential`, `--danger`) |
-| `.page-header` | `content.css` | Page title with breadcrumb and action buttons |
+| `.page-header` | `content.css` | Page title with breadcrumb and action buttons; `__count` is a list's count beside its title |
+| `.confirm-bar` | `confirm-bar.css` | Inline, no-JS confirmation under the page header (`__toggle`, `__panel`, `__message`, `__actions`) |
 | `.breadcrumb` | `content.css` | Navigation breadcrumb trail |
 
 ---

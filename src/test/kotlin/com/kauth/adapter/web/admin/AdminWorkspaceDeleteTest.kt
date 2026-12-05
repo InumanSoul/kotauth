@@ -202,7 +202,13 @@ class AdminWorkspaceDeleteTest {
             val response = admin().deleteWorkspace("acme", "acm")
 
             assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
-            assertContains(response.bodyAsText(), "Type the workspace slug exactly")
+            val html = response.bodyAsText()
+            assertContains(html, "Type the workspace slug exactly")
+            assertTrue(
+                Regex("""<details[^>]*workspace-delete[^>]*open""").containsMatchIn(html),
+                "the reveal stays open",
+            )
+            assertContains(Regex("""<input[^>]*name="confirmSlug"[^>]*>""").find(html)!!.value, """value="acm"""")
             assertNotNull(tenantRepo.findBySlug("acme"))
             assertTrue(auditLogPort.events.none { it.eventType == AuditEventType.ADMIN_TENANT_DELETED })
         }

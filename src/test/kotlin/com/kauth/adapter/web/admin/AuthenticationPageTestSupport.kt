@@ -18,6 +18,7 @@ import com.kauth.domain.service.AdminUserService
 import com.kauth.domain.service.ApplicationManagementService
 import com.kauth.domain.service.CredentialFlowService
 import com.kauth.domain.service.IdentifierCollisionCheck
+import com.kauth.domain.service.MfaService
 import com.kauth.domain.service.RoleGroupService
 import com.kauth.domain.service.SecurityMethodsService
 import com.kauth.domain.service.UserAttributeService
@@ -82,13 +83,16 @@ abstract class AuthenticationPageTestSupport {
     protected val passkeyRepo = FakeWebAuthnCredentialRepository()
     protected val auditLogPort = FakeAuditLogPort()
     protected val emailPort = FakeEmailPort()
-    private val appRepo = FakeApplicationRepository()
-    private val sessionRepo = FakeSessionRepository()
-    private val roleRepo = FakeRoleRepository()
-    private val groupRepo = FakeGroupRepository()
+    protected val appRepo = FakeApplicationRepository()
+    protected val sessionRepo = FakeSessionRepository(userRepo, appRepo)
+    protected val groupRepo = FakeGroupRepository()
+    protected val roleRepo = FakeRoleRepository(groupRepo)
     private val hasher = FakePasswordHasher()
 
     protected val ws = "/admin/workspaces/acme"
+
+    /** The console session's row in the sessions table, which the real sign-in callback records. */
+    protected var adminSessionId: Int? = null
     protected val workspaceId = TenantId(2)
 
     @BeforeTest
@@ -96,6 +100,7 @@ abstract class AuthenticationPageTestSupport {
         tenantRepo.clear()
         userRepo.clear()
         roleRepo.clear()
+        groupRepo.clear()
         idpRepo.clear()
         mfaRepo.clear()
         passkeyRepo.clear()
@@ -245,7 +250,9 @@ abstract class AuthenticationPageTestSupport {
             )
         routing {
             post("/test-admin-login") {
-                call.sessions.set(AdminSession(userId = 1, tenantId = 1, username = "admin"))
+                call.sessions.set(
+                    AdminSession(userId = 1, tenantId = 1, username = "admin", adminSessionId = adminSessionId),
+                )
                 call.respond(HttpStatusCode.OK, "session set")
             }
             adminRoutes(
@@ -303,6 +310,16 @@ abstract class AuthenticationPageTestSupport {
                 identityProviderRepository = idpRepo,
                 webAuthnCredentialRepository = passkeyRepo,
                 securityMethodsService = SecurityMethodsService(idpRepo),
+                mfaService =
+                    MfaService(
+                        mfaRepo,
+                        userRepo,
+                        tenantRepo,
+                        hasher,
+                        auditLogPort,
+                        passkeys = passkeyRepo,
+                        roles = roleRepo,
+                    ),
             )
         }
     }
