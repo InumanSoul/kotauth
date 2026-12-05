@@ -68,6 +68,27 @@ class AdminLifetimeOrderTest : AuthenticationPageTestSupport() {
         }
 
     @Test
+    fun `General refuses a stored refresh under the floor even when unchanged`() =
+        adminTest { client ->
+            tenantRepo.update(stored().copy(tokenExpirySeconds = 3600, refreshTokenExpirySeconds = 30))
+            val before = stored()
+
+            val response =
+                client.post("$ws/settings") {
+                    append("displayName", "Acme Renamed")
+                    append("tokenExpirySeconds", "3600")
+                    append("refreshTokenExpirySeconds", "30")
+                }
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertContains(
+                errorSlot(response.bodyAsText(), "refreshTokenExpirySeconds"),
+                EnglishStrings.GENERAL_LIFETIME_MIN,
+            )
+            assertEquals(before, stored())
+        }
+
+    @Test
     fun `changing either lifetime to equal is refused on General`() =
         adminTest { client ->
             val before = stored()

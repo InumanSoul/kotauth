@@ -222,7 +222,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   form with every value you entered (except the password), and a port that is not a number between
   1 and 65535 is refused with a message; before, it was replaced with 587.
 - **"Revoke all" says the real number.** The Sessions heading and the **Revoke all** confirmation
-  count every active session in the workspace, not only the ones on the page.
+  count every active session in the workspace, not only the ones on the page. On the master
+  workspace the confirmation leaves out your own console session, which **Revoke all** keeps.
 - **Revoking a session is scoped to its workspace.** The console's revoke now answers `404` for a
   session from another workspace, which stays active, and records `ADMIN_SESSION_REVOKED` with the
   session's user and application and the admin who revoked it. **Revoke all** records the admin

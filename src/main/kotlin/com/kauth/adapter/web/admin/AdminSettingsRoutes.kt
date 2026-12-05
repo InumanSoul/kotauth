@@ -95,12 +95,13 @@ fun Route.adminSettingsRoutes(
         // A lifetime the form could not parse is refused, never swapped for a default.
         val unparsed = access == null || refresh == null
         val lifetimeError = if (unparsed) null else lifetimeError(values)
-        // General stays strict: equal or shorter refresh is refused here even when unchanged.
+        // General stays strict: a lifetime with an inline error is refused here even when unchanged.
         val refusal =
             when {
                 unparsed -> EnglishStrings.GENERAL_LIFETIME_INVALID
                 lifetimeError?.second == EnglishStrings.GENERAL_LIFETIME_ORDER ->
                     EnglishStrings.GENERAL_LIFETIME_ORDER_REFUSED
+                lifetimeError != null -> lifetimeError.second
                 else -> null
             }
         call.saveWorkspaceSettings(
