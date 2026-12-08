@@ -60,18 +60,22 @@ class PostgresAuditLogRepository : AuditLogRepository {
             tenantId = this[AuditLogTable.tenantId]?.let { TenantId(it) },
             userId = this[AuditLogTable.userId]?.let { UserId(it) },
             clientId = this[AuditLogTable.clientId]?.let { ApplicationId(it) },
-            eventType =
-                runCatching { AuditEventType.valueOf(this[AuditLogTable.eventType]) }
-                    .getOrDefault(AuditEventType.LOGIN_SUCCESS),
+            eventType = auditEventTypeOf(this[AuditLogTable.eventType]),
             ipAddress = this[AuditLogTable.ipAddress],
             userAgent = this[AuditLogTable.userAgent],
-            details = this[AuditLogTable.details]?.let { parseJsonDetails(it) } ?: emptyMap(),
+            details = parseAuditDetails(this[AuditLogTable.details]),
             createdAt = this[AuditLogTable.createdAt].toInstant(),
         )
+}
 
-    private fun parseJsonDetails(json: String): Map<String, String> =
+/** A stored type name this build no longer knows reads as a sign-in. */
+internal fun auditEventTypeOf(name: String): AuditEventType =
+    runCatching { AuditEventType.valueOf(name) }.getOrDefault(AuditEventType.LOGIN_SUCCESS)
+
+internal fun parseAuditDetails(json: String?): Map<String, String> =
+    json?.let {
         runCatching {
-            val obj = Json.parseToJsonElement(json) as? JsonObject ?: return@runCatching emptyMap()
+            val obj = Json.parseToJsonElement(it) as? JsonObject ?: return@runCatching emptyMap()
             obj.mapValues { (_, v) -> v.jsonPrimitive.content }
         }.getOrDefault(emptyMap())
-}
+    } ?: emptyMap()

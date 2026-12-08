@@ -7,6 +7,7 @@ import com.kauth.adapter.persistence.PostgresApplicationRepository
 import com.kauth.adapter.persistence.PostgresAssetStore
 import com.kauth.adapter.persistence.PostgresAuditLogAdapter
 import com.kauth.adapter.persistence.PostgresAuditLogRepository
+import com.kauth.adapter.persistence.PostgresAuditLogSearch
 import com.kauth.adapter.persistence.PostgresAuthorizationCodeRepository
 import com.kauth.adapter.persistence.PostgresCorsAdapter
 import com.kauth.adapter.persistence.PostgresEmailOtpChallengeRepository
@@ -54,6 +55,7 @@ import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.AssetStore
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.AuditLogRepository
+import com.kauth.domain.port.AuditLogSearch
 import com.kauth.domain.port.BackupEncryptionPort
 import com.kauth.domain.port.EmailOtpChallengeRepository
 import com.kauth.domain.port.GroupRepository
@@ -178,6 +180,7 @@ data class ServiceGraph(
     val userRepository: UserRepository,
     val sessionRepository: SessionRepository,
     val auditLogRepository: AuditLogRepository,
+    val auditLogSearch: AuditLogSearch,
     val mfaRepository: MfaRepository,
     val roleRepository: RoleRepository,
     val groupRepository: GroupRepository,
@@ -272,6 +275,7 @@ data class ServiceGraph(
                     ?: PostgresSessionRepository()
             val authCodeRepository = PostgresAuthorizationCodeRepository()
             val auditLogRepository = PostgresAuditLogRepository()
+            val auditLogSearch = PostgresAuditLogSearch()
             val passwordHasher = BcryptPasswordHasher()
             val evTokenRepository = PostgresEmailVerificationTokenRepository()
             val prTokenRepository = PostgresPasswordResetTokenRepository()
@@ -890,6 +894,7 @@ data class ServiceGraph(
                 userRepository = userRepository,
                 sessionRepository = sessionRepository,
                 auditLogRepository = auditLogRepository,
+                auditLogSearch = auditLogSearch,
                 mfaRepository = mfaRepository,
                 roleRepository = roleRepository,
                 groupRepository = groupRepository,
