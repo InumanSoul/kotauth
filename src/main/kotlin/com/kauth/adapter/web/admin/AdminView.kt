@@ -4,8 +4,6 @@ import com.kauth.adapter.web.AppInfo
 import com.kauth.domain.model.ApiKey
 import com.kauth.domain.model.ApiScope
 import com.kauth.domain.model.Application
-import com.kauth.domain.model.ApplicationId
-import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.Group
 import com.kauth.domain.model.PortalLayout
 import com.kauth.domain.model.IdentityProvider
