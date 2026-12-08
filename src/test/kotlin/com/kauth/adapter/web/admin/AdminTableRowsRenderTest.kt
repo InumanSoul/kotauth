@@ -111,7 +111,7 @@ class AdminTableRowsRenderTest {
     }
 
     @Test
-    fun `a destructive row button is red text`() {
+    fun `a webhook row is one link, with its actions left to the endpoint page`() {
         val endpoint =
             WebhookEndpoint(
                 id = 4,
@@ -120,10 +120,12 @@ class AdminTableRowsRenderTest {
                 secret = "s",
                 events = setOf(WebhookEventType.USER_CREATED),
             )
-        val html = render(webhooksListPageImpl(workspace, listOf(endpoint), emptyList(), emptyList(), "admin"))
-        val deleteButton = html.substringAfter("/settings/webhooks/4/delete").substringBefore("</button>")
+        val html = render(webhooksListPageImpl(workspace, listOf(endpoint), emptyMap(), emptyList(), "admin"))
+        val row = content(html).substringAfter("<tbody>").substringBefore("</tbody>")
 
-        assertContains(deleteButton, "btn--danger-text")
+        assertEquals(1, Regex("<a ").findAll(row).count())
+        assertContains(row, "/settings/webhooks/4\"")
+        assertFalse(row.contains("<button") || row.contains("<form"))
     }
 
     @Test
@@ -136,7 +138,7 @@ class AdminTableRowsRenderTest {
                 "users" to (usersPage(emptyList()) to "/users/new"),
                 "webhooks" to
                     (
-                        render(webhooksListPageImpl(workspace, emptyList(), emptyList(), emptyList(), "admin")) to
+                        render(webhooksListPageImpl(workspace, emptyList(), emptyMap(), emptyList(), "admin")) to
                             "/webhooks/new"
                     ),
             )

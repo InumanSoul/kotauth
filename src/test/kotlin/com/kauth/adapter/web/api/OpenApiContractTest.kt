@@ -15,7 +15,7 @@ import com.kauth.domain.service.MfaService
 import com.kauth.domain.service.ResourceServerService
 import com.kauth.domain.service.RoleGroupService
 import com.kauth.domain.service.WebAuthnService
-import com.kauth.domain.service.WebhookService
+import com.kauth.domain.service.WebhookEndpointService
 import com.kauth.domain.service.WorkspaceCreationService
 import com.kauth.domain.service.WorkspaceDeletionService
 import com.kauth.domain.service.WorkspacePatchService
@@ -46,7 +46,6 @@ import com.kauth.fakes.FakeTransactionRunner
 import com.kauth.fakes.FakeUserAttributeRepository
 import com.kauth.fakes.FakeUserRepository
 import com.kauth.fakes.FakeWebAuthnCredentialRepository
-import com.kauth.fakes.FakeWebhookDeliveryRepository
 import com.kauth.fakes.FakeWebhookEndpointRepository
 import com.kauth.fakes.FakeWebhookSender
 import com.kauth.infrastructure.ApiKeyPrincipal
@@ -155,12 +154,11 @@ class OpenApiContractTest {
                 otpIpRateLimiter = AlwaysAllowLimiter(),
                 apiWriteRateLimiter = AlwaysAllowLimiter(),
                 apiReadRateLimiter = AlwaysAllowLimiter(),
-                webhookService =
-                    WebhookService(
-                        endpointRepository = FakeWebhookEndpointRepository(),
-                        deliveryRepository = FakeWebhookDeliveryRepository(),
+                webhookEndpointService =
+                    WebhookEndpointService(
+                        endpoints = FakeWebhookEndpointRepository(),
+                        auditLog = FakeAuditLogPort(),
                         sender = FakeWebhookSender(),
-                        scope = CoroutineScope(Dispatchers.Unconfined),
                     ),
                 resourceServerService = ResourceServerService(resourceServers, auditLogPort),
                 webAuthnService =

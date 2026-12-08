@@ -14,7 +14,7 @@ import com.kauth.domain.model.TenantKey
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
 import com.kauth.domain.model.UserStatusFilter
-import com.kauth.domain.model.WebhookDelivery
+import com.kauth.domain.service.WebhookHealthState
 import com.kauth.domain.model.WebhookEndpoint
 import com.kauth.domain.model.WorkspaceSettingsUpdate
 import kotlinx.html.*
@@ -470,12 +470,11 @@ object AdminView {
     fun webhooksListPage(
         workspace: Tenant,
         endpoints: List<WebhookEndpoint>,
-        deliveries: List<WebhookDelivery>,
+        health: Map<Int, WebhookHealthState>,
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
         newSecret: String? = null,
-        error: String? = null,
-    ): HTML.() -> Unit = webhooksListPageImpl(workspace, endpoints, deliveries, allWorkspaces, loggedInAs, newSecret, error)
+    ): HTML.() -> Unit = webhooksListPageImpl(workspace, endpoints, health, allWorkspaces, loggedInAs, newSecret)
 
     fun createWebhookPage(
         workspace: Tenant,
@@ -483,6 +482,10 @@ object AdminView {
         loggedInAs: String,
         error: String? = null,
     ): HTML.() -> Unit = createWebhookPageImpl(workspace, allWorkspaces, loggedInAs, error)
+
+    fun webhookDetailPage(page: WebhookDetailPage): HTML.() -> Unit = webhookDetailPageView(page)
+
+    fun webhookEditPage(page: WebhookEditPage): HTML.() -> Unit = webhookEditPageView(page)
 
     // ── Signing Keys ────────────────────────────────────────────────────
 

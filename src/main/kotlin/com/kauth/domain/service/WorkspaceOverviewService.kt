@@ -62,7 +62,7 @@ class WorkspaceOverviewService(
             if (enabledIds.isEmpty()) {
                 emptyMap()
             } else {
-                webhookDeliveries.recentForEndpoints(tenant.id, enabledIds, WorkspaceAttention.RECENT_DELIVERIES)
+                webhookDeliveries.recentForEndpoints(tenant.id, enabledIds, WebhookHealth.RECENT)
             }
         val attention =
             WorkspaceAttention.evaluate(

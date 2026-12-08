@@ -35,6 +35,7 @@ import com.kauth.domain.service.OAuthResult
 import com.kauth.domain.service.OAuthService
 import com.kauth.domain.service.RoleGroupService
 import com.kauth.domain.service.WebAuthnService
+import com.kauth.domain.service.WebhookEndpointService
 import com.kauth.domain.service.WebhookService
 import com.kauth.domain.service.WorkspaceOverviewService
 import com.kauth.infrastructure.AdminClientProvisioning
@@ -83,7 +84,8 @@ fun Route.adminRoutes(
     identityProviderRepository: IdentityProviderRepository? = null,
     identityProviderService: com.kauth.domain.service.IdentityProviderService? = null,
     apiKeyService: ApiKeyService? = null,
-    webhookService: WebhookService? = null,
+    webhookService: WebhookService,
+    webhookEndpointService: WebhookEndpointService,
     encryptionService: EncryptionService,
     oauthService: OAuthService? = null,
     accountSelfService: AccountSelfService? = null,
@@ -632,6 +634,7 @@ fun Route.adminRoutes(
 
                 adminWebhookRoutes(
                     webhookService = webhookService,
+                    webhookEndpointService = webhookEndpointService,
                 )
 
                 if (keyRotationService != null && tenantKeyRepository != null) {

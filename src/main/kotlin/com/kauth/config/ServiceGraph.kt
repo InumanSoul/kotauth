@@ -114,6 +114,7 @@ import com.kauth.domain.service.UserAttributeService
 import com.kauth.domain.service.UserIdentifierResolver
 import com.kauth.domain.service.UsernameGenerator
 import com.kauth.domain.service.WebAuthnService
+import com.kauth.domain.service.WebhookEndpointService
 import com.kauth.domain.service.WebhookService
 import com.kauth.domain.service.WorkspaceCreationService
 import com.kauth.domain.service.WorkspaceDeletionService
@@ -174,6 +175,7 @@ data class ServiceGraph(
     val apiKeyService: ApiKeyService,
     val apiKeyBootstrapService: ApiKeyBootstrapService,
     val webhookService: WebhookService,
+    val webhookEndpointService: WebhookEndpointService,
     val corsService: CorsService,
     val corsOriginCache: CorsOriginCache,
     val tenantRepository: TenantRepository,
@@ -342,14 +344,15 @@ data class ServiceGraph(
                 )
 
             // -- Webhook + audit adapter --------------------------------------
+            val webhookSender =
+                KtorWebhookSender(
+                    WebhookAddressPolicy(allowPrivateNetworks = config.webhookAllowPrivateNetworks),
+                )
             val webhookService =
                 WebhookService(
                     endpointRepository = webhookEndpointRepository,
                     deliveryRepository = webhookDeliveryRepository,
-                    sender =
-                        KtorWebhookSender(
-                            WebhookAddressPolicy(allowPrivateNetworks = config.webhookAllowPrivateNetworks),
-                        ),
+                    sender = webhookSender,
                     scope = applicationScope,
                 )
             val auditChainHasher = AuditChainHasher(config.secretKey)
@@ -357,6 +360,12 @@ data class ServiceGraph(
                 PostgresAuditLogAdapter(
                     webhookService = webhookService,
                     auditChainHasher = auditChainHasher,
+                )
+            val webhookEndpointService =
+                WebhookEndpointService(
+                    endpoints = webhookEndpointRepository,
+                    auditLog = auditLogAdapter,
+                    sender = webhookSender,
                 )
 
             val translationPort: TranslationPort =
@@ -890,6 +899,7 @@ data class ServiceGraph(
                 apiKeyService = apiKeyService,
                 apiKeyBootstrapService = apiKeyBootstrapService,
                 webhookService = webhookService,
+                webhookEndpointService = webhookEndpointService,
                 corsService = corsService,
                 corsOriginCache = corsOriginCache,
                 tenantRepository = tenantRepository,

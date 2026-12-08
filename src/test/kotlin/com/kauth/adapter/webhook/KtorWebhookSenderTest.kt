@@ -1,16 +1,25 @@
 package com.kauth.adapter.webhook
 
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
+import com.kauth.domain.model.WebhookSendError
 import com.kauth.domain.port.WebhookRequest
+import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
+import org.slf4j.LoggerFactory
+import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class KtorWebhookSenderTest {
@@ -25,6 +34,7 @@ class KtorWebhookSenderTest {
     @BeforeTest
     fun start() {
         server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.executor = Executors.newCachedThreadPool()
         server.createContext("/hook") { ex ->
             hookHits.incrementAndGet()
             lastBody = ex.requestBody.readBytes().decodeToString()
@@ -42,11 +52,58 @@ class KtorWebhookSenderTest {
             ex.sendResponseHeaders(204, -1)
             ex.close()
         }
+        server.createContext("/missing") { ex -> respond(ex, 404, "a".repeat(2000).toByteArray()) }
+        server.createContext("/control") { ex -> respond(ex, 200, "ok\u0000\u001b[31m\n".toByteArray()) }
+        server.createContext("/large") { ex ->
+            ex.requestBody.readBytes()
+            ex.sendResponseHeaders(500, LARGE_BODY_BYTES.toLong())
+            try {
+                val chunk = ByteArray(64 * 1024) { 'b'.code.toByte() }
+                repeat(LARGE_BODY_BYTES / chunk.size) { ex.responseBody.write(chunk) }
+            } catch (_: IOException) {
+                // The sender hangs up once it has read enough.
+            }
+            ex.close()
+        }
+        server.createContext("/trickle") { ex ->
+            ex.requestBody.readBytes()
+            try {
+                ex.sendResponseHeaders(200, TRICKLE_BYTES.toLong())
+                repeat(TRICKLE_BYTES) {
+                    ex.responseBody.write('t'.code)
+                    ex.responseBody.flush()
+                    Thread.sleep(100)
+                }
+            } catch (_: IOException) {
+                // The sender gave up.
+            }
+            ex.close()
+        }
+        server.createContext("/slow") { ex ->
+            ex.requestBody.readBytes()
+            Thread.sleep(2_000)
+            respond(ex, 204, ByteArray(0))
+        }
         server.start()
     }
 
     @AfterTest
     fun stop() = server.stop(0)
+
+    private fun respond(
+        ex: HttpExchange,
+        status: Int,
+        body: ByteArray,
+    ) {
+        ex.requestBody.readBytes()
+        try {
+            ex.sendResponseHeaders(status, if (body.isEmpty()) -1 else body.size.toLong())
+            if (body.isNotEmpty()) ex.responseBody.write(body)
+        } catch (_: IOException) {
+            // The client went away; nothing to do.
+        }
+        ex.close()
+    }
 
     private fun request(path: String) = WebhookRequest("$base$path", "{}", mapOf("Content-Type" to "application/json"))
 
@@ -134,5 +191,105 @@ class KtorWebhookSenderTest {
         assertEquals(null, savedRefusal)
         assertFalse(result.success)
         assertEquals(0, hookHits.get())
+    }
+
+    @Test
+    fun `records the time taken and the first 512 characters of the body`() {
+        val sender = KtorWebhookSender(WebhookAddressPolicy(allowPrivateNetworks = true))
+
+        val result = runBlocking { sender.post(request("/missing")) }
+
+        assertEquals(404, result.httpStatus)
+        assertFalse(result.success)
+        assertEquals("a".repeat(512), result.responseSnippet)
+        assertEquals(512, result.responseSnippet!!.length)
+        assertTrue(result.durationMs >= 0)
+        assertNull(result.error)
+    }
+
+    @Test
+    fun `strips control characters from the snippet`() {
+        val sender = KtorWebhookSender(WebhookAddressPolicy(allowPrivateNetworks = true))
+
+        val result = runBlocking { sender.post(request("/control")) }
+
+        assertEquals("ok[31m\n", result.responseSnippet)
+    }
+
+    @Test
+    fun `reads at most 4 KB of a large body`() {
+        val sender = KtorWebhookSender(WebhookAddressPolicy(allowPrivateNetworks = true))
+
+        val result = runBlocking { sender.post(request("/large")) }
+
+        assertEquals(500, result.httpStatus)
+        assertEquals("b".repeat(512), result.responseSnippet)
+    }
+
+    @Test
+    fun `a refused address reports ADDRESS_REFUSED with no status`() {
+        val sender = KtorWebhookSender(WebhookAddressPolicy(allowPrivateNetworks = false))
+
+        val result = runBlocking { sender.post(request("/hook")) }
+
+        assertNull(result.httpStatus)
+        assertFalse(result.success)
+        assertEquals(WebhookSendError.ADDRESS_REFUSED, result.error)
+        assertNull(result.responseSnippet)
+        assertEquals(0, hookHits.get())
+    }
+
+    @Test
+    fun `a socket timeout reports TIMEOUT`() {
+        val sender = KtorWebhookSender(WebhookAddressPolicy(allowPrivateNetworks = true), socketTimeoutMs = 200)
+
+        val result = runBlocking { sender.post(request("/slow")) }
+
+        assertNull(result.httpStatus)
+        assertEquals(WebhookSendError.TIMEOUT, result.error)
+    }
+
+    @Test
+    fun `a failed attempt logs the origin but never the path, query or exception text`() {
+        val sender = KtorWebhookSender(WebhookAddressPolicy(allowPrivateNetworks = true), socketTimeoutMs = 200)
+        val logger = LoggerFactory.getLogger(KtorWebhookSender::class.java) as Logger
+        val appender = ListAppender<ILoggingEvent>().apply { start() }
+        logger.addAppender(appender)
+
+        val result =
+            try {
+                runBlocking { sender.post(request("/slow?token=secret-token")) }
+            } finally {
+                logger.detachAppender(appender)
+            }
+
+        assertEquals(WebhookSendError.TIMEOUT, result.error)
+        val logged = appender.list.joinToString("\n") { it.formattedMessage + (it.throwableProxy?.message ?: "") }
+        assertTrue(logged.contains("origin=$base"), logged)
+        assertFalse(logged.contains("secret-token"), logged)
+        assertFalse(logged.contains("/slow"), logged)
+    }
+
+    @Test
+    fun `a body trickled past the total limit reports TIMEOUT`() {
+        // Each byte arrives well inside the socket timeout, so only the total limit can end the attempt.
+        val sender =
+            KtorWebhookSender(
+                WebhookAddressPolicy(allowPrivateNetworks = true),
+                socketTimeoutMs = 2_000,
+                totalTimeoutMs = 500,
+            )
+
+        val result = runBlocking { sender.post(request("/trickle")) }
+
+        assertNull(result.httpStatus)
+        assertFalse(result.success)
+        assertEquals(WebhookSendError.TIMEOUT, result.error)
+        assertTrue(result.durationMs < 2_000, "took ${result.durationMs} ms")
+    }
+
+    private companion object {
+        const val TRICKLE_BYTES = 100
+        const val LARGE_BODY_BYTES = 10 * 1024 * 1024
     }
 }

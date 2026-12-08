@@ -3762,7 +3762,18 @@ tags:
   - name: Workspace
     description: Tenant metadata, sign-in methods, and security/MFA policy (read-only; SMTP excluded)
   - name: Webhooks
-    description: Outbound event notification endpoints (signing secret is returned once, at creation)
+    description: |
+      Outbound event notification endpoints. The signing secret is returned once, at creation.
+
+      Each delivery is an HTTP POST with a JSON body, an `X-KotAuth-Event` header naming the event and an
+      `X-KotAuth-Signature` header carrying the HMAC-SHA256 of the raw body, hex-encoded:
+      `X-KotAuth-Signature: sha256=<hex>`. Compare it in constant time against your own HMAC of the body.
+
+      After the secret is regenerated in the console, the replaced secret keeps signing for 24 hours. During
+      that overlap the header carries both signatures, the new one first:
+      `X-KotAuth-Signature: sha256=<hex-new>,sha256=<hex-old>`. Accept the delivery when any listed signature
+      matches. Regenerating again within 24 hours makes the just-replaced secret the previous one, and the older
+      secret stops signing at once.
   - name: Resource Servers
     description: RFC 8707 resource indicators (audiences) and their client authorization edges
   - name: API Keys

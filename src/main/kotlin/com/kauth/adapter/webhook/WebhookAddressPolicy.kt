@@ -46,7 +46,7 @@ class WebhookAddressPolicy(
                 throw UnknownHostException("The host $host could not be resolved.")
             }
         if (addresses.isEmpty()) throw UnknownHostException("The host $host could not be resolved.")
-        addresses.firstNotNullOfOrNull { refusalFor(it) }?.let { throw UnknownHostException("The host $host $it") }
+        addresses.firstNotNullOfOrNull { refusalFor(it) }?.let { throw AddressRefusedException("The host $host $it") }
         return addresses
     }
 
@@ -85,3 +85,8 @@ class WebhookAddressPolicy(
         val AWS_IPV6_METADATA: InetAddress = InetAddress.getByName("fd00:ec2::254")
     }
 }
+
+/** The host resolved, but to an address webhooks may not reach. */
+class AddressRefusedException(
+    message: String,
+) : UnknownHostException(message)

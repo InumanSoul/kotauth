@@ -2,8 +2,8 @@ package com.kauth.adapter.web.api
 
 import com.kauth.domain.model.ApiScope
 import com.kauth.domain.model.WebhookEventType
+import com.kauth.domain.service.WebhookEndpointService
 import com.kauth.domain.service.WebhookResult
-import com.kauth.domain.service.WebhookService
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.call
 import io.ktor.server.request.receive
@@ -14,12 +14,12 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 
-internal fun Route.apiWebhookRoutes(webhookService: WebhookService) {
+internal fun Route.apiWebhookRoutes(webhookEndpointService: WebhookEndpointService) {
     route("/webhooks") {
         get {
             requireScope(call, ApiScope.WEBHOOKS_READ) ?: return@get
             val tenantId = call.attributes[TenantIdAttr]
-            val endpoints = webhookService.listEndpoints(tenantId)
+            val endpoints = webhookEndpointService.list(tenantId)
             call.respond(
                 HttpStatusCode.OK,
                 ApiResponse(
@@ -37,18 +37,19 @@ internal fun Route.apiWebhookRoutes(webhookService: WebhookService) {
             // Reject unknown event names with a 422 up-front — the service silently
             // ignores unrecognised strings by filtering to an empty set, which
             // gives a confusing "successful but subscribed to nothing" outcome.
-            val invalidEvents = body.events.filter { WebhookEventType.fromValue(it) == null }
+            val invalidEvents = body.events.filter { WebhookEventType.fromValue(it)?.subscribable != true }
             if (invalidEvents.isNotEmpty()) {
                 return@post call.respondProblem(
                     HttpStatusCode.UnprocessableEntity,
                     "Invalid event names",
                     "Unknown event(s): ${invalidEvents.joinToString(", ")}. Valid values: " +
-                        WebhookEventType.entries.joinToString(", ") { it.value } + ".",
+                        WebhookEventType.entries.filter { it.subscribable }.joinToString(", ") { it.value } + ".",
                 )
             }
             val events = body.events.mapNotNull(WebhookEventType::fromValue).toSet()
 
-            when (val result = webhookService.createEndpoint(tenantId, body.url, events, body.description)) {
+            val result = webhookEndpointService.create(tenantId, body.url, events, body.description, call.apiKeyActor())
+            when (result) {
                 is WebhookResult.Success ->
                     call.respond(
                         HttpStatusCode.Created,
@@ -76,7 +77,8 @@ internal fun Route.apiWebhookRoutes(webhookService: WebhookService) {
                         "Invalid webhook ID",
                         "endpointId must be an integer.",
                     )
-            webhookService.deleteEndpoint(endpointId, tenantId)
+            // Idempotent: an id the workspace does not have is already gone.
+            webhookEndpointService.delete(tenantId, endpointId, call.apiKeyActor())
             call.respond(HttpStatusCode.NoContent, "")
         }
     }

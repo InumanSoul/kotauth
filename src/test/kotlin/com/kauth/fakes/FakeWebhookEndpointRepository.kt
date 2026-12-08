@@ -3,6 +3,7 @@ package com.kauth.fakes
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.WebhookEndpoint
 import com.kauth.domain.port.WebhookEndpointRepository
+import java.time.Instant
 
 class FakeWebhookEndpointRepository : WebhookEndpointRepository {
     private val store = mutableMapOf<Int, WebhookEndpoint>()
@@ -44,7 +45,14 @@ class FakeWebhookEndpointRepository : WebhookEndpointRepository {
     override fun findById(id: Int): WebhookEndpoint? = store[id]
 
     override fun update(endpoint: WebhookEndpoint) {
-        endpoint.id?.let { store[it] = endpoint }
+        val current = endpoint.id?.let { store[it] }?.takeIf { it.tenantId == endpoint.tenantId } ?: return
+        store[current.id!!] =
+            current.copy(
+                url = endpoint.url,
+                events = endpoint.events,
+                description = endpoint.description,
+                enabled = endpoint.enabled,
+            )
     }
 
     override fun delete(
@@ -64,5 +72,22 @@ class FakeWebhookEndpointRepository : WebhookEndpointRepository {
         if (ep != null && ep.tenantId == tenantId) {
             store[id] = ep.copy(enabled = enabled)
         }
+    }
+
+    override fun clearExpiredPreviousSecrets(now: Instant): Int {
+        val ended = store.values.filter { ep -> ep.previousSecretExpiresAt?.let { !it.isAfter(now) } == true }
+        ended.forEach { store[it.id!!] = it.copy(previousSecret = null, previousSecretExpiresAt = null) }
+        return ended.size
+    }
+
+    override fun rotateSecret(
+        id: Int,
+        tenantId: TenantId,
+        newSecret: String,
+        previousExpiresAt: Instant,
+    ): Boolean {
+        val ep = store[id]?.takeIf { it.tenantId == tenantId } ?: return false
+        store[id] = ep.copy(secret = newSecret, previousSecret = ep.secret, previousSecretExpiresAt = previousExpiresAt)
+        return true
     }
 }

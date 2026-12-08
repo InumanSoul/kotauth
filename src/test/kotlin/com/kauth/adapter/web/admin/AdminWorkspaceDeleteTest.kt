@@ -94,6 +94,8 @@ class AdminWorkspaceDeleteTest {
                 userRepository = userRepo,
                 sessionRepository = sessionRepo,
                 auditLogSearch = com.kauth.fakes.FakeAuditLogSearch(userRepo, apps),
+                webhookService = com.kauth.fakes.fakeWebhookService(),
+                webhookEndpointService = com.kauth.fakes.fakeWebhookEndpointService(),
                 workspaceOverviewService = com.kauth.fakes.fakeWorkspaceOverviewService(userRepo, apps, sessionRepo),
                 auditLogRepository = FakeAuditLogRepository(),
                 keyProvisioningService = mockk(relaxed = true),

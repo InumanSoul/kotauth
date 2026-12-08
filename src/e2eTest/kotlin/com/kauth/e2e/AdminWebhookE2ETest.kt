@@ -85,9 +85,11 @@ class AdminWebhookE2ETest : E2ETestBase() {
         )
 
         loginAsAdmin()
-        navigateSafe("$baseUrl/admin/workspaces/webhook-ws/settings/webhooks")
+        navigateSafe("$baseUrl/admin/workspaces/webhook-ws/settings/webhooks/10")
 
         val forms = page.querySelectorAll("form[action*='/webhooks/']")
+        assertTrue(forms.any { it.getAttribute("action").orEmpty().endsWith("/10/toggle") })
+        assertTrue(forms.any { it.getAttribute("action").orEmpty().endsWith("/10/delete") })
         forms.forEach { form ->
             val action = form.getAttribute("action") ?: ""
             if (action.contains("/toggle") || action.contains("/delete")) {

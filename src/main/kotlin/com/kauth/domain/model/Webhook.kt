@@ -27,6 +27,9 @@ data class WebhookEndpoint(
     val description: String = "",
     val enabled: Boolean = true,
     val createdAt: Instant = Instant.now(),
+    /** The secret replaced by the last rotation; still signs deliveries until [previousSecretExpiresAt]. */
+    val previousSecret: String? = null,
+    val previousSecretExpiresAt: Instant? = null,
 )
 
 /**
@@ -47,7 +50,34 @@ data class WebhookDelivery(
     /** HTTP status code returned by the receiver, or null if no response was received. */
     val responseStatus: Int? = null,
     val createdAt: Instant = Instant.now(),
+    /** How long the last attempt took, in milliseconds. */
+    val durationMs: Int? = null,
+    /** The first characters of the last response body, with control characters removed. */
+    val responseSnippet: String? = null,
+    /** Why the last attempt got no response; null when it got one. */
+    val error: WebhookSendError? = null,
+    /** When the next automatic attempt is due; null when none is scheduled. */
+    val nextAttemptAt: Instant? = null,
 )
+
+/** Why a webhook attempt produced no HTTP response. */
+enum class WebhookSendError(
+    val value: String,
+) {
+    TIMEOUT("timeout"),
+    CONNECTION_FAILED("connection_failed"),
+    ADDRESS_REFUSED("address_refused"),
+    TLS("tls"),
+    OTHER("other"),
+
+    /** An automatic attempt found its endpoint disabled or deleted, so nothing was sent. */
+    ENDPOINT_DISABLED("endpoint_disabled"),
+    ;
+
+    companion object {
+        fun fromValue(v: String): WebhookSendError? = entries.find { it.value == v }
+    }
+}
 
 enum class WebhookDeliveryStatus(
     val value: String,
@@ -79,7 +109,12 @@ enum class WebhookEventType(
     PASSWORD_RESET("password.reset"),
     MFA_ENROLLED("mfa.enrolled"),
     SESSION_REVOKED("session.revoked"),
+
+    /** Sent on demand from the console; never offered as a subscription. */
+    TEST_PING("test.ping"),
     ;
+
+    val subscribable: Boolean get() = this != TEST_PING
 
     companion object {
         fun fromValue(v: String): WebhookEventType? = entries.find { it.value == v }

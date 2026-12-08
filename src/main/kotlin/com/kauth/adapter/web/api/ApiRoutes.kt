@@ -27,7 +27,7 @@ import com.kauth.domain.service.RoleGroupService
 import com.kauth.domain.service.ScimGroupMembershipService
 import com.kauth.domain.service.UserAttributeService
 import com.kauth.domain.service.WebAuthnService
-import com.kauth.domain.service.WebhookService
+import com.kauth.domain.service.WebhookEndpointService
 import com.kauth.domain.service.WorkspacePatchService
 import com.kauth.infrastructure.ApiKeyPrincipal
 import com.kauth.infrastructure.CachingClaimMapperService
@@ -45,6 +45,7 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 
+@Suppress("LongParameterList", "LongMethod", "CyclomaticComplexMethod")
 fun Route.apiRoutes(
     apiKeyService: ApiKeyService,
     tenantRepository: TenantRepository,
@@ -65,7 +66,7 @@ fun Route.apiRoutes(
     otpIpRateLimiter: RateLimiterPort,
     apiWriteRateLimiter: RateLimiterPort,
     apiReadRateLimiter: RateLimiterPort,
-    webhookService: WebhookService,
+    webhookEndpointService: WebhookEndpointService,
     resourceServerService: ResourceServerService,
     webAuthnService: WebAuthnService,
     webAuthnCredentialRepository: WebAuthnCredentialRepository,
@@ -230,7 +231,7 @@ fun Route.apiRoutes(
             )
             apiRbacRoutes(roleRepository, groupRepository, roleGroupService)
             apiWorkspaceRoutes(tenantRepository, workspacePatchService)
-            apiWebhookRoutes(webhookService)
+            apiWebhookRoutes(webhookEndpointService)
             apiResourceServerRoutes(resourceServerService, applicationRepository)
             apiApplicationRoutes(applicationRepository, applicationManagementService, roleGroupService)
             apiSessionAuditRoutes(sessionRepository, auditLogRepository)

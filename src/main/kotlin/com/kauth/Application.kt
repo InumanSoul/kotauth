@@ -156,30 +156,17 @@ fun main(args: Array<String> = emptyArray()) {
             module(services, appInfo, config, startTime, versionCheckService)
         }
 
-    // Background cleanup: purge expired sessions, email codes and passkey challenges every hour
+    // Background cleanup, hourly: expired sessions, email codes and passkey challenges; old webhook deliveries and
+    // previous webhook secrets whose overlap ended
     services.applicationScope.launch {
         while (isActive) {
             delay(1.hours)
-            try {
-                val deleted = services.sessionRepository.deleteExpired()
-                if (deleted > 0) {
-                    startupLog.info("Session cleanup: deleted {} expired rows", deleted)
-                }
-                val otpRows = services.emailOtpService.purgeExpired()
-                if (otpRows > 0) {
-                    startupLog.info("Email code cleanup: deleted {} expired rows", otpRows)
-                }
-                val challengeRows = services.webAuthnService.purgeExpiredChallenges()
-                if (challengeRows > 0) {
-                    startupLog.info("Passkey challenge cleanup: deleted {} expired rows", challengeRows)
-                }
-            } catch (e: Exception) {
-                startupLog.warn("Session cleanup failed: {}", e.message)
-            }
+            purgeExpiredRows(services)
+            cleanUpWebhooks(services)
         }
     }
 
-    // Background sweep: retry orphaned webhook deliveries every 5 minutes
+    // Background sweep: attempt webhook deliveries that are due every 5 minutes
     services.applicationScope.launch {
         while (isActive) {
             delay(5.minutes)
@@ -231,6 +218,40 @@ fun main(args: Array<String> = emptyArray()) {
  *
  * Shared with the route tests so they exercise the deployed configuration rather than a copy.
  */
+private fun purgeExpiredRows(services: ServiceGraph) {
+    try {
+        val deleted = services.sessionRepository.deleteExpired()
+        if (deleted > 0) {
+            startupLog.info("Session cleanup: deleted {} expired rows", deleted)
+        }
+        val otpRows = services.emailOtpService.purgeExpired()
+        if (otpRows > 0) {
+            startupLog.info("Email code cleanup: deleted {} expired rows", otpRows)
+        }
+        val challengeRows = services.webAuthnService.purgeExpiredChallenges()
+        if (challengeRows > 0) {
+            startupLog.info("Passkey challenge cleanup: deleted {} expired rows", challengeRows)
+        }
+    } catch (e: Exception) {
+        startupLog.warn("Session cleanup failed: {}", e.message)
+    }
+}
+
+private fun cleanUpWebhooks(services: ServiceGraph) {
+    try {
+        val webhookRows = services.webhookService.purgeOldDeliveries()
+        if (webhookRows > 0) {
+            startupLog.info("Webhook delivery cleanup: deleted {} rows", webhookRows)
+        }
+        val secrets = services.webhookService.clearExpiredSecrets()
+        if (secrets > 0) {
+            startupLog.info("Webhook secret cleanup: cleared {} previous secrets", secrets)
+        }
+    } catch (e: Exception) {
+        startupLog.warn("Webhook cleanup failed: {}", e.message)
+    }
+}
+
 internal fun Application.installTrustedProxyHeaders(
     proxies: TrustedProxies? = null,
     clientIpHeader: String? = null,
@@ -590,7 +611,7 @@ fun Application.module(
             otpIpRateLimiter = s.otpIpRateLimiter,
             apiWriteRateLimiter = s.apiWriteRateLimiter,
             apiReadRateLimiter = s.apiReadRateLimiter,
-            webhookService = s.webhookService,
+            webhookEndpointService = s.webhookEndpointService,
             resourceServerService = s.resourceServerService,
             webAuthnService = s.webAuthnService,
             webAuthnCredentialRepository = s.webAuthnCredentialRepository,
@@ -647,6 +668,7 @@ fun Application.module(
             linkedIdentityService = s.linkedIdentityService,
             apiKeyService = s.apiKeyService,
             webhookService = s.webhookService,
+            webhookEndpointService = s.webhookEndpointService,
             encryptionService = s.encryptionService,
             oauthService = s.oauthService,
             accountSelfService = s.accountSelfService,

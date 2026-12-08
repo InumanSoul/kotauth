@@ -1,6 +1,7 @@
 package com.kauth.adapter.web.api
 
 import com.kauth.domain.model.ApiScope
+import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.SecurityConfig
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
@@ -13,7 +14,7 @@ import com.kauth.domain.service.MfaService
 import com.kauth.domain.service.ResourceServerService
 import com.kauth.domain.service.RoleGroupService
 import com.kauth.domain.service.WebAuthnService
-import com.kauth.domain.service.WebhookService
+import com.kauth.domain.service.WebhookEndpointService
 import com.kauth.fakes.FakeApiKeyRepository
 import com.kauth.fakes.FakeApplicationRepository
 import com.kauth.fakes.FakeAuditLogPort
@@ -177,12 +178,11 @@ class ApiWebhookRoutesTest {
     private val claimMapperService =
         CachingClaimMapperService(mapperRepository = claimMapperRepo)
 
-    private val webhookService =
-        WebhookService(
-            endpointRepository = webhookEndpointRepo,
-            deliveryRepository = webhookDeliveryRepo,
+    private val webhookEndpointService =
+        WebhookEndpointService(
+            endpoints = webhookEndpointRepo,
+            auditLog = auditLogPort,
             sender = FakeWebhookSender(),
-            scope = CoroutineScope(Dispatchers.Unconfined),
         )
 
     private val jsonCodec = Json { ignoreUnknownKeys = true }
@@ -362,6 +362,75 @@ class ApiWebhookRoutesTest {
         }
 
     @Test
+    fun `POST webhooks with test ping is 422`() =
+        testApplication {
+            application { installTestApp() }
+
+            val response =
+                client.post("/t/acme/api/v1/webhooks") {
+                    bearerAuth(rawApiKey)
+                    contentType(ContentType.Application.Json)
+                    setBody(createWebhookBody(events = """["user.created", "test.ping"]"""))
+                }
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            val detail =
+                jsonCodec
+                    .parseToJsonElement(
+                        response.bodyAsText(),
+                    ).jsonObject["detail"]!!
+                    .jsonPrimitive.content
+            assertTrue(detail.startsWith("Unknown event(s): test.ping."))
+            assertFalse(detail.substringAfter("Valid values:").contains("test.ping"))
+            assertTrue(webhookEndpointRepo.findByTenantId(tenant.id).isEmpty())
+        }
+
+    @Test
+    fun `REST create records the API key actor`() =
+        testApplication {
+            application { installTestApp() }
+
+            val response =
+                client.post("/t/acme/api/v1/webhooks") {
+                    bearerAuth(rawApiKey)
+                    contentType(ContentType.Application.Json)
+                    setBody(createWebhookBody(url = "https://user:pw@example.com/hooks?token=t"))
+                }
+
+            assertEquals(HttpStatusCode.Created, response.status)
+            val event = auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_WEBHOOK_CREATED }
+            assertEquals("Test Key", event.details["apiKeyName"])
+            assertEquals("https://example.com", event.details["host"])
+            val secret =
+                jsonCodec
+                    .parseToJsonElement(response.bodyAsText())
+                    .jsonObject["secret"]!!
+                    .jsonPrimitive.content
+            assertFalse(event.details.values.any { "pw" in it || "token" in it || secret in it })
+        }
+
+    @Test
+    fun `REST delete records the API key actor`() =
+        testApplication {
+            application { installTestApp() }
+            val endpoint =
+                webhookEndpointRepo.add(
+                    com.kauth.domain.model.WebhookEndpoint(
+                        tenantId = TenantId(1),
+                        url = "https://example.com/hooks/kotauth",
+                        secret = "hmac-key",
+                        events = emptySet(),
+                    ),
+                )
+
+            client.delete("/t/acme/api/v1/webhooks/${endpoint.id}") { bearerAuth(rawApiKey) }
+
+            val event = auditLogPort.events.single { it.eventType == AuditEventType.ADMIN_WEBHOOK_DELETED }
+            assertEquals("Test Key", event.details["apiKeyName"])
+            assertEquals(endpoint.id.toString(), event.details["endpointId"])
+        }
+
+    @Test
     fun `POST webhooks returns 422 for unknown event names with clear message`() =
         testApplication {
             application { installTestApp() }
@@ -522,7 +591,7 @@ class ApiWebhookRoutesTest {
                 otpIpRateLimiter = AlwaysAllowLimiter(),
                 apiWriteRateLimiter = AlwaysAllowLimiter(),
                 apiReadRateLimiter = AlwaysAllowLimiter(),
-                webhookService = webhookService,
+                webhookEndpointService = webhookEndpointService,
                 resourceServerService = ResourceServerService(FakeResourceServerRepository(), auditLogPort),
                 webAuthnService =
                     WebAuthnService(

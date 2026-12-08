@@ -825,6 +825,7 @@ class MenuItems internal constructor(
         confirm: String? = null,
         danger: Boolean = false,
         disabledReason: String? = null,
+        fields: Map<String, String> = emptyMap(),
     ) {
         val itemClass = if (danger) "menu__item menu__item--danger" else "menu__item"
         if (disabledReason != null) {
@@ -832,9 +833,35 @@ class MenuItems internal constructor(
             return
         }
         list.form(action = action, method = FormMethod.post, classes = "menu__form") {
+            fields.forEach { (name, fieldValue) -> input(type = InputType.hidden, name = name) { value = fieldValue } }
             button(type = ButtonType.submit, classes = itemClass) {
                 if (confirm != null) attributes["data-confirm"] = confirm
                 itemText(label, hint)
+            }
+        }
+    }
+
+    /**
+     * A danger item that opens its confirmation inside the menu: a disclosure, so it works without JS and never
+     * needs a browser dialog.
+     */
+    fun confirmPost(
+        action: String,
+        label: String,
+        message: String,
+        submitLabel: String,
+        cancelHref: String,
+    ) {
+        list.details("menu__confirm") {
+            summary("menu__item menu__item--danger") { itemText(label, null) }
+            div("menu__confirm-panel") {
+                attributes["role"] = "alertdialog"
+                attributes["aria-label"] = submitLabel
+                p("menu__confirm-message") { +message }
+                form(action = action, method = FormMethod.post, classes = "menu__confirm-actions") {
+                    a(cancelHref, classes = "btn btn--ghost btn--sm") { +EnglishStrings.FORM_CANCEL }
+                    button(type = ButtonType.submit, classes = "btn btn--danger btn--sm") { +submitLabel }
+                }
             }
         }
     }

@@ -289,24 +289,39 @@ private fun DIV.clientSecretCard(page: ApplicationDetailPage) {
             AccessType.PUBLIC -> p("detail-card__empty") { +EnglishStrings.APP_SECRET_NONE_PUBLIC }
             AccessType.BEARER_ONLY -> p("detail-card__empty") { +EnglishStrings.APP_SECRET_NONE_BEARER_ONLY }
             AccessType.CONFIDENTIAL -> {
-                regenerateDisclosure(page)
+                secretRegenerateDisclosure(
+                    action = "${page.base}/regenerate-secret",
+                    cancelHref = page.base,
+                    warning = EnglishStrings.APP_SECRET_REGENERATE_WARNING,
+                )
                 val secret = page.newSecret
-                if (secret != null) newSecretBlock(secret) else maskedSecret()
+                if (secret != null) {
+                    newSecretBlock(secret, EnglishStrings.APP_SECRET_NEW_LABEL)
+                } else {
+                    maskedSecret(EnglishStrings.APP_SECRET_MASKED_LABEL)
+                }
             }
         }
     }
 }
 
-// A disclosure, so the confirmation works without JS. Its summary sits in the card head (CSS).
-private fun DIV.regenerateDisclosure(page: ApplicationDetailPage) {
+/**
+ * "Regenerate…" with its confirmation, for a secret card. A disclosure, so it works without JS; its summary sits in
+ * the card head (CSS).
+ */
+internal fun DIV.secretRegenerateDisclosure(
+    action: String,
+    cancelHref: String,
+    warning: String,
+) {
     details("secret-regen") {
         summary("secret-regen__toggle") { +EnglishStrings.APP_SECRET_REGENERATE }
         div("secret-regen__panel") {
             attributes["role"] = "alertdialog"
             attributes["aria-label"] = EnglishStrings.APP_SECRET_REGENERATE_SUBMIT
-            p("secret-regen__warning") { +EnglishStrings.APP_SECRET_REGENERATE_WARNING }
-            form(action = "${page.base}/regenerate-secret", method = FormMethod.post, classes = "secret-regen__actions") {
-                a(page.base, classes = "btn btn--ghost btn--sm") { +EnglishStrings.FORM_CANCEL }
+            p("secret-regen__warning") { +warning }
+            form(action = action, method = FormMethod.post, classes = "secret-regen__actions") {
+                a(cancelHref, classes = "btn btn--ghost btn--sm") { +EnglishStrings.FORM_CANCEL }
                 button(type = ButtonType.submit, classes = "btn btn--danger btn--sm") {
                     +EnglishStrings.APP_SECRET_REGENERATE_SUBMIT
                 }
@@ -315,19 +330,24 @@ private fun DIV.regenerateDisclosure(page: ApplicationDetailPage) {
     }
 }
 
-private fun DIV.maskedSecret() {
+/** A stored secret, fully masked. */
+internal fun DIV.maskedSecret(label: String) {
     p("detail-card__body secret-card__masked") {
         span("secret-card__dots") {
-            attributes["aria-label"] = EnglishStrings.APP_SECRET_MASKED_LABEL
+            attributes["aria-label"] = label
             +"••••••••••••••••"
         }
     }
 }
 
-private fun DIV.newSecretBlock(secret: String) {
+/** A secret just issued, with a copy button; the page that shows it is its only showing. */
+internal fun DIV.newSecretBlock(
+    secret: String,
+    label: String,
+) {
     div("secret-card__new") {
         attributes["role"] = "status"
-        span("secret-card__new-label") { +EnglishStrings.APP_SECRET_NEW_LABEL }
+        span("secret-card__new-label") { +label }
         div("copy-field") {
             span("copy-field__value") { +secret }
             button(type = ButtonType.button) {

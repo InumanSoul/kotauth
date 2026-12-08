@@ -11,7 +11,7 @@ import com.kauth.domain.service.ApiKeyResult
 import com.kauth.domain.service.ApiKeyService
 import com.kauth.domain.service.ResourceServerService
 import com.kauth.domain.service.WebAuthnService
-import com.kauth.domain.service.WebhookService
+import com.kauth.domain.service.WebhookEndpointService
 import com.kauth.fakes.FakeApiKeyRepository
 import com.kauth.fakes.FakeAuditLogPort
 import com.kauth.fakes.FakePasswordHasher
@@ -21,7 +21,6 @@ import com.kauth.fakes.FakeTenantClaimMapperRepository
 import com.kauth.fakes.FakeTenantRepository
 import com.kauth.fakes.FakeUserRepository
 import com.kauth.fakes.FakeWebAuthnCredentialRepository
-import com.kauth.fakes.FakeWebhookDeliveryRepository
 import com.kauth.fakes.FakeWebhookEndpointRepository
 import com.kauth.fakes.FakeWebhookSender
 import com.kauth.infrastructure.ApiKeyPrincipal
@@ -398,11 +397,11 @@ class ApiClaimMapperRoutesTest {
                 otpIpRateLimiter = AlwaysAllowLimiter(),
                 apiWriteRateLimiter = AlwaysAllowLimiter(),
                 apiReadRateLimiter = AlwaysAllowLimiter(),
-                webhookService =
-                    WebhookService(
-                        FakeWebhookEndpointRepository(),
-                        FakeWebhookDeliveryRepository(),
-                        FakeWebhookSender(),
+                webhookEndpointService =
+                    WebhookEndpointService(
+                        endpoints = FakeWebhookEndpointRepository(),
+                        auditLog = FakeAuditLogPort(),
+                        sender = FakeWebhookSender(),
                     ),
                 resourceServerService = ResourceServerService(FakeResourceServerRepository(), FakeAuditLogPort()),
                 webAuthnService =

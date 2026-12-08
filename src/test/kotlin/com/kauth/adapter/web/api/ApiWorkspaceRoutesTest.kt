@@ -15,7 +15,7 @@ import com.kauth.domain.service.MfaService
 import com.kauth.domain.service.ResourceServerService
 import com.kauth.domain.service.RoleGroupService
 import com.kauth.domain.service.WebAuthnService
-import com.kauth.domain.service.WebhookService
+import com.kauth.domain.service.WebhookEndpointService
 import com.kauth.domain.service.WorkspacePatchService
 import com.kauth.domain.service.WorkspaceSettingsService
 import com.kauth.fakes.FakeApiKeyRepository
@@ -38,7 +38,6 @@ import com.kauth.fakes.FakeThemeRepository
 import com.kauth.fakes.FakeUserAttributeRepository
 import com.kauth.fakes.FakeUserRepository
 import com.kauth.fakes.FakeWebAuthnCredentialRepository
-import com.kauth.fakes.FakeWebhookDeliveryRepository
 import com.kauth.fakes.FakeWebhookEndpointRepository
 import com.kauth.fakes.FakeWebhookSender
 import com.kauth.infrastructure.ApiKeyPrincipal
@@ -740,11 +739,11 @@ class ApiWorkspaceRoutesTest {
                 otpIpRateLimiter = AlwaysAllowLimiter(),
                 apiWriteRateLimiter = AlwaysAllowLimiter(),
                 apiReadRateLimiter = AlwaysAllowLimiter(),
-                webhookService =
-                    WebhookService(
-                        FakeWebhookEndpointRepository(),
-                        FakeWebhookDeliveryRepository(),
-                        FakeWebhookSender(),
+                webhookEndpointService =
+                    WebhookEndpointService(
+                        endpoints = FakeWebhookEndpointRepository(),
+                        auditLog = FakeAuditLogPort(),
+                        sender = FakeWebhookSender(),
                     ),
                 resourceServerService = ResourceServerService(FakeResourceServerRepository(), auditLogPort),
                 webAuthnService =
