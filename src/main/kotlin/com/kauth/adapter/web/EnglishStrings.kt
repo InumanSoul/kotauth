@@ -1272,6 +1272,7 @@ object EnglishStrings {
     const val OVERVIEW_OPEN_ACCOUNT_PORTAL = "Open account portal"
     const val OVERVIEW_WEBHOOK_FAILING = "A webhook is failing"
     const val OVERVIEW_WEBHOOK_FAILING_WHY = "{bad} of the last {n} deliveries to {url} failed."
+    const val OVERVIEW_WEBHOOK_THIS_ENDPOINT = "this endpoint"
     const val OVERVIEW_WEBHOOK_FAILING_ACTION = "Open webhooks"
     const val OVERVIEW_EMAIL_UNVERIFIED = "Email addresses are not verified"
     const val OVERVIEW_EMAIL_UNVERIFIED_WHY = "Sign-up is open, so anyone can register with an address they do not own."

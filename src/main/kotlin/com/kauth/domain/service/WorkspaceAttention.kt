@@ -19,6 +19,7 @@ sealed interface AttentionItem {
         val url: String,
         val bad: Int,
         val total: Int,
+        val description: String = "",
     ) : AttentionItem {
         override val severity = AttentionSeverity.RED
     }
@@ -87,7 +88,7 @@ object WorkspaceAttention {
             val recent = input.recentDeliveries[id].orEmpty().take(RECENT_DELIVERIES)
             val bad = recent.count { it.notDelivered() }
             if (endpoint.enabled && bad >= FAILING_DELIVERIES) {
-                AttentionItem.WebhookFailing(id, endpoint.url, bad, recent.size)
+                AttentionItem.WebhookFailing(id, endpoint.url, bad, recent.size, endpoint.description)
             } else {
                 null
             }

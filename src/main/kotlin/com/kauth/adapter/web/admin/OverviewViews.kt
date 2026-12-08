@@ -162,7 +162,7 @@ private fun SPAN.attentionWhy(item: AttentionItem) {
             +EnglishStrings.OVERVIEW_WEBHOOK_FAILING_WHY
                 .replace("{bad}", item.bad.toString())
                 .replace("{n}", item.total.toString())
-                .replace("{url}", displayUrl(item.url))
+                .replace("{url}", item.description.ifBlank { endpointOrigin(item.url) })
         AttentionItem.EmailUnverified -> +EnglishStrings.OVERVIEW_EMAIL_UNVERIFIED_WHY
         is AttentionItem.AdminsWithoutSecondFactor ->
             +countText(
@@ -197,15 +197,13 @@ private fun countText(
     placeholder: String = "{n}",
 ): String = if (n.toLong() == 1L) one else many.replace(placeholder, n.toString())
 
-/** scheme://host[:port]/path, dropping userinfo and query; the raw value when it does not parse. */
-private fun displayUrl(raw: String): String =
+/** scheme://host[:port], with no userinfo, path or query; "this endpoint" when there is no host to show. */
+private fun endpointOrigin(raw: String): String =
     runCatching { java.net.URI(raw) }
         .getOrNull()
         ?.takeIf { it.scheme != null && it.host != null }
-        ?.let { uri ->
-            val port = if (uri.port == -1) "" else ":${uri.port}"
-            "${uri.scheme}://${uri.host}$port${uri.rawPath.orEmpty()}"
-        } ?: raw
+        ?.let { uri -> "${uri.scheme}://${uri.host}${if (uri.port == -1) "" else ":${uri.port}"}" }
+        ?: EnglishStrings.OVERVIEW_WEBHOOK_THIS_ENDPOINT
 
 private val CLOCK_FMT = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH).withZone(ZoneOffset.UTC)
 

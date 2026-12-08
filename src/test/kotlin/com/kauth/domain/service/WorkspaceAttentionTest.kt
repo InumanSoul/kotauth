@@ -41,6 +41,21 @@ class WorkspaceAttentionTest {
     }
 
     @Test
+    fun `a failing webhook carries its description`() {
+        val hook = endpoint(7).copy(description = "Billing sync")
+        val input =
+            quiet().copy(
+                webhooks = listOf(hook),
+                recentDeliveries = mapOf(7 to deliveries(7, FAILED, FAILED, FAILED)),
+            )
+
+        assertEquals(
+            listOf(WebhookFailing(7, hook.url, bad = 3, total = 3, description = "Billing sync")),
+            WorkspaceAttention.evaluate(input),
+        )
+    }
+
+    @Test
     fun `a webhook with 2 of its last 6 deliveries failed is not failing`() {
         val input =
             quiet().copy(

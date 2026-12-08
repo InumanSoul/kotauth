@@ -49,12 +49,16 @@ class AdminOverviewPageTest : AuthenticationPageTestSupport() {
         roleRepo.assignRoleToUser(user.id!!, role.id!!)
     }
 
-    private fun failingWebhook(url: String): WebhookEndpoint {
+    private fun failingWebhook(
+        url: String,
+        description: String = "",
+    ): WebhookEndpoint {
         val hook =
             webhookEndpoints.save(
                 WebhookEndpoint(
                     tenantId = workspaceId,
                     url = url,
+                    description = description,
                     secret = "s",
                     events = setOf(WebhookEventType.USER_CREATED),
                 ),
@@ -118,7 +122,7 @@ class AdminOverviewPageTest : AuthenticationPageTestSupport() {
     @Test
     fun `each attention item renders its title, why-line and action link, red first`() =
         adminTest { client ->
-            val hook = failingWebhook("https://hooks.example.com/a")
+            failingWebhook("https://hooks.example.com/a")
             val admin = member(10, "root")
             makeAdmin(admin)
             failureBurst(member(11, "jordan"))
@@ -128,7 +132,7 @@ class AdminOverviewPageTest : AuthenticationPageTestSupport() {
             assertEquals(4, items.size)
             assertContains(items[0], "attention-item__mark--red")
             assertContains(items[0], "A webhook is failing")
-            assertContains(items[0], "4 of the last 6 deliveries to ${hook.url} failed.")
+            assertContains(items[0], "4 of the last 6 deliveries to https://hooks.example.com failed.")
             assertContains(items[0], """href="$ws/settings/webhooks"""")
             assertContains(items[0], "Open webhooks")
 
@@ -206,26 +210,51 @@ class AdminOverviewPageTest : AuthenticationPageTestSupport() {
         }
 
     @Test
-    fun `a webhook URL with markup characters renders as text`() =
+    fun `a webhook URL that does not parse reads this endpoint`() =
         adminTest { client ->
             failingWebhook("https://hooks.example.com/<script>?a=1&b=2")
 
             val html = client.get(ws).bodyAsText()
 
             assertFalse(html.contains("<script>?a"), "the URL is never markup")
-            assertContains(html, "https://hooks.example.com/&lt;script&gt;?a=1&amp;b=2")
+            assertFalse(html.contains("&lt;script&gt;"), "nor shown")
+            assertContains(html, "deliveries to ${EnglishStrings.OVERVIEW_WEBHOOK_THIS_ENDPOINT} failed.")
+            assertEquals("this endpoint", EnglishStrings.OVERVIEW_WEBHOOK_THIS_ENDPOINT)
         }
 
     @Test
-    fun `a webhook URL shows without its credentials or query string`() =
+    fun `a webhook URL shows only its scheme, host and port`() =
         adminTest { client ->
-            failingWebhook("https://user:pw@hooks.example.com/x?token=abc")
+            failingWebhook("https://user:pw@hooks.example.com:8443/x?token=abc")
 
             val item = attentionItems(client.get(ws).bodyAsText()).single { "A webhook is failing" in it }
 
-            assertContains(item, "deliveries to https://hooks.example.com/x failed.")
+            assertContains(item, "deliveries to https://hooks.example.com:8443 failed.")
             assertFalse(item.contains("pw"), "the password never shows")
             assertFalse(item.contains("abc"), "the query string never shows")
+            assertFalse(item.contains("/x"), "the path never shows")
+        }
+
+    @Test
+    fun `a webhook host with an underscore has no parsed host and reads this endpoint`() =
+        adminTest { client ->
+            failingWebhook("https://my_hooks.example.com/x")
+
+            val item = attentionItems(client.get(ws).bodyAsText()).single { "A webhook is failing" in it }
+
+            assertContains(item, "deliveries to this endpoint failed.")
+            assertFalse(item.contains("my_hooks"))
+        }
+
+    @Test
+    fun `a webhook with a description is named by it`() =
+        adminTest { client ->
+            failingWebhook("https://hooks.example.com/x", description = "Billing <sync>")
+
+            val item = attentionItems(client.get(ws).bodyAsText()).single { "A webhook is failing" in it }
+
+            assertContains(item, "deliveries to Billing &lt;sync&gt; failed.")
+            assertFalse(item.contains("hooks.example.com"))
         }
 
     @Test
