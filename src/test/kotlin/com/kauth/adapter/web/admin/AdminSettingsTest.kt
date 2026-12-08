@@ -1396,6 +1396,8 @@ class AdminSettingsTest {
                 userRepository = userRepo,
                 sessionRepository = sessionRepo,
                 auditLogSearch = com.kauth.fakes.FakeAuditLogSearch(userRepo, appRepo),
+                webhookService = com.kauth.fakes.fakeWebhookService(),
+                webhookEndpointService = com.kauth.fakes.fakeWebhookEndpointService(),
                 workspaceOverviewService = com.kauth.fakes.fakeWorkspaceOverviewService(userRepo, appRepo, sessionRepo),
                 auditLogRepository = auditLogRepo,
                 keyProvisioningService = keyProvisioningService,

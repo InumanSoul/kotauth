@@ -94,7 +94,11 @@ internal fun webhooksListPageImpl(
                     tbody {
                         endpoints.forEach { ep ->
                             tr {
-                                td { span("data-table__meta") { +ep.url } }
+                                td {
+                                    a("/admin/workspaces/$slug/settings/webhooks/${ep.id}", classes = "data-table__name") {
+                                        +ep.url
+                                    }
+                                }
                                 td { span("data-table__meta") { +(ep.description.ifBlank { "\u2014" }) } }
                                 td {
                                     span("data-table__meta") {

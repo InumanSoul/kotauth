@@ -181,6 +181,27 @@ class WebhookService(
         limit: Int = 50,
     ): List<WebhookDelivery> = deliveryRepository.findByEndpointId(endpointId, limit)
 
+    /** One endpoint's deliveries, newest first; [failedOnly] keeps the failed and retrying ones. */
+    fun deliveriesFor(
+        tenantId: TenantId,
+        endpointId: Int,
+        failedOnly: Boolean,
+        limit: Int = 50,
+    ): List<WebhookDelivery> = deliveryRepository.findForEndpoint(tenantId, endpointId, failedOnly, limit)
+
+    fun countFor(
+        tenantId: TenantId,
+        endpointId: Int,
+        failedOnly: Boolean,
+    ): Int = deliveryRepository.countForEndpoint(tenantId, endpointId, failedOnly)
+
+    /** The endpoint's newest deliveries that count toward its health (no test pings), newest first. */
+    fun recentFor(
+        tenantId: TenantId,
+        endpointId: Int,
+    ): List<WebhookDelivery> =
+        deliveryRepository.recentForEndpoints(tenantId, listOf(endpointId), WebhookHealth.RECENT)[endpointId].orEmpty()
+
     /**
      * Attempts the pending deliveries that are due at [now]: scheduled retries whose time has come, and fresh ones
      * whose first attempt never ran or whose claim lapsed (for example across a restart). Test pings are left alone.

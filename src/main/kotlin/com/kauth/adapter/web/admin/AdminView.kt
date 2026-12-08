@@ -484,6 +484,8 @@ object AdminView {
         error: String? = null,
     ): HTML.() -> Unit = createWebhookPageImpl(workspace, allWorkspaces, loggedInAs, error)
 
+    fun webhookDetailPage(page: WebhookDetailPage): HTML.() -> Unit = webhookDetailPageView(page)
+
     // ── Signing Keys ────────────────────────────────────────────────────
 
     fun keyManagementPage(

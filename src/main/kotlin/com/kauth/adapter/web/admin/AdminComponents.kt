@@ -825,6 +825,7 @@ class MenuItems internal constructor(
         confirm: String? = null,
         danger: Boolean = false,
         disabledReason: String? = null,
+        fields: Map<String, String> = emptyMap(),
     ) {
         val itemClass = if (danger) "menu__item menu__item--danger" else "menu__item"
         if (disabledReason != null) {
@@ -832,6 +833,7 @@ class MenuItems internal constructor(
             return
         }
         list.form(action = action, method = FormMethod.post, classes = "menu__form") {
+            fields.forEach { (name, fieldValue) -> input(type = InputType.hidden, name = name) { value = fieldValue } }
             button(type = ButtonType.submit, classes = itemClass) {
                 if (confirm != null) attributes["data-confirm"] = confirm
                 itemText(label, hint)

@@ -1,0 +1,99 @@
+/* frontend/css/pages/webhooks.css
+ *
+ * The webhook endpoint page.
+ *
+ * .wh-url               — the endpoint's full URL under the title, monospace
+ * .wh-deliveries        — the deliveries list; scrolls sideways on narrow screens
+ * .wh-delivery          — a <details> per delivery: its summary is the row, its body the facts of the attempt
+ * .wh-delivery__row     — the row grid, shared by the column heads
+ * .wh-delivery__detail  — the facts as label and value rows
+ * .wh-pre               — a payload or response body
+ * .wh-events            — the subscribed event names
+ */
+
+.wh-url,
+.wh-mono {
+  font-family: var(--font-mono);
+}
+
+.wh-url {
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.wh-deliveries { overflow-x: auto; }
+
+.wh-delivery__row {
+  display: grid;
+  grid-template-columns: 170px minmax(120px, 1fr) 110px 60px 80px 16px;
+  gap: var(--space-4);
+  align-items: center;
+  min-width: 600px;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border-top: 0.5px solid var(--color-border);
+}
+
+.wh-delivery__head {
+  min-height: 34px;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.wh-delivery__head::after { content: ""; }
+
+summary.wh-delivery__row {
+  cursor: pointer;
+  list-style: none;
+}
+
+summary.wh-delivery__row::-webkit-details-marker { display: none; }
+
+summary.wh-delivery__row::after {
+  content: "▸";
+  color: var(--color-muted);
+}
+
+.wh-delivery[open] > summary.wh-delivery__row { background: var(--color-row-hover); }
+.wh-delivery[open] > summary.wh-delivery__row::after { content: "▾"; }
+summary.wh-delivery__row:hover { background: var(--color-row-hover); }
+
+.wh-delivery__time { color: var(--color-muted); }
+
+.wh-delivery__detail {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: var(--space-3) var(--space-4) var(--space-2);
+}
+
+.wh-delivery__detail dt { color: var(--color-muted); }
+.wh-delivery__detail dd { margin: 0; overflow-wrap: anywhere; }
+
+.wh-pre {
+  margin: 0;
+  max-height: 240px;
+  overflow: auto;
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  word-break: break-all;
+  background: var(--color-input);
+  border: 0.5px solid var(--color-border-md);
+}
+
+.wh-delivery__retry { padding: 0 var(--space-4) var(--space-3); }
+
+.wh-events {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.wh-secret__help { font-size: var(--text-sm); }
+.wh-secret__help + .wh-secret__help { padding-top: 0; }

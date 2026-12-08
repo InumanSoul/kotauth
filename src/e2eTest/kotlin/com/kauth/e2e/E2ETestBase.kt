@@ -305,6 +305,12 @@ abstract class E2ETestBase {
                             keyProvisioningService = keyProvisioningService,
                             apiKeyService = buildApiKeyService(),
                             webhookService = buildWebhookService(),
+                            webhookEndpointService =
+                                com.kauth.domain.service.WebhookEndpointService(
+                                    webhookEndpointRepo,
+                                    auditLogPort,
+                                    FakeWebhookSender(),
+                                ),
                             encryptionService = encryptionService,
                             roleRepository = roleRepo,
                             userAttributeService =
