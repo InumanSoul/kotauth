@@ -116,7 +116,7 @@ private fun Route.webhookEndpointRoutes(
         val workspace = call.attributes[WorkspaceAttr]
         val endpoint = call.endpointIn(webhookEndpointService) ?: return@post call.respond(HttpStatusCode.NotFound)
         val page = "/admin/workspaces/${workspace.slug}/settings/webhooks/${endpoint.id}"
-        when (webhookService.sendTest(workspace.id, endpoint.id!!)) {
+        when (val result = webhookService.sendTest(workspace.id, endpoint.id!!)) {
             is WebhookActionResult.Done -> {
                 webhookEndpointService.recordAction(
                     workspace.id,
@@ -125,6 +125,10 @@ private fun Route.webhookEndpointRoutes(
                     call.adminActor(),
                 )
                 call.respondRedirect("$page?sent=test")
+            }
+            is WebhookActionResult.InFlight -> {
+                val id = result.delivery.id
+                call.respondRedirect("$page?open=$id#delivery-$id")
             }
             WebhookActionResult.NotFound -> call.respond(HttpStatusCode.NotFound)
             WebhookActionResult.NotRetryable -> call.respondRedirect(page)
@@ -152,7 +156,7 @@ private fun Route.webhookEndpointRoutes(
                 call.respondRedirect(opened)
             }
             WebhookActionResult.NotFound -> call.respond(HttpStatusCode.NotFound)
-            WebhookActionResult.NotRetryable -> call.respondRedirect(opened)
+            WebhookActionResult.NotRetryable, is WebhookActionResult.InFlight -> call.respondRedirect(opened)
         }
     }
 }

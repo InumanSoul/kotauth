@@ -275,6 +275,23 @@ class WebhookServiceTest {
         }
 
     @Test
+    fun `retryNow and sendTest that lose the claim are InFlight`() =
+        engineTest { engine ->
+            val ep = endpoint()
+            val d = delivery(ep, status = WebhookDeliveryStatus.FAILED, attempts = 3)
+            deliveries.claimsLost = true
+
+            val retried = engine.retryNow(TenantId(1), ep.id!!, d.id!!)
+            val tested = engine.sendTest(TenantId(1), ep.id!!)
+
+            assertIs<WebhookActionResult.InFlight>(retried)
+            assertEquals(d.id, retried.delivery.id)
+            assertIs<WebhookActionResult.InFlight>(tested)
+            assertEquals(WebhookEventType.TEST_PING, tested.delivery.eventType)
+            assertEquals(0, sender.sent.size)
+        }
+
+    @Test
     fun `a manual retry and the scheduled attempt race and only one sends`() =
         engineTest { engine ->
             val ep = endpoint()

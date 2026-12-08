@@ -133,7 +133,8 @@ class WebhookService(
     /**
      * Makes one more attempt at a failed or retrying delivery now, and waits for its outcome. The attempt count
      * is never reset, so a delivery can pass [MAX_ATTEMPTS]; a failure below it schedules the normal next delay.
-     * A delivered delivery and a test ping are [WebhookActionResult.NotRetryable].
+     * A delivered delivery and a test ping are [WebhookActionResult.NotRetryable]; an attempt that lost the claim to
+     * another one is [WebhookActionResult.InFlight].
      */
     suspend fun retryNow(
         tenantId: TenantId,
@@ -147,7 +148,7 @@ class WebhookService(
         if (delivery.status == WebhookDeliveryStatus.DELIVERED || !delivery.eventType.subscribable) {
             return WebhookActionResult.NotRetryable
         }
-        return WebhookActionResult.Done(attemptDelivery(delivery) { endpoint } ?: latest(delivery))
+        return attemptByHand(delivery, endpoint)
     }
 
     /**
@@ -167,8 +168,15 @@ class WebhookService(
                     payload = buildPayload(WebhookEventType.TEST_PING.value, mapOf("endpointId" to endpointId)),
                 ),
             )
-        return WebhookActionResult.Done(attemptDelivery(delivery) { endpoint } ?: latest(delivery))
+        return attemptByHand(delivery, endpoint)
     }
+
+    private suspend fun attemptByHand(
+        delivery: WebhookDelivery,
+        endpoint: WebhookEndpoint,
+    ): WebhookActionResult =
+        attemptDelivery(delivery) { endpoint }?.let { WebhookActionResult.Done(it) }
+            ?: WebhookActionResult.InFlight(latest(delivery))
 
     /** Deletes deliveries created more than [RETENTION] before [now]; returns how many went. */
     fun purgeOldDeliveries(now: Instant = clock()): Int = deliveryRepository.purgeOlderThan(now.minus(RETENTION))
@@ -467,6 +475,11 @@ class WebhookService(
 /** The outcome of an operator action on a delivery: a manual retry or a test event. */
 sealed interface WebhookActionResult {
     data class Done(
+        val delivery: WebhookDelivery,
+    ) : WebhookActionResult
+
+    /** Another attempt held the claim, so this one sent nothing; [delivery] is as stored. */
+    data class InFlight(
         val delivery: WebhookDelivery,
     ) : WebhookActionResult
 

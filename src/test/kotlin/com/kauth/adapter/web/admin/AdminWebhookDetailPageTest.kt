@@ -196,6 +196,36 @@ class AdminWebhookDetailPageTest : AuthenticationPageTestSupport() {
         }
 
     @Test
+    fun `retry that loses its claim redirects with open and audits nothing`() =
+        adminTest { client ->
+            val ep = endpoint()
+            val failed = delivery(ep)
+            webhookDeliveries.claimsLost = true
+
+            val response = client.post("$ws/settings/webhooks/${ep.id}/deliveries/${failed.id}/retry") {}
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertContains(response.headers[HttpHeaders.Location]!!, "$ws/settings/webhooks/${ep.id}?open=${failed.id}")
+            assertEquals(3, webhookDeliveries.findById(failed.id!!)!!.attempts)
+            assertTrue(auditLogPort.events.none { it.eventType == AuditEventType.ADMIN_WEBHOOK_DELIVERY_RETRIED })
+        }
+
+    @Test
+    fun `send test that loses its claim opens the ping and audits nothing`() =
+        adminTest { client ->
+            val ep = endpoint()
+            webhookDeliveries.claimsLost = true
+
+            val response = client.post("$ws/settings/webhooks/${ep.id}/test") {}
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            val ping = webhookDeliveries.all().single()
+            assertContains(response.headers[HttpHeaders.Location]!!, "$ws/settings/webhooks/${ep.id}?open=${ping.id}")
+            assertFalse(response.headers[HttpHeaders.Location]!!.contains("sent=test"))
+            assertTrue(auditLogPort.events.none { it.eventType == AuditEventType.ADMIN_WEBHOOK_TEST_SENT })
+        }
+
+    @Test
     fun `retry now is offered on failed rows only, not on delivered rows or test pings`() =
         adminTest { client ->
             val ep = endpoint()
