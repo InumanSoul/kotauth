@@ -70,6 +70,17 @@ class BrandingFormTest {
     }
 
     @Test
+    fun `a radius given as a bare number is read as pixels`() {
+        assertEquals("24px", form("themeBorderRadius" to " 24 ").brandingDraft(stored, setOf("en")).borderRadius)
+        assertEquals("1rem", form("themeBorderRadius" to "1rem").brandingDraft(stored, setOf("en")).borderRadius)
+    }
+
+    @Test
+    fun `a blank radius keeps the stored one`() {
+        assertEquals("12px", form("themeBorderRadius" to " ").brandingDraft(stored, setOf("en")).borderRadius)
+    }
+
+    @Test
     fun `the support email is trimmed and blank becomes null`() {
         assertEquals("a@b.co", form("emailSupportEmail" to "  a@b.co ").supportEmailDraft())
         assertNull(form("emailSupportEmail" to "   ").supportEmailDraft())

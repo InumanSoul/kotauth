@@ -23,7 +23,7 @@ internal fun Parameters.brandingDraft(
         fontFamily = this["themeFontFamily"]?.trim() ?: stored.fontFamily,
         bgInput = this["themeBgInput"]?.trim() ?: stored.bgInput,
         borderColor = this["themeBorderColor"]?.trim() ?: stored.borderColor,
-        borderRadius = this["themeBorderRadius"]?.trim() ?: stored.borderRadius,
+        borderRadius = radiusDraft(stored.borderRadius),
         textPrimary = this["themeTextPrimary"]?.trim() ?: stored.textPrimary,
         textMuted = this["themeTextMuted"]?.trim() ?: stored.textMuted,
         logoUrl = submittedImageUrl("themeLogoUrl", stored.logoUrl)?.takeIf { it.isNotBlank() },
@@ -42,5 +42,13 @@ internal fun Parameters.brandingDraft(
         showSignInApp = this["themeShowSignInApp"] == "true",
     )
 }
+
+// The corners field is a number of pixels; a blank one keeps a stored radius in other units.
+private fun Parameters.radiusDraft(stored: String): String {
+    val raw = this["themeBorderRadius"]?.trim()?.takeIf { it.isNotEmpty() } ?: return stored
+    return if (BARE_NUMBER.matches(raw)) "${raw}px" else raw
+}
+
+private val BARE_NUMBER = Regex("""^[0-9]+(\.[0-9]+)?$""")
 
 internal fun Parameters.supportEmailDraft(): String? = this["emailSupportEmail"]?.trim()?.takeIf { it.isNotBlank() }

@@ -22,11 +22,15 @@ import com.kauth.domain.service.WorkspaceSettingsService
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
+import io.ktor.server.html.respondHtml
 import io.ktor.server.request.receiveParameters
 import io.ktor.server.response.header
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
+import io.ktor.server.sessions.get
+import io.ktor.server.sessions.sessions
 import kotlinx.html.HTML
 import kotlinx.html.html
 import kotlinx.html.stream.appendHTML
@@ -173,5 +177,44 @@ internal fun Route.brandingPreviewRoute(
                     ContentType.Text.Html,
                 )
         }
+    }
+}
+
+/** Draws the branding page around the hosted sign-in page as the workspace's saved theme shows it. */
+internal class BrandingPageRenderer(
+    private val translationPort: TranslationPort,
+    private val applicationRepository: ApplicationRepository?,
+    private val identityProviderRepository: IdentityProviderRepository?,
+) {
+    suspend fun respond(
+        call: ApplicationCall,
+        status: HttpStatusCode,
+        error: String? = null,
+        saved: Boolean = false,
+    ) {
+        val workspace = call.attributes[WorkspaceAttr]
+        val previewHtml =
+            brandingPreviewHtml(
+                workspace = workspace,
+                theme = workspace.theme,
+                page = PreviewPage.SIGNIN,
+                state = PreviewState.DEFAULT,
+                app = brandingPreviewApp(workspace, applicationRepository),
+                translator = translationPort,
+                locale = workspace.theme.defaultLocale ?: "en",
+                identityProviderRepository = identityProviderRepository,
+            )
+        call.respondHtml(
+            status,
+            AdminView.brandingPage(
+                workspace,
+                call.attributes[WsPairsAttr],
+                call.sessions.get<AdminSession>()!!.username,
+                previewHtml = previewHtml,
+                availableLocales = translationPort.availableLocales,
+                error = error,
+                saved = saved,
+            ),
+        )
     }
 }
