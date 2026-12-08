@@ -502,6 +502,68 @@ class MfaServiceTest {
     }
 
     @Test
+    fun `two sign-ins with the same code at the same moment - one succeeds`() {
+        val secret = TotpUtil.generateSecret()
+        mfaRepo.saveEnrollment(
+            MfaEnrollment(
+                userId = UserId(10),
+                tenantId = TenantId(1),
+                secret = secret,
+                verified = true,
+                verifiedAt = Instant.now(),
+            ),
+        )
+        val fixed = 1_700_000_000_000L
+        val frozenSvc = fixedClockSvc(fixed)
+        val code = TotpUtil.generateCode(secret, fixed)
+
+        // The second sign-in runs to completion after the first has read the enrollment, before it writes.
+        var second: MfaResult<Boolean>? = null
+        mfaRepo.afterFindEnrollment = {
+            mfaRepo.afterFindEnrollment = {}
+            second = frozenSvc.verifyTotp(UserId(10), code)
+        }
+        val first = frozenSvc.verifyTotp(UserId(10), code)
+
+        assertIs<MfaResult.Success<*>>(second)
+        assertIs<MfaResult.Failure>(first)
+        assertIs<MfaError.ReplayRejected>(first.error)
+        assertEquals(1, auditLog.countOf(AuditEventType.MFA_CHALLENGE_SUCCESS))
+        // The loser's failed-attempt write must not hand the step back.
+        val third = frozenSvc.verifyTotp(UserId(10), code)
+        assertIs<MfaResult.Failure>(third)
+        assertIs<MfaError.ReplayRejected>(third.error)
+    }
+
+    @Test
+    fun `two enrolment checks with the same code at the same moment - one succeeds`() {
+        val secret = TotpUtil.generateSecret()
+        mfaRepo.saveEnrollment(MfaEnrollment(userId = UserId(10), tenantId = TenantId(1), secret = secret))
+        val fixed = 1_700_000_000_000L
+        val frozenSvc = fixedClockSvc(fixed)
+        val code = TotpUtil.generateCode(secret, fixed)
+
+        var second: MfaResult<MfaEnrollment>? = null
+        mfaRepo.afterFindEnrollment = {
+            mfaRepo.afterFindEnrollment = {}
+            second = frozenSvc.verifyEnrollment(UserId(10), code)
+        }
+        val first = frozenSvc.verifyEnrollment(UserId(10), code)
+
+        assertIs<MfaResult.Success<*>>(second)
+        assertIs<MfaResult.Failure>(first)
+        assertIs<MfaError.ReplayRejected>(first.error)
+        assertEquals(1, auditLog.countOf(AuditEventType.MFA_ENROLLMENT_VERIFIED))
+        val stored = mfaRepo.findEnrollmentByUserId(UserId(10))!!
+        assertTrue(stored.verified)
+        assertEquals(fixed / 1000 / 30, stored.lastUsedStep)
+        // The code that finished enrolment can't also pass the first sign-in challenge.
+        val signIn = frozenSvc.verifyTotp(UserId(10), code)
+        assertIs<MfaResult.Failure>(signIn)
+        assertIs<MfaError.ReplayRejected>(signIn.error)
+    }
+
+    @Test
     fun `verifyTotp persists lastUsedStep on success`() {
         val secret = TotpUtil.generateSecret()
         mfaRepo.saveEnrollment(

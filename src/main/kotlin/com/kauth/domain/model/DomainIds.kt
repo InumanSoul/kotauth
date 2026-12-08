@@ -29,3 +29,8 @@ value class RoleId(
 value class GroupId(
     val value: Int,
 )
+
+@JvmInline
+value class MfaEnrollmentId(
+    val value: Int,
+)

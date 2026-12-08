@@ -5,6 +5,7 @@ import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.FactorChange
 import com.kauth.domain.model.MfaEnrollment
+import com.kauth.domain.model.MfaEnrollmentId
 import com.kauth.domain.model.MfaMethod
 import com.kauth.domain.model.Role
 import com.kauth.domain.model.SecondFactor
@@ -176,15 +177,12 @@ class MfaService(
         if (!totpResult.valid) {
             return MfaResult.Failure(MfaError.InvalidCode)
         }
+        if (!mfaRepository.claimStep(enrollment, totpResult.matchedStep!!)) {
+            return MfaResult.Failure(MfaError.ReplayRejected)
+        }
 
         val verified =
-            mfaRepository.updateEnrollment(
-                enrollment.copy(
-                    verified = true,
-                    verifiedAt = Instant.now(clock),
-                    lastUsedStep = totpResult.matchedStep,
-                ),
-            )
+            mfaRepository.updateEnrollment(enrollment.copy(verified = true, verifiedAt = Instant.now(clock)))
 
         // Update user's mfaEnabled flag
         val user = userRepository.findById(userId, enrollment.tenantId)
@@ -306,22 +304,13 @@ class MfaService(
         }
 
         val totpResult = TotpUtil.verify(enrollment.secret, code, clock.millis())
-        val replay =
-            totpResult.valid &&
-                enrollment.lastUsedStep != null &&
-                totpResult.matchedStep!! <= enrollment.lastUsedStep
+        val replay = totpResult.valid && !mfaRepository.claimStep(enrollment, totpResult.matchedStep!!)
 
         if (!totpResult.valid || replay) {
             return recordFailedAttempt(enrollment, userId, ipAddress, userAgent, replay)
         }
 
-        mfaRepository.updateEnrollment(
-            enrollment.copy(
-                lastUsedStep = totpResult.matchedStep,
-                failedMfaAttempts = 0,
-                mfaLockedUntil = null,
-            ),
-        )
+        mfaRepository.updateEnrollment(enrollment.copy(failedMfaAttempts = 0, mfaLockedUntil = null))
 
         val details = purpose?.let { mapOf("purpose" to it) }.orEmpty()
         record(enrollment.tenantId, userId, AuditEventType.MFA_CHALLENGE_SUCCESS, ipAddress, userAgent, details)
@@ -607,3 +596,9 @@ sealed class MfaError {
 
     object NoRecoveryCodesLeft : MfaError()
 }
+
+/** The one way a TOTP code is accepted: its time step is claimed atomically, so it wins once. */
+private fun MfaRepository.claimStep(
+    enrollment: MfaEnrollment,
+    step: Long,
+): Boolean = claimTotpStep(MfaEnrollmentId(enrollment.id!!), step)

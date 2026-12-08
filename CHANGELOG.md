@@ -394,6 +394,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A challenge also expires with the 300-second ceremony, and a second-factor challenge answers only
   the pending sign-in it was issued for. A passkey sign-in started before the upgrade must be
   started again.
+- **An authenticator code can't be used twice at once.** Each code's 30-second time step is now
+  claimed in one database write, so two sign-ins, or two authenticator setups, sending the same
+  code at the same moment no longer both succeed: one does and the other is refused as a reused
+  code. This covers every place a code is accepted: sign-in, the account portal and the API.
 
 ### Migrations
 

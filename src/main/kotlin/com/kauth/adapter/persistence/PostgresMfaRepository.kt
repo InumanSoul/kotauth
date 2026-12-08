@@ -1,6 +1,7 @@
 package com.kauth.adapter.persistence
 
 import com.kauth.domain.model.MfaEnrollment
+import com.kauth.domain.model.MfaEnrollmentId
 import com.kauth.domain.model.MfaMethod
 import com.kauth.domain.model.MfaRecoveryCode
 import com.kauth.domain.model.TenantId
@@ -95,7 +96,6 @@ class PostgresMfaRepository(
                     enrollment.verifiedAt?.let { ts ->
                         OffsetDateTime.ofInstant(ts, ZoneOffset.UTC)
                     }
-                it[lastUsedStep] = enrollment.lastUsedStep
                 it[failedMfaAttempts] = enrollment.failedMfaAttempts
                 it[mfaLockedUntil] =
                     enrollment.mfaLockedUntil?.let { ts ->
@@ -108,6 +108,19 @@ class PostgresMfaRepository(
                 .where { MfaEnrollmentsTable.id eq enrollment.id!! }
                 .single()
                 .toEnrollment()
+        }
+
+    override fun claimTotpStep(
+        enrollmentId: MfaEnrollmentId,
+        step: Long,
+    ): Boolean =
+        transaction {
+            MfaEnrollmentsTable.update({
+                (MfaEnrollmentsTable.id eq enrollmentId.value) and
+                    (MfaEnrollmentsTable.lastUsedStep.isNull() or (MfaEnrollmentsTable.lastUsedStep less step))
+            }) {
+                it[lastUsedStep] = step
+            } == 1
         }
 
     override fun deleteEnrollmentsByUser(userId: UserId): Unit =
