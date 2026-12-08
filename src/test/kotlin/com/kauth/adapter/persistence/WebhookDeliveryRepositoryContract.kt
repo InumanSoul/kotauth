@@ -18,8 +18,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * The delivery-detail half of [WebhookDeliveryRepository] and the secret rotation of [WebhookEndpointRepository],
- * run against the fakes and against Postgres.
+ * The delivery-detail half of [WebhookDeliveryRepository] and the secret rotation and updates of
+ * [WebhookEndpointRepository], run against the fakes and against Postgres.
  */
 abstract class WebhookDeliveryRepositoryContract {
     protected abstract val endpoints: WebhookEndpointRepository
@@ -291,7 +291,6 @@ abstract class WebhookDeliveryRepositoryContract {
             stored.copy(
                 url = "https://hooks.example.com/moved",
                 description = "moved",
-                enabled = false,
                 secret = "ignored",
                 previousSecret = null,
                 previousSecretExpiresAt = null,
@@ -301,10 +300,27 @@ abstract class WebhookDeliveryRepositoryContract {
         val updated = endpoints.findById(ep, ws)!!
         assertEquals("https://hooks.example.com/moved", updated.url)
         assertEquals("moved", updated.description)
-        assertFalse(updated.enabled)
         assertEquals("second", updated.secret)
         assertEquals("first", updated.previousSecret)
         assertEquals(now.plusSeconds(60), updated.previousSecretExpiresAt)
+    }
+
+    @Test
+    fun `update does not change enabled`() {
+        val ws = newTenant("update-enabled-${unique()}")
+        val ep = endpoint(ws)
+        val read = endpoints.findById(ep, ws)!!
+        endpoints.setEnabled(ep, ws, false)
+
+        endpoints.update(read.copy(description = "edited"))
+
+        val updated = endpoints.findById(ep, ws)!!
+        assertEquals("edited", updated.description)
+        assertFalse(updated.enabled)
+
+        endpoints.setEnabled(ep, ws, true)
+        endpoints.update(updated.copy(description = "again"))
+        assertTrue(endpoints.findById(ep, ws)!!.enabled)
     }
 
     private fun endpoint(

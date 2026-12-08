@@ -316,6 +316,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A new webhook signing secret is shown once, after a redirect.** Creating an endpoint now opens
+  its page, and **Regenerate…** returns to it, showing the secret on that one page view, never
+  cached. Reloading the page shows it hidden and issues nothing again; before, a reload could
+  resubmit the form and regenerate the secret.
+- **Editing a webhook endpoint no longer re-enables it.** Saving the edit form changes only the
+  URL, description and events, so an endpoint disabled while the form was open stays disabled.
+- **A webhook description over 256 characters is refused.** The console form says so, and
+  `POST /api/v1/webhooks` answers `422`, instead of failing with a server error.
 - **Revoking a passkey in the console is scoped to its workspace:** a user id from another
   workspace no longer reaches that workspace's passkeys. Every console and REST route under
   `/users/{userId}` now answers `404` for a user outside the route's workspace before doing

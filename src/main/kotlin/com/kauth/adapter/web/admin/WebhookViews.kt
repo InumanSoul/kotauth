@@ -17,7 +17,6 @@ internal fun webhooksListPageImpl(
     health: Map<Int, WebhookHealthState>,
     allWorkspaces: List<WorkspaceStub>,
     loggedInAs: String,
-    newSecret: String? = null,
 ): HTML.() -> Unit =
     {
         val slug = workspace.slug
@@ -47,8 +46,6 @@ internal fun webhooksListPageImpl(
                         )
                     },
                 )
-
-                if (newSecret != null) createdSecretNotice(newSecret)
 
                 if (endpoints.isEmpty()) {
                     emptyLine(EnglishStrings.EMPTY_WEBHOOKS)
@@ -103,28 +100,6 @@ private fun TBODY.webhookRow(
             } else {
                 span("badge badge--inactive") { +EnglishStrings.WEBHOOK_DISABLED }
             }
-        }
-    }
-}
-
-// The signing secret of the endpoint just created, shown once.
-private fun FlowContent.createdSecretNotice(newSecret: String) {
-    notice(modifier = "notice--success", iconName = "check-circle") {
-        p {
-            +"${EnglishStrings.WEBHOOK_CREATED} ${EnglishStrings.SECRET_SHOWN_ONCE}"
-        }
-        div("copy-field") {
-            span("copy-field__value") { +newSecret }
-            button(type = ButtonType.button) {
-                classes = setOf("copy-field__btn")
-                attributes["data-copy"] = newSecret
-                title = EnglishStrings.WEBHOOK_COPY
-                inlineSvgIcon("copy", EnglishStrings.WEBHOOK_COPY)
-            }
-        }
-        p("edit-row__hint") {
-            +"${EnglishStrings.WEBHOOK_VERIFY_PAYLOADS} "
-            code { +EnglishStrings.WEBHOOK_SIGNATURE_FORMAT }
         }
     }
 }

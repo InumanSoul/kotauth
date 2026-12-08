@@ -798,7 +798,7 @@ components:
       required: [url, events]
       properties:
         url: { type: string, format: uri, maxLength: 2048 }
-        description: { type: string, default: "" }
+        description: { type: string, default: "", maxLength: 256 }
         events:
           type: array
           items:

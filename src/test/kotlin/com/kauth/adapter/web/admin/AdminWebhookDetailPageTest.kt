@@ -402,25 +402,35 @@ class AdminWebhookDetailPageTest : AuthenticationPageTestSupport() {
         }
 
     @Test
-    fun `regenerate shows the new secret once and the overlap note`() =
+    fun `regenerating redirects and the secret shows once`() =
         adminTest { client ->
             val ep = endpoint()
+            // The flash cookie is Secure, as the harness's base URL is https.
+            val page = "https://localhost$ws/settings/webhooks/${ep.id}"
 
             val before = client.get("$ws/settings/webhooks/${ep.id}").bodyAsText()
             assertContains(before, "The current secret keeps working for 24 hours. Update your receiver before then.")
             assertContains(before, """action="$ws/settings/webhooks/${ep.id}/regenerate-secret"""")
 
-            val response = client.post("$ws/settings/webhooks/${ep.id}/regenerate-secret") {}
+            val response = client.post("$page/regenerate-secret") {}
 
-            assertEquals(HttpStatusCode.OK, response.status)
-            assertEquals("no-store", response.headers[HttpHeaders.CacheControl])
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertEquals("$ws/settings/webhooks/${ep.id}", response.headers[HttpHeaders.Location])
             val rotated = webhookEndpoints.findById(ep.id!!)!!
             assertEquals("s3cret-value", rotated.previousSecret)
-            val html = response.bodyAsText()
+
+            val shown = client.get(page)
+            assertEquals("no-store", shown.headers[HttpHeaders.CacheControl])
+            val html = shown.bodyAsText()
             assertContains(html, """data-copy="${rotated.secret}"""")
             assertContains(html, "New signing secret")
             assertContains(html, "The previous secret also works until ")
             assertFalse(html.contains("s3cret-value"), "the old secret is never shown")
+
+            val reloaded = client.get(page).bodyAsText()
+            assertFalse(reloaded.contains(rotated.secret))
+            assertContains(reloaded, "Signing secret, hidden")
+            assertEquals(rotated.secret, webhookEndpoints.findById(ep.id!!)!!.secret, "nothing rotates again")
             assertEquals(
                 1,
                 auditLogPort.events.count { it.eventType == AuditEventType.ADMIN_WEBHOOK_SECRET_REGENERATED },
@@ -428,16 +438,14 @@ class AdminWebhookDetailPageTest : AuthenticationPageTestSupport() {
         }
 
     @Test
-    fun `the secret never appears on a later GET`() =
+    fun `a page without a fresh secret is not marked no-store`() =
         adminTest { client ->
             val ep = endpoint()
-            client.post("$ws/settings/webhooks/${ep.id}/regenerate-secret") {}
-            val secret = webhookEndpoints.findById(ep.id!!)!!.secret
 
-            val html = client.get("$ws/settings/webhooks/${ep.id}").bodyAsText()
+            val response = client.get("$ws/settings/webhooks/${ep.id}")
 
-            assertFalse(html.contains(secret))
-            assertContains(html, "Signing secret, hidden")
+            assertEquals(null, response.headers[HttpHeaders.CacheControl])
+            assertContains(response.bodyAsText(), "Signing secret, hidden")
         }
 
     @Test

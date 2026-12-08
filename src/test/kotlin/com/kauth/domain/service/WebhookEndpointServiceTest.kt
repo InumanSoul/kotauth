@@ -183,6 +183,36 @@ class WebhookEndpointServiceTest {
         assertFalse(after.enabled)
     }
 
+    @Test
+    fun `an edit leaves a concurrent disable alone`() {
+        val before = created().endpoint
+        endpoints.beforeUpdate = { endpoints.setEnabled(before.id!!, tenant, false) }
+
+        val result = svc.update(tenant, before.id!!, "https://hooks.example.com/y", before.events, "Renamed", admin)
+
+        assertIs<WebhookEndpointResult.Success>(result)
+        val after = endpoints.findById(before.id, tenant)!!
+        assertEquals("Renamed", after.description)
+        assertFalse(after.enabled)
+    }
+
+    @Test
+    fun `a 257-character description is refused`() {
+        val events = setOf(WebhookEventType.USER_CREATED)
+        val long = "d".repeat(257)
+
+        val create = assertIs<WebhookResult.Failure>(svc.create(tenant, "https://hooks.example.com/x", events, long))
+        assertEquals("Description must be 256 characters or fewer.", create.error)
+        assertTrue(endpoints.findByTenantId(tenant).isEmpty())
+
+        val ep = created().endpoint
+        val update = assertIs<WebhookEndpointResult.Invalid>(svc.update(tenant, ep.id!!, ep.url, events, long, admin))
+        assertEquals("Description must be 256 characters or fewer.", update.error)
+        assertEquals("Billing", endpoints.findById(ep.id, tenant)!!.description)
+        assertTrue(audit.events.isEmpty())
+        assertIs<WebhookResult.Success>(svc.create(tenant, ep.url, events, "d".repeat(256)))
+    }
+
     // -------------------------------------------------------------------------
     // setEnabled / delete
     // -------------------------------------------------------------------------

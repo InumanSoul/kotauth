@@ -643,6 +643,7 @@ fun Route.adminRoutes(
                 adminWebhookRoutes(
                     webhookService = webhookService,
                     webhookEndpointService = webhookEndpointService,
+                    flash = flash,
                 )
 
                 if (keyRotationService != null && tenantKeyRepository != null) {

@@ -39,7 +39,7 @@ class WebhookEndpointService(
         description: String = "",
         actor: AuditActor? = null,
     ): WebhookResult {
-        urlError(url)?.let { return WebhookResult.Failure(it) }
+        (urlError(url) ?: descriptionError(description))?.let { return WebhookResult.Failure(it) }
         val secret = generateSecret()
         val saved =
             endpoints.save(
@@ -55,7 +55,7 @@ class WebhookEndpointService(
         return WebhookResult.Success(saved, plaintextSecret = secret)
     }
 
-    /** Changes the URL, events and description; the secrets and the enabled flag stay. */
+    /** Changes the URL, events and description; the secrets and the enabled flag stay, even if changed meanwhile. */
     fun update(
         tenantId: TenantId,
         id: Int,
@@ -65,7 +65,7 @@ class WebhookEndpointService(
         actor: AuditActor?,
     ): WebhookEndpointResult {
         val existing = endpoints.findById(id, tenantId) ?: return WebhookEndpointResult.NotFound
-        urlError(url)?.let { return WebhookEndpointResult.Invalid(it) }
+        (urlError(url) ?: descriptionError(description))?.let { return WebhookEndpointResult.Invalid(it) }
         if (events.isEmpty()) return WebhookEndpointResult.Invalid("Choose at least one event.")
         val updated = existing.copy(url = url, events = events, description = description)
         endpoints.update(updated)
@@ -160,10 +160,15 @@ class WebhookEndpointService(
             else -> sender.refusalFor(url)
         }
 
+    private fun descriptionError(description: String): String? =
+        "Description must be $MAX_DESCRIPTION_LENGTH characters or fewer."
+            .takeIf { description.length > MAX_DESCRIPTION_LENGTH }
+
     private fun generateSecret(): String = SecureTokens.randomHex(SECRET_BYTES)
 
     private companion object {
         const val MAX_URL_LENGTH = 2048
+        const val MAX_DESCRIPTION_LENGTH = 256
         const val SECRET_BYTES = 32
     }
 }

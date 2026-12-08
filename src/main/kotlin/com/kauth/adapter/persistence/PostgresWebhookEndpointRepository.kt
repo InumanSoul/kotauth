@@ -107,7 +107,6 @@ class PostgresWebhookEndpointRepository : WebhookEndpointRepository {
                 it[url] = endpoint.url
                 it[events] = endpoint.events.joinToString(",") { e -> e.value }
                 it[description] = endpoint.description
-                it[enabled] = endpoint.enabled
             }
             Unit
         }

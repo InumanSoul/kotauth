@@ -33,6 +33,7 @@ import java.time.Instant
 fun Route.adminWebhookRoutes(
     webhookService: WebhookService,
     webhookEndpointService: WebhookEndpointService,
+    flash: FlashCookies,
 ) {
     get("/settings/webhooks") {
         val session = call.sessions.get<AdminSession>()!!
@@ -69,20 +70,10 @@ fun Route.adminWebhookRoutes(
 
         when (val result = svc.create(workspace.id, url, events, description, call.adminActor())) {
             is WebhookResult.Success -> {
-                val endpoints = svc.list(workspace.id)
-                // The one response that carries the plaintext secret must never be cached.
-                call.response.header(HttpHeaders.CacheControl, "no-store")
-                call.respondHtml(
-                    HttpStatusCode.OK,
-                    AdminView.webhooksListPage(
-                        workspace,
-                        endpoints,
-                        webhookService.healthFor(workspace.id, endpoints.mapNotNull { it.id }),
-                        wsPairs,
-                        session.username,
-                        newSecret = result.plaintextSecret,
-                    ),
-                )
+                val endpointId = result.endpoint.id!!
+                val purpose = webhookSecretFlash(workspace.slug, endpointId)
+                flash.put(call, purpose, session.username, result.plaintextSecret)
+                call.respondRedirect("/admin/workspaces/${workspace.slug}/settings/webhooks/$endpointId")
             }
             is WebhookResult.Failure -> {
                 call.respondHtml(
@@ -98,18 +89,26 @@ fun Route.adminWebhookRoutes(
         }
     }
 
-    webhookEndpointRoutes(webhookService, webhookEndpointService)
-    webhookEndpointChangeRoutes(webhookService, webhookEndpointService)
+    webhookEndpointRoutes(webhookService, webhookEndpointService, flash)
+    webhookEndpointChangeRoutes(webhookEndpointService, flash)
 }
 
 /** The endpoint page and its actions: a test event and a manual retry. Every id is looked up in the workspace. */
 private fun Route.webhookEndpointRoutes(
     webhookService: WebhookService,
     webhookEndpointService: WebhookEndpointService,
+    flash: FlashCookies,
 ) {
     get("/settings/webhooks/{endpointId}") {
+        val workspace = call.attributes[WorkspaceAttr]
         val endpoint = call.endpointIn(webhookEndpointService) ?: return@get call.respond(HttpStatusCode.NotFound)
-        call.respondHtml(HttpStatusCode.OK, AdminView.webhookDetailPage(call.detailPage(webhookService, endpoint)))
+        val admin = call.sessions.get<AdminSession>()!!.username
+        val newSecret = flash.take(call, webhookSecretFlash(workspace.slug, endpoint.id!!), admin)
+        if (newSecret != null) call.response.header(HttpHeaders.CacheControl, "no-store")
+        call.respondHtml(
+            HttpStatusCode.OK,
+            AdminView.webhookDetailPage(call.detailPage(webhookService, endpoint).copy(newSecret = newSecret)),
+        )
     }
 
     post("/settings/webhooks/{endpointId}/test") {
@@ -163,8 +162,8 @@ private fun Route.webhookEndpointRoutes(
 
 /** Edit, enable or disable, delete and regenerate the secret. Every id is looked up in the workspace. */
 private fun Route.webhookEndpointChangeRoutes(
-    webhookService: WebhookService,
     webhookEndpointService: WebhookEndpointService,
+    flash: FlashCookies,
 ) {
     get("/settings/webhooks/{endpointId}/edit") {
         val endpoint = call.endpointIn(webhookEndpointService) ?: return@get call.respond(HttpStatusCode.NotFound)
@@ -222,7 +221,6 @@ private fun Route.webhookEndpointChangeRoutes(
         }
     }
 
-    // Answers with the page itself, not a redirect: the new secret is in this response and nowhere else.
     post("/settings/webhooks/{endpointId}/regenerate-secret") {
         val workspace = call.attributes[WorkspaceAttr]
         val endpointId =
@@ -231,17 +229,18 @@ private fun Route.webhookEndpointChangeRoutes(
         when (val result = webhookEndpointService.regenerateSecret(workspace.id, endpointId, call.adminActor())) {
             WebhookSecretResult.NotFound -> call.respond(HttpStatusCode.NotFound)
             is WebhookSecretResult.Success -> {
-                call.response.header(HttpHeaders.CacheControl, "no-store")
-                call.respondHtml(
-                    HttpStatusCode.OK,
-                    AdminView.webhookDetailPage(
-                        call.detailPage(webhookService, result.endpoint).copy(newSecret = result.plaintextSecret),
-                    ),
-                )
+                val admin = call.sessions.get<AdminSession>()!!.username
+                flash.put(call, webhookSecretFlash(workspace.slug, endpointId), admin, result.plaintextSecret)
+                call.respondRedirect("/admin/workspaces/${workspace.slug}/settings/webhooks/$endpointId")
             }
         }
     }
 }
+
+private fun webhookSecretFlash(
+    slug: String,
+    endpointId: Int,
+) = "webhook-secret:$slug/$endpointId"
 
 /** The posted `events`, keeping only those an endpoint can subscribe to. */
 private fun subscribableEvents(params: Parameters): Set<WebhookEventType> =

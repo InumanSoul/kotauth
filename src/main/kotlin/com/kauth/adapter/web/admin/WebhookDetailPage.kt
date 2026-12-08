@@ -28,7 +28,7 @@ data class WebhookDetailPage(
     val now: Instant,
     val allWorkspaces: List<WorkspaceStub>,
     val loggedInAs: String,
-    /** The signing secret just issued, shown on this response only. */
+    /** The signing secret just issued, shown on the one page view after the redirect. */
     val newSecret: String? = null,
 ) {
     val slug: String get() = workspace.slug
