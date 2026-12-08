@@ -481,6 +481,7 @@ class OAuthService(
                 eventType = AuditEventType.SESSION_CREATED,
                 ipAddress = ipAddress,
                 userAgent = userAgent,
+                details = if (authCode.amr.isEmpty()) emptyMap() else mapOf("amr" to authCode.amr.joinToString(" ")),
             ),
         )
 

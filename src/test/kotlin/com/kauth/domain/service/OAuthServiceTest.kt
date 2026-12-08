@@ -4,6 +4,7 @@ import com.kauth.domain.model.AccessTokenClaims
 import com.kauth.domain.model.AccessType
 import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
+import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.AuthorizationCode
 import com.kauth.domain.model.GrantType
@@ -1062,6 +1063,40 @@ class OAuthServiceTest {
             )
         assertIs<OAuthResult.Failure>(result)
         assertIs<OAuthError.InvalidGrant>(result.error)
+    }
+
+    @Test
+    fun `SESSION_CREATED records the sign-in's methods, and none when the code kept none`() {
+        fun exchange(amr: List<String>): AuditEvent {
+            auditLog.clear()
+            val code =
+                (
+                    svc.issueAuthorizationCode(
+                        tenantSlug = "acme",
+                        userId = UserId(10),
+                        clientId = "spa-app",
+                        redirectUri = "https://app.example.com/callback",
+                        scopes = "openid",
+                        codeChallenge = pkceChallenge,
+                        codeChallengeMethod = "S256",
+                        nonce = null,
+                        state = null,
+                        amr = amr,
+                    ) as OAuthResult.Success<AuthorizationCode>
+                ).value.code
+            svc.exchangeAuthorizationCode(
+                tenantSlug = "acme",
+                code = code,
+                clientId = "spa-app",
+                redirectUri = "https://app.example.com/callback",
+                codeVerifier = pkceVerifier,
+                clientSecret = null,
+            )
+            return auditLog.events.single { it.eventType == AuditEventType.SESSION_CREATED }
+        }
+
+        assertEquals(mapOf("amr" to "pwd otp mfa"), exchange(listOf("pwd", "otp", "mfa")).details)
+        assertEquals(emptyMap(), exchange(emptyList()).details)
     }
 
     @Test
