@@ -1,5 +1,3 @@
-@file:Suppress("MatchingDeclarationName")
-
 package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.AppInfo
@@ -9,17 +7,6 @@ import com.kauth.domain.model.LoginLayout
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.WorkspaceSettingsUpdate
 import kotlinx.html.*
-
-/**
- * Holds create-workspace form values for prefill after a failed submission.
- */
-data class WorkspacePrefill(
-    val slug: String = "",
-    val displayName: String = "",
-    val issuerUrl: String = "",
-    val registrationEnabled: Boolean = true,
-    val emailVerificationRequired: Boolean = false,
-)
 
 // Create workspace form.
 internal fun createWorkspacePageImpl(
