@@ -126,6 +126,8 @@ class PostgresMfaRepository(
                     (MfaEnrollmentsTable.mfaLockedUntil.isNull() or (MfaEnrollmentsTable.mfaLockedUntil lessEq at))
             }) {
                 it[lastUsedStep] = step
+                it[failedMfaAttempts] = 0
+                it[mfaLockedUntil] = null
             } == 1
         }
 
@@ -151,14 +153,6 @@ class PostgresMfaRepository(
                     else -> FailedTotpAttempt.COUNTED
                 }
             } ?: FailedTotpAttempt.ALREADY_LOCKED
-        }
-
-    override fun resetFailedTotpAttempts(enrollmentId: MfaEnrollmentId): Unit =
-        transaction {
-            MfaEnrollmentsTable.update({ MfaEnrollmentsTable.id eq enrollmentId.value }) {
-                it[failedMfaAttempts] = 0
-                it[mfaLockedUntil] = null
-            }
         }
 
     override fun deleteEnrollmentsByUser(userId: UserId): Unit =

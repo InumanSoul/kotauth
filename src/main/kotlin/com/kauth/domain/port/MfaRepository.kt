@@ -33,8 +33,8 @@ interface MfaRepository {
 
     /**
      * Records [step] as the enrollment's last used TOTP step if it is newer than the one stored and no lock
-     * is in force at [now], in one atomic write. True for exactly one caller per step; false for a step
-     * already used or older, or while locked.
+     * is in force at [now], clearing the failed-attempt count and any expired lock in the same atomic write.
+     * True for exactly one caller per step; false for a step already used or older, or while locked.
      */
     fun claimTotpStep(
         enrollmentId: MfaEnrollmentId,
@@ -52,9 +52,6 @@ interface MfaRepository {
         now: Instant,
         lockUntil: Instant,
     ): FailedTotpAttempt
-
-    /** Clears the failed-attempt count and any lock, touching no other field. */
-    fun resetFailedTotpAttempts(enrollmentId: MfaEnrollmentId)
 
     fun deleteEnrollmentsByUser(userId: UserId)
 

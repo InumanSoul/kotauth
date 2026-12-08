@@ -312,8 +312,6 @@ class MfaService(
             return recordFailedAttempt(enrollment, userId, ipAddress, userAgent, replay)
         }
 
-        mfaRepository.resetFailedTotpAttempts(MfaEnrollmentId(enrollment.id!!))
-
         val details = purpose?.let { mapOf("purpose" to it) }.orEmpty()
         record(enrollment.tenantId, userId, AuditEventType.MFA_CHALLENGE_SUCCESS, ipAddress, userAgent, details)
         return MfaResult.Success(true)

@@ -148,14 +148,11 @@ abstract class MfaRepositoryContract {
     }
 
     @Test
-    fun `resetFailedTotpAttempts clears the count and the lock`() {
+    fun `a claim clears the failed count`() {
         val e = enrollment()
-        repeat(MAX - 1) { e.fail() }
-        mfa.resetFailedTotpAttempts(MfaEnrollmentId(e.id!!))
-        assertEquals(0, e.stored().failedMfaAttempts)
+        mfa.updateEnrollment(e.copy(failedMfaAttempts = MAX - 1, mfaLockedUntil = now.minusSeconds(60)))
 
-        repeat(MAX) { e.fail() }
-        mfa.resetFailedTotpAttempts(MfaEnrollmentId(e.id!!))
+        assertTrue(e.claim(100))
         assertEquals(0, e.stored().failedMfaAttempts)
         assertNull(e.stored().mfaLockedUntil)
     }
@@ -206,7 +203,6 @@ abstract class MfaRepositoryContract {
 
         e.claim(100)
         e.fail()
-        mfa.resetFailedTotpAttempts(MfaEnrollmentId(e.id!!))
 
         val stored = e.stored()
         assertFalse(stored.enabled)

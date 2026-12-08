@@ -78,7 +78,8 @@ class FakeMfaRepository : MfaRepository {
         val current = enrollments.values.firstOrNull { it.id == enrollmentId.value } ?: return false
         if (current.lastUsedStep != null && current.lastUsedStep >= step) return false
         if (current.mfaLockedUntil?.isAfter(now) == true) return false
-        enrollments[current.userId.value] = current.copy(lastUsedStep = step)
+        enrollments[current.userId.value] =
+            current.copy(lastUsedStep = step, failedMfaAttempts = 0, mfaLockedUntil = null)
         return true
     }
 
@@ -98,12 +99,6 @@ class FakeMfaRepository : MfaRepository {
                 mfaLockedUntil = if (locks) lockUntil else null,
             )
         return if (locks) FailedTotpAttempt.LOCKED else FailedTotpAttempt.COUNTED
-    }
-
-    @Synchronized
-    override fun resetFailedTotpAttempts(enrollmentId: MfaEnrollmentId) {
-        val current = enrollments.values.firstOrNull { it.id == enrollmentId.value } ?: return
-        enrollments[current.userId.value] = current.copy(failedMfaAttempts = 0, mfaLockedUntil = null)
     }
 
     override fun deleteEnrollmentsByUser(userId: UserId) {
