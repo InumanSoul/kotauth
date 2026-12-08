@@ -261,6 +261,7 @@ class AdminWebhooksTest {
             assertContains(shownHtml, """data-copy="${created.secret}"""")
             assertContains(shownHtml, "Webhook created.")
             assertContains(shownHtml, "X-KotAuth-Signature")
+            assertFalse(shownHtml.contains("Each request body is signed with HMAC-SHA256."))
             assertFalse(shownHtml.contains("New signing secret"))
 
             val reloaded = authed.get(page).bodyAsText()

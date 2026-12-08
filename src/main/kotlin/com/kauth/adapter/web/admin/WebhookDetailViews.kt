@@ -266,8 +266,8 @@ private fun DIV.secretCard(page: WebhookDetailPage) {
             p("detail-card__body wh-secret__help") { +EnglishStrings.WEBHOOK_SECRET_SIGNATURE_HELP }
         } else {
             maskedSecret(EnglishStrings.WEBHOOK_SECRET_MASKED_LABEL)
+            p("detail-card__body wh-secret__help") { +EnglishStrings.WEBHOOK_SECRET_HELP }
         }
-        p("detail-card__body wh-secret__help") { +EnglishStrings.WEBHOOK_SECRET_HELP }
         val expiresAt = endpoint.previousSecretExpiresAt
         if (endpoint.previousSecret != null && expiresAt != null && expiresAt.isAfter(page.now)) {
             // Split before filling in, so the time renders as a <time> element.

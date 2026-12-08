@@ -491,6 +491,7 @@ class AdminWebhookDetailPageTest : AuthenticationPageTestSupport() {
             assertContains(html, "New signing secret")
             assertFalse(html.contains("Webhook created."))
             assertContains(html, "X-KotAuth-Signature")
+            assertFalse(html.contains(GENERIC_SECRET_HELP), "the HMAC help is said once, with the header")
             assertContains(html, "The previous secret also works until ")
             assertFalse(html.contains("s3cret-value"), "the old secret is never shown")
 
@@ -512,7 +513,21 @@ class AdminWebhookDetailPageTest : AuthenticationPageTestSupport() {
             val response = client.get("$ws/settings/webhooks/${ep.id}")
 
             assertEquals(null, response.headers[HttpHeaders.CacheControl])
-            assertContains(response.bodyAsText(), "Signing secret, hidden")
+            val html = response.bodyAsText()
+            assertContains(html, "Signing secret, hidden")
+            assertContains(html, GENERIC_SECRET_HELP)
+        }
+
+    @Test
+    fun `the created flag without a secret flash shows no created note and no secret`() =
+        adminTest { client ->
+            val ep = endpoint()
+
+            val html = client.get("$ws/settings/webhooks/${ep.id}?created=1").bodyAsText()
+
+            assertFalse(html.contains("Webhook created."))
+            assertFalse(html.contains("secret-card__new"))
+            assertContains(html, "Signing secret, hidden")
         }
 
     @Test
@@ -549,4 +564,8 @@ class AdminWebhookDetailPageTest : AuthenticationPageTestSupport() {
 
             assertContains(html, """href="$ws/settings/webhooks/${ep.id}"""")
         }
+
+    private companion object {
+        const val GENERIC_SECRET_HELP = "Each request body is signed with HMAC-SHA256."
+    }
 }
