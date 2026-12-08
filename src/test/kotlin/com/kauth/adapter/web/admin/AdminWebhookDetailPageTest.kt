@@ -383,6 +383,7 @@ class AdminWebhookDetailPageTest : AuthenticationPageTestSupport() {
             val response = client.post("$ws/settings/webhooks/${ep.id}/regenerate-secret") {}
 
             assertEquals(HttpStatusCode.OK, response.status)
+            assertEquals("no-store", response.headers[HttpHeaders.CacheControl])
             val rotated = webhookEndpoints.findById(ep.id!!)!!
             assertEquals("s3cret-value", rotated.previousSecret)
             val html = response.bodyAsText()

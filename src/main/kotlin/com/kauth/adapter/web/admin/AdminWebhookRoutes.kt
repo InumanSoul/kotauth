@@ -12,12 +12,14 @@ import com.kauth.domain.service.WebhookHealth
 import com.kauth.domain.service.WebhookResult
 import com.kauth.domain.service.WebhookSecretResult
 import com.kauth.domain.service.WebhookService
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.call
 import io.ktor.server.html.respondHtml
 import io.ktor.server.request.receiveParameters
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.routing.Route
@@ -68,6 +70,8 @@ fun Route.adminWebhookRoutes(
         when (val result = svc.create(workspace.id, url, events, description, call.adminActor())) {
             is WebhookResult.Success -> {
                 val endpoints = svc.list(workspace.id)
+                // The one response that carries the plaintext secret must never be cached.
+                call.response.header(HttpHeaders.CacheControl, "no-store")
                 call.respondHtml(
                     HttpStatusCode.OK,
                     AdminView.webhooksListPage(
@@ -222,13 +226,15 @@ private fun Route.webhookEndpointChangeRoutes(
                 ?: return@post call.respond(HttpStatusCode.NotFound)
         when (val result = webhookEndpointService.regenerateSecret(workspace.id, endpointId, call.adminActor())) {
             WebhookSecretResult.NotFound -> call.respond(HttpStatusCode.NotFound)
-            is WebhookSecretResult.Success ->
+            is WebhookSecretResult.Success -> {
+                call.response.header(HttpHeaders.CacheControl, "no-store")
                 call.respondHtml(
                     HttpStatusCode.OK,
                     AdminView.webhookDetailPage(
                         call.detailPage(webhookService, result.endpoint).copy(newSecret = result.plaintextSecret),
                     ),
                 )
+            }
         }
     }
 }
