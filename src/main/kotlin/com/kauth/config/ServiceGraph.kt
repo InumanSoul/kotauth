@@ -35,6 +35,7 @@ import com.kauth.adapter.persistence.PostgresWebAuthnChallengeRepository
 import com.kauth.adapter.persistence.PostgresWebAuthnCredentialRepository
 import com.kauth.adapter.persistence.PostgresWebhookDeliveryRepository
 import com.kauth.adapter.persistence.PostgresWebhookEndpointRepository
+import com.kauth.adapter.persistence.PostgresWorkspaceOverviewQuery
 import com.kauth.adapter.social.GitHubOAuthAdapter
 import com.kauth.adapter.social.GoogleOAuthAdapter
 import com.kauth.adapter.social.HttpJwksAdapter
@@ -74,6 +75,7 @@ import com.kauth.domain.port.TransactionRunner
 import com.kauth.domain.port.TranslationPort
 import com.kauth.domain.port.UserRepository
 import com.kauth.domain.port.WebAuthnCredentialRepository
+import com.kauth.domain.port.WorkspaceOverviewQuery
 import com.kauth.domain.service.AccountSelfService
 import com.kauth.domain.service.AdminAccountService
 import com.kauth.domain.service.AdminUserService
@@ -181,6 +183,7 @@ data class ServiceGraph(
     val sessionRepository: SessionRepository,
     val auditLogRepository: AuditLogRepository,
     val auditLogSearch: AuditLogSearch,
+    val workspaceOverviewQuery: WorkspaceOverviewQuery,
     val mfaRepository: MfaRepository,
     val roleRepository: RoleRepository,
     val groupRepository: GroupRepository,
@@ -276,6 +279,7 @@ data class ServiceGraph(
             val authCodeRepository = PostgresAuthorizationCodeRepository()
             val auditLogRepository = PostgresAuditLogRepository()
             val auditLogSearch = PostgresAuditLogSearch()
+            val workspaceOverviewQuery = PostgresWorkspaceOverviewQuery()
             val passwordHasher = BcryptPasswordHasher()
             val evTokenRepository = PostgresEmailVerificationTokenRepository()
             val prTokenRepository = PostgresPasswordResetTokenRepository()
@@ -895,6 +899,7 @@ data class ServiceGraph(
                 sessionRepository = sessionRepository,
                 auditLogRepository = auditLogRepository,
                 auditLogSearch = auditLogSearch,
+                workspaceOverviewQuery = workspaceOverviewQuery,
                 mfaRepository = mfaRepository,
                 roleRepository = roleRepository,
                 groupRepository = groupRepository,
