@@ -81,6 +81,7 @@ class AdminWorkspaceDeleteTest {
                 call.sessions.set(AdminSession(userId = 1, tenantId = 1, username = "admin"))
                 call.respond(HttpStatusCode.OK, "session set")
             }
+            val apps = FakeApplicationRepository()
             adminRoutes(
                 accountService = mockk<AdminAccountService>(relaxed = true),
                 workspaceSettingsService = WorkspaceSettingsService(tenantRepo, auditLogPort),
@@ -89,9 +90,11 @@ class AdminWorkspaceDeleteTest {
                 roleGroupService = mockk(relaxed = true),
                 appInfo = AppInfo(),
                 tenantRepository = tenantRepo,
-                applicationRepository = FakeApplicationRepository(),
+                applicationRepository = apps,
                 userRepository = userRepo,
                 sessionRepository = sessionRepo,
+                auditLogSearch = com.kauth.fakes.FakeAuditLogSearch(userRepo, apps),
+                workspaceOverviewService = com.kauth.fakes.fakeWorkspaceOverviewService(userRepo, apps, sessionRepo),
                 auditLogRepository = FakeAuditLogRepository(),
                 keyProvisioningService = mockk(relaxed = true),
                 encryptionService = EncryptionService("test-secret-key"),

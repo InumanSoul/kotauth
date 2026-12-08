@@ -109,6 +109,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Logs, rebuilt.** The audit log page filters by category (Sign-ins, Tokens, Admin changes,
+  Failures), by text across user, application and IP address, and by time range (last hour, 24
+  hours, 7 days or 30 days; 24 hours by default). Search updates the table as you type. Repeated
+  events in a row are grouped, and a failed sign-in for a different username starts a new row.
+  Opening a row shows the event code, its outcome, the exact time (or the group's time span), the
+  browser and the event's details. A completed sign-in reads **Signed in**, and a password or identity
+  provider step that passed before any second factor reads **First step passed**.
+- **Workspace Overview, rebuilt.** The Overview lists what needs attention: a webhook with 3 of its
+  last 6 deliveries failed (named by its description, or by its scheme, host and port), open
+  sign-up without email verification, admins or users without a second factor, and 10 or more
+  failed sign-ins within 5 minutes for one user or from one IP address across accounts. It shows
+  the users, applications, active sessions and completed sign-ins of the last 24 hours with failed
+  attempts, the 6 latest events of the last 30 days, the applications, and how the workspace is
+  set up. Each figure links to its page.
+- **A completed sign-in is recorded as `SESSION_CREATED`** when the code exchange creates the
+  user's session, with the sign-in's methods under `amr`. That includes SSO, account portal and
+  admin console sign-ins, so the REST audit API and exports carry one more row per sign-in. The
+  Overview counts these. `LOGIN_SUCCESS` still records the accepted password, before any second
+  factor, and the `login.success` webhook still fires then. See ADR-35.
 - **Impersonation events name the impersonated user as their subject.**
   `ADMIN_IMPERSONATION_STARTED` and `ADMIN_IMPERSONATION_ENDED` now carry the user in `user_id`, so
   they show on the user's audit tab, and the administrator under `adminUserId` and
@@ -256,6 +275,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `/settings/identity-providers` to the providers on Sign-in methods. Each provider's own page
   keeps its address.
 
+### Removed
+
+- **The Logs page's `?event=` filter.** Use the category tabs and the search instead.
+
 ### Fixed
 
 - **Revoking a passkey in the console is scoped to its workspace:** a user id from another
@@ -329,6 +352,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `V85__assets.sql` — the `assets` table that holds uploaded images.
 - `V86__webauthn_challenges.sql` — the `webauthn_challenges` table that holds passkey challenges
   until their one answer. Only a hash of each challenge is stored; expired rows are purged hourly.
+- `V87__webhook_deliveries_recent_index.sql` — an index on webhook deliveries by endpoint, newest
+  first, for the Overview's look at each endpoint's last deliveries.
 
 ### Notes
 

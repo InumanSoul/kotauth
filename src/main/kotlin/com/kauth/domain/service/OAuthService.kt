@@ -473,6 +473,18 @@ class OAuthService(
 
         enforceSessionLimit(tenant, user.id, client.id, ipAddress, userAgent)
 
+        auditLog.record(
+            AuditEvent(
+                tenantId = tenant.id,
+                userId = user.id,
+                clientId = client.id,
+                eventType = AuditEventType.SESSION_CREATED,
+                ipAddress = ipAddress,
+                userAgent = userAgent,
+                details = if (authCode.amr.isEmpty()) emptyMap() else mapOf("amr" to authCode.amr.joinToString(" ")),
+            ),
+        )
+
         // Mark code as consumed
         authCodeRepository.markUsed(code)
 

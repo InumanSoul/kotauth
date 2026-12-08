@@ -932,6 +932,8 @@ class AdminScimRoutesTest {
                 applicationRepository = appRepo,
                 userRepository = userRepo,
                 sessionRepository = sessionRepo,
+                auditLogSearch = com.kauth.fakes.FakeAuditLogSearch(userRepo, appRepo),
+                workspaceOverviewService = com.kauth.fakes.fakeWorkspaceOverviewService(userRepo, appRepo, sessionRepo),
                 auditLogRepository = auditLogRepo,
                 keyProvisioningService = keyProvisioningService,
                 apiKeyService = apiKeyService,

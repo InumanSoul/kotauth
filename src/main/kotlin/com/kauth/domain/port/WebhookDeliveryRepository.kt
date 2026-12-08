@@ -21,6 +21,16 @@ interface WebhookDeliveryRepository {
         limit: Int = 50,
     ): List<WebhookDelivery>
 
+    /**
+     * The newest [perEndpoint] deliveries of each of [endpointIds] that belongs to [tenantId], newest first, in
+     * one statement. An endpoint of another workspace, or with no deliveries, has no entry.
+     */
+    fun recentForEndpoints(
+        tenantId: TenantId,
+        endpointIds: List<Int>,
+        perEndpoint: Int = 6,
+    ): Map<Int, List<WebhookDelivery>>
+
     /** Returns recent deliveries across all endpoints for a tenant (for the admin overview). */
     fun findByTenantId(
         tenantId: TenantId,

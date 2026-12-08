@@ -1,9 +1,8 @@
 package com.kauth.adapter.web.admin
 
-import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.SessionId
-import com.kauth.domain.port.ApplicationRepository
-import com.kauth.domain.port.AuditLogRepository
+import com.kauth.domain.port.AuditLogFilter
+import com.kauth.domain.port.AuditLogSearch
 import com.kauth.domain.port.SessionRepository
 import com.kauth.domain.service.AdminResult
 import io.ktor.http.HttpStatusCode
@@ -17,12 +16,12 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.sessions.get
 import io.ktor.server.sessions.sessions
+import java.time.Instant
 
 fun Route.adminSessionAuditRoutes(
     sessionRepository: SessionRepository,
-    auditLogRepository: AuditLogRepository,
+    auditLogSearch: AuditLogSearch,
     adminUserService: com.kauth.domain.service.AdminUserService,
-    applicationRepository: ApplicationRepository,
 ) {
     // -------------------------------------------------------------------
     // Active sessions
@@ -59,48 +58,44 @@ fun Route.adminSessionAuditRoutes(
     // Audit log
     // -------------------------------------------------------------------
 
-    get("/logs") {
-        val session = call.sessions.get<AdminSession>()!!
-        val workspace = call.attributes[WorkspaceAttr]
-        val page =
-            call.request.queryParameters["page"]
+    get("/logs") { call.respondLogsPage(auditLogSearch) }
+}
+
+/** The Logs page: one page of the events in `?range=` matching `?c=` and `?q=`, repeated ones grouped. */
+internal suspend fun ApplicationCall.respondLogsPage(
+    search: AuditLogSearch,
+    now: Instant = Instant.now(),
+) {
+    val session = sessions.get<AdminSession>()!!
+    val workspace = attributes[WorkspaceAttr]
+    val tab = LogsTab.fromParam(request.queryParameters["c"])
+    val range = LogsRange.fromParam(request.queryParameters["range"])
+    val query =
+        request.queryParameters["q"]
+            ?.trim()
+            ?.take(LOGS_QUERY_MAX)
+            ?.takeIf { it.isNotEmpty() }
+    val filter = AuditLogFilter(category = tab.category, search = query, since = now.minus(range.window))
+    val total = search.count(workspace.id, filter)
+    val totalPages = ((total + LOGS_PAGE_SIZE - 1) / LOGS_PAGE_SIZE).toInt().coerceAtLeast(1)
+    val page =
+        (
+            request.queryParameters["page"]
                 ?.toIntOrNull()
                 ?.coerceAtLeast(1) ?: 1
-        val eventTypeStr = call.request.queryParameters["event"]
-        val eventType = eventTypeStr?.let { runCatching { AuditEventType.valueOf(it) }.getOrNull() }
-        val pageSize = 20
-        val offset = (page - 1) * pageSize
-        val events =
-            auditLogRepository.findByTenant(
-                workspace.id,
-                eventType,
-                limit = pageSize,
-                offset = offset,
-            )
-        val total = auditLogRepository.countByTenant(workspace.id, eventType)
-        val auditUserIds = events.mapNotNull { it.userId }.distinct()
-        val auditUserMap = resolveUsernames(auditUserIds, workspace.id, adminUserService)
-        val auditClientIds = events.mapNotNull { it.clientId }.distinct()
-        val auditClientMap = resolveClientNames(auditClientIds, applicationRepository)
-        val auditClientLinks = resolveClientLinks(auditClientIds, applicationRepository)
-        val wsPairs = call.attributes[WsPairsAttr]
-        call.respondHtml(
-            HttpStatusCode.OK,
-            AdminView.auditLogPage(
-                workspace,
-                events,
-                wsPairs,
-                session.username,
-                page = page,
-                totalPages = ((total + pageSize - 1) / pageSize).toInt(),
-                eventTypeFilter = eventTypeStr,
-                userMap = auditUserMap,
-                clientMap = auditClientMap,
-                clientLinks = auditClientLinks,
-            ),
-        )
-    }
+        ).coerceAtMost(totalPages)
+    val entries = search.search(workspace.id, filter, limit = LOGS_PAGE_SIZE, offset = (page - 1) * LOGS_PAGE_SIZE)
+    respondHtml(
+        HttpStatusCode.OK,
+        AdminView.auditLogPage(
+            LogsPage(workspace, groupConsecutive(entries), tab, query, range, page, totalPages),
+            attributes[WsPairsAttr],
+            session.username,
+        ),
+    )
 }
+
+private const val LOGS_QUERY_MAX = 200
 
 /** The Sessions page: one page of the active sessions matching `?q=`, and the session limit card. */
 internal suspend fun ApplicationCall.respondSessionsPage(

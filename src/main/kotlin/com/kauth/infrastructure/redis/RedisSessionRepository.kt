@@ -240,6 +240,16 @@ class RedisSessionRepository(
             liveSessions(RedisKeys.activeTenantSet(tenantId), newestFirst)
         }
 
+    override fun activeSessionUsers(
+        tenantId: TenantId,
+        now: Instant,
+    ): Int =
+        indexedSessions(RedisKeys.activeTenantSet(tenantId), newestFirst = false)
+            .filter { it.revokedAt == null && it.expiresAt.isAfter(now) }
+            .mapNotNull { it.userId }
+            .distinct()
+            .size
+
     override fun findUsableByUserAndClient(
         tenantId: TenantId,
         userId: UserId,

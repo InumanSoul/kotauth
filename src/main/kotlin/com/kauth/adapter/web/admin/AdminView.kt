@@ -4,13 +4,12 @@ import com.kauth.adapter.web.AppInfo
 import com.kauth.domain.model.ApiKey
 import com.kauth.domain.model.ApiScope
 import com.kauth.domain.model.Application
-import com.kauth.domain.model.ApplicationId
-import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.Group
 import com.kauth.domain.model.PortalLayout
 import com.kauth.domain.model.IdentityProvider
 import com.kauth.domain.model.Role
 import com.kauth.domain.model.Tenant
+import com.kauth.domain.service.WorkspaceOverview
 import com.kauth.domain.model.TenantKey
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
@@ -72,12 +71,12 @@ object AdminView {
     fun workspaceDetailPage(
         workspace: Tenant,
         allWorkspaces: List<WorkspaceStub>,
-        apps: List<Application> = emptyList(),
+        overview: WorkspaceOverview,
         loggedInAs: String,
         identityProviders: List<IdentityProvider> = emptyList(),
         toastMessage: String? = null,
     ): HTML.() -> Unit =
-        workspaceDetailPageImpl(workspace, allWorkspaces, apps, loggedInAs, identityProviders, toastMessage)
+        workspaceDetailPageImpl(workspace, allWorkspaces, overview, loggedInAs, identityProviders, toastMessage)
 
     fun workspaceSettingsPage(
         workspace: Tenant,
@@ -315,17 +314,10 @@ object AdminView {
     ): HTML.() -> Unit = activeSessionsPageImpl(page, allWorkspaces, loggedInAs)
 
     fun auditLogPage(
-        workspace: Tenant,
-        events: List<AuditEvent>,
+        page: LogsPage,
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
-        page: Int = 1,
-        totalPages: Int = 1,
-        eventTypeFilter: String? = null,
-        userMap: Map<UserId, String> = emptyMap(),
-        clientMap: Map<ApplicationId, String> = emptyMap(),
-        clientLinks: Map<ApplicationId, ClientDisplayInfo> = emptyMap(),
-    ): HTML.() -> Unit = auditLogPageImpl(workspace, events, allWorkspaces, loggedInAs, page, totalPages, eventTypeFilter, userMap, clientMap, clientLinks)
+    ): HTML.() -> Unit = auditLogPageImpl(page, allWorkspaces, loggedInAs)
 
     // ── Settings ────────────────────────────────────────────────────────
 

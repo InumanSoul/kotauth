@@ -82,6 +82,12 @@ interface SessionRepository {
         applicationId: ApplicationId? = null,
     ): Int
 
+    /** Distinct users with a session that is neither revoked nor expired at [now]; machine sessions have none. */
+    fun activeSessionUsers(
+        tenantId: TenantId,
+        now: Instant,
+    ): Int
+
     /**
      * Active sessions in [tenantId], newest first, with their user's username and email and their
      * application's name. A non-blank [query] keeps the rows whose username, email, application

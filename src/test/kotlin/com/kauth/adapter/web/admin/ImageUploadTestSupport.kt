@@ -227,6 +227,8 @@ internal class ImageUploadHarness(
                 applicationRepository = appRepo,
                 userRepository = userRepo,
                 sessionRepository = sessionRepo,
+                auditLogSearch = com.kauth.fakes.FakeAuditLogSearch(userRepo, appRepo),
+                workspaceOverviewService = com.kauth.fakes.fakeWorkspaceOverviewService(userRepo, appRepo, sessionRepo),
                 auditLogRepository = com.kauth.fakes.FakeAuditLogRepository(),
                 keyProvisioningService = io.mockk.mockk(relaxed = true),
                 encryptionService = com.kauth.infrastructure.EncryptionService("test-secret-key"),

@@ -1,0 +1,285 @@
+package com.kauth.domain.model
+
+enum class AuditCategory { SIGN_INS, TOKENS, ADMIN, FAILURES, OTHER }
+
+enum class AuditOutcome { SUCCEEDED, FAILED, SENT, BLOCKED }
+
+/**
+ * Event sets the console counts sign-ins by.
+ *
+ * A completed sign-in is a new user session: a first factor, a second factor or an email check can each
+ * succeed and still leave the person without one. Signing in to another application through an existing
+ * SSO session counts, since its code exchange creates a session. Account portal and admin console sign-ins
+ * count too, since they are code exchanges. Impersonation records no sign-in.
+ */
+object AuditEventSets {
+    val SIGN_IN_COMPLETED: Set<AuditEventType> = setOf(AuditEventType.SESSION_CREATED)
+
+    val SIGN_IN_FAILURE: Set<AuditEventType> =
+        setOf(
+            AuditEventType.LOGIN_FAILED,
+            AuditEventType.LOGIN_RATE_LIMITED,
+            AuditEventType.LOGIN_REJECTED_POLICY,
+            AuditEventType.ACCOUNT_LOCKED,
+            AuditEventType.MFA_CHALLENGE_FAILED,
+            AuditEventType.MFA_TOTP_LOCKOUT,
+            AuditEventType.EMAIL_OTP_REJECTED,
+            AuditEventType.EMAIL_OTP_LOCKOUT,
+            AuditEventType.PASSKEY_AUTH_FAILED,
+            AuditEventType.PASSKEY_REPLAY_REJECTED,
+            AuditEventType.SOCIAL_LOGIN_FAILED,
+        )
+}
+
+/** What happened, as the Logs page words it. Every type is listed, so a new one fails compilation here. */
+val AuditEventType.outcome: AuditOutcome
+    get() =
+        when (this) {
+            AuditEventType.LOGIN_FAILED,
+            AuditEventType.REGISTER_FAILED,
+            AuditEventType.CONSENT_DENIED,
+            AuditEventType.AUTHORIZATION_CODE_EXPIRED,
+            AuditEventType.SOCIAL_LOGIN_FAILED,
+            AuditEventType.MFA_CHALLENGE_FAILED,
+            AuditEventType.EMAIL_OTP_REJECTED,
+            AuditEventType.PASSKEY_AUTH_FAILED,
+            -> AuditOutcome.FAILED
+
+            AuditEventType.LOGIN_RATE_LIMITED,
+            AuditEventType.LOGIN_REJECTED_POLICY,
+            AuditEventType.ACCOUNT_LOCKED,
+            AuditEventType.MFA_TOTP_LOCKOUT,
+            AuditEventType.EMAIL_OTP_LOCKOUT,
+            AuditEventType.PASSKEY_REPLAY_REJECTED,
+            -> AuditOutcome.BLOCKED
+
+            AuditEventType.EMAIL_VERIFICATION_SENT,
+            AuditEventType.PASSWORD_RESET_REQUESTED,
+            AuditEventType.MAGIC_LINK_REQUESTED,
+            AuditEventType.EMAIL_OTP_SENT,
+            AuditEventType.USER_INVITE_SENT,
+            -> AuditOutcome.SENT
+
+            AuditEventType.LOGIN_SUCCESS,
+            AuditEventType.ACCOUNT_UNLOCKED,
+            AuditEventType.REGISTER_SUCCESS,
+            AuditEventType.TOKEN_ISSUED,
+            AuditEventType.TOKEN_REFRESHED,
+            AuditEventType.TOKEN_REVOKED,
+            AuditEventType.TOKEN_INTROSPECTED,
+            AuditEventType.AUTHORIZATION_CODE_ISSUED,
+            AuditEventType.AUTHORIZATION_CODE_USED,
+            AuditEventType.CONSENT_GRANTED,
+            AuditEventType.CONSENT_REVOKED,
+            AuditEventType.ADMIN_CONSENT_REVOKED,
+            AuditEventType.SESSION_CREATED,
+            AuditEventType.SESSION_REVOKED,
+            AuditEventType.ADMIN_TENANT_CREATED,
+            AuditEventType.ADMIN_TENANT_UPDATED,
+            AuditEventType.ADMIN_CLIENT_CREATED,
+            AuditEventType.ADMIN_CLIENT_UPDATED,
+            AuditEventType.ADMIN_CLIENT_SECRET_REGENERATED,
+            AuditEventType.ADMIN_CLIENT_ENABLED,
+            AuditEventType.ADMIN_CLIENT_DISABLED,
+            AuditEventType.ADMIN_CLIENT_DELETED,
+            AuditEventType.ADMIN_CLIENT_APIS_UPDATED,
+            AuditEventType.ADMIN_API_CREATED,
+            AuditEventType.ADMIN_API_UPDATED,
+            AuditEventType.ADMIN_API_ENABLED,
+            AuditEventType.ADMIN_API_DISABLED,
+            AuditEventType.ADMIN_API_DELETED,
+            AuditEventType.ADMIN_API_KEY_CREATED,
+            AuditEventType.ADMIN_API_KEY_REVOKED,
+            AuditEventType.ADMIN_API_KEY_DELETED,
+            AuditEventType.ADMIN_API_KEY_UPDATED,
+            AuditEventType.ADMIN_USER_CREATED,
+            AuditEventType.BRANDING_IMAGE_UPLOADED,
+            AuditEventType.BRANDING_IMAGE_REMOVED,
+            AuditEventType.JIT_USER_PROVISIONED,
+            AuditEventType.ADMIN_USER_UPDATED,
+            AuditEventType.ADMIN_USER_ENABLED,
+            AuditEventType.ADMIN_USER_DISABLED,
+            AuditEventType.ADMIN_SESSION_REVOKED,
+            AuditEventType.ADMIN_SESSIONS_REVOKED_ALL,
+            AuditEventType.ADMIN_SMTP_TEST,
+            AuditEventType.EMAIL_VERIFIED,
+            AuditEventType.PASSWORD_RESET_COMPLETED,
+            AuditEventType.USER_PROFILE_UPDATED,
+            AuditEventType.USER_USERNAME_CHANGED,
+            AuditEventType.USER_PASSWORD_CHANGED,
+            AuditEventType.USER_SESSION_REVOKED_SELF,
+            AuditEventType.USER_ACCOUNT_DISABLED_SELF,
+            AuditEventType.ADMIN_USER_PASSWORD_RESET,
+            AuditEventType.ADMIN_FORCED_PASSWORD_CHANGE,
+            AuditEventType.ADMIN_SMTP_UPDATED,
+            AuditEventType.ADMIN_BOT_CHECK_UPDATED,
+            AuditEventType.MAGIC_LINK_CONSUMED,
+            AuditEventType.ADMIN_ROLE_CREATED,
+            AuditEventType.ADMIN_ROLE_UPDATED,
+            AuditEventType.ADMIN_ROLE_DELETED,
+            AuditEventType.ADMIN_ROLE_ASSIGNED,
+            AuditEventType.ADMIN_ROLE_UNASSIGNED,
+            AuditEventType.ADMIN_GROUP_CREATED,
+            AuditEventType.ADMIN_GROUP_UPDATED,
+            AuditEventType.ADMIN_GROUP_DELETED,
+            AuditEventType.ADMIN_GROUP_ROLE_ASSIGNED,
+            AuditEventType.ADMIN_GROUP_ROLE_UNASSIGNED,
+            AuditEventType.ADMIN_GROUP_MEMBER_ADDED,
+            AuditEventType.ADMIN_GROUP_MEMBER_REMOVED,
+            AuditEventType.MFA_ENROLLMENT_STARTED,
+            AuditEventType.MFA_ENROLLMENT_VERIFIED,
+            AuditEventType.MFA_CHALLENGE_SUCCESS,
+            AuditEventType.MFA_RECOVERY_CODE_USED,
+            AuditEventType.MFA_RECOVERY_CODES_REGENERATED,
+            AuditEventType.MFA_DISABLED,
+            AuditEventType.USER_INVITE_ACCEPTED,
+            AuditEventType.ADMIN_KEY_ROTATED,
+            AuditEventType.ADMIN_KEY_RETIRED,
+            AuditEventType.ADMIN_TENANT_EXPORTED,
+            AuditEventType.ADMIN_TENANT_IMPORTED,
+            AuditEventType.ADMIN_TENANT_DELETED,
+            AuditEventType.ADMIN_SECURITY_CONFIG_UPDATED,
+            AuditEventType.ADMIN_IMPERSONATION_STARTED,
+            AuditEventType.ADMIN_IMPERSONATION_ENDED,
+            AuditEventType.EMAIL_OTP_VERIFIED,
+            AuditEventType.PASSKEY_ENROLLED,
+            AuditEventType.PASSKEY_AUTH_SUCCESS,
+            AuditEventType.PASSKEY_REVOKED,
+            AuditEventType.PASSKEY_ADMIN_RESET_ALL,
+            AuditEventType.PASSKEY_ADMIN_REVOKED,
+            AuditEventType.MFA_ADMIN_RESET,
+            AuditEventType.IDENTITY_UNLINKED,
+            AuditEventType.ADMIN_IDENTITY_UNLINKED,
+            -> AuditOutcome.SUCCEEDED
+        }
+
+/** The tab an event belongs to, before [AuditCategory.FAILURES] is added for failed or blocked ones. */
+private val AuditEventType.group: AuditCategory
+    get() =
+        when (this) {
+            AuditEventType.LOGIN_SUCCESS,
+            AuditEventType.LOGIN_FAILED,
+            AuditEventType.LOGIN_RATE_LIMITED,
+            AuditEventType.LOGIN_REJECTED_POLICY,
+            AuditEventType.ACCOUNT_LOCKED,
+            AuditEventType.REGISTER_SUCCESS,
+            AuditEventType.REGISTER_FAILED,
+            AuditEventType.CONSENT_GRANTED,
+            AuditEventType.CONSENT_DENIED,
+            AuditEventType.SESSION_CREATED,
+            AuditEventType.SOCIAL_LOGIN_FAILED,
+            AuditEventType.MAGIC_LINK_REQUESTED,
+            AuditEventType.MAGIC_LINK_CONSUMED,
+            AuditEventType.MFA_CHALLENGE_SUCCESS,
+            AuditEventType.MFA_CHALLENGE_FAILED,
+            AuditEventType.MFA_TOTP_LOCKOUT,
+            AuditEventType.EMAIL_OTP_SENT,
+            AuditEventType.EMAIL_OTP_VERIFIED,
+            AuditEventType.EMAIL_OTP_REJECTED,
+            AuditEventType.EMAIL_OTP_LOCKOUT,
+            AuditEventType.PASSKEY_AUTH_SUCCESS,
+            AuditEventType.PASSKEY_AUTH_FAILED,
+            AuditEventType.PASSKEY_REPLAY_REJECTED,
+            -> AuditCategory.SIGN_INS
+
+            AuditEventType.TOKEN_ISSUED,
+            AuditEventType.TOKEN_REFRESHED,
+            AuditEventType.TOKEN_REVOKED,
+            AuditEventType.TOKEN_INTROSPECTED,
+            AuditEventType.AUTHORIZATION_CODE_ISSUED,
+            AuditEventType.AUTHORIZATION_CODE_USED,
+            AuditEventType.AUTHORIZATION_CODE_EXPIRED,
+            -> AuditCategory.TOKENS
+
+            AuditEventType.ADMIN_CONSENT_REVOKED,
+            AuditEventType.ADMIN_TENANT_CREATED,
+            AuditEventType.ADMIN_TENANT_UPDATED,
+            AuditEventType.ADMIN_CLIENT_CREATED,
+            AuditEventType.ADMIN_CLIENT_UPDATED,
+            AuditEventType.ADMIN_CLIENT_SECRET_REGENERATED,
+            AuditEventType.ADMIN_CLIENT_ENABLED,
+            AuditEventType.ADMIN_CLIENT_DISABLED,
+            AuditEventType.ADMIN_CLIENT_DELETED,
+            AuditEventType.ADMIN_CLIENT_APIS_UPDATED,
+            AuditEventType.ADMIN_API_CREATED,
+            AuditEventType.ADMIN_API_UPDATED,
+            AuditEventType.ADMIN_API_ENABLED,
+            AuditEventType.ADMIN_API_DISABLED,
+            AuditEventType.ADMIN_API_DELETED,
+            AuditEventType.ADMIN_API_KEY_CREATED,
+            AuditEventType.ADMIN_API_KEY_REVOKED,
+            AuditEventType.ADMIN_API_KEY_DELETED,
+            AuditEventType.ADMIN_API_KEY_UPDATED,
+            AuditEventType.ADMIN_USER_CREATED,
+            AuditEventType.ADMIN_USER_UPDATED,
+            AuditEventType.ADMIN_USER_ENABLED,
+            AuditEventType.ADMIN_USER_DISABLED,
+            AuditEventType.ADMIN_SESSION_REVOKED,
+            AuditEventType.ADMIN_SESSIONS_REVOKED_ALL,
+            AuditEventType.ADMIN_SMTP_TEST,
+            AuditEventType.ADMIN_USER_PASSWORD_RESET,
+            AuditEventType.ADMIN_FORCED_PASSWORD_CHANGE,
+            AuditEventType.ADMIN_SMTP_UPDATED,
+            AuditEventType.ADMIN_BOT_CHECK_UPDATED,
+            AuditEventType.ADMIN_ROLE_CREATED,
+            AuditEventType.ADMIN_ROLE_UPDATED,
+            AuditEventType.ADMIN_ROLE_DELETED,
+            AuditEventType.ADMIN_ROLE_ASSIGNED,
+            AuditEventType.ADMIN_ROLE_UNASSIGNED,
+            AuditEventType.ADMIN_GROUP_CREATED,
+            AuditEventType.ADMIN_GROUP_UPDATED,
+            AuditEventType.ADMIN_GROUP_DELETED,
+            AuditEventType.ADMIN_GROUP_ROLE_ASSIGNED,
+            AuditEventType.ADMIN_GROUP_ROLE_UNASSIGNED,
+            AuditEventType.ADMIN_GROUP_MEMBER_ADDED,
+            AuditEventType.ADMIN_GROUP_MEMBER_REMOVED,
+            AuditEventType.ADMIN_KEY_ROTATED,
+            AuditEventType.ADMIN_KEY_RETIRED,
+            AuditEventType.ADMIN_TENANT_EXPORTED,
+            AuditEventType.ADMIN_TENANT_IMPORTED,
+            AuditEventType.ADMIN_TENANT_DELETED,
+            AuditEventType.ADMIN_SECURITY_CONFIG_UPDATED,
+            AuditEventType.ADMIN_IMPERSONATION_STARTED,
+            AuditEventType.ADMIN_IMPERSONATION_ENDED,
+            AuditEventType.PASSKEY_ADMIN_RESET_ALL,
+            AuditEventType.PASSKEY_ADMIN_REVOKED,
+            AuditEventType.MFA_ADMIN_RESET,
+            AuditEventType.ADMIN_IDENTITY_UNLINKED,
+            -> AuditCategory.ADMIN
+
+            AuditEventType.ACCOUNT_UNLOCKED,
+            AuditEventType.CONSENT_REVOKED,
+            AuditEventType.SESSION_REVOKED,
+            AuditEventType.BRANDING_IMAGE_UPLOADED,
+            AuditEventType.BRANDING_IMAGE_REMOVED,
+            AuditEventType.JIT_USER_PROVISIONED,
+            AuditEventType.EMAIL_VERIFICATION_SENT,
+            AuditEventType.EMAIL_VERIFIED,
+            AuditEventType.PASSWORD_RESET_REQUESTED,
+            AuditEventType.PASSWORD_RESET_COMPLETED,
+            AuditEventType.USER_PROFILE_UPDATED,
+            AuditEventType.USER_USERNAME_CHANGED,
+            AuditEventType.USER_PASSWORD_CHANGED,
+            AuditEventType.USER_SESSION_REVOKED_SELF,
+            AuditEventType.USER_ACCOUNT_DISABLED_SELF,
+            AuditEventType.MFA_ENROLLMENT_STARTED,
+            AuditEventType.MFA_ENROLLMENT_VERIFIED,
+            AuditEventType.MFA_RECOVERY_CODE_USED,
+            AuditEventType.MFA_RECOVERY_CODES_REGENERATED,
+            AuditEventType.MFA_DISABLED,
+            AuditEventType.USER_INVITE_SENT,
+            AuditEventType.USER_INVITE_ACCEPTED,
+            AuditEventType.PASSKEY_ENROLLED,
+            AuditEventType.PASSKEY_REVOKED,
+            AuditEventType.IDENTITY_UNLINKED,
+            -> AuditCategory.OTHER
+        }
+
+val AuditEventType.categories: Set<AuditCategory>
+    get() =
+        when (outcome) {
+            AuditOutcome.FAILED, AuditOutcome.BLOCKED -> setOf(group, AuditCategory.FAILURES)
+            AuditOutcome.SUCCEEDED, AuditOutcome.SENT -> setOf(group)
+        }
+
+fun AuditCategory.eventTypes(): Set<AuditEventType> = AuditEventType.entries.filter { this in it.categories }.toSet()

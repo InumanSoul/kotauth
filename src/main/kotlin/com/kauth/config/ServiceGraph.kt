@@ -7,6 +7,7 @@ import com.kauth.adapter.persistence.PostgresApplicationRepository
 import com.kauth.adapter.persistence.PostgresAssetStore
 import com.kauth.adapter.persistence.PostgresAuditLogAdapter
 import com.kauth.adapter.persistence.PostgresAuditLogRepository
+import com.kauth.adapter.persistence.PostgresAuditLogSearch
 import com.kauth.adapter.persistence.PostgresAuthorizationCodeRepository
 import com.kauth.adapter.persistence.PostgresCorsAdapter
 import com.kauth.adapter.persistence.PostgresEmailOtpChallengeRepository
@@ -34,6 +35,7 @@ import com.kauth.adapter.persistence.PostgresWebAuthnChallengeRepository
 import com.kauth.adapter.persistence.PostgresWebAuthnCredentialRepository
 import com.kauth.adapter.persistence.PostgresWebhookDeliveryRepository
 import com.kauth.adapter.persistence.PostgresWebhookEndpointRepository
+import com.kauth.adapter.persistence.PostgresWorkspaceOverviewQuery
 import com.kauth.adapter.social.GitHubOAuthAdapter
 import com.kauth.adapter.social.GoogleOAuthAdapter
 import com.kauth.adapter.social.HttpJwksAdapter
@@ -54,6 +56,7 @@ import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.AssetStore
 import com.kauth.domain.port.AuditLogPort
 import com.kauth.domain.port.AuditLogRepository
+import com.kauth.domain.port.AuditLogSearch
 import com.kauth.domain.port.BackupEncryptionPort
 import com.kauth.domain.port.EmailOtpChallengeRepository
 import com.kauth.domain.port.GroupRepository
@@ -114,6 +117,7 @@ import com.kauth.domain.service.WebAuthnService
 import com.kauth.domain.service.WebhookService
 import com.kauth.domain.service.WorkspaceCreationService
 import com.kauth.domain.service.WorkspaceDeletionService
+import com.kauth.domain.service.WorkspaceOverviewService
 import com.kauth.domain.service.WorkspacePatchService
 import com.kauth.domain.service.WorkspaceSettingsService
 import com.kauth.infrastructure.AdminClientProvisioning
@@ -178,6 +182,8 @@ data class ServiceGraph(
     val userRepository: UserRepository,
     val sessionRepository: SessionRepository,
     val auditLogRepository: AuditLogRepository,
+    val auditLogSearch: AuditLogSearch,
+    val workspaceOverviewService: WorkspaceOverviewService,
     val mfaRepository: MfaRepository,
     val roleRepository: RoleRepository,
     val groupRepository: GroupRepository,
@@ -272,6 +278,8 @@ data class ServiceGraph(
                     ?: PostgresSessionRepository()
             val authCodeRepository = PostgresAuthorizationCodeRepository()
             val auditLogRepository = PostgresAuditLogRepository()
+            val auditLogSearch = PostgresAuditLogSearch()
+            val workspaceOverviewQuery = PostgresWorkspaceOverviewQuery()
             val passwordHasher = BcryptPasswordHasher()
             val evTokenRepository = PostgresEmailVerificationTokenRepository()
             val prTokenRepository = PostgresPasswordResetTokenRepository()
@@ -890,6 +898,18 @@ data class ServiceGraph(
                 userRepository = userRepository,
                 sessionRepository = sessionRepository,
                 auditLogRepository = auditLogRepository,
+                auditLogSearch = auditLogSearch,
+                workspaceOverviewService =
+                    WorkspaceOverviewService(
+                        users = userRepository,
+                        applications = applicationRepository,
+                        sessions = sessionRepository,
+                        overviewQuery = workspaceOverviewQuery,
+                        mfaOverview = PostgresMfaOverviewQuery(),
+                        webhookEndpoints = webhookEndpointRepository,
+                        webhookDeliveries = webhookDeliveryRepository,
+                        auditLog = auditLogSearch,
+                    ),
                 mfaRepository = mfaRepository,
                 roleRepository = roleRepository,
                 groupRepository = groupRepository,

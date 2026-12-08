@@ -65,7 +65,7 @@ class AdminTableRowsRenderTest {
 
     private fun appsPage(apps: List<Application>) =
         render(
-            workspaceDetailPageImpl(
+            applicationsListPageImpl(
                 workspace = workspace,
                 allWorkspaces = emptyList(),
                 apps = apps,

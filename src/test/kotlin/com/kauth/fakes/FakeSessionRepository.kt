@@ -117,6 +117,15 @@ class FakeSessionRepository(
         .drop(offset)
         .take(limit)
 
+    override fun activeSessionUsers(
+        tenantId: TenantId,
+        now: Instant,
+    ) = store.values
+        .filter { it.tenantId == tenantId && it.revokedAt == null && it.expiresAt.isAfter(now) }
+        .mapNotNull { it.userId }
+        .distinct()
+        .size
+
     override fun countActiveByTenant(
         tenantId: TenantId,
         userId: UserId?,

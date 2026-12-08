@@ -1,29 +1,97 @@
 package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.EnglishStrings
-import com.kauth.domain.model.ApplicationId
+import com.kauth.adapter.web.UserAgentSummary
+import com.kauth.adapter.web.inlineSvgIcon
+import com.kauth.domain.model.AuditCategory
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
+import com.kauth.domain.model.AuditOutcome
 import com.kauth.domain.model.Tenant
-import com.kauth.domain.model.UserId
+import com.kauth.domain.model.outcome
+import com.kauth.domain.port.AuditLogEntry
 import kotlinx.html.*
+import java.net.URLEncoder
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
+/** Events per page on the Logs page. */
+internal const val LOGS_PAGE_SIZE = 50
+
+/** The time window of the Logs page. Every search is bounded by one, so none scans the whole log. */
+enum class LogsRange(
+    val param: String,
+    val label: String,
+    val window: Duration,
+) {
+    HOUR("1h", EnglishStrings.LOGS_RANGE_1H, Duration.ofHours(1)),
+    DAY("24h", EnglishStrings.LOGS_RANGE_24H, Duration.ofHours(24)),
+    WEEK("7d", EnglishStrings.LOGS_RANGE_7D, Duration.ofDays(7)),
+    MONTH("30d", EnglishStrings.LOGS_RANGE_30D, Duration.ofDays(30)),
+    ;
+
+    companion object {
+        val DEFAULT = DAY
+
+        fun fromParam(param: String?): LogsRange = entries.firstOrNull { it.param == param } ?: DEFAULT
+    }
+}
+
+/** The category tabs of the Logs page, sent as `c=`. */
+enum class LogsTab(
+    val param: String,
+    val category: AuditCategory?,
+    val label: String,
+) {
+    ALL("", null, EnglishStrings.LOGS_TAB_ALL),
+    SIGN_INS("signins", AuditCategory.SIGN_INS, EnglishStrings.LOGS_TAB_SIGN_INS),
+    TOKENS("tokens", AuditCategory.TOKENS, EnglishStrings.LOGS_TAB_TOKENS),
+    ADMIN("admin", AuditCategory.ADMIN, EnglishStrings.LOGS_TAB_ADMIN),
+    FAILURES("failures", AuditCategory.FAILURES, EnglishStrings.LOGS_TAB_FAILURES),
+    ;
+
+    companion object {
+        fun fromParam(param: String?): LogsTab = entries.firstOrNull { it.param == param } ?: ALL
+    }
+}
+
+/** What the Logs page shows: one page of grouped events for a tab, a search and a range. */
+data class LogsPage(
+    val workspace: Tenant,
+    val groups: List<AuditLogGroup>,
+    val tab: LogsTab,
+    val query: String?,
+    val range: LogsRange,
+    val page: Int,
+    val totalPages: Int,
+) {
+    val base: String get() = "/admin/workspaces/${workspace.slug}/logs"
+
+    /** `c`, `q` and `range` as they differ from the defaults, so a link carries only what was chosen. */
+    fun params(tab: LogsTab = this.tab): List<String> =
+        listOfNotNull(
+            tab.param.takeIf { it.isNotEmpty() }?.let { "c=$it" },
+            query?.let { "q=${URLEncoder.encode(it, "UTF-8")}" },
+            range.param.takeIf { range != LogsRange.DEFAULT }?.let { "range=$it" },
+        )
+
+    fun href(tab: LogsTab = this.tab): String = params(tab).let { if (it.isEmpty()) base else "$base?${it.joinToString("&")}" }
+
+    val pagingBase: String get() = params().let { if (it.isEmpty()) "$base?" else "$base?${it.joinToString("&")}&" }
+}
 
 // Audit log.
 internal fun auditLogPageImpl(
-    workspace: Tenant,
-    events: List<AuditEvent>,
+    page: LogsPage,
     allWorkspaces: List<WorkspaceStub>,
     loggedInAs: String,
-    page: Int = 1,
-    totalPages: Int = 1,
-    eventTypeFilter: String? = null,
-    userMap: Map<UserId, String> = emptyMap(),
-    clientMap: Map<ApplicationId, String> = emptyMap(),
-    clientLinks: Map<ApplicationId, ClientDisplayInfo> = emptyMap(),
 ): HTML.() -> Unit =
     {
+        val workspace = page.workspace
         adminShell(
-            pageTitle = "Audit log · ${workspace.displayName}",
+            pageTitle = "${EnglishStrings.LOGS_TITLE} · ${workspace.displayName}",
             activeRail = Rail.LOGS,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -35,156 +103,214 @@ internal fun auditLogPageImpl(
                 adminPage(
                     "Workspaces" to "/admin",
                     workspace.slug to "/admin/workspaces/${workspace.slug}",
-                    "Logs" to "/admin/workspaces/${workspace.slug}/logs",
-                    title = "Audit log",
-                    subtitle = "Security-relevant events for the ${workspace.displayName} workspace.",
+                    crumb = EnglishStrings.ADMIN_RAIL_LOGS,
+                    title = EnglishStrings.LOGS_TITLE,
                 )
-
+                logsToolbar(page)
                 div {
-                    id = "audit-content"
-
-                    // Filter bar — inside the htmx swap target so the Clear button
-                    // appears/disappears correctly when filtering via htmx.
-                    form(
-                        action = "/admin/workspaces/${workspace.slug}/logs",
-                        method = FormMethod.get,
-                        classes = "filter-bar filter-bar--row",
-                    ) {
-                        attributes["hx-get"] = "/admin/workspaces/${workspace.slug}/logs"
-                        attributes["hx-target"] = "#audit-content"
-                        attributes["hx-select"] = "#audit-content"
-                        attributes["hx-push-url"] = "true"
-                        attributes["hx-indicator"] = ".htmx-loader"
-                        select("filter-bar__select") {
-                            name = "event"
-                            attributes["aria-label"] = EnglishStrings.ADMIN_AUDIT_EVENT_FILTER_LABEL
-                            attributes["hx-get"] = "/admin/workspaces/${workspace.slug}/logs"
-                            attributes["hx-target"] = "#audit-content"
-                            attributes["hx-select"] = "#audit-content"
-                            attributes["hx-push-url"] = "true"
-                            attributes["hx-indicator"] = ".htmx-loader"
-                            attributes["hx-trigger"] = "change"
-                            option {
-                                value = ""
-                                selected = (eventTypeFilter == null)
-                                +"All events"
+                    id = LOGS_CONTENT_ID
+                    if (page.groups.isEmpty()) {
+                        val clear: (P.() -> Unit)? =
+                            if (page.params().isEmpty()) {
+                                null
+                            } else {
+                                { a(page.base, classes = "empty-line__action") { +EnglishStrings.LOGS_CLEAR_FILTERS } }
                             }
-                            // Order matters — each event lands in the first group it
-                            // matches. "Impersonation" must precede "Admin actions" and
-                            // "Email OTP" must precede "Email & password".
-                            val groups = linkedMapOf(
-                                "Login & registration" to listOf("LOGIN_", "REGISTER_", "ACCOUNT_"),
-                                "Tokens & authorization" to listOf("TOKEN_", "AUTHORIZATION_CODE_"),
-                                "Sessions" to listOf("SESSION_"),
-                                "Impersonation" to listOf("ADMIN_IMPERSONATION_"),
-                                "Admin actions" to listOf("ADMIN_"),
-                                "Email OTP" to listOf("EMAIL_OTP_"),
-                                "Email & password" to listOf("EMAIL_", "PASSWORD_"),
-                                "User self-service" to listOf("USER_"),
-                                "MFA" to listOf("MFA_"),
-                            )
-                            val assignedTypes = mutableSetOf<AuditEventType>()
-                            groups.forEach { (groupLabel, prefixes) ->
-                                val types = AuditEventType.entries.filter { t ->
-                                    t !in assignedTypes && prefixes.any { t.name.startsWith(it) }
-                                }
-                                assignedTypes.addAll(types)
-                                if (types.isNotEmpty()) {
-                                    optGroup(groupLabel) {
-                                        types.forEach { type ->
-                                            option {
-                                                value = type.name
-                                                selected = (type.name == eventTypeFilter)
-                                                +type.name.lowercase().replace('_', ' ')
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        button(type = ButtonType.submit, classes = "btn btn--ghost") { +"Filter" }
-                        if (eventTypeFilter != null) {
-                            a(
-                                "/admin/workspaces/${workspace.slug}/logs",
-                                classes = "btn btn--ghost",
-                            ) {
-                                +"Clear"
+                        emptyLine(EnglishStrings.LOGS_EMPTY, clear)
+                    } else {
+                        logsTable(page)
+                        div("list-footer") {
+                            span {
+                                +EnglishStrings.LOGS_FOOTER
+                                    .replace("{rows}", page.groups.size.toString())
+                                    .replace("{events}", page.groups.sumOf { it.size }.toString())
                             }
                         }
                     }
+                    paginationControls(
+                        currentPage = page.page,
+                        totalPages = page.totalPages,
+                        baseUrl = page.pagingBase,
+                        htmxTarget = "#$LOGS_CONTENT_ID",
+                    )
+                }
+            }
+        }
+    }
 
-                        // Data table
-                        if (events.isEmpty()) {
-                            if (eventTypeFilter != null) {
-                                emptyLine(EnglishStrings.EMPTY_AUDIT_FILTERED)
-                            } else {
-                                emptyLine(EnglishStrings.EMPTY_AUDIT)
-                            }
-                        } else {
-                            scrollingDataTable {
-                                thead {
-                                    tr {
-                                        th { +"Time" }
-                                        th { +EnglishStrings.COL_EVENT }
-                                        th { +"User" }
-                                        th { +"Client" }
-                                        th { +"IP" }
-                                    }
-                                }
-                                tbody {
-                                    events.forEach { e ->
-                                        tr {
-                                            td { timestamp(e.createdAt) }
-                                            td {
-                                                span("badge ${e.eventType.badgeModifier()}") {
-                                                    +e.eventType.name.lowercase().replace('_', ' ')
-                                                }
-                                            }
-                                            td {
-                                                val uid = e.userId
-                                                if (uid != null) {
-                                                    val name = userMap[uid] ?: uid.value.toString()
-                                                    a(href = "/admin/workspaces/${workspace.slug}/users/${uid.value}") { +name }
-                                                } else {
-                                                    +"—"
-                                                }
-                                            }
-                                            td {
-                                                val cid = e.clientId
-                                                if (cid != null) {
-                                                    val info = clientLinks[cid]
-                                                    if (info != null) {
-                                                        a(href = "/admin/workspaces/${workspace.slug}/applications/${info.clientId}") {
-                                                            +info.name
-                                                        }
-                                                    } else {
-                                                        +(clientMap[cid] ?: cid.value.toString())
-                                                    }
-                                                } else {
-                                                    +"—"
-                                                }
-                                            }
-                                            td {
-                                                span("data-table__email") { +(e.ipAddress ?: "—") }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+private const val LOGS_CONTENT_ID = "audit-content"
+private const val LOGS_TABS_ID = "logs-category-filter"
 
-                        // Pagination
-                        paginationControls(
-                            currentPage = page,
-                            totalPages = totalPages,
-                            baseUrl = "/admin/workspaces/${workspace.slug}/logs" +
-                                if (eventTypeFilter != null) "?event=$eventTypeFilter&" else "?",
-                            htmxTarget = "#audit-content",
-                        )
+// Typing in the search or picking a range swaps the table and the tab links, which carry the search.
+private fun Tag.swapLogs(
+    base: String,
+    trigger: String,
+) {
+    attributes["hx-get"] = base
+    attributes["hx-include"] = "closest form"
+    attributes["hx-target"] = "#$LOGS_CONTENT_ID"
+    attributes["hx-trigger"] = trigger
+    attributes["hx-replace-url"] = "true"
+    attributes["hx-select"] = "#$LOGS_CONTENT_ID"
+    attributes["hx-select-oob"] = "#$LOGS_TABS_ID"
+    attributes["hx-indicator"] = ".htmx-loader"
+}
+
+private fun DIV.logsToolbar(page: LogsPage) {
+    div("list-toolbar") {
+        form(action = page.base, method = FormMethod.get, classes = "list-toolbar__search logs-filter") {
+            page.tab.param.takeIf { it.isNotEmpty() }?.let { tab ->
+                input(type = InputType.hidden, name = "c") { value = tab }
+            }
+            div("filter-bar logs-filter__search") {
+                inlineSvgIcon("search", "search", cssClass = "filter-bar__icon")
+                input(type = InputType.search, name = "q", classes = "filter-bar__input") {
+                    placeholder = EnglishStrings.LOGS_SEARCH_PLACEHOLDER
+                    attributes["aria-label"] = EnglishStrings.LOGS_SEARCH_LABEL
+                    value = page.query.orEmpty()
+                    swapLogs(page.base, "input changed delay:300ms, search")
+                }
+                span("htmx-loader") { +"Loading…" }
+            }
+            select("filter-bar__select logs-filter__range") {
+                name = "range"
+                attributes["aria-label"] = EnglishStrings.LOGS_RANGE_LABEL
+                swapLogs(page.base, "change")
+                LogsRange.entries.forEach { range ->
+                    option {
+                        value = range.param
+                        selected = range == page.range
+                        +range.label
                     }
                 }
             }
         }
+        nav("segmented") {
+            id = LOGS_TABS_ID
+            attributes["aria-label"] = EnglishStrings.LOGS_TABS_LABEL
+            LogsTab.entries.forEach { tab ->
+                a(page.href(tab), classes = "segmented__item") {
+                    if (tab == page.tab) attributes["aria-current"] = "true"
+                    +tab.label
+                }
+            }
+        }
+    }
+}
+
+private fun DIV.logsTable(page: LogsPage) {
+    val slug = page.workspace.slug
+    scrollingDataTable {
+        thead {
+            tr {
+                th { +EnglishStrings.LOGS_COL_TIME }
+                th { +EnglishStrings.COL_EVENT }
+                th { +EnglishStrings.LOGS_COL_USER }
+                th { +EnglishStrings.LOGS_COL_APPLICATION }
+                th { +EnglishStrings.LOGS_COL_IP }
+            }
+        }
+        tbody {
+            page.groups.forEach { group ->
+                val entry = group.first
+                val event = entry.event
+                tr {
+                    td { span("data-table__meta") { timestamp(event.createdAt) } }
+                    td { logsEvent(group) }
+                    td {
+                        val username = entry.username
+                        val uid = event.userId
+                        if (username != null && uid != null) {
+                            a(href = "/admin/workspaces/$slug/users/${uid.value}") { +username }
+                        } else {
+                            +"—"
+                        }
+                    }
+                    td {
+                        val name = entry.applicationName
+                        val clientId = entry.applicationClientId
+                        if (name != null && clientId != null) {
+                            a(href = "/admin/workspaces/$slug/applications/$clientId") { +name }
+                        } else {
+                            +"—"
+                        }
+                    }
+                    td { span("data-table__email") { +(event.ipAddress ?: "—") } }
+                }
+            }
+        }
+    }
+}
+
+// A disclosure, so a row opens without JS. A group opens to the time span of its events as well.
+private fun TD.logsEvent(group: AuditLogGroup) {
+    val event = group.first.event
+    details("log-event") {
+        summary("log-event__summary") {
+            span("badge ${event.eventType.badgeModifier()}") { +event.eventType.label() }
+            if (group.size > 1) {
+                span("badge badge--muted") { +EnglishStrings.LOGS_COUNT_BADGE.replace("{n}", group.size.toString()) }
+            }
+        }
+        dl("log-event__detail") {
+            logsRow(EnglishStrings.LOGS_DETAIL_CODE) { span("data-table__email") { +event.eventType.name } }
+            logsRow(EnglishStrings.LOGS_DETAIL_OUTCOME) { +event.eventType.outcome.label() }
+            logsRow(EnglishStrings.LOGS_DETAIL_TIME) { exactTime(event.createdAt) }
+            if (group.size > 1) {
+                logsRow(EnglishStrings.LOGS_DETAIL_SPAN) {
+                    exactTime(group.last.event.createdAt)
+                    +" – "
+                    exactTime(event.createdAt)
+                }
+            }
+            logsRow(EnglishStrings.LOGS_DETAIL_BROWSER) { +UserAgentSummary.of(event.userAgent) }
+            event.shownDetails().forEach { (key, value) -> logsRow(key) { +value } }
+        }
+    }
+}
+
+private fun DL.logsRow(
+    label: String,
+    value: DD.() -> Unit,
+) {
+    dt { +label }
+    dd { value() }
+}
+
+// The chain columns are not details, but should one ever be written into them, it is not shown.
+private val CHAIN_FIELDS = setOf("prevhash", "rowhash", "chainkeyid")
+
+private fun AuditEvent.shownDetails(): List<Pair<String, String>> =
+    details
+        .filterKeys { key -> key.replace("_", "").replace("-", "").lowercase() !in CHAIN_FIELDS }
+        .map { (key, value) -> key.replace('_', ' ').replaceFirstChar { it.uppercaseChar() } to value }
+
+private val EXACT_FMT = DateTimeFormatter.ofPattern("MMM d, yyyy HH:mm:ss", java.util.Locale.ENGLISH).withZone(ZoneOffset.UTC)
+
+/** The second-precise time with its UTC offset: UTC without JS, the viewer's zone once local-time.js runs. */
+private fun FlowOrPhrasingContent.exactTime(instant: Instant) {
+    val iso = DateTimeFormatter.ISO_INSTANT.format(instant.truncatedTo(java.time.temporal.ChronoUnit.SECONDS))
+    time("data-table__email") {
+        attributes["datetime"] = iso
+        attributes["data-local-time"] = "exact"
+        +"${EXACT_FMT.format(instant)} UTC+00:00"
+    }
+}
+
+internal fun AuditEventType.label(): String =
+    when (this) {
+        AuditEventType.SESSION_CREATED -> EnglishStrings.LOGS_EVENT_SESSION_CREATED
+        AuditEventType.LOGIN_SUCCESS -> EnglishStrings.LOGS_EVENT_LOGIN_SUCCESS
+        else -> name.lowercase().replace('_', ' ')
+    }
+
+private fun AuditOutcome.label(): String =
+    when (this) {
+        AuditOutcome.SUCCEEDED -> EnglishStrings.LOGS_OUTCOME_SUCCEEDED
+        AuditOutcome.FAILED -> EnglishStrings.LOGS_OUTCOME_FAILED
+        AuditOutcome.SENT -> EnglishStrings.LOGS_OUTCOME_SENT
+        AuditOutcome.BLOCKED -> EnglishStrings.LOGS_OUTCOME_BLOCKED
+    }
 
 private fun AuditEventType.badgeModifier(): String =
     when (this) {

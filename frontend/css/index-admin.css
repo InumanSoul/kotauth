@@ -63,6 +63,7 @@
 @import "./pages/branding.css";
 @import "./pages/settings.css";
 @import "./pages/security-mfa.css";
+@import "./pages/audit-log.css";
 
 /* ── Admin-specific pages (legacy) ───────────────────────────────────────── */
 @import "./admin/login.css";
