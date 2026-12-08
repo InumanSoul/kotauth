@@ -156,7 +156,7 @@ fun main(args: Array<String> = emptyArray()) {
             module(services, appInfo, config, startTime, versionCheckService)
         }
 
-    // Background cleanup: purge expired sessions, email codes and passkey challenges every hour
+    // Background cleanup: purge expired sessions, email codes, passkey challenges and old webhook deliveries hourly
     services.applicationScope.launch {
         while (isActive) {
             delay(1.hours)
@@ -173,13 +173,17 @@ fun main(args: Array<String> = emptyArray()) {
                 if (challengeRows > 0) {
                     startupLog.info("Passkey challenge cleanup: deleted {} expired rows", challengeRows)
                 }
+                val webhookRows = services.webhookService.purgeOldDeliveries()
+                if (webhookRows > 0) {
+                    startupLog.info("Webhook delivery cleanup: deleted {} rows", webhookRows)
+                }
             } catch (e: Exception) {
                 startupLog.warn("Session cleanup failed: {}", e.message)
             }
         }
     }
 
-    // Background sweep: retry orphaned webhook deliveries every 5 minutes
+    // Background sweep: attempt webhook deliveries that are due every 5 minutes
     services.applicationScope.launch {
         while (isActive) {
             delay(5.minutes)

@@ -11,7 +11,7 @@ import com.kauth.domain.port.WebhookSenderPort
  * could only observe delivery rows — never the request itself, its headers, or its signature.
  */
 class FakeWebhookSender(
-    private var nextResult: WebhookSendResult = WebhookSendResult(200, true),
+    private var nextResult: WebhookSendResult = WebhookSendResult(200, true, durationMs = 1),
 ) : WebhookSenderPort {
     val sent = mutableListOf<WebhookRequest>()
 
@@ -38,6 +38,6 @@ class FakeWebhookSender(
         sent.clear()
         resultsByAttempt = emptyList()
         refusal = null
-        nextResult = WebhookSendResult(200, true)
+        nextResult = WebhookSendResult(200, true, durationMs = 1)
     }
 }

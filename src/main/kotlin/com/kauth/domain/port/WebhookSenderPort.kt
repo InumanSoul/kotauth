@@ -43,7 +43,7 @@ data class WebhookRequest(
 data class WebhookSendResult(
     val httpStatus: Int?,
     val success: Boolean,
-    val durationMs: Int = 0,
+    val durationMs: Int,
     val responseSnippet: String? = null,
     val error: WebhookSendError? = null,
 )

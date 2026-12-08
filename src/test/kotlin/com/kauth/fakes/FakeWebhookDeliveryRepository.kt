@@ -9,8 +9,8 @@ import com.kauth.domain.port.WebhookEndpointRepository
 import java.time.Instant
 
 /**
- * [endpoints] scopes the tenant-aware reads to a workspace, as the database's join does. Writes and
- * [claimAttempt] are synchronized so tests can race them.
+ * [endpoints] scopes the tenant-aware reads to a workspace, as the database's join does. Every access goes through
+ * the lock so tests can race writes, claims and reads.
  */
 class FakeWebhookDeliveryRepository(
     private val endpoints: WebhookEndpointRepository = FakeWebhookEndpointRepository(),
@@ -18,15 +18,21 @@ class FakeWebhookDeliveryRepository(
     var recentForEndpointsCalls = 0
         private set
 
+    /** When true, every [claimAttempt] loses, as if another worker had already taken the attempt. */
+    @Volatile
+    var claimsLost = false
+
     private val store = mutableMapOf<Int, WebhookDelivery>()
     private var nextId = 1
 
+    @Synchronized
     fun clear() {
         store.clear()
         nextId = 1
+        claimsLost = false
     }
 
-    fun all(): List<WebhookDelivery> = store.values.toList()
+    fun all(): List<WebhookDelivery> = snapshot()
 
     @Synchronized
     override fun save(delivery: WebhookDelivery): WebhookDelivery {
@@ -44,7 +50,7 @@ class FakeWebhookDeliveryRepository(
         endpointId: Int,
         limit: Int,
     ): List<WebhookDelivery> =
-        store.values
+        snapshot()
             .filter { it.endpointId == endpointId }
             .sortedByDescending { it.createdAt }
             .take(limit)
@@ -70,13 +76,14 @@ class FakeWebhookDeliveryRepository(
     ): List<WebhookDelivery> {
         // In production this joins on endpoint.tenantId — here we need the endpoint repo
         // For simplicity, return all deliveries (tests scope by endpointId anyway)
-        return store.values.sortedByDescending { it.createdAt }.take(limit)
+        return snapshot().sortedByDescending { it.createdAt }.take(limit)
     }
 
+    @Synchronized
     override fun findById(id: Int): WebhookDelivery? = store[id]
 
     override fun findPending(limit: Int): List<WebhookDelivery> =
-        store.values
+        snapshot()
             .filter { it.status == WebhookDeliveryStatus.PENDING }
             .sortedBy { it.createdAt }
             .take(limit)
@@ -84,7 +91,7 @@ class FakeWebhookDeliveryRepository(
     override fun findById(
         id: Int,
         tenantId: TenantId,
-    ): WebhookDelivery? = store[id]?.takeIf { endpoints.findById(it.endpointId, tenantId) != null }
+    ): WebhookDelivery? = findById(id)?.takeIf { endpoints.findById(it.endpointId, tenantId) != null }
 
     @Synchronized
     override fun claimAttempt(
@@ -92,6 +99,7 @@ class FakeWebhookDeliveryRepository(
         expectedAttempts: Int,
         now: Instant,
     ): Boolean {
+        if (claimsLost) return false
         val d = store[id] ?: return false
         if (d.attempts != expectedAttempts || d.status == WebhookDeliveryStatus.DELIVERED) return false
         store[id] = d.copy(attempts = d.attempts + 1, lastAttemptAt = now)
