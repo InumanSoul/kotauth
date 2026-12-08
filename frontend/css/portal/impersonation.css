@@ -6,7 +6,13 @@
  * is the first thing visible on every portal page during impersonation.
  */
 
+body:has(.impersonation-banner) {
+  --impersonation-banner-h: 56px;
+}
+
 .impersonation-banner {
+  box-sizing: border-box;
+  height: var(--impersonation-banner-h, 56px);
   position: sticky;
   top: 0;
   z-index: 100;
@@ -19,7 +25,8 @@
 .impersonation-banner__inner {
   max-width: 1280px;
   margin: 0 auto;
-  padding: 8px 24px;
+  height: 100%;
+  padding: 0 24px;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -69,4 +76,11 @@
 body:has(.impersonation-banner) .portal-topbar,
 body:has(.impersonation-banner) .portal-tabnav {
   top: auto;
+}
+
+/* The sidebar is fixed to the viewport, so it starts below the sticky banner
+   instead of running underneath it. The tab-nav layout flows with the page and
+   needs nothing. */
+body:has(.impersonation-banner) .portal-sidebar {
+  top: var(--impersonation-banner-h);
 }

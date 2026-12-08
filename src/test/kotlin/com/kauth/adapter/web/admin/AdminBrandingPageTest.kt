@@ -194,6 +194,20 @@ class AdminBrandingPageTest {
         }
 
     @Test
+    fun `a stored 64px radius renders a field that accepts 64`() =
+        testApplication {
+            val client = adminClient()
+            client.loginAsAdmin()
+            val saved = client.submitForm(branding, parameters { append("themeBorderRadius", "64") })
+            assertEquals(HttpStatusCode.Found, saved.status)
+
+            val radius = tag(client.get(branding).bodyAsText(), """id="field-radius"""")
+
+            assertContains(radius, """value="64"""")
+            assertContains(radius, """max="64"""")
+        }
+
+    @Test
     fun `the save bar status is branding-status, reading Saved after a save`() =
         testApplication {
             val client = adminClient()

@@ -325,6 +325,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Three small console and portal fixes.** A theme saved with a corner radius above 40 px can
+  be saved again without changing it. A refused save on an application's Authorized APIs page
+  keeps the scopes you ticked instead of showing the stored ones. During impersonation, the
+  portal sidebar starts below the banner, so its brand is no longer covered.
 - **An audit row of a type this build doesn't know no longer reads as a sign-in.** Logs, the Overview
   and the audit API showed such a row, for example one written by a newer build, as a successful
   first-step sign-in. It now reads "Unrecognised event" (`UNKNOWN` in the API), appears only under

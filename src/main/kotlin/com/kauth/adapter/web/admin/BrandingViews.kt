@@ -12,6 +12,8 @@ import java.util.Locale
 private const val FORM_ID = "branding-form"
 private const val MIN_READABLE_RATIO = 4.5
 private val FONTS = listOf("Inter", "Montserrat", "IBM Plex Sans", "DM Sans", "Source Sans 3")
+private const val MAX_RADIUS_PX = 40
+
 private val PX_RADIUS = Regex("""^([0-9]+(\.[0-9]+)?)px$""")
 
 /** One editable color: the key the page's script uses, its label, its form field and its saved value. */
@@ -371,7 +373,8 @@ private fun DIV.cornersRow(theme: TenantTheme) {
                     attributes["data-radius-input"] = ""
                     attributes["aria-label"] = EnglishStrings.BRANDING_CORNERS_CUSTOM
                     min = "0"
-                    max = "40"
+                    // An older theme may hold more than the script's clamp; its own value must still save.
+                    max = px?.toDoubleOrNull()?.takeIf { it > MAX_RADIUS_PX }?.let { px } ?: MAX_RADIUS_PX.toString()
                     step = "any"
                     value = px.orEmpty()
                     if (px == null) placeholder = theme.borderRadius
