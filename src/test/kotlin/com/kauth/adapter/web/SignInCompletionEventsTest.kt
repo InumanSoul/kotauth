@@ -539,6 +539,46 @@ class SignInCompletionEventsTest {
         }
 
     @Test
+    fun `a second application signing in through the existing SSO session records one session for it`() =
+        testApplication {
+            installRoutes()
+            apps.add(
+                spaApp.copy(
+                    id = ApplicationId(2),
+                    clientId = "other-app",
+                    redirectUris = listOf("https://other.example.com/callback"),
+                ),
+            )
+            val browser = browser()
+            browser.exchange(codeFrom(browser.signInWithPassword().headers["Location"]))
+            auditLog.clear()
+
+            val silent =
+                browser.get(
+                    "/t/acme/authorize?response_type=code&client_id=other-app&scope=openid" +
+                        "&redirect_uri=https%3A%2F%2Fother.example.com%2Fcallback" +
+                        "&code_challenge=$challenge&code_challenge_method=S256",
+                )
+            val location = silent.headers["Location"].orEmpty()
+            assertTrue(location.startsWith("https://other.example.com/callback?code="), "Location: $location")
+            browser.post(
+                "/t/acme/protocol/openid-connect/token",
+                mapOf(
+                    "grant_type" to "authorization_code",
+                    "code" to location.substringAfter("code=").substringBefore("&"),
+                    "client_id" to "other-app",
+                    "redirect_uri" to "https://other.example.com/callback",
+                    "code_verifier" to verifier,
+                ),
+            )
+
+            val created = sessionCreated()
+            assertEquals(1, created.size, "${auditLog.events.map { it.eventType }}")
+            assertEquals(ApplicationId(2), created.single().clientId)
+            assertEquals(alice.id, created.single().userId)
+        }
+
+    @Test
     fun `a password sign-in with a TOTP step records one session, only after the second factor`() =
         testApplication {
             installRoutes()

@@ -8,8 +8,8 @@ enum class AuditOutcome { SUCCEEDED, FAILED, SENT, BLOCKED }
  * Event sets the console counts sign-ins by.
  *
  * A completed sign-in is a new user session: a first factor, a second factor or an email check can each
- * succeed and still leave the person without one. SSO session reuse at `/authorize` and impersonation
- * create no session of their own, so they do not count.
+ * succeed and still leave the person without one. Signing in to another application through an existing
+ * SSO session counts, since its code exchange creates a session. Impersonation records no sign-in.
  */
 object AuditEventSets {
     val SIGN_IN_COMPLETED: Set<AuditEventType> = setOf(AuditEventType.SESSION_CREATED)
