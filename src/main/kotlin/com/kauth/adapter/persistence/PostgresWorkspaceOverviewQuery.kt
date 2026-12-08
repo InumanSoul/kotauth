@@ -51,33 +51,39 @@ class PostgresWorkspaceOverviewQuery : WorkspaceOverviewQuery {
         min: Int,
     ): FailureBurst? {
         val failed = AuditEventSets.SIGN_IN_FAILURE
-        // Partitioned by the workspace's user, or by IP when the failure names none; RANGE takes peers at
-        // the frame's ends, so a window includes both its start and every failure at its end instant.
+        // Each failure counts once for its workspace user and once for its IP; on a tie the user wins. RANGE takes
+        // peers at the frame's ends, so a window includes both its start and every failure at its end instant.
         val sql =
             """
+            WITH failures AS (
+                SELECT id, user_id, ip_address, created_at FROM audit_log
+                WHERE tenant_id = ? AND created_at >= ? AND event_type IN (${marks(failed)})
+            )
             SELECT who, is_ip, n, created_at FROM (
-                SELECT COALESCE(u.username, a.ip_address) AS who, u.id IS NULL AS is_ip, a.created_at, a.id,
+                SELECT u.username AS who, false AS is_ip, f.created_at, f.id,
                     COUNT(*) OVER (
-                        PARTITION BY u.id, CASE WHEN u.id IS NULL THEN a.ip_address END
-                        ORDER BY a.created_at
+                        PARTITION BY u.id ORDER BY f.created_at
                         RANGE BETWEEN make_interval(secs => ?) PRECEDING AND CURRENT ROW
                     ) AS n
-                FROM audit_log a
-                LEFT JOIN users u ON u.id = a.user_id AND u.tenant_id = ?
-                WHERE a.tenant_id = ? AND a.created_at >= ? AND a.event_type IN (${marks(failed)})
-                    AND (u.id IS NOT NULL OR a.ip_address IS NOT NULL)
+                FROM failures f
+                JOIN users u ON u.id = f.user_id AND u.tenant_id = ?
+                UNION ALL
+                SELECT f.ip_address, true, f.created_at, f.id,
+                    COUNT(*) OVER (
+                        PARTITION BY f.ip_address ORDER BY f.created_at
+                        RANGE BETWEEN make_interval(secs => ?) PRECEDING AND CURRENT ROW
+                    )
+                FROM failures f
+                WHERE f.ip_address IS NOT NULL
             ) bursts
             WHERE n >= ?
-            ORDER BY n DESC, created_at DESC, id DESC
+            ORDER BY n DESC, created_at DESC, id DESC, is_ip
             LIMIT 1
             """.trimIndent()
+        val seconds = DoubleColumnType() to window.toNanos() / NANOS_PER_SECOND
         val args =
-            listOf(
-                DoubleColumnType() to window.toNanos() / NANOS_PER_SECOND,
-                IntegerColumnType() to tenantId.value,
-                IntegerColumnType() to tenantId.value,
-                timestamp(since),
-            ) + names(failed) + listOf(IntegerColumnType() to min)
+            listOf(IntegerColumnType() to tenantId.value, timestamp(since)) + names(failed) +
+                listOf(seconds, IntegerColumnType() to tenantId.value, seconds, IntegerColumnType() to min)
         return transaction {
             exec(sql, args, StatementType.SELECT) { rs ->
                 if (!rs.next()) return@exec null

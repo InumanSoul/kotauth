@@ -119,12 +119,33 @@ abstract class WorkspaceOverviewQueryContract {
         val alice = user(ws, "alice")
         val times = spread(hoursAgo(4), Duration.ofMinutes(1), 10)
         times.forEach { seed(event(ws, AuditEventType.LOGIN_RATE_LIMITED, null, "198.51.100.7", it)) }
-        // The same address with a known user is that user's, not the address's.
+        // The address counts its known users' failures too; alice's own five are no burst.
         spread(hoursAgo(4), Duration.ofMinutes(1), 5).forEach {
             seed(event(ws, AuditEventType.LOGIN_FAILED, alice, "198.51.100.7", it))
         }
 
-        assertEquals(FailureBurst("198.51.100.7", isIp = true, count = 10, endedAt = times.last()), burst(ws))
+        assertEquals(FailureBurst("198.51.100.7", isIp = true, count = 15, endedAt = times.last()), burst(ws))
+    }
+
+    @Test
+    fun `ten failures from one IP across ten users is a burst for the IP`() {
+        val ws = newTenant("overview-spray-${unique()}")
+        val times = spread(hoursAgo(2), window, 10)
+        times.forEachIndexed { i, at ->
+            seed(event(ws, AuditEventType.LOGIN_FAILED, user(ws, "user$i"), "198.51.100.20", at))
+        }
+
+        assertEquals(FailureBurst("198.51.100.20", isIp = true, count = 10, endedAt = times.last()), burst(ws))
+    }
+
+    @Test
+    fun `ten failures for one user from ten IPs is a burst for the user`() {
+        val ws = newTenant("overview-many-ips-${unique()}")
+        val alice = user(ws, "alice")
+        val times = spread(hoursAgo(2), window, 10)
+        times.forEachIndexed { i, at -> seed(event(ws, AuditEventType.LOGIN_FAILED, alice, "10.0.1.$i", at)) }
+
+        assertEquals(FailureBurst("alice", isIp = false, count = 10, endedAt = times.last()), burst(ws))
     }
 
     @Test

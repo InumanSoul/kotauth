@@ -27,9 +27,9 @@ interface WorkspaceOverviewQuery {
     ): SignInCounts
 
     /**
-     * The largest number of sign-in failures since [since] for one user (or, when the failure has no user, one
-     * IP address) within any [window] ending at a failure, when it is at least [min]. A window includes both
-     * ends. On a tie, the burst that ended later wins. Null when no burst reaches [min].
+     * The largest number of sign-in failures since [since] for one workspace user, or for one IP address across
+     * any users, within any [window] ending at a failure, when it is at least [min]. A window includes both
+     * ends. On a tie, the burst that ended later wins, then the user's. Null when no burst reaches [min].
      */
     fun worstFailureBurst(
         tenantId: TenantId,

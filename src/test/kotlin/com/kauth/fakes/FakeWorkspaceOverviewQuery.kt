@@ -12,7 +12,8 @@ import java.time.Instant
 
 /**
  * [WorkspaceOverviewQuery] over events added by hand and the user fake, with the database's window semantics:
- * a burst ends at a failure and reaches back [Duration] inclusive, peers at the same instant included.
+ * a burst ends at a failure and reaches back [Duration] inclusive, peers at the same instant included. Each
+ * failure counts for its workspace user and for its IP; on a tie the user wins.
  */
 class FakeWorkspaceOverviewQuery(
     private val users: UserRepository,
@@ -45,13 +46,12 @@ class FakeWorkspaceOverviewQuery(
                 .withIndex()
                 .filter { (_, e) ->
                     e.tenantId == tenantId && e.createdAt >= since && e.eventType in AuditEventSets.SIGN_IN_FAILURE
-                }.mapNotNull { (index, e) ->
+                }.flatMap { (index, e) ->
                     val user = e.userId?.let { users.findById(it, tenantId) }
-                    when {
-                        user != null -> Failure(index, e.createdAt, "user:${user.id?.value}", user.username, false)
-                        e.ipAddress != null -> Failure(index, e.createdAt, "ip:${e.ipAddress}", e.ipAddress, true)
-                        else -> null
-                    }
+                    listOfNotNull(
+                        user?.let { Failure(index, e.createdAt, "user:${it.id?.value}", it.username, false) },
+                        e.ipAddress?.let { Failure(index, e.createdAt, "ip:$it", it, true) },
+                    )
                 }
         return failures
             .groupBy { it.partition }
@@ -62,7 +62,7 @@ class FakeWorkspaceOverviewQuery(
                     end to count
                 }
             }.filter { (_, count) -> count >= min }
-            .maxWithOrNull(compareBy({ it.second }, { it.first.at }, { it.first.index }))
+            .maxWithOrNull(compareBy({ it.second }, { it.first.at }, { it.first.index }, { !it.first.isIp }))
             ?.let { (end, count) -> FailureBurst(end.who, end.isIp, count, end.at) }
     }
 
