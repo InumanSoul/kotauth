@@ -73,7 +73,8 @@ object WebhookDeliveryText {
             d.status == WebhookDeliveryStatus.FAILED && d.error == WebhookSendError.ENDPOINT_DISABLED ->
                 EnglishStrings.WEBHOOK_NEXT_DISABLED
             d.status == WebhookDeliveryStatus.FAILED -> EnglishStrings.WEBHOOK_NEXT_ALL_USED
-            next == null -> EnglishStrings.WEBHOOK_NEXT_QUEUED
+            next == null && d.attempts == 0 -> EnglishStrings.WEBHOOK_NEXT_QUEUED
+            next == null -> withAttempt(EnglishStrings.WEBHOOK_NEXT_SOON, d.attempts + 1)
             else -> inMinutes(Duration.between(now, next), d.attempts + 1)
         }
     }
@@ -144,11 +145,13 @@ object WebhookDeliveryText {
         val minutes = maxOf(1L, (wait.seconds + SECONDS_PER_MINUTE - 1).floorDiv(SECONDS_PER_MINUTE))
         val template =
             if (minutes == 1L) EnglishStrings.WEBHOOK_NEXT_IN_ONE_MINUTE else EnglishStrings.WEBHOOK_NEXT_IN_MINUTES
-        return template
-            .replace("{n}", minutes.toString())
-            .replace("{k}", attempt.toString())
-            .replace("{max}", MAX.toString())
+        return withAttempt(template.replace("{n}", minutes.toString()), attempt)
     }
+
+    private fun withAttempt(
+        template: String,
+        attempt: Int,
+    ): String = template.replace("{k}", attempt.toString()).replace("{max}", MAX.toString())
 
     private const val SECONDS_PER_MINUTE = 60L
 }

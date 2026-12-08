@@ -109,12 +109,19 @@ abstract class WebhookDeliveryRepositoryContract {
         val future = deliver(ep, minutesAgo(9), WebhookDeliveryStatus.PENDING, 1, next = now.plusSeconds(300))
         val delivered = deliver(ep, minutesAgo(8), WebhookDeliveryStatus.DELIVERED, 1, next = minutesAgo(1))
         val failed = deliver(ep, minutesAgo(7), WebhookDeliveryStatus.FAILED, 4, next = minutesAgo(1))
-        val unscheduled = deliver(ep, minutesAgo(6), WebhookDeliveryStatus.PENDING, 1)
-        val mine = setOf(due, fresh, dueNow, future, delivered, failed, unscheduled).map { it.id }.toSet()
+        val mine = setOf(due, fresh, dueNow, future, delivered, failed).map { it.id }.toSet()
 
         val found = deliveries.findDue(now, limit = 1_000).map { it.id }.filter { it in mine }
 
         assertEquals(listOf(due.id, fresh.id, dueNow.id), found)
+    }
+
+    @Test
+    fun `a pending row from before V88 with attempts 1 is due`() {
+        val ep = endpoint(newTenant("pre-v88-${unique()}"))
+        val stranded = deliver(ep, minutesAgo(6), WebhookDeliveryStatus.PENDING, 1)
+
+        assertTrue(stranded.id in deliveries.findDue(now, limit = 1_000).map { it.id })
     }
 
     @Test

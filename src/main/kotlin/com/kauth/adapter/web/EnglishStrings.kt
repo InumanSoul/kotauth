@@ -1326,6 +1326,7 @@ object EnglishStrings {
     const val WEBHOOK_NEXT_IN_MINUTES = "In about {n} minutes (attempt {k} of {max})"
     const val WEBHOOK_NEXT_IN_ONE_MINUTE = "In about 1 minute (attempt {k} of {max})"
     const val WEBHOOK_NEXT_QUEUED = "Waiting for the first attempt"
+    const val WEBHOOK_NEXT_SOON = "Soon (attempt {k} of {max})"
     const val WEBHOOK_NEXT_ALL_USED = "None. All attempts were used."
     const val WEBHOOK_NEXT_TEST_ONCE = "None. Test events are sent once."
     const val WEBHOOK_NEXT_DISABLED = "None. The endpoint was disabled."

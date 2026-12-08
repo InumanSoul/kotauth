@@ -73,8 +73,8 @@ interface WebhookDeliveryRepository {
     ): Boolean
 
     /**
-     * Pending deliveries whose next attempt is due at [now], plus fresh ones (no attempt made and none
-     * scheduled), oldest first.
+     * Pending deliveries whose next attempt is due at [now], plus those with none scheduled (fresh ones, and
+     * retries written before next attempts were stored), oldest first.
      */
     fun findDue(
         now: Instant,

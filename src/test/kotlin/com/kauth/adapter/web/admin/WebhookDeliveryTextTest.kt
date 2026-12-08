@@ -140,6 +140,21 @@ class WebhookDeliveryTextTest {
     }
 
     @Test
+    fun `a pending row with attempts and no next time is retrying soon, not waiting for its first attempt`() {
+        assertEquals(
+            "Soon (attempt 2 of 3)",
+            WebhookDeliveryText.nextAttempt(delivery(status = WebhookDeliveryStatus.PENDING, attempts = 1), now),
+        )
+        assertEquals(
+            "Waiting for the first attempt",
+            WebhookDeliveryText.nextAttempt(
+                delivery(status = WebhookDeliveryStatus.PENDING, attempts = 0, ms = null),
+                now,
+            ),
+        )
+    }
+
+    @Test
     fun `next attempt for failed, test, disabled and delivered rows`() {
         assertEquals("None. All attempts were used.", WebhookDeliveryText.nextAttempt(delivery(attempts = 3), now))
         assertEquals(

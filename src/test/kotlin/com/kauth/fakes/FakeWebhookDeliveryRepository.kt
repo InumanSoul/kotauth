@@ -121,7 +121,7 @@ class FakeWebhookDeliveryRepository(
     ): List<WebhookDelivery> =
         snapshot()
             .filter { it.status == WebhookDeliveryStatus.PENDING }
-            .filter { d -> d.nextAttemptAt?.let { !it.isAfter(now) } ?: (d.attempts == 0) }
+            .filter { d -> d.nextAttemptAt?.let { !it.isAfter(now) } ?: true }
             .sortedWith(compareBy<WebhookDelivery> { it.createdAt }.thenBy { it.id })
             .take(limit)
 

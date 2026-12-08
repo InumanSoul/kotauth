@@ -574,6 +574,49 @@ class WebhookServiceTest {
         }
 
     @Test
+    fun `the sweep resumes a retry left pending before the upgrade with no next time`() =
+        engineTest { engine ->
+            val ep = endpoint()
+            val d = delivery(ep, attempts = 1, lastAttemptAt = now.minus(Duration.ofHours(1)))
+
+            engine.retrySweep(now)
+            runCurrent()
+
+            assertEquals(1, sender.sent.size)
+            val stored = deliveries.findById(d.id!!)!!
+            assertEquals(2, stored.attempts)
+            assertEquals(WebhookDeliveryStatus.DELIVERED, stored.status)
+        }
+
+    @Test
+    fun `the sweep fails an orphaned test ping without sending it`() =
+        engineTest { engine ->
+            val ep = endpoint()
+            // A test ping whose send crashed after its claim: still pending, its lease passed.
+            val ping =
+                deliveries.save(
+                    WebhookDelivery(
+                        endpointId = ep.id!!,
+                        eventType = WebhookEventType.TEST_PING,
+                        payload = "{}",
+                        attempts = 1,
+                        lastAttemptAt = now.minus(Duration.ofMinutes(10)),
+                        nextAttemptAt = now.minus(Duration.ofMinutes(5)),
+                    ),
+                )
+
+            engine.retrySweep(now)
+            runCurrent()
+
+            assertEquals(0, sender.sent.size)
+            val stored = deliveries.findById(ping.id!!)!!
+            assertEquals(WebhookDeliveryStatus.FAILED, stored.status)
+            assertEquals(WebhookSendError.OTHER, stored.error)
+            assertNull(stored.nextAttemptAt)
+            assertTrue(deliveries.findDue(now.plus(Duration.ofHours(1))).isEmpty())
+        }
+
+    @Test
     fun `a queued retry for an endpoint disabled in between is not sent`() =
         engineTest { engine ->
             val ep = endpoint()

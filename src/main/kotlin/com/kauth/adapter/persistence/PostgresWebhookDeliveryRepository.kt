@@ -206,7 +206,7 @@ class PostgresWebhookDeliveryRepository : WebhookDeliveryRepository {
             SELECT $COLUMNS
             FROM webhook_deliveries d
             WHERE d.status = ?
-                AND (d.next_attempt_at <= ? OR (d.next_attempt_at IS NULL AND d.attempts = 0))
+                AND (d.next_attempt_at IS NULL OR d.next_attempt_at <= ?)
             ORDER BY d.created_at, d.id
             LIMIT ?
             """.trimIndent(),

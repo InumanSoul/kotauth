@@ -69,6 +69,8 @@ class WebhookService(
 
         private val ENDPOINT_UNAVAILABLE =
             WebhookSendResult(null, false, durationMs = 0, error = WebhookSendError.ENDPOINT_DISABLED)
+
+        private val TEST_UNFINISHED = WebhookSendResult(null, false, durationMs = 0, error = WebhookSendError.OTHER)
     }
 
     // ==========================================================================
@@ -212,17 +214,17 @@ class WebhookService(
     }
 
     /**
-     * Attempts the pending deliveries that are due at [now]: scheduled retries whose time has come, and fresh ones
-     * whose first attempt never ran or whose claim lapsed (for example across a restart). Test pings are left alone.
+     * Attempts the pending deliveries that are due at [now]: scheduled retries whose time has come, and ones
+     * whose attempt never ran or whose claim lapsed (for example across a restart). A due test ping is one whose
+     * single send never finished; it is marked failed without sending, since test events are sent once.
      */
     fun retrySweep(
         now: Instant = clock(),
         maxDeliveries: Int = 50,
     ) {
-        val due =
-            deliveryRepository
-                .findDue(now, maxDeliveries)
-                .filter { it.eventType.subscribable }
+        val found = deliveryRepository.findDue(now, maxDeliveries)
+        val (due, orphanedTests) = found.partition { it.eventType.subscribable }
+        orphanedTests.forEach(::failUnsentTest)
         if (due.isEmpty()) return
         log.info("Webhook recovery sweep: found {} pending deliveries", due.size)
         for (delivery in due) {
@@ -310,6 +312,16 @@ class WebhookService(
             else -> scheduleFollowUp(updated, updated.nextAttemptAt)
         }
         return updated
+    }
+
+    /** Claims a test ping left pending and records it failed with nothing sent. */
+    private fun failUnsentTest(delivery: WebhookDelivery) {
+        val id = delivery.id ?: return
+        val attemptedAt = clock()
+        if (!deliveryRepository.claimAttempt(id, delivery.attempts, attemptedAt, attemptedAt.plus(CLAIM_LEASE))) return
+        if (record(delivery.withOutcome(TEST_UNFINISHED, attemptedAt).copy(durationMs = null))) {
+            log.info("Webhook test event not resent: delivery={} never finished its send", id)
+        }
     }
 
     /**
