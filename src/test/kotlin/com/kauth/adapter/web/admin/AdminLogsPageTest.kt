@@ -110,6 +110,22 @@ class AdminLogsPageTest : AuthenticationPageTestSupport() {
         }
 
     @Test
+    fun `a stored type this build doesn't know reads as unrecognised, not a sign-in`() =
+        adminTest { client ->
+            event(type = AuditEventType.UNKNOWN, ip = "10.0.0.9")
+
+            val all = client.get("$ws/logs").bodyAsText()
+
+            assertContains(all, ">${EnglishStrings.LOGS_EVENT_UNKNOWN}<")
+            assertEquals("Unrecognised event", EnglishStrings.LOGS_EVENT_UNKNOWN)
+            assertFalse(all.contains(">${EnglishStrings.LOGS_EVENT_LOGIN_SUCCESS}<"))
+            listOf("signins", "failures", "admin", "tokens").forEach { tab ->
+                val html = client.get("$ws/logs?c=$tab").bodyAsText()
+                assertFalse(html.contains(EnglishStrings.LOGS_EVENT_UNKNOWN), "shown under $tab")
+            }
+        }
+
+    @Test
     fun `q is echoed escaped in the search box`() =
         adminTest { client ->
             val html = client.get("$ws/logs?q=%22%3E%3Cscript%3Ealert(1)%3C/script%3E").bodyAsText()

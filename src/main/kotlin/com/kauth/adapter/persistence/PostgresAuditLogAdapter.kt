@@ -27,6 +27,10 @@ class PostgresAuditLogAdapter(
     private val log = LoggerFactory.getLogger(javaClass)
 
     override fun record(event: AuditEvent) {
+        if (event.eventType == AuditEventType.UNKNOWN) {
+            log.error("Audit write refused: UNKNOWN is a read-only type")
+            return
+        }
         try {
             transaction {
                 if (auditChainHasher != null) {

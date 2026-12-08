@@ -14,7 +14,7 @@ class AuditClassificationTest {
 
     @Test
     fun `every event type has an outcome and at least one category`() {
-        AuditEventType.entries.forEach { type ->
+        AuditEventType.entries.filter { it != AuditEventType.UNKNOWN }.forEach { type ->
             assertTrue(type.categories.isNotEmpty(), "$type has no category")
             assertTrue(type.outcome in AuditOutcome.entries, "$type has no outcome")
         }
@@ -137,5 +137,13 @@ class AuditClassificationTest {
             AuditEventType.BRANDING_IMAGE_UPLOADED,
             AuditEventType.JIT_USER_PROVISIONED,
         ).forEach { assertEquals(setOf(AuditCategory.OTHER), it.categories, "$it") }
+    }
+
+    @Test
+    fun `UNKNOWN belongs to no tab, is no sign-in, failure or admin change`() {
+        assertEquals(emptySet(), AuditEventType.UNKNOWN.categories)
+        assertTrue(AuditEventType.UNKNOWN !in AuditEventSets.SIGN_IN_COMPLETED)
+        assertTrue(AuditEventType.UNKNOWN !in AuditEventSets.SIGN_IN_FAILURE)
+        AuditCategory.entries.forEach { assertTrue(AuditEventType.UNKNOWN !in it.eventTypes(), "$it") }
     }
 }

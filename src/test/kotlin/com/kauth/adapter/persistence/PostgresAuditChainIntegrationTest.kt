@@ -5,6 +5,7 @@ import com.kauth.cli.VerifyAuditChainCommand.RowCheck
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.TenantId
+import com.kauth.domain.port.AuditLogFilter
 import com.kauth.infrastructure.AuditChainHasher
 import com.kauth.infrastructure.DatabaseFactory
 import com.kauth.infrastructure.EncryptionService
@@ -95,6 +96,99 @@ class PostgresAuditChainIntegrationTest {
             }
         assertEquals(listOf(RowCheck.MATCH, RowCheck.MATCH), checks, "new rows must not need the legacy fallback")
     }
+
+    @Test
+    fun `rows whose details have many keys, non-ASCII text, quotes, backslashes and an empty string verify (#262)`() {
+        val tenant = tenants.create("details-ws", "Details")
+        val at = Instant.parse("2026-12-01T10:00:00.123456Z")
+        val details =
+            listOf(
+                mapOf(
+                    "zeta" to "last",
+                    "alpha" to "first",
+                    "mid" to "middle",
+                    "Beta" to "upper",
+                    "10" to "num",
+                    "9" to "num",
+                ),
+                mapOf("name" to "Ñandú ☃ 日本語 \uD83D\uDE00", "ligature" to "e\u0301"),
+                mapOf("quote" to "say \"hi\"", "path" to "C:\\Users\\x", "slash" to "a/b", "both" to "\\\""),
+                mapOf("empty" to "", "blank" to "  ", "after" to "x"),
+                mapOf(
+                    "newline" to "a\nb",
+                    "tab" to "a\tb",
+                    "ctl" to "\u0001\u001f",
+                    "sep" to "a\u2028b",
+                    "k é y" to "v",
+                ),
+            )
+        details.forEachIndexed { i, d -> audit.record(event(tenant.id, at.plusSeconds(i.toLong()), d)) }
+
+        assertEquals(0, verify("details-ws"), "the real verifier finds the whole chain intact")
+        val checks = storedChecks(tenant.id)
+        assertEquals(details.size, checks.size)
+        assertEquals(List(details.size) { RowCheck.MATCH }, checks, "no row needs a fallback")
+    }
+
+    @Test
+    fun `a stored type this build doesn't know reads as unknown in both readers`() {
+        val tenant = tenants.create("unknown-type-ws", "Unknown")
+        transaction {
+            AuditLogTable.insert {
+                it[tenantId] = tenant.id.value
+                it[eventType] = "A_TYPE_FROM_A_NEWER_BUILD"
+                it[createdAt] = Instant.parse("2026-12-01T10:00:00Z").asStoredTimestamp()
+            }
+        }
+
+        val viaRepository = PostgresAuditLogRepository().findByTenant(tenant.id, null, null, 10, 0)
+        val viaSearch =
+            PostgresAuditLogSearch()
+                .search(tenant.id, AuditLogFilter(since = Instant.parse("2026-11-01T00:00:00Z")), 10, 0)
+
+        assertEquals(listOf(AuditEventType.UNKNOWN), viaRepository.map { it.eventType })
+        assertEquals(listOf(AuditEventType.UNKNOWN), viaSearch.map { it.event.eventType })
+    }
+
+    @Test
+    fun `UNKNOWN is never written`() {
+        val tenant = tenants.create("never-unknown-ws", "Never")
+        audit.record(
+            event(
+                tenant.id,
+                Instant.parse("2026-12-01T10:00:00Z"),
+                emptyMap(),
+            ).copy(eventType = AuditEventType.UNKNOWN),
+        )
+
+        assertEquals(emptyList(), PostgresAuditLogRepository().findByTenant(tenant.id, null, null, 10, 0))
+    }
+
+    private fun storedChecks(tenantId: TenantId): List<RowCheck> =
+        transaction {
+            AuditLogTable
+                .selectAll()
+                .where { AuditLogTable.tenantId eq tenantId.value }
+                .orderBy(AuditLogTable.id)
+                .map { row ->
+                    VerifyAuditChainCommand.checkRow(
+                        hasher,
+                        VerifyAuditChainCommand.StoredAuditRow(
+                            id = row[AuditLogTable.id],
+                            tenantId = row[AuditLogTable.tenantId],
+                            userId = row[AuditLogTable.userId],
+                            clientId = row[AuditLogTable.clientId],
+                            eventType = row[AuditLogTable.eventType],
+                            ipAddress = row[AuditLogTable.ipAddress],
+                            userAgent = row[AuditLogTable.userAgent],
+                            createdAt = row[AuditLogTable.createdAt],
+                            details = row[AuditLogTable.details],
+                            prevHash = row[AuditLogTable.prevHash],
+                            rowHash = row[AuditLogTable.rowHash]!!,
+                        ),
+                    )
+                }
+        }
 
     @Test
     fun `a row written before 1_33_0 with a nanosecond timestamp still verifies`() {

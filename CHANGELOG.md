@@ -316,6 +316,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An audit row of a type this build doesn't know no longer reads as a sign-in.** Logs, the Overview
+  and the audit API showed such a row, for example one written by a newer build, as a successful
+  first-step sign-in. It now reads "Unrecognised event" (`UNKNOWN` in the API), appears only under
+  All, and counts as neither a sign-in nor a failure.
 - **A new webhook signing secret is shown once, after a redirect.** Creating an endpoint now opens
   its page, and **Regenerate…** returns to it, showing the secret on that one page view, never
   cached. Reloading the page shows it hidden and issues nothing again; before, a reload could

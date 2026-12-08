@@ -325,6 +325,22 @@ class AdminOverviewPageTest : AuthenticationPageTestSupport() {
         }
 
     @Test
+    fun `unknown events are not counted as sign-ins on the Overview`() =
+        adminTest { client ->
+            repeat(4) {
+                workspaceQuery.add(
+                    AuditEvent(workspaceId, null, null, AuditEventType.UNKNOWN, "10.0.0.$it", null, createdAt = now),
+                )
+            }
+
+            val tile = tiles(client.get(ws).bodyAsText()).last()
+
+            assertEquals("0", tile.value)
+            assertEquals("Completed sign-ins · 0 failed attempts", tile.note)
+            assertTrue(attentionItems(client.get(ws).bodyAsText()).none { "Repeated failed" in it })
+        }
+
+    @Test
     fun `applications all enabled read All active, and one failed attempt is singular`() =
         adminTest { client ->
             app("web", enabled = true)

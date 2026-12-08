@@ -254,7 +254,9 @@ private fun TD.logsEvent(group: AuditLogGroup) {
         }
         dl("log-event__detail") {
             logsRow(EnglishStrings.LOGS_DETAIL_CODE) { span("data-table__email") { +event.eventType.name } }
-            logsRow(EnglishStrings.LOGS_DETAIL_OUTCOME) { +event.eventType.outcome.label() }
+            if (event.eventType != AuditEventType.UNKNOWN) {
+                logsRow(EnglishStrings.LOGS_DETAIL_OUTCOME) { +event.eventType.outcome.label() }
+            }
             logsRow(EnglishStrings.LOGS_DETAIL_TIME) { exactTime(event.createdAt) }
             if (group.size > 1) {
                 logsRow(EnglishStrings.LOGS_DETAIL_SPAN) {
@@ -301,6 +303,7 @@ internal fun AuditEventType.label(): String =
     when (this) {
         AuditEventType.SESSION_CREATED -> EnglishStrings.LOGS_EVENT_SESSION_CREATED
         AuditEventType.LOGIN_SUCCESS -> EnglishStrings.LOGS_EVENT_LOGIN_SUCCESS
+        AuditEventType.UNKNOWN -> EnglishStrings.LOGS_EVENT_UNKNOWN
         else -> name.lowercase().replace('_', ' ')
     }
 
@@ -439,5 +442,6 @@ private fun AuditEventType.badgeModifier(): String =
         AuditEventType.ADMIN_IMPERSONATION_ENDED,
         AuditEventType.BRANDING_IMAGE_UPLOADED,
         AuditEventType.BRANDING_IMAGE_REMOVED,
+        AuditEventType.UNKNOWN,
         -> "badge--inactive"
     }
