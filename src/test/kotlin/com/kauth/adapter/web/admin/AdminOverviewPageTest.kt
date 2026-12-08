@@ -357,7 +357,7 @@ class AdminOverviewPageTest : AuthenticationPageTestSupport() {
             assertContains(card, "203.0.113.4")
             assertContains(card, "activity-row__dot--succeeded")
             assertContains(card, "jordan")
-            assertContains(card, "Password accepted")
+            assertContains(card, "First step passed")
             assertContains(card, "Signed in")
             assertContains(card, "data-local-time")
         }

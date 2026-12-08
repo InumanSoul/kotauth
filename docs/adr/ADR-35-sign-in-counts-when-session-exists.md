@@ -5,9 +5,10 @@
 ## Context
 
 The workspace Overview shows how many people signed in over the last 24 hours. The audit log had
-no event that meant that. `LOGIN_SUCCESS` is written when the password is accepted, which is the
-first factor only: a user who then fails or abandons the second factor has a `LOGIN_SUCCESS` and
-no sign-in. Passkey, email code, email link and identity provider sign-ins never write it at all.
+no event that meant that. `LOGIN_SUCCESS` is written when a password or identity provider sign-in
+passes its first step, before any second factor: a user who then fails or abandons the second
+factor has a `LOGIN_SUCCESS` and no sign-in. Passkey, email code and email link sign-ins never
+write it at all.
 Counting it would both overcount and undercount.
 
 Every hosted sign-in, whatever its factors, ends the same way: the application exchanges the
@@ -21,7 +22,7 @@ fires from it, are unchanged. Integrations that react to an accepted password ke
 **`SESSION_CREATED` is the completed sign-in.** `OAuthService.exchangeAuthorizationCode` records
 it when it saves the session, after every factor has been answered, with the sign-in's methods
 under `amr` (space-separated RFC 8176 values, not secret). The Overview counts it, and the Logs
-page labels it **Signed in** and `LOGIN_SUCCESS` **Password accepted**.
+page labels it **Signed in** and `LOGIN_SUCCESS` **First step passed**.
 
 **SSO, the account portal and the admin console count.** Each is a code exchange, so each
 completed sign-in there records one. Opening another application with an existing SSO sign-in is

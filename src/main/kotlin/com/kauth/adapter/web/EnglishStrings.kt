@@ -1256,7 +1256,7 @@ object EnglishStrings {
     const val LOGS_DETAIL_SPAN = "Time span"
     const val LOGS_DETAIL_BROWSER = "Browser"
     const val LOGS_EVENT_SESSION_CREATED = "Signed in"
-    const val LOGS_EVENT_LOGIN_SUCCESS = "Password accepted"
+    const val LOGS_EVENT_LOGIN_SUCCESS = "First step passed"
     const val LOGS_OUTCOME_SUCCEEDED = "Succeeded"
     const val LOGS_OUTCOME_FAILED = "Failed"
     const val LOGS_OUTCOME_SENT = "Sent"

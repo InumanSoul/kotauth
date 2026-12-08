@@ -114,8 +114,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   hours, 7 days or 30 days; 24 hours by default). Search updates the table as you type. Repeated
   events in a row are grouped, and a failed sign-in for a different username starts a new row.
   Opening a row shows the event code, its outcome, the exact time (or the group's time span), the
-  browser and the event's details. A completed sign-in reads **Signed in** and an accepted password
-  **Password accepted**.
+  browser and the event's details. A completed sign-in reads **Signed in**, and a password or identity
+  provider step that passed before any second factor reads **First step passed**.
 - **Workspace Overview, rebuilt.** The Overview lists what needs attention: a webhook with 3 of its
   last 6 deliveries failed (named by its description, or by its scheme, host and port), open
   sign-up without email verification, admins or users without a second factor, and 10 or more
