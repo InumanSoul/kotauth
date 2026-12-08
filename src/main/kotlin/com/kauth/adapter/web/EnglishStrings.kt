@@ -470,6 +470,8 @@ object EnglishStrings {
             "their background is tinted from it. Pick shades that read on the Surface color."
     const val BRANDING_PREVIEW_ERROR = "Incorrect password."
     const val BRANDING_PREVIEW_SUCCESS = "Your password has been changed."
+    const val BRANDING_PREVIEW_SAMPLE_APP = "Your app"
+    const val BRANDING_PREVIEW_SAMPLE_EMAIL = "you@example.com"
 
     const val IMPERSONATE_BUTTON = "Impersonate user"
     const val IMPERSONATE_CONFIRM =

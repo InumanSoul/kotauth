@@ -547,6 +547,12 @@ fun Route.adminRoutes(
                     workspaceDeletionService = workspaceDeletionService,
                     botCheckSettingsService = botCheckSettingsService,
                 )
+                brandingPreviewRoute(
+                    workspaceSettingsService,
+                    applicationRepository,
+                    identityProviderRepository,
+                    translationPort,
+                )
 
                 // Sign-in methods lists the identity providers, so it takes their service.
                 route("/authentication") {
