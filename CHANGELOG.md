@@ -11,6 +11,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A page for each webhook endpoint.** Settings → Webhooks → an endpoint opens its deliveries,
+  newest first, with a filter for failed or retrying ones. Opening a delivery shows its response
+  (status, time taken and the start of the body, or why there was none), when the next attempt is
+  due and the payload. **Retry now** sends a failed or retrying delivery again, adding one attempt.
+  **Send test event** sends a `test.ping` once, even to a disabled endpoint. The page shows the
+  endpoint's health from its last 6 deliveries (test events never count), its last success and
+  last error, and the events it receives. **Edit** changes the URL, description and events, and
+  **More** enables, disables or deletes the endpoint. The webhooks list shows each endpoint's
+  name, host, number of events, health and status.
+- **Regenerate a webhook signing secret with a 24-hour overlap.** **Regenerate…** in the endpoint's
+  Signing secret card issues a new secret, shown once. The current secret keeps working for 24
+  hours, so a receiver can be updated before it stops; regenerating again within that window
+  ends the oldest secret at once.
 - **Warning before turning passkeys off.** On a workspace that requires MFA, turning passkeys off
   in Sign-in methods now says how many users have only a passkey as their second factor and would
   be sent to authenticator setup at their next sign-in, and asks for **Turn off passkeys** before
@@ -109,6 +122,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Two webhook signatures during a secret overlap.** While a regenerated secret's previous one
+  still works, `X-KotAuth-Signature` carries both signatures, comma-separated, new first:
+  `sha256=<new>,sha256=<old>`. Receivers should accept a request when any listed signature
+  matches. Outside the overlap the header is unchanged.
+- **Webhook changes are audited.** Creating, editing, enabling, disabling and deleting an endpoint,
+  regenerating its secret, sending a test event and retrying a delivery record
+  `ADMIN_WEBHOOK_CREATED`, `ADMIN_WEBHOOK_UPDATED`, `ADMIN_WEBHOOK_ENABLED`,
+  `ADMIN_WEBHOOK_DISABLED`, `ADMIN_WEBHOOK_DELETED`, `ADMIN_WEBHOOK_SECRET_REGENERATED`,
+  `ADMIN_WEBHOOK_TEST_SENT` and `ADMIN_WEBHOOK_DELIVERY_RETRIED` with the administrator or API key
+  behind them. Events name the endpoint by `endpointId`, description and scheme, host and port,
+  never its full URL, secret or payloads.
+- **Webhook deliveries older than 30 days are deleted** by the hourly cleanup. The audit log keeps
+  its own records.
+- **`test.ping` can't be subscribed to.** The console offers only real events, and the REST API
+  refuses `test.ping` in an endpoint's events.
 - **Logs, rebuilt.** The audit log page filters by category (Sign-ins, Tokens, Admin changes,
   Failures), by text across user, application and IP address, and by time range (last hour, 24
   hours, 7 days or 30 days; 24 hours by default). Search updates the table as you type. Repeated
@@ -354,6 +382,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   until their one answer. Only a hash of each challenge is stored; expired rows are purged hourly.
 - `V87__webhook_deliveries_recent_index.sql` — an index on webhook deliveries by endpoint, newest
   first, for the Overview's look at each endpoint's last deliveries.
+- `V88__webhook_delivery_detail.sql` — each webhook delivery's duration, response snippet, error
+  and next attempt, and an endpoint's previous secret with when it stops working.
 
 ### Notes
 

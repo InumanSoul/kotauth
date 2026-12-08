@@ -9,6 +9,9 @@ import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
+import com.kauth.domain.model.WebhookDelivery
+import com.kauth.domain.model.WebhookDeliveryStatus
+import com.kauth.domain.model.WebhookEndpoint
 import com.kauth.domain.model.WebhookEventType
 import com.kauth.domain.service.AdminAccountService
 import com.kauth.domain.service.CredentialFlowService
@@ -37,6 +40,7 @@ import com.kauth.infrastructure.KeyProvisioningService
 import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
 import io.ktor.serialization.kotlinx.json.json
@@ -56,7 +60,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -72,7 +78,7 @@ class AdminWebhooksTest {
     private val auditLogRepo = FakeAuditLogRepository()
     private val auditLogPort = FakeAuditLogPort()
     private val webhookEndpointRepo = FakeWebhookEndpointRepository()
-    private val webhookDeliveryRepo = FakeWebhookDeliveryRepository()
+    private val webhookDeliveryRepo = FakeWebhookDeliveryRepository(webhookEndpointRepo)
     private val hasher = FakePasswordHasher()
     private val tokenPort = FakeTokenPort()
 
@@ -321,6 +327,84 @@ class AdminWebhooksTest {
             )
             assertTrue(webhookEvents.all { it.details["adminUsername"] == "admin" && it.tenantId == TenantId(2) })
         }
+
+    @Test
+    fun `list shows health per endpoint and links to detail`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+            val failing = seedEndpoint("Billing hooks", "https://billing.example.com/hook?token=abc", 2)
+            val unnamed = seedEndpoint("", "https://quiet.example.com:8443/in", 1)
+            repeat(3) { seedDelivery(failing.id!!, WebhookEventType.USER_CREATED, WebhookDeliveryStatus.FAILED) }
+            repeat(3) { seedDelivery(unnamed.id!!, WebhookEventType.TEST_PING, WebhookDeliveryStatus.FAILED) }
+
+            val html = authed.get("/admin/workspaces/acme/settings/webhooks").bodyAsText()
+
+            val failingRow = row(html, failing.id!!)
+            assertContains(failingRow, ">Billing hooks<")
+            assertContains(failingRow, "https://billing.example.com<")
+            assertContains(failingRow, "2 events")
+            assertContains(failingRow, ">Failing<")
+            assertContains(failingRow, ">Enabled<")
+            assertFalse(html.contains("token=abc"), "the list shows the host, not the full URL")
+
+            val unnamedRow = row(html, unnamed.id!!)
+            assertContains(unnamedRow, ">https://quiet.example.com:8443<")
+            assertContains(unnamedRow, "1 event<")
+            assertContains(unnamedRow, ">No deliveries yet<", message = "test pings never count toward health")
+
+            assertFalse(html.contains("Recent delivery history"))
+            assertFalse(html.contains("/toggle"))
+            assertFalse(html.contains("/delete"))
+            assertFalse(html.contains("s3cret"))
+        }
+
+    private fun row(
+        html: String,
+        id: Int,
+    ): String =
+        Regex(
+            """<tr>(?:(?!</tr>).)*href="/admin/workspaces/acme/settings/webhooks/$id"(?:(?!</tr>).)*</tr>""",
+            RegexOption.DOT_MATCHES_ALL,
+        ).find(html)
+            ?.value ?: error("no row for endpoint $id")
+
+    private fun seedEndpoint(
+        description: String,
+        url: String,
+        eventCount: Int,
+    ): WebhookEndpoint =
+        webhookEndpointRepo.add(
+            WebhookEndpoint(
+                tenantId = TenantId(2),
+                url = url,
+                secret = "s3cret-$description",
+                events =
+                    WebhookEventType.entries
+                        .filter { it.subscribable }
+                        .take(eventCount)
+                        .toSet(),
+                description = description,
+            ),
+        )
+
+    private fun seedDelivery(
+        endpointId: Int,
+        event: WebhookEventType,
+        status: WebhookDeliveryStatus,
+    ) {
+        webhookDeliveryRepo.save(
+            WebhookDelivery(
+                endpointId = endpointId,
+                eventType = event,
+                payload = "{}",
+                status = status,
+                attempts = 3,
+                responseStatus = 500,
+            ),
+        )
+    }
 
     private fun createdEndpointId(): Int =
         (

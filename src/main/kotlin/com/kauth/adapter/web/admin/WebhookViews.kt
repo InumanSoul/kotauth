@@ -3,10 +3,10 @@ package com.kauth.adapter.web.admin
 import com.kauth.adapter.web.EnglishStrings
 import com.kauth.adapter.web.inlineSvgIcon
 import com.kauth.domain.model.Tenant
-import com.kauth.domain.model.WebhookDelivery
-import com.kauth.domain.model.WebhookDeliveryStatus
 import com.kauth.domain.model.WebhookEndpoint
 import com.kauth.domain.model.WebhookEventType
+import com.kauth.domain.model.webhookOrigin
+import com.kauth.domain.service.WebhookHealthState
 import kotlinx.html.*
 
 // ─── Webhooks List Page ─────────────────────────────────────────────────────
@@ -14,11 +14,10 @@ import kotlinx.html.*
 internal fun webhooksListPageImpl(
     workspace: Tenant,
     endpoints: List<WebhookEndpoint>,
-    deliveries: List<WebhookDelivery>,
+    health: Map<Int, WebhookHealthState>,
     allWorkspaces: List<WorkspaceStub>,
     loggedInAs: String,
     newSecret: String? = null,
-    error: String? = null,
 ): HTML.() -> Unit =
     {
         val slug = workspace.slug
@@ -34,172 +33,102 @@ internal fun webhooksListPageImpl(
             activeAppSection = "webhooks",
         ) {
             pageBody(PageKind.WIDE) {
-            adminPage(
-                "Workspaces" to "/admin",
-                slug to "/admin/workspaces/$slug",
-                "Settings" to "/admin/workspaces/$slug/settings",
-                title = "Webhooks",
-                subtitle = "Receive HTTP callbacks when security events occur. Payloads signed with HMAC-SHA256.",
-                actions = {
-                    primaryLink(
-                        "/admin/workspaces/$slug/settings/webhooks/new",
-                        "Create endpoint",
-                        "plus",
-                    )
-                },
-            )
+                adminPage(
+                    "Workspaces" to "/admin",
+                    slug to "/admin/workspaces/$slug",
+                    "Settings" to "/admin/workspaces/$slug/settings",
+                    title = "Webhooks",
+                    subtitle = "Receive HTTP callbacks when security events occur. Payloads signed with HMAC-SHA256.",
+                    actions = {
+                        primaryLink(
+                            "/admin/workspaces/$slug/settings/webhooks/new",
+                            "Create endpoint",
+                            "plus",
+                        )
+                    },
+                )
 
-            // ── One-time secret reveal ───────────────────────────────
-            if (newSecret != null) {
-                notice(modifier = "notice--success", iconName = "check-circle") {
-                    p {
-                        +"Webhook created. "
-                        +EnglishStrings.SECRET_SHOWN_ONCE
-                    }
-                    div("copy-field") {
-                        span("copy-field__value") { +newSecret }
-                        button(type = ButtonType.button) {
-                            classes = setOf("copy-field__btn")
-                            attributes["data-copy"] = newSecret
-                            title = "Copy"
-                            inlineSvgIcon("copy", "Copy")
-                        }
-                    }
-                    p("edit-row__hint") {
-                        +"Verify incoming payloads: "
-                        code { +"X-KotAuth-Signature: sha256=HMAC-SHA256(secret, body)" }
-                    }
-                }
-            }
+                if (newSecret != null) createdSecretNotice(newSecret)
 
-            if (error != null) {
-                errorNotice(error)
-            }
-
-            // ── Endpoints table / empty state ────────────────────────
-            if (endpoints.isEmpty() && newSecret == null) {
-                emptyLine(EnglishStrings.EMPTY_WEBHOOKS)
-            } else {
-                scrollingDataTable {
-                    thead {
-                        tr {
-                            th { +"URL" }
-                            th { +EnglishStrings.COL_DESCRIPTION }
-                            th { +"Events" }
-                            th { +EnglishStrings.COL_STATUS }
-                            th { +EnglishStrings.COL_CREATED }
-                            th { +"" }
-                        }
-                    }
-                    tbody {
-                        endpoints.forEach { ep ->
-                            tr {
-                                td {
-                                    a("/admin/workspaces/$slug/settings/webhooks/${ep.id}", classes = "data-table__name") {
-                                        +ep.url
-                                    }
-                                }
-                                td { span("data-table__meta") { +(ep.description.ifBlank { "\u2014" }) } }
-                                td {
-                                    span("data-table__meta") {
-                                        +(ep.events.map { it.value }.sorted().joinToString(", ").ifBlank { "none" })
-                                    }
-                                }
-                                td {
-                                    val badgeCls = if (ep.enabled) "badge badge--active" else "badge badge--inactive"
-                                    span(badgeCls) { +(if (ep.enabled) "Enabled" else "Disabled") }
-                                }
-                                td {
-                                    span("data-table__meta") {
-                                        timestamp(ep.createdAt, dateOnly = true)
-                                    }
-                                }
-                                td {
-                                    div("data-table__actions") {
-                                        // Toggle
-                                        form(
-                                            action = "/admin/workspaces/$slug/settings/webhooks/${ep.id}/toggle",
-                                            method = FormMethod.post,
-                                        ) {
-                                            input(type = InputType.hidden, name = "enabled") {
-                                                value = if (ep.enabled) "false" else "true"
-                                            }
-                                            button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--ghost", "btn--sm")
-                                                +(if (ep.enabled) "Disable" else "Enable")
-                                            }
-                                        }
-                                        // Delete
-                                        form(
-                                            action = "/admin/workspaces/$slug/settings/webhooks/${ep.id}/delete",
-                                            method = FormMethod.post,
-                                        ) {
-                                            button(type = ButtonType.submit) {
-                                                classes = setOf("btn", "btn--danger-text", "btn--sm")
-                                                attributes["data-confirm"] =
-                                                    "Delete this webhook endpoint? All delivery history will be lost."
-                                                +"Delete"
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // ── Recent delivery history ──────────────────────────────
-            if (deliveries.isNotEmpty()) {
-                div("ov-card") {
-                    div("ov-card__section-label") {
-                        h2("ov-card__heading") { +"Recent delivery history" }
-                        span("text-muted text-sm") { +" (last ${deliveries.size})" }
-                    }
-                    table("data-table") {
+                if (endpoints.isEmpty()) {
+                    emptyLine(EnglishStrings.EMPTY_WEBHOOKS)
+                } else {
+                    scrollingDataTable {
                         thead {
                             tr {
-                                th { +EnglishStrings.COL_EVENT }
-                                th { +"Endpoint" }
+                                th { +EnglishStrings.COL_NAME }
+                                th { +EnglishStrings.WEBHOOK_COL_HOST }
+                                th { +EnglishStrings.WEBHOOK_COL_EVENTS }
+                                th { +EnglishStrings.WEBHOOK_HEALTH }
                                 th { +EnglishStrings.COL_STATUS }
-                                th { +"HTTP" }
-                                th { +"Attempts" }
-                                th { +"Last attempt" }
                             }
                         }
                         tbody {
-                            deliveries.forEach { d ->
-                                val ep = endpoints.firstOrNull { it.id == d.endpointId }
-                                tr {
-                                    td { span("data-table__meta") { +d.eventType.value } }
-                                    td { span("data-table__meta") { +(ep?.url ?: "#${d.endpointId}") } }
-                                    td {
-                                        span(
-                                            when (d.status) {
-                                                WebhookDeliveryStatus.DELIVERED -> "badge badge--active"
-                                                WebhookDeliveryStatus.FAILED -> "badge badge--danger"
-                                                WebhookDeliveryStatus.PENDING -> "badge badge--inactive"
-                                            },
-                                        ) {
-                                            +d.status.value
-                                        }
-                                    }
-                                    td { span("data-table__meta") { +(d.responseStatus?.toString() ?: "\u2014") } }
-                                    td { span("data-table__meta") { +d.attempts.toString() } }
-                                    td {
-                                        span("data-table__meta") {
-                                            timestampOr(d.lastAttemptAt, "\u2014")
-                                        }
-                                    }
-                                }
+                            endpoints.forEach { ep ->
+                                webhookRow(slug, ep, health[ep.id] ?: WebhookHealthState.NO_DELIVERIES)
                             }
                         }
                     }
                 }
             }
-                    }
-}
+        }
     }
+
+private fun TBODY.webhookRow(
+    slug: String,
+    ep: WebhookEndpoint,
+    health: WebhookHealthState,
+) {
+    val origin = webhookOrigin(ep.url)
+    tr {
+        td {
+            a("/admin/workspaces/$slug/settings/webhooks/${ep.id}", classes = "data-table__name") {
+                +ep.description.ifBlank { origin ?: EnglishStrings.OVERVIEW_WEBHOOK_THIS_ENDPOINT }
+            }
+        }
+        td { span("data-table__meta wh-mono") { +(origin ?: "\u2014") } }
+        td {
+            span("data-table__meta") {
+                +if (ep.events.size == 1) {
+                    EnglishStrings.WEBHOOK_EVENT_COUNT_ONE
+                } else {
+                    EnglishStrings.WEBHOOK_EVENT_COUNT_MANY.replace("{n}", ep.events.size.toString())
+                }
+            }
+        }
+        td { webhookHealthBadge(health) }
+        td {
+            if (ep.enabled) {
+                span("badge badge--active") { +EnglishStrings.WEBHOOK_ENABLED }
+            } else {
+                span("badge badge--inactive") { +EnglishStrings.WEBHOOK_DISABLED }
+            }
+        }
+    }
+}
+
+// The signing secret of the endpoint just created, shown once.
+private fun FlowContent.createdSecretNotice(newSecret: String) {
+    notice(modifier = "notice--success", iconName = "check-circle") {
+        p {
+            +"Webhook created. "
+            +EnglishStrings.SECRET_SHOWN_ONCE
+        }
+        div("copy-field") {
+            span("copy-field__value") { +newSecret }
+            button(type = ButtonType.button) {
+                classes = setOf("copy-field__btn")
+                attributes["data-copy"] = newSecret
+                title = "Copy"
+                inlineSvgIcon("copy", "Copy")
+            }
+        }
+        p("edit-row__hint") {
+            +"Verify incoming payloads: "
+            code { +"X-KotAuth-Signature: sha256=HMAC-SHA256(secret, body)" }
+        }
+    }
+}
 
 // ─── Create Webhook Endpoint Page ───────────────────────────────────────────
 

@@ -99,7 +99,7 @@ abstract class E2ETestBase {
         val auditLogPort = FakeAuditLogPort()
         val apiKeyRepo = FakeApiKeyRepository()
         val webhookEndpointRepo = FakeWebhookEndpointRepository()
-        val webhookDeliveryRepo = FakeWebhookDeliveryRepository()
+        val webhookDeliveryRepo = FakeWebhookDeliveryRepository(webhookEndpointRepo)
         val resourceServerRepo = FakeResourceServerRepository(appRepo)
         val hasher = FakePasswordHasher()
         val tokenPort = FakeTokenPort()

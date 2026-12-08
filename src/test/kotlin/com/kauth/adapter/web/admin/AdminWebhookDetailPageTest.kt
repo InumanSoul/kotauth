@@ -263,8 +263,150 @@ class AdminWebhookDetailPageTest : AuthenticationPageTestSupport() {
                 HttpStatusCode.NotFound,
                 client.post("$base/${mine.id}/deliveries/${theirDelivery.id}/retry") {}.status,
             )
+            assertEquals(HttpStatusCode.NotFound, client.get("$base/${theirs.id}/edit").status)
+            assertEquals(
+                HttpStatusCode.NotFound,
+                client
+                    .post("$base/${theirs.id}/edit") {
+                        append("url", "https://evil.example.com/")
+                        append("events", "user.created")
+                    }.status,
+            )
+            assertEquals(
+                HttpStatusCode.NotFound,
+                client.post("$base/${theirs.id}/toggle") { append("enabled", "false") }.status,
+            )
+            assertEquals(HttpStatusCode.NotFound, client.post("$base/${theirs.id}/regenerate-secret") {}.status)
+            assertEquals(HttpStatusCode.NotFound, client.post("$base/${theirs.id}/delete") {}.status)
+            val untouched = webhookEndpoints.findById(theirs.id!!)
+            assertEquals(theirs, untouched)
             assertTrue(webhookSender.sent.isEmpty())
             assertTrue(auditLogPort.events.none { it.eventType.name.startsWith("ADMIN_WEBHOOK_") })
+        }
+
+    @Test
+    fun `the header count is every delivery, whichever filter is on`() =
+        adminTest { client ->
+            val ep = endpoint()
+            delivery(ep, status = WebhookDeliveryStatus.DELIVERED, http = 200, ageSeconds = 10)
+            delivery(ep, status = WebhookDeliveryStatus.DELIVERED, http = 200, ageSeconds = 20)
+            delivery(ep, ageSeconds = 30)
+
+            val failed = client.get("$ws/settings/webhooks/${ep.id}?f=failed").bodyAsText()
+
+            assertContains(failed, """Deliveries<span class="detail-card__count">3</span>""")
+        }
+
+    @Test
+    fun `the More menu posts enabled=false to disable and enabled=true to enable`() =
+        adminTest { client ->
+            val on = endpoint()
+            val off = endpoint(enabled = false)
+
+            val onHtml = client.get("$ws/settings/webhooks/${on.id}").bodyAsText()
+            val offHtml = client.get("$ws/settings/webhooks/${off.id}").bodyAsText()
+
+            assertNotNull(toggleForm(onHtml, on.id!!, "false"), "Disable posts enabled=false")
+            assertContains(toggleForm(onHtml, on.id, "false")!!, "Disable endpoint")
+            assertNotNull(toggleForm(offHtml, off.id!!, "true"), "Enable posts enabled=true")
+            assertContains(toggleForm(offHtml, off.id, "true")!!, "Enable endpoint")
+        }
+
+    private fun toggleForm(
+        html: String,
+        id: Int,
+        enabled: String,
+    ): String? =
+        Regex(
+            """<form action="$ws/settings/webhooks/$id/toggle"[^>]*>\s*""" +
+                """<input type="hidden" name="enabled" value="$enabled">.*?</form>""",
+            RegexOption.DOT_MATCHES_ALL,
+        ).find(html)?.value
+
+    @Test
+    fun `toggle redirects to the detail page and records ENABLED or DISABLED`() =
+        adminTest { client ->
+            val ep = endpoint()
+
+            val off = client.post("$ws/settings/webhooks/${ep.id}/toggle") { append("enabled", "false") }
+            assertEquals(HttpStatusCode.Found, off.status)
+            assertEquals("$ws/settings/webhooks/${ep.id}", off.headers[HttpHeaders.Location])
+            assertFalse(webhookEndpoints.findById(ep.id!!)!!.enabled)
+
+            val on = client.post("$ws/settings/webhooks/${ep.id}/toggle") { append("enabled", "true") }
+            assertEquals("$ws/settings/webhooks/${ep.id}", on.headers[HttpHeaders.Location])
+            assertTrue(webhookEndpoints.findById(ep.id)!!.enabled)
+
+            assertEquals(
+                listOf(AuditEventType.ADMIN_WEBHOOK_DISABLED, AuditEventType.ADMIN_WEBHOOK_ENABLED),
+                auditLogPort.events.map { it.eventType },
+            )
+        }
+
+    @Test
+    fun `delete is confirmed in a disclosure, not a browser dialog`() =
+        adminTest { client ->
+            val ep = endpoint()
+
+            val html = client.get("$ws/settings/webhooks/${ep.id}").bodyAsText()
+
+            assertContains(html, "Delete this endpoint? Its delivery history is deleted too.")
+            assertContains(html, """action="$ws/settings/webhooks/${ep.id}/delete"""")
+            assertFalse(html.contains("data-confirm"))
+        }
+
+    @Test
+    fun `delete removes the endpoint and its deliveries`() =
+        adminTest { client ->
+            val ep = endpoint()
+            delivery(ep)
+
+            val response = client.post("$ws/settings/webhooks/${ep.id}/delete") {}
+
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertEquals("$ws/settings/webhooks", response.headers[HttpHeaders.Location])
+            assertEquals(null, webhookEndpoints.findById(ep.id!!))
+            assertEquals(0, webhookService.countFor(workspaceId, ep.id, failedOnly = false))
+            assertEquals(1, auditLogPort.events.count { it.eventType == AuditEventType.ADMIN_WEBHOOK_DELETED })
+            assertEquals(HttpStatusCode.NotFound, client.get("$ws/settings/webhooks/${ep.id}").status)
+        }
+
+    @Test
+    fun `regenerate shows the new secret once and the overlap note`() =
+        adminTest { client ->
+            val ep = endpoint()
+
+            val before = client.get("$ws/settings/webhooks/${ep.id}").bodyAsText()
+            assertContains(before, "The current secret keeps working for 24 hours. Update your receiver before then.")
+            assertContains(before, """action="$ws/settings/webhooks/${ep.id}/regenerate-secret"""")
+
+            val response = client.post("$ws/settings/webhooks/${ep.id}/regenerate-secret") {}
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            val rotated = webhookEndpoints.findById(ep.id!!)!!
+            assertEquals("s3cret-value", rotated.previousSecret)
+            val html = response.bodyAsText()
+            assertContains(html, """data-copy="${rotated.secret}"""")
+            assertContains(html, "New signing secret")
+            assertContains(html, "The previous secret also works until ")
+            assertFalse(html.contains("s3cret-value"), "the old secret is never shown")
+            assertEquals(
+                1,
+                auditLogPort.events.count { it.eventType == AuditEventType.ADMIN_WEBHOOK_SECRET_REGENERATED },
+            )
+        }
+
+    @Test
+    fun `the secret never appears on a later GET`() =
+        adminTest { client ->
+            val ep = endpoint()
+            client.post("$ws/settings/webhooks/${ep.id}/regenerate-secret") {}
+            val secret = webhookEndpoints.findById(ep.id!!)!!.secret
+
+            val html = client.get("$ws/settings/webhooks/${ep.id}").bodyAsText()
+
+            assertFalse(html.contains(secret))
+            assertContains(html, "Signing secret, hidden")
         }
 
     @Test

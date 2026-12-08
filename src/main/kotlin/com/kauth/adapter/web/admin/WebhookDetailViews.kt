@@ -56,7 +56,7 @@ private fun DIV.webhookDetailHeader(page: WebhookDetailPage) {
             } else {
                 span("badge badge--inactive") { +EnglishStrings.WEBHOOK_DISABLED }
             }
-            healthBadge(page.health.state)
+            webhookHealthBadge(page.health.state)
         },
         subtitleContent = { span("wh-url") { +endpoint.url } },
         actions = {
@@ -69,7 +69,7 @@ private fun DIV.webhookDetailHeader(page: WebhookDetailPage) {
     )
 }
 
-private fun FlowOrPhrasingContent.healthBadge(state: WebhookHealthState) {
+internal fun FlowOrPhrasingContent.webhookHealthBadge(state: WebhookHealthState) {
     val (modifier, label) =
         when (state) {
             WebhookHealthState.HEALTHY -> "badge--active" to EnglishStrings.WEBHOOK_HEALTH_HEALTHY
@@ -92,11 +92,12 @@ private fun MenuItems.webhookMoreItems(page: WebhookDetailPage) {
         post("${page.base}/toggle", EnglishStrings.WEBHOOK_ENABLE, fields = mapOf("enabled" to "true"))
     }
     divider()
-    post(
+    confirmPost(
         "${page.base}/delete",
         EnglishStrings.WEBHOOK_DELETE,
-        confirm = EnglishStrings.WEBHOOK_DELETE_CONFIRM,
-        danger = true,
+        message = EnglishStrings.WEBHOOK_DELETE_CONFIRM,
+        submitLabel = EnglishStrings.WEBHOOK_DELETE_SUBMIT,
+        cancelHref = page.base,
     )
 }
 
@@ -105,7 +106,7 @@ private fun MenuItems.webhookMoreItems(page: WebhookDetailPage) {
 private fun DIV.deliveriesCard(page: WebhookDetailPage) {
     div("ov-card") {
         id = "deliveries"
-        detailCardHead(EnglishStrings.WEBHOOK_DELIVERIES, page.total) {
+        detailCardHead(EnglishStrings.WEBHOOK_DELIVERIES, page.allTotal) {
             nav("segmented") {
                 attributes["aria-label"] = EnglishStrings.WEBHOOK_FILTER_LABEL
                 a(page.base, classes = "segmented__item") {
@@ -233,11 +234,16 @@ private fun DIV.secretCard(page: WebhookDetailPage) {
     div("ov-card secret-card") {
         id = "signing-secret"
         detailCardHead(EnglishStrings.WEBHOOK_SECRET)
-        p("detail-card__body secret-card__masked") {
-            span("secret-card__dots") {
-                attributes["aria-label"] = EnglishStrings.WEBHOOK_SECRET_MASKED_LABEL
-                +"••••••••••••••••"
-            }
+        secretRegenerateDisclosure(
+            action = "${page.base}/regenerate-secret",
+            cancelHref = page.base,
+            warning = EnglishStrings.WEBHOOK_SECRET_REGENERATE_WARNING,
+        )
+        val secret = page.newSecret
+        if (secret != null) {
+            newSecretBlock(secret, EnglishStrings.WEBHOOK_SECRET_NEW_LABEL)
+        } else {
+            maskedSecret(EnglishStrings.WEBHOOK_SECRET_MASKED_LABEL)
         }
         p("detail-card__body wh-secret__help") { +EnglishStrings.WEBHOOK_SECRET_HELP }
         val expiresAt = endpoint.previousSecretExpiresAt

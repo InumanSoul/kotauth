@@ -1277,7 +1277,8 @@ object EnglishStrings {
     const val WEBHOOK_DISABLE_HINT = "Events are dropped, not queued."
     const val WEBHOOK_ENABLE = "Enable endpoint"
     const val WEBHOOK_DELETE = "Delete endpoint…"
-    const val WEBHOOK_DELETE_CONFIRM = "Delete this webhook endpoint? All delivery history will be lost."
+    const val WEBHOOK_DELETE_CONFIRM = "Delete this endpoint? Its delivery history is deleted too."
+    const val WEBHOOK_DELETE_SUBMIT = "Delete endpoint"
     const val WEBHOOK_FAILING_ALL = "This endpoint failed {bad} of its last {total} deliveries, all with {error}."
     const val WEBHOOK_FAILING_MOST_RECENT =
         "This endpoint failed {bad} of its last {total} deliveries, most recently with {error}."
@@ -1343,6 +1344,25 @@ object EnglishStrings {
     const val WEBHOOK_SECRET_HELP =
         "Each request body is signed with HMAC-SHA256. Verify the signature header before trusting a payload."
     const val WEBHOOK_SECRET_OVERLAP = "The previous secret also works until {time}."
+    const val WEBHOOK_SECRET_REGENERATE_WARNING =
+        "The current secret keeps working for 24 hours. Update your receiver before then."
+    const val WEBHOOK_SECRET_NEW_LABEL = "New signing secret"
+    const val WEBHOOK_EDIT_TITLE = "Edit endpoint"
+    const val WEBHOOK_EDIT_SUBTITLE = "Change where {name} sends events and which events it sends."
+    const val WEBHOOK_FIELD_URL = "Target URL"
+    const val WEBHOOK_FIELD_URL_HINT = "Must be HTTPS for production use."
+    const val WEBHOOK_FIELD_DESCRIPTION = "Description"
+    const val WEBHOOK_FIELD_DESCRIPTION_PLACEHOLDER = "e.g. Slack alerts integration"
+    const val WEBHOOK_DETAILS_HEADING = "Endpoint details"
+    const val WEBHOOK_EVENTS_HEADING = "Events"
+    const val WEBHOOK_EVENTS_PICK = "Select which events trigger this webhook"
+    const val WEBHOOK_EVENTS_SELECTED = "{n} / {total} selected"
+    const val WEBHOOK_EVENTS_ALL = "All"
+    const val WEBHOOK_EVENTS_NONE = "None"
+    const val WEBHOOK_COL_HOST = "URL host"
+    const val WEBHOOK_COL_EVENTS = "Events"
+    const val WEBHOOK_EVENT_COUNT_ONE = "1 event"
+    const val WEBHOOK_EVENT_COUNT_MANY = "{n} events"
 
     // Admin — Overview: what needs attention
     const val OVERVIEW_ATTENTION = "Needs attention"

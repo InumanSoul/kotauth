@@ -17,6 +17,8 @@ data class WebhookDetailPage(
     val deliveries: List<WebhookDelivery>,
     /** How many deliveries the filter matches in all. */
     val total: Int,
+    /** How many deliveries the endpoint has in all, whichever filter is on. */
+    val allTotal: Int,
     val failedOnly: Boolean,
     /** The newest deliveries that count toward health, newest first. */
     val recent: List<WebhookDelivery>,
@@ -26,6 +28,8 @@ data class WebhookDetailPage(
     val now: Instant,
     val allWorkspaces: List<WorkspaceStub>,
     val loggedInAs: String,
+    /** The signing secret just issued, shown on this response only. */
+    val newSecret: String? = null,
 ) {
     val slug: String get() = workspace.slug
     val list: String get() = "/admin/workspaces/${workspace.slug}/settings/webhooks"

@@ -202,6 +202,15 @@ class WebhookService(
     ): List<WebhookDelivery> =
         deliveryRepository.recentForEndpoints(tenantId, listOf(endpointId), WebhookHealth.RECENT)[endpointId].orEmpty()
 
+    /** Each endpoint's health from its newest deliveries, test pings left out, in one read. */
+    fun healthFor(
+        tenantId: TenantId,
+        endpointIds: List<Int>,
+    ): Map<Int, WebhookHealthState> {
+        val recent = deliveryRepository.recentForEndpoints(tenantId, endpointIds, WebhookHealth.RECENT)
+        return endpointIds.associateWith { WebhookHealth.summarize(recent[it].orEmpty()).state }
+    }
+
     /**
      * Attempts the pending deliveries that are due at [now]: scheduled retries whose time has come, and fresh ones
      * whose first attempt never ran or whose claim lapsed (for example across a restart). Test pings are left alone.

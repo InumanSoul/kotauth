@@ -841,6 +841,31 @@ class MenuItems internal constructor(
         }
     }
 
+    /**
+     * A danger item that opens its confirmation inside the menu: a disclosure, so it works without JS and never
+     * needs a browser dialog.
+     */
+    fun confirmPost(
+        action: String,
+        label: String,
+        message: String,
+        submitLabel: String,
+        cancelHref: String,
+    ) {
+        list.details("menu__confirm") {
+            summary("menu__item menu__item--danger") { itemText(label, null) }
+            div("menu__confirm-panel") {
+                attributes["role"] = "alertdialog"
+                attributes["aria-label"] = submitLabel
+                p("menu__confirm-message") { +message }
+                form(action = action, method = FormMethod.post, classes = "menu__confirm-actions") {
+                    a(cancelHref, classes = "btn btn--ghost btn--sm") { +EnglishStrings.FORM_CANCEL }
+                    button(type = ButtonType.submit, classes = "btn btn--danger btn--sm") { +submitLabel }
+                }
+            }
+        }
+    }
+
     fun divider() {
         list.hr("menu__divider")
     }
