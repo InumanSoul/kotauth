@@ -20,6 +20,7 @@ class AuditLogGroupingTest {
         client: Int? = null,
         ip: String? = "192.168.65.1",
         secondsAgo: Long = 0,
+        details: Map<String, String> = emptyMap(),
     ) = AuditLogEntry(
         event =
             AuditEvent(
@@ -29,6 +30,7 @@ class AuditLogGroupingTest {
                 eventType = type,
                 ipAddress = ip,
                 userAgent = null,
+                details = details,
                 createdAt = base.minusSeconds(secondsAgo),
             ),
         username = null,
@@ -44,6 +46,20 @@ class AuditLogGroupingTest {
         assertEquals(11, group.size)
         assertEquals(base, group.first.event.createdAt)
         assertEquals(base.minusSeconds(10), group.last.event.createdAt)
+    }
+
+    @Test
+    fun `failures from one IP for different usernames do not group`() {
+        val groups =
+            groupConsecutive(
+                listOf(
+                    entry(type = AuditEventType.LOGIN_FAILED, details = mapOf("username" to "alice")),
+                    entry(type = AuditEventType.LOGIN_FAILED, details = mapOf("username" to "bob")),
+                    entry(type = AuditEventType.LOGIN_FAILED, details = mapOf("username" to "bob", "reason" to "x")),
+                ),
+            )
+
+        assertEquals(listOf(1, 2), groups.map { it.size })
     }
 
     @Test

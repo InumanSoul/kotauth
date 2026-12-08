@@ -9,7 +9,10 @@ data class AuditLogGroup(
     val size: Int,
 )
 
-/** Folds neighbours with the same type, user, application and IP address into one group, within [entries] only. */
+/**
+ * Folds neighbours with the same type, user, application, IP address and attempted username into one group,
+ * within [entries] only.
+ */
 fun groupConsecutive(entries: List<AuditLogEntry>): List<AuditLogGroup> {
     val groups = mutableListOf<AuditLogGroup>()
     entries.forEach { entry ->
@@ -30,4 +33,5 @@ private fun sameEvent(
     a.event.eventType == b.event.eventType &&
         a.event.userId == b.event.userId &&
         a.event.clientId == b.event.clientId &&
-        a.event.ipAddress == b.event.ipAddress
+        a.event.ipAddress == b.event.ipAddress &&
+        a.event.details["username"] == b.event.details["username"]
