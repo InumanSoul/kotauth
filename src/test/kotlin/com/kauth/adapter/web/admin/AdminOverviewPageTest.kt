@@ -284,7 +284,12 @@ class AdminOverviewPageTest : AuthenticationPageTestSupport() {
                     Tile("$ws/users", "Users", "3", "2 active · 1 disabled"),
                     Tile("$ws/applications", "Applications", "2", "1 active"),
                     Tile("$ws/sessions", "Active sessions", "2", "1 user signed in"),
-                    Tile("$ws/logs?c=signins&amp;range=24h", "Sign-ins, last 24 h", "1", "3 failed attempts"),
+                    Tile(
+                        "$ws/logs?c=signins&amp;range=24h",
+                        "Sign-ins, last 24 h",
+                        "1",
+                        "Completed sign-ins · 3 failed attempts",
+                    ),
                 ),
                 tiles,
             )
@@ -301,7 +306,7 @@ class AdminOverviewPageTest : AuthenticationPageTestSupport() {
             val tiles = tiles(client.get(ws).bodyAsText())
 
             assertEquals("All active", tiles[1].note)
-            assertEquals("1 failed attempt", tiles[3].note)
+            assertEquals("Completed sign-ins · 1 failed attempt", tiles[3].note)
             assertEquals("0 users signed in", tiles[2].note)
         }
 
@@ -309,7 +314,8 @@ class AdminOverviewPageTest : AuthenticationPageTestSupport() {
     fun `recent activity shows 6 rows and an All logs link`() =
         adminTest { client ->
             val jordan = member(11, "jordan")
-            (1..8).forEach { recent(AuditEventType.LOGIN_SUCCESS, ageSeconds = it * 60L, userId = jordan.id) }
+            (1..7).forEach { recent(AuditEventType.LOGIN_SUCCESS, ageSeconds = it * 60L, userId = jordan.id) }
+            recent(AuditEventType.SESSION_CREATED, ageSeconds = 30, userId = jordan.id)
             recent(AuditEventType.LOGIN_FAILED, ageSeconds = 1, ip = "203.0.113.4")
 
             val card = section(client.get(ws).bodyAsText(), "Recent activity")
@@ -322,7 +328,8 @@ class AdminOverviewPageTest : AuthenticationPageTestSupport() {
             assertContains(card, "203.0.113.4")
             assertContains(card, "activity-row__dot--succeeded")
             assertContains(card, "jordan")
-            assertContains(card, "login success")
+            assertContains(card, "Password accepted")
+            assertContains(card, "Signed in")
             assertContains(card, "data-local-time")
         }
 

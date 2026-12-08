@@ -51,7 +51,7 @@ class AdminLogsPageTest : AuthenticationPageTestSupport() {
             val html = client.get("$ws/logs").bodyAsText()
 
             assertEquals("24h", selectedRange(html))
-            assertContains(html, "login success")
+            assertContains(html, "Password accepted")
             assertFalse(html.contains("token issued"), "an event from 3 days ago is outside 24h")
             assertEquals(Instant::class, auditSearch.lastFilter!!.since!!::class)
         }
@@ -86,9 +86,27 @@ class AdminLogsPageTest : AuthenticationPageTestSupport() {
             val html = client.get("$ws/logs?c=failures").bodyAsText()
 
             assertContains(html, "login failed")
-            assertFalse(html.contains("login success"))
+            assertFalse(html.contains("Password accepted"))
             assertFalse(html.contains("token issued"))
             assertContains(html, """aria-current="true"""")
+        }
+
+    @Test
+    fun `a completed sign-in reads Signed in and an accepted password reads Password accepted`() =
+        adminTest { client ->
+            event(type = AuditEventType.SESSION_CREATED, ip = "10.0.0.1")
+            event(type = AuditEventType.LOGIN_SUCCESS, ip = "10.0.0.2")
+            event(type = AuditEventType.TOKEN_ISSUED, ip = "10.0.0.3")
+
+            val html = client.get("$ws/logs").bodyAsText()
+
+            assertContains(html, ">${EnglishStrings.LOGS_EVENT_SESSION_CREATED}<")
+            assertContains(html, ">${EnglishStrings.LOGS_EVENT_LOGIN_SUCCESS}<")
+            assertContains(html, ">token issued<")
+            assertFalse(html.contains("session created"))
+            assertFalse(html.contains("login success"))
+            assertEquals("Signed in", EnglishStrings.LOGS_EVENT_SESSION_CREATED)
+            assertEquals("Password accepted", EnglishStrings.LOGS_EVENT_LOGIN_SUCCESS)
         }
 
     @Test

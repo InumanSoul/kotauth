@@ -259,12 +259,13 @@ private fun DIV.overviewTiles(
             "$base/logs?c=signins&range=24h",
             EnglishStrings.OVERVIEW_SIGN_INS,
             overview.signIns.completed,
-            countText(
-                overview.signIns.failed,
-                EnglishStrings.OVERVIEW_SIGN_INS_NOTE_ONE,
-                EnglishStrings.OVERVIEW_SIGN_INS_NOTE,
-                "{failed}",
-            ),
+            EnglishStrings.OVERVIEW_SIGN_INS_HINT + " · " +
+                countText(
+                    overview.signIns.failed,
+                    EnglishStrings.OVERVIEW_SIGN_INS_NOTE_ONE,
+                    EnglishStrings.OVERVIEW_SIGN_INS_NOTE,
+                    "{failed}",
+                ),
         )
     }
 }
