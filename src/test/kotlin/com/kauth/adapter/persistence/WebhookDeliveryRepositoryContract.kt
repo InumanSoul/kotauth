@@ -323,6 +323,24 @@ abstract class WebhookDeliveryRepositoryContract {
         assertTrue(endpoints.findById(ep, ws)!!.enabled)
     }
 
+    @Test
+    fun `latestDelivered ignores test pings and other workspaces`() {
+        val ws = newTenant("latest-${unique()}")
+        val other = newTenant("latest-other-${unique()}")
+        val ep = endpoint(ws)
+        val theirs = endpoint(other)
+        assertNull(deliveries.latestDelivered(ep, ws))
+
+        deliver(ep, minutesAgo(30))
+        deliver(ep, minutesAgo(20), WebhookDeliveryStatus.FAILED)
+        deliver(ep, minutesAgo(1), eventType = WebhookEventType.TEST_PING)
+        deliver(theirs, minutesAgo(2))
+
+        assertEquals(minutesAgo(30), deliveries.latestDelivered(ep, ws))
+        assertNull(deliveries.latestDelivered(ep, other))
+        assertNull(deliveries.latestDelivered(theirs, ws))
+    }
+
     private fun endpoint(
         ws: TenantId,
         secret: String = "s",

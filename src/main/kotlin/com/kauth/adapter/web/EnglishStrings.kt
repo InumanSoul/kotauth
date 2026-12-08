@@ -1343,6 +1343,13 @@ object EnglishStrings {
     const val WEBHOOK_SECRET_REGENERATE_WARNING =
         "The current secret keeps working for 24 hours. Update your receiver before then."
     const val WEBHOOK_SECRET_NEW_LABEL = "New signing secret"
+    const val WEBHOOK_CREATED = "Webhook created."
+    const val WEBHOOK_SECRET_SIGNATURE_HELP =
+        "Verify each delivery with the X-KotAuth-Signature header: sha256= followed by the HMAC-SHA256 of the " +
+            "raw body, keyed with this secret."
+    const val WEBHOOK_SR_SEPARATOR = ", "
+    const val WEBHOOK_SR_HTTP = ", HTTP "
+    const val WEBHOOK_SR_ATTEMPT = ", attempt "
     const val WEBHOOK_EDIT_TITLE = "Edit endpoint"
     const val WEBHOOK_EDIT_SUBTITLE = "Change where {name} sends events and which events it sends."
     const val WEBHOOK_FIELD_URL = "Target URL"

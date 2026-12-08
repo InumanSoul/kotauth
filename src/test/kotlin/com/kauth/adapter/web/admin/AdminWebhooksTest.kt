@@ -253,15 +253,49 @@ class AdminWebhooksTest {
             val created = webhookEndpointRepo.findByTenantId(TenantId(2)).single()
             val page = "/admin/workspaces/acme/settings/webhooks/${created.id}"
             assertEquals(HttpStatusCode.Found, response.status)
-            assertEquals(page, response.headers[HttpHeaders.Location])
+            assertEquals("$page?created=1", response.headers[HttpHeaders.Location])
 
-            val shown = authed.get(page)
+            val shown = authed.get("$page?created=1")
             assertEquals("no-store", shown.headers[HttpHeaders.CacheControl])
-            assertContains(shown.bodyAsText(), """data-copy="${created.secret}"""")
+            val shownHtml = shown.bodyAsText()
+            assertContains(shownHtml, """data-copy="${created.secret}"""")
+            assertContains(shownHtml, "Webhook created.")
+            assertContains(shownHtml, "X-KotAuth-Signature")
+            assertFalse(shownHtml.contains("New signing secret"))
 
             val reloaded = authed.get(page).bodyAsText()
             assertFalse(reloaded.contains(created.secret))
             assertContains(reloaded, "Signing secret, hidden")
+        }
+
+    @Test
+    fun `another endpoint's page neither shows nor consumes the secret flash`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+            val other = seedEndpoint("other", "https://hooks.example.com/other", 1)
+
+            authed.submitForm(
+                url = "/admin/workspaces/acme/settings/webhooks",
+                formParameters =
+                    Parameters.build {
+                        append("url", "https://hooks.example.com/kotauth")
+                        append("events", "user.created")
+                    },
+            )
+            val created = webhookEndpointRepo.findByTenantId(TenantId(2)).single { it.id != other.id }
+            val base = "/admin/workspaces/acme/settings/webhooks"
+
+            val elsewhere = authed.get("$base/${other.id}").bodyAsText()
+            assertFalse(elsewhere.contains(created.secret))
+            assertFalse(elsewhere.contains("data-copy"))
+
+            assertContains(authed.get("$base/${created.id}").bodyAsText(), """data-copy="${created.secret}"""")
         }
 
     @Test

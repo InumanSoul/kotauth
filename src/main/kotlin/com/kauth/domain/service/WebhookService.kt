@@ -205,6 +205,12 @@ class WebhookService(
     ): List<WebhookDelivery> =
         deliveryRepository.recentForEndpoints(tenantId, listOf(endpointId), WebhookHealth.RECENT)[endpointId].orEmpty()
 
+    /** When the endpoint last delivered an event, however long ago; null if it never has. */
+    fun lastSuccessFor(
+        tenantId: TenantId,
+        endpointId: Int,
+    ): Instant? = deliveryRepository.latestDelivered(endpointId, tenantId)
+
     /** Each endpoint's health from its newest deliveries, test pings left out, in one read. */
     fun healthFor(
         tenantId: TenantId,

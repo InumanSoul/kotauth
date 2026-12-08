@@ -320,6 +320,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   its page, and **Regenerate…** returns to it, showing the secret on that one page view, never
   cached. Reloading the page shows it hidden and issues nothing again; before, a reload could
   resubmit the form and regenerate the secret.
+- **The webhook page keeps the Failed filter, reads clearly and shows the real last success.**
+  **Retry now** and **Send test event** from the Failed view return to it. A delivery row reads
+  to a screen reader as its time, event, result, HTTP status and attempt. **Last success** is the
+  endpoint's newest delivered event, however many failures came after it. A new secret's help
+  names the `X-KotAuth-Signature` header, and a just-created endpoint says "Webhook created."
 - **Editing a webhook endpoint no longer re-enables it.** Saving the edit form changes only the
   URL, description and events, so an endpoint disabled while the form was open stays disabled.
 - **A webhook description over 256 characters is refused.** The console form says so, and

@@ -204,20 +204,6 @@ fun main(args: Array<String> = emptyArray()) {
 // Ktor module — plugins + route registration
 // ---------------------------------------------------------------------------
 
-/**
- * Honors `X-Forwarded-*` from the one hop in front of us, taking the **last** entry.
- *
- * Ktor defaults to `useFirstProxy()`, which is the client's own value on any front-end that
- * *appends* rather than replaces — nginx's `$proxy_add_x_forwarded_for`, most ALBs, Cloudflare —
- * so every per-IP throttle becomes bypassable by rotating a header. The last entry is the address
- * the trusted proxy itself observed, which a client cannot forge. Where the proxy replaces the
- * header instead (the bundled `docker/Caddyfile`) first and last are the same single entry, so
- * this changes nothing there.
- *
- * A chain of more than one trusted hop needs a different offset; see docs/deploy/production.md.
- *
- * Shared with the route tests so they exercise the deployed configuration rather than a copy.
- */
 private fun purgeExpiredRows(services: ServiceGraph) {
     try {
         val deleted = services.sessionRepository.deleteExpired()
@@ -252,6 +238,20 @@ private fun cleanUpWebhooks(services: ServiceGraph) {
     }
 }
 
+/**
+ * Honors `X-Forwarded-*` from the one hop in front of us, taking the **last** entry.
+ *
+ * Ktor defaults to `useFirstProxy()`, which is the client's own value on any front-end that
+ * *appends* rather than replaces — nginx's `$proxy_add_x_forwarded_for`, most ALBs, Cloudflare —
+ * so every per-IP throttle becomes bypassable by rotating a header. The last entry is the address
+ * the trusted proxy itself observed, which a client cannot forge. Where the proxy replaces the
+ * header instead (the bundled `docker/Caddyfile`) first and last are the same single entry, so
+ * this changes nothing there.
+ *
+ * A chain of more than one trusted hop needs a different offset; see docs/deploy/production.md.
+ *
+ * Shared with the route tests so they exercise the deployed configuration rather than a copy.
+ */
 internal fun Application.installTrustedProxyHeaders(
     proxies: TrustedProxies? = null,
     clientIpHeader: String? = null,

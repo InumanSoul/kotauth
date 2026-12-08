@@ -182,6 +182,71 @@ class AdminWebhookDetailPageTest : AuthenticationPageTestSupport() {
         }
 
     @Test
+    fun `retry from the failed view returns to the failed view`() =
+        adminTest { client ->
+            val ep = endpoint()
+            val failed = delivery(ep)
+
+            val response =
+                client.post("$ws/settings/webhooks/${ep.id}/deliveries/${failed.id}/retry") { append("f", "failed") }
+
+            assertEquals(
+                "$ws/settings/webhooks/${ep.id}?f=failed&open=${failed.id}#delivery-${failed.id}",
+                response.headers[HttpHeaders.Location],
+            )
+        }
+
+    @Test
+    fun `test from the failed view returns to the failed view`() =
+        adminTest { client ->
+            val ep = endpoint()
+
+            val response = client.post("$ws/settings/webhooks/${ep.id}/test") { append("f", "failed") }
+
+            assertEquals("$ws/settings/webhooks/${ep.id}?f=failed&sent=test", response.headers[HttpHeaders.Location])
+        }
+
+    @Test
+    fun `the failed view posts its filter and the unfiltered view does not`() =
+        adminTest { client ->
+            val ep = endpoint()
+            delivery(ep)
+
+            val failed = client.get("$ws/settings/webhooks/${ep.id}?f=failed").bodyAsText()
+            val all = client.get("$ws/settings/webhooks/${ep.id}").bodyAsText()
+
+            assertContains(failed, """name="f" value="failed"""")
+            assertFalse(all.contains("""name="f""""))
+        }
+
+    @Test
+    fun `a delivery row reads as separate parts`() =
+        adminTest { client ->
+            val ep = endpoint()
+            delivery(ep, http = 500)
+
+            val html = client.get("$ws/settings/webhooks/${ep.id}").bodyAsText()
+
+            assertContains(html, """<span class="sr-only">, </span><span class="wh-mono">user.created</span>""")
+            assertContains(html, """<span class="sr-only">, HTTP </span><span class="wh-mono">500</span>""")
+            assertContains(html, """<span class="sr-only">, attempt </span><span>3 of 3</span>""")
+        }
+
+    @Test
+    fun `last success older than the newest deliveries is shown`() =
+        adminTest { client ->
+            val ep = endpoint()
+            delivery(ep, status = WebhookDeliveryStatus.DELIVERED, http = 200, ageSeconds = 100_000)
+            repeat(60) { delivery(ep, ageSeconds = 10L + it) }
+
+            val html = client.get("$ws/settings/webhooks/${ep.id}").bodyAsText()
+
+            val lastSuccess = html.substringAfter("Last success").substringBefore("Last error")
+            assertContains(lastSuccess, "<time")
+            assertFalse(lastSuccess.contains("Never"))
+        }
+
+    @Test
     fun `retry on a delivered row redirects back without an attempt or audit`() =
         adminTest { client ->
             val ep = endpoint()
@@ -424,6 +489,8 @@ class AdminWebhookDetailPageTest : AuthenticationPageTestSupport() {
             val html = shown.bodyAsText()
             assertContains(html, """data-copy="${rotated.secret}"""")
             assertContains(html, "New signing secret")
+            assertFalse(html.contains("Webhook created."))
+            assertContains(html, "X-KotAuth-Signature")
             assertContains(html, "The previous secret also works until ")
             assertFalse(html.contains("s3cret-value"), "the old secret is never shown")
 

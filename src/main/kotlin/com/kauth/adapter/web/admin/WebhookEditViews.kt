@@ -21,9 +21,9 @@ internal fun webhookEditPageView(page: WebhookEditPage): HTML.() -> Unit =
         ) {
             pageBody(PageKind.FORM) {
                 adminPage(
-                    "Workspaces" to "/admin",
+                    EnglishStrings.ADMIN_CRUMB_WORKSPACES to "/admin",
                     slug to "/admin/workspaces/$slug",
-                    "Settings" to "/admin/workspaces/$slug/settings",
+                    EnglishStrings.ADMIN_CRUMB_SETTINGS to "/admin/workspaces/$slug/settings",
                     EnglishStrings.ADMIN_NAV_WEBHOOKS to "/admin/workspaces/$slug/settings/webhooks",
                     page.name to page.base,
                     title = EnglishStrings.WEBHOOK_EDIT_TITLE,
