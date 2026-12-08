@@ -278,6 +278,23 @@ class PostgresSessionRepository : SessionRepository {
             query.count().toInt()
         }
 
+    override fun activeSessionUsers(
+        tenantId: TenantId,
+        now: Instant,
+    ): Int =
+        transaction {
+            val users = SessionsTable.userId.countDistinct()
+            SessionsTable
+                .select(users)
+                .where {
+                    (SessionsTable.tenantId eq tenantId.value) and
+                        SessionsTable.userId.isNotNull() and
+                        SessionsTable.revokedAt.isNull() and
+                        (SessionsTable.expiresAt greater now.toOffsetDateTime())
+                }.single()[users]
+                .toInt()
+        }
+
     override fun findUsableByUserAndClient(
         tenantId: TenantId,
         userId: UserId,

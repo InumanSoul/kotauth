@@ -37,10 +37,4 @@ interface WorkspaceOverviewQuery {
         window: Duration,
         min: Int,
     ): FailureBurst?
-
-    /** Distinct users with a session that is neither revoked nor expired at [now]; machine sessions have none. */
-    fun activeSessionUsers(
-        tenantId: TenantId,
-        now: Instant,
-    ): Int
 }

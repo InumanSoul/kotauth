@@ -24,7 +24,6 @@ class PostgresWorkspaceOverviewQueryContractTest : WorkspaceOverviewQueryContrac
     private val tenants = PostgresTenantRepository(EncryptionService("test-secret-key-for-overview-query!"))
 
     override val users = PostgresUserRepository()
-    override val sessions = PostgresSessionRepository()
     override val query = PostgresWorkspaceOverviewQuery()
 
     @BeforeAll

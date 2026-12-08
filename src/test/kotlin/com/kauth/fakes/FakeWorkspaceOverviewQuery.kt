@@ -11,13 +11,11 @@ import java.time.Duration
 import java.time.Instant
 
 /**
- * [WorkspaceOverviewQuery] over events added by hand, the user fake and the session fake, with the database's
- * window semantics: a burst ends at a failure and reaches back [Duration] inclusive, peers at the same instant
- * included.
+ * [WorkspaceOverviewQuery] over events added by hand and the user fake, with the database's window semantics:
+ * a burst ends at a failure and reaches back [Duration] inclusive, peers at the same instant included.
  */
 class FakeWorkspaceOverviewQuery(
     private val users: UserRepository,
-    private val sessions: FakeSessionRepository,
 ) : WorkspaceOverviewQuery {
     private val store = mutableListOf<AuditEvent>()
 
@@ -67,17 +65,6 @@ class FakeWorkspaceOverviewQuery(
             .maxWithOrNull(compareBy({ it.second }, { it.first.at }, { it.first.index }))
             ?.let { (end, count) -> FailureBurst(end.who, end.isIp, count, end.at) }
     }
-
-    override fun activeSessionUsers(
-        tenantId: TenantId,
-        now: Instant,
-    ): Int =
-        sessions
-            .all()
-            .filter { it.tenantId == tenantId && it.revokedAt == null && it.expiresAt.isAfter(now) }
-            .mapNotNull { it.userId }
-            .distinct()
-            .size
 
     private class Failure(
         val index: Int,

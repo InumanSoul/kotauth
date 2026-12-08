@@ -91,23 +91,6 @@ class PostgresWorkspaceOverviewQuery : WorkspaceOverviewQuery {
         }
     }
 
-    override fun activeSessionUsers(
-        tenantId: TenantId,
-        now: Instant,
-    ): Int {
-        val sql =
-            """
-            SELECT COUNT(DISTINCT user_id) FROM sessions
-            WHERE tenant_id = ? AND user_id IS NOT NULL AND revoked_at IS NULL AND expires_at > ?
-            """.trimIndent()
-        return transaction {
-            exec(sql, listOf(IntegerColumnType() to tenantId.value, timestamp(now)), StatementType.SELECT) { rs ->
-                rs.next()
-                rs.getInt(1)
-            }
-        } ?: 0
-    }
-
     private companion object {
         const val NANOS_PER_SECOND = 1_000_000_000.0
 

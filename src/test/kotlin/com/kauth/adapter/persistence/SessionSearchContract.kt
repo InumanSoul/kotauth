@@ -15,6 +15,7 @@ import com.kauth.domain.service.AdminResult
 import com.kauth.domain.service.AdminSessionService
 import com.kauth.fakes.FakeAuditLogPort
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -244,6 +245,29 @@ abstract class SessionSearchContract {
         assertEquals(1, revoked, "the cascaded impersonation row is not counted")
         assertNotNull(assertNotNull(sessions.findById(adminSession.id!!)).revokedAt)
         assertNotNull(assertNotNull(sessions.findById(impersonation.id!!)).revokedAt)
+    }
+
+    @Test
+    fun `active session users counts distinct users, excluding revoked and expired sessions`() {
+        val now = Instant.now().truncatedTo(ChronoUnit.MICROS)
+        val tenant = newTenant("signed-in-${unique()}")
+        val (alice, bob, carol, dave, erin) = listOf("alice", "bob", "carol", "dave", "erin").map { user(tenant, it) }
+        session(tenant, alice, null, expiresAt = now.plusSeconds(600))
+        session(tenant, alice, null, expiresAt = now.plusSeconds(900))
+        session(tenant, bob, null, expiresAt = now.plusSeconds(120))
+        val revoked = session(tenant, carol, null, expiresAt = now.plusSeconds(600))
+        sessions.revoke(revoked.id!!, now.minusSeconds(60))
+        session(tenant, dave, null, expiresAt = now.minusSeconds(1))
+        session(tenant, erin, null, expiresAt = now)
+        session(tenant, null, app(tenant, "Machine"), expiresAt = now.plusSeconds(600))
+        val other = newTenant("signed-in-other-${unique()}")
+        session(other, user(other, "alice"), null, expiresAt = now.plusSeconds(600))
+        session(other, user(other, "frank"), null, expiresAt = now.plusSeconds(600))
+
+        assertEquals(2, sessions.activeSessionUsers(tenant, now))
+        assertEquals(1, sessions.activeSessionUsers(tenant, now.plusSeconds(700)), "only alice's later session is left")
+        assertEquals(2, sessions.activeSessionUsers(other, now))
+        assertEquals(0, sessions.activeSessionUsers(newTenant("signed-in-none-${unique()}"), now))
     }
 
     @Test

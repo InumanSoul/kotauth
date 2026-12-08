@@ -3,12 +3,10 @@ package com.kauth.adapter.persistence
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventSets
 import com.kauth.domain.model.AuditEventType
-import com.kauth.domain.model.Session
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
 import com.kauth.domain.port.FailureBurst
-import com.kauth.domain.port.SessionRepository
 import com.kauth.domain.port.UserRepository
 import com.kauth.domain.port.WorkspaceOverviewQuery
 import java.time.Duration
@@ -22,7 +20,6 @@ import kotlin.test.assertNull
 /** The Overview's figures, run against the fake and against Postgres. */
 abstract class WorkspaceOverviewQueryContract {
     protected abstract val users: UserRepository
-    protected abstract val sessions: SessionRepository
     protected abstract val query: WorkspaceOverviewQuery
 
     /** A new, empty workspace in this implementation's world. */
@@ -131,6 +128,17 @@ abstract class WorkspaceOverviewQueryContract {
     }
 
     @Test
+    fun `failures with neither a user nor an IP are no burst`() {
+        val ws = newTenant("overview-nobody-${unique()}")
+        spread(hoursAgo(1), Duration.ofMinutes(1), 10).forEach {
+            seed(event(ws, AuditEventType.LOGIN_FAILED, null, null, it))
+        }
+
+        assertNull(burst(ws))
+        assertNull(query.worstFailureBurst(ws, since, window, 1))
+    }
+
+    @Test
     fun `the worst burst wins, and its endedAt is the last failure in it`() {
         val ws = newTenant("overview-worst-${unique()}")
         val alice = user(ws, "alice")
@@ -188,31 +196,6 @@ abstract class WorkspaceOverviewQueryContract {
         assertEquals(FailureBurst("10.0.0.9", isIp = true, count = 10, endedAt = times.last()), burst(ws))
     }
 
-    @Test
-    fun `active session users counts distinct users, excluding revoked and expired sessions`() {
-        val ws = newTenant("overview-sessions-${unique()}")
-        val alice = user(ws, "alice")
-        val bob = user(ws, "bob")
-        val carol = user(ws, "carol")
-        val dave = user(ws, "dave")
-        val erin = user(ws, "erin")
-        session(ws, alice, expiresAt = now.plusSeconds(600))
-        session(ws, alice, expiresAt = now.plusSeconds(900))
-        session(ws, bob, expiresAt = now.plusSeconds(1))
-        session(ws, carol, expiresAt = now.plusSeconds(600), revokedAt = now.minusSeconds(60))
-        session(ws, dave, expiresAt = now.minusSeconds(1))
-        session(ws, erin, expiresAt = now)
-        session(ws, null, expiresAt = now.plusSeconds(600)) // client credentials
-        val foreign = newTenant("overview-sessions-other-${unique()}")
-        session(foreign, user(foreign, "alice"), expiresAt = now.plusSeconds(600))
-        session(foreign, user(foreign, "frank"), expiresAt = now.plusSeconds(600))
-
-        assertEquals(2, query.activeSessionUsers(ws, now))
-        assertEquals(1, query.activeSessionUsers(ws, now.plusSeconds(700)), "only alice's later session is left")
-        assertEquals(2, query.activeSessionUsers(foreign, now))
-        assertEquals(0, query.activeSessionUsers(newTenant("overview-none-${unique()}"), now))
-    }
-
     // ---- seed ----
 
     private fun burst(
@@ -234,30 +217,9 @@ abstract class WorkspaceOverviewQueryContract {
         ws: TenantId,
         type: AuditEventType,
         user: UserId?,
-        ip: String,
+        ip: String?,
         at: Instant,
     ) = AuditEvent(ws, user, null, type, ip, "agent", emptyMap(), at)
-
-    private fun session(
-        ws: TenantId,
-        user: UserId?,
-        expiresAt: Instant,
-        revokedAt: Instant? = null,
-    ) {
-        sessions.save(
-            Session(
-                tenantId = ws,
-                userId = user,
-                clientId = null,
-                accessTokenHash = UUID.randomUUID().toString().replace("-", ""),
-                refreshTokenHash = null,
-                createdAt = now.minusSeconds(3600),
-                expiresAt = expiresAt,
-                lastActivityAt = now.minusSeconds(3600),
-                revokedAt = revokedAt,
-            ),
-        )
-    }
 
     private fun user(
         ws: TenantId,
