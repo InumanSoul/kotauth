@@ -42,26 +42,12 @@ class FakeWebhookDeliveryRepository(
     }
 
     @Synchronized
-    override fun update(delivery: WebhookDelivery) {
-        delivery.id?.let { store[it] = delivery }
-    }
-
-    @Synchronized
     override fun recordOutcome(delivery: WebhookDelivery): Boolean {
         val id = delivery.id ?: return false
         if (store[id]?.attempts != delivery.attempts) return false
         store[id] = delivery
         return true
     }
-
-    override fun findByEndpointId(
-        endpointId: Int,
-        limit: Int,
-    ): List<WebhookDelivery> =
-        snapshot()
-            .filter { it.endpointId == endpointId }
-            .sortedByDescending { it.createdAt }
-            .take(limit)
 
     override fun recentForEndpoints(
         tenantId: TenantId,
@@ -78,23 +64,8 @@ class FakeWebhookDeliveryRepository(
             .mapValues { (_, newestFirst) -> newestFirst.take(perEndpoint) }
     }
 
-    override fun findByTenantId(
-        tenantId: TenantId,
-        limit: Int,
-    ): List<WebhookDelivery> {
-        // In production this joins on endpoint.tenantId — here we need the endpoint repo
-        // For simplicity, return all deliveries (tests scope by endpointId anyway)
-        return snapshot().sortedByDescending { it.createdAt }.take(limit)
-    }
-
     @Synchronized
     override fun findById(id: Int): WebhookDelivery? = store[id]
-
-    override fun findPending(limit: Int): List<WebhookDelivery> =
-        snapshot()
-            .filter { it.status == WebhookDeliveryStatus.PENDING }
-            .sortedBy { it.createdAt }
-            .take(limit)
 
     override fun findById(
         id: Int,

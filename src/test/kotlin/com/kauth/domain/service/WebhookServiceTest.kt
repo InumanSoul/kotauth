@@ -133,62 +133,6 @@ class WebhookServiceTest {
     }
 
     // =========================================================================
-    // recentDeliveries / deliveriesForEndpoint
-    // =========================================================================
-
-    @Test
-    fun `recentDeliveries - returns deliveries for tenant`() {
-        endpointService.create(TenantId(1), "https://a.com/hook", setOf(WebhookEventType.USER_CREATED))
-        svc.dispatch(
-            tenantId = TenantId(1),
-            eventType = WebhookEventType.USER_CREATED,
-            payloadData = mapOf("id" to 1),
-        )
-        svc.dispatch(
-            tenantId = TenantId(1),
-            eventType = WebhookEventType.USER_CREATED,
-            payloadData = mapOf("id" to 2),
-        )
-
-        val recent = svc.recentDeliveries(tenantId = TenantId(1), limit = 10)
-        assertEquals(2, recent.size)
-    }
-
-    @Test
-    fun `deliveriesForEndpoint - scoped to specific endpoint`() {
-        val ep1 =
-            (
-                endpointService.create(
-                    TenantId(1),
-                    "https://a.com/hook",
-                    setOf(WebhookEventType.USER_CREATED),
-                ) as WebhookResult.Success
-            ).endpoint
-        val ep2 =
-            (
-                endpointService.create(
-                    TenantId(1),
-                    "https://b.com/hook",
-                    setOf(WebhookEventType.USER_CREATED),
-                ) as WebhookResult.Success
-            ).endpoint
-
-        svc.dispatch(
-            tenantId = TenantId(1),
-            eventType = WebhookEventType.USER_CREATED,
-            payloadData = mapOf("id" to 1),
-        )
-
-        val ep1Deliveries = svc.deliveriesForEndpoint(ep1.id!!, limit = 10)
-        val ep2Deliveries = svc.deliveriesForEndpoint(ep2.id!!, limit = 10)
-
-        assertEquals(1, ep1Deliveries.size)
-        assertEquals(1, ep2Deliveries.size)
-        assertEquals(ep1.id, ep1Deliveries.first().endpointId)
-        assertEquals(ep2.id, ep2Deliveries.first().endpointId)
-    }
-
-    // =========================================================================
     // Delivery engine
     // =========================================================================
 

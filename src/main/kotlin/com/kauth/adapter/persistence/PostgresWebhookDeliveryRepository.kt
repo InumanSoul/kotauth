@@ -68,12 +68,6 @@ class PostgresWebhookDeliveryRepository : WebhookDeliveryRepository {
             delivery.copy(id = insertedId)
         }
 
-    override fun update(delivery: WebhookDelivery) =
-        transaction {
-            writeOutcome(delivery, WebhookDeliveriesTable.id eq delivery.id!!)
-            Unit
-        }
-
     override fun recordOutcome(delivery: WebhookDelivery): Boolean =
         transaction {
             writeOutcome(
@@ -98,19 +92,6 @@ class PostgresWebhookDeliveryRepository : WebhookDeliveryRepository {
             it[responseSnippet] = delivery.responseSnippet
             it[error] = delivery.error?.value
             it[nextAttemptAt] = delivery.nextAttemptAt?.asStoredTimestamp()
-        }
-
-    override fun findByEndpointId(
-        endpointId: Int,
-        limit: Int,
-    ): List<WebhookDelivery> =
-        transaction {
-            WebhookDeliveriesTable
-                .selectAll()
-                .where { WebhookDeliveriesTable.endpointId eq endpointId }
-                .orderBy(WebhookDeliveriesTable.createdAt, SortOrder.DESC)
-                .limit(limit)
-                .map { it.toDelivery() }
         }
 
     override fun recentForEndpoints(
@@ -141,21 +122,6 @@ class PostgresWebhookDeliveryRepository : WebhookDeliveryRepository {
             ) + ids.map { IntegerColumnType() to it }
         return select(sql, args).groupBy { it.endpointId }
     }
-
-    override fun findByTenantId(
-        tenantId: TenantId,
-        limit: Int,
-    ): List<WebhookDelivery> =
-        transaction {
-            // Join to endpoint table to filter by tenant; selectAll() returns columns from both tables.
-            // toDelivery() only reads WebhookDeliveriesTable columns so the extra endpoint columns are safe.
-            (WebhookDeliveriesTable innerJoin WebhookEndpointsTable)
-                .selectAll()
-                .where { WebhookEndpointsTable.tenantId eq tenantId.value }
-                .orderBy(WebhookDeliveriesTable.createdAt, SortOrder.DESC)
-                .limit(limit)
-                .map { it.toDelivery() }
-        }
 
     override fun findById(id: Int): WebhookDelivery? =
         transaction {
@@ -255,16 +221,6 @@ class PostgresWebhookDeliveryRepository : WebhookDeliveryRepository {
     override fun purgeOlderThan(cutoff: Instant): Int =
         transaction {
             WebhookDeliveriesTable.deleteWhere { WebhookDeliveriesTable.createdAt less cutoff.asStoredTimestamp() }
-        }
-
-    override fun findPending(limit: Int): List<WebhookDelivery> =
-        transaction {
-            WebhookDeliveriesTable
-                .selectAll()
-                .where { WebhookDeliveriesTable.status eq WebhookDeliveryStatus.PENDING.value }
-                .orderBy(WebhookDeliveriesTable.createdAt, SortOrder.ASC)
-                .limit(limit)
-                .map { it.toDelivery() }
         }
 
     private fun select(

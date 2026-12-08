@@ -199,9 +199,10 @@ abstract class WebhookDeliveryRepositoryContract {
     }
 
     @Test
-    fun `update round-trips duration, snippet, error and next attempt`() {
+    fun `recordOutcome round-trips duration, snippet, error and next attempt`() {
         val ws = newTenant("update-${unique()}")
         val d = deliver(endpoint(ws), minutesAgo(3), WebhookDeliveryStatus.PENDING, 0)
+        assertTrue(deliveries.claimAttempt(d.id!!, expectedAttempts = 0, now = minutesAgo(1), leaseUntil = lease))
         val attempted =
             d.copy(
                 attempts = 1,
@@ -213,11 +214,11 @@ abstract class WebhookDeliveryRepositoryContract {
                 nextAttemptAt = now.plusSeconds(30),
             )
 
-        deliveries.update(attempted)
+        assertTrue(deliveries.recordOutcome(attempted))
 
         assertEquals(attempted, deliveries.findById(d.id!!, ws))
         val answered = attempted.copy(responseStatus = 503, error = null, nextAttemptAt = null, durationMs = 12)
-        deliveries.update(answered)
+        assertTrue(deliveries.recordOutcome(answered))
         assertEquals(answered, deliveries.findById(d.id!!))
     }
 

@@ -181,16 +181,6 @@ class WebhookService(
     /** Deletes deliveries created more than [RETENTION] before [now]; returns how many went. */
     fun purgeOldDeliveries(now: Instant = clock()): Int = deliveryRepository.purgeOlderThan(now.minus(RETENTION))
 
-    fun recentDeliveries(
-        tenantId: TenantId,
-        limit: Int = 50,
-    ): List<WebhookDelivery> = deliveryRepository.findByTenantId(tenantId, limit)
-
-    fun deliveriesForEndpoint(
-        endpointId: Int,
-        limit: Int = 50,
-    ): List<WebhookDelivery> = deliveryRepository.findByEndpointId(endpointId, limit)
-
     /** One endpoint's deliveries, newest first; [failedOnly] keeps the failed and retrying ones. */
     fun deliveriesFor(
         tenantId: TenantId,
