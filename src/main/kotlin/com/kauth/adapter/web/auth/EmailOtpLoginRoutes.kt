@@ -1,5 +1,6 @@
 package com.kauth.adapter.web.auth
 
+import com.kauth.adapter.web.ViewContext
 import com.kauth.domain.model.AuthMethods
 import com.kauth.domain.port.RateLimiterPort
 import com.kauth.domain.service.EmailOtpService
@@ -233,7 +234,7 @@ private suspend fun handleVerifyOtp(
                     ctx = ctx.viewContext,
                     email = otp.email,
                     byIdentifier = otp.byIdentifier,
-                    error = result.error.enterCodeMessage(),
+                    error = result.error.enterCodeMessage(ctx.viewContext),
                 ),
             )
         is OtpVerifyResult.Success -> {
@@ -267,11 +268,11 @@ private suspend fun handleVerifyOtp(
 }
 
 /** What the enter-code page says about a refused code. */
-internal fun OtpError.enterCodeMessage(): String =
+internal fun OtpError.enterCodeMessage(ctx: ViewContext): String =
     when (this) {
-        OtpError.InvalidOtp -> "Wrong code. Try again or request a new one."
-        OtpError.ChallengeExpired -> "That code has expired. Request a new one."
-        OtpError.TooManyAttempts -> "Too many attempts. Try again later."
-        OtpError.InvalidClient, OtpError.InvalidScope -> "Sign-in is misconfigured. Contact support."
-        OtpError.TenantNotFound -> "Workspace not found."
+        OtpError.InvalidOtp -> ctx.t("EMAIL_OTP_ERROR_INVALID")
+        OtpError.ChallengeExpired -> ctx.t("EMAIL_OTP_ERROR_EXPIRED")
+        OtpError.TooManyAttempts -> ctx.t("EMAIL_OTP_ERROR_TOO_MANY_ATTEMPTS")
+        OtpError.InvalidClient, OtpError.InvalidScope -> ctx.t("EMAIL_OTP_ERROR_MISCONFIGURED")
+        OtpError.TenantNotFound -> ctx.t("EMAIL_OTP_ERROR_WORKSPACE_NOT_FOUND")
     }

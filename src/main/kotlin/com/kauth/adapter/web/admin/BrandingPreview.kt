@@ -104,7 +104,7 @@ internal fun brandingPreviewHtml(
                     tenantSlug = workspace.slug,
                     ctx = ctx,
                     email = EnglishStrings.BRANDING_PREVIEW_SAMPLE_EMAIL,
-                    error = OtpError.ChallengeExpired.enterCodeMessage().takeIf { state == PreviewState.ERROR },
+                    error = OtpError.ChallengeExpired.enterCodeMessage(ctx).takeIf { state == PreviewState.ERROR },
                     resent = state == PreviewState.SUCCESS,
                 )
         }
@@ -137,7 +137,7 @@ private fun registerPreview(
     return AuthView.registerPage(
         tenantSlug = workspace.slug,
         ctx = ctx,
-        error = AuthError.EmailAlreadyExists.toMessage().takeIf { state == PreviewState.ERROR },
+        error = AuthError.EmailAlreadyExists.toMessage(ctx).takeIf { state == PreviewState.ERROR },
         passwordPolicy = security,
         passwordLoginEnabled = security.passwordLoginEnabled,
         loginIdentifierMode = security.loginIdentifierMode,

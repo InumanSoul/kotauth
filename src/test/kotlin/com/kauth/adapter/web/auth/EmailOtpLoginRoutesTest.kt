@@ -12,6 +12,7 @@ import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
+import com.kauth.domain.port.TranslationPort
 import com.kauth.domain.service.AuthService
 import com.kauth.domain.service.CredentialFlowService
 import com.kauth.domain.service.EmailOtpService
@@ -35,6 +36,7 @@ import com.kauth.fakes.FakeSessionRepository
 import com.kauth.fakes.FakeTenantRepository
 import com.kauth.fakes.FakeTokenPort
 import com.kauth.fakes.FakeUserRepository
+import com.kauth.infrastructure.BundleTranslation
 import com.kauth.infrastructure.EncryptionService
 import com.kauth.infrastructure.EnglishOnlyTranslation
 import com.kauth.infrastructure.InMemoryRateLimiter
@@ -51,6 +53,7 @@ import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import java.nio.file.Path
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -190,7 +193,10 @@ class EmailOtpLoginRoutesTest {
 
     private val mfaRepository = FakeMfaRepository()
 
-    private fun appBlock(mfa: MfaService? = null): io.ktor.server.application.Application.() -> Unit =
+    private fun appBlock(
+        mfa: MfaService? = null,
+        translation: TranslationPort = EnglishOnlyTranslation(),
+    ): io.ktor.server.application.Application.() -> Unit =
         {
             install(ContentNegotiation) { json() }
             routing {
@@ -203,7 +209,7 @@ class EmailOtpLoginRoutesTest {
                     tokenRateLimiter = limiter,
                     credentialFlowService = selfService(),
                     encryptionService = encryptionService,
-                    translationPort = EnglishOnlyTranslation(),
+                    translationPort = translation,
                     emailOtpService = otpService(),
                     otpIpRateLimiter = limiter,
                     mfaService = mfa,
@@ -366,6 +372,35 @@ class EmailOtpLoginRoutesTest {
                 }
             assertEquals(HttpStatusCode.OK, verify.status)
             assertTrue("Wrong code" in verify.bodyAsText())
+        }
+
+    @Test
+    fun `an expired email code shows the message in Spanish`() =
+        testApplication {
+            application(appBlock(translation = BundleTranslation(Path.of("docs/i18n"))))
+            val noFollow = createClient { followRedirects = false }
+            val send =
+                noFollow.submitForm(
+                    url = "/t/acme/email-otp/send",
+                    formParameters = Parameters.build { append("email", "alice@acme.com") },
+                )
+            val cookieValue =
+                send.headers["Set-Cookie"]!!
+                    .substringAfter("KOTAUTH_AUTH_CONTEXT=")
+                    .substringBefore(";")
+            challenges.expireAll()
+
+            val verify =
+                noFollow.submitForm(
+                    url = "/t/acme/email-otp/verify",
+                    formParameters = Parameters.build { append("code", "999999") },
+                ) {
+                    header("Cookie", "KOTAUTH_AUTH_CONTEXT=$cookieValue")
+                    header("Accept-Language", "es")
+                }
+            val body = verify.bodyAsText()
+            assertTrue("Ese código caducó. Solicita uno nuevo." in body, body)
+            assertFalse("That code has expired" in body)
         }
 
     @Test

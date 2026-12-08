@@ -410,25 +410,23 @@ internal fun OAuthError.toDescription(): String =
         is OAuthError.UserInactive -> "The user cannot sign in"
     }
 
-internal fun AuthError.toMessage(): String =
+internal fun AuthError.toMessage(ctx: ViewContext): String =
     when (this) {
-        is AuthError.InvalidCredentials -> EnglishStrings.LOGIN_INVALID_CREDENTIALS
-        is AuthError.TenantNotFound -> "Tenant not found."
-        is AuthError.RegistrationDisabled -> "Registration is not enabled for this tenant."
-        is AuthError.UserAlreadyExists -> "That username is already taken."
-        is AuthError.EmailAlreadyExists -> "An account with that email already exists."
-        is AuthError.WeakPassword -> "Password must be at least $minLength characters."
+        is AuthError.InvalidCredentials -> ctx.t("LOGIN_INVALID_CREDENTIALS")
+        is AuthError.TenantNotFound -> ctx.t("AUTH_ERROR_TENANT_NOT_FOUND")
+        is AuthError.RegistrationDisabled -> ctx.t("AUTH_ERROR_REGISTRATION_DISABLED")
+        is AuthError.UserAlreadyExists -> ctx.t("AUTH_ERROR_USERNAME_TAKEN")
+        is AuthError.EmailAlreadyExists -> ctx.t("AUTH_ERROR_EMAIL_TAKEN")
+        is AuthError.WeakPassword -> ctx.t("AUTH_ERROR_WEAK_PASSWORD", minLength)
         is AuthError.ValidationError -> this.message
         is AuthError.IdentifierCollision -> this.message
         // Collapsed to the generic message — these states would otherwise let an attacker
         // enumerate accounts (lockout, pending invite, expired/forced-change flags).
-        is AuthError.PasswordExpired -> EnglishStrings.LOGIN_INVALID_CREDENTIALS
-        is AuthError.AccountLocked -> EnglishStrings.LOGIN_INVALID_CREDENTIALS
-        is AuthError.PendingSetup -> EnglishStrings.LOGIN_INVALID_CREDENTIALS
-        is AuthError.PasswordChangeRequired -> EnglishStrings.LOGIN_INVALID_CREDENTIALS
-        is AuthError.PasswordLoginDisabled ->
-            "Password sign-in is disabled for this workspace. " +
-                "Use the email link option or sign in with a configured social provider."
+        is AuthError.PasswordExpired -> ctx.t("LOGIN_INVALID_CREDENTIALS")
+        is AuthError.AccountLocked -> ctx.t("LOGIN_INVALID_CREDENTIALS")
+        is AuthError.PendingSetup -> ctx.t("LOGIN_INVALID_CREDENTIALS")
+        is AuthError.PasswordChangeRequired -> ctx.t("LOGIN_INVALID_CREDENTIALS")
+        is AuthError.PasswordLoginDisabled -> ctx.t("AUTH_ERROR_PASSWORD_LOGIN_DISABLED")
     }
 
 internal fun SocialLoginError.toMessage(): String =

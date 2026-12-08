@@ -1,6 +1,5 @@
 package com.kauth.adapter.web.auth
 
-import com.kauth.adapter.web.EnglishStrings
 import com.kauth.adapter.web.ViewContext
 import com.kauth.domain.model.LoginIdentifierMode
 import com.kauth.domain.port.IdentityProviderRepository
@@ -56,8 +55,7 @@ internal fun AuthTenantContext.loginPage(
 }
 
 /** A failed password sign-in, worded in the page's language where the message is the generic one. */
-internal fun AuthError.toLoginMessage(ctx: ViewContext): String =
-    toMessage().let { if (it == EnglishStrings.LOGIN_INVALID_CREDENTIALS) ctx.t("LOGIN_INVALID_CREDENTIALS") else it }
+internal fun AuthError.toLoginMessage(ctx: ViewContext): String = toMessage(ctx)
 
 /**
  * The first step of an identifier-first sign-in, and the way back to it.

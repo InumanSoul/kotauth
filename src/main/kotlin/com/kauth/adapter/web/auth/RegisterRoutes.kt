@@ -215,7 +215,11 @@ internal fun Route.registerRoutes(
                         if (passwordlessTenant) "/t/$slug/magic-link?sent=true" else checkEmail(null),
                     )
                 } else {
-                    call.respondForm(HttpStatusCode.UnprocessableEntity, result.error.toMessage(), prefill)
+                    call.respondForm(
+                        HttpStatusCode.UnprocessableEntity,
+                        result.error.toMessage(ctx.viewContext),
+                        prefill,
+                    )
                 }
             }
         }

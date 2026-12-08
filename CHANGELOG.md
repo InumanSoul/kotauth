@@ -309,6 +309,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `/settings/passkeys` to MFA and passkeys, `/settings/sign-in-methods` to Sign-in methods, and
   `/settings/identity-providers` to the providers on Sign-in methods. Each provider's own page
   keeps its address.
+- **Register and email-code errors are translated.** The sign-up page and the email-code page now show
+  their error messages (taken email or username, weak password, expired or wrong code, and the
+  others) in the visitor's language, and the Branding preview shows the same text. English is unchanged.
 
 ### Removed
 
