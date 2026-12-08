@@ -57,14 +57,14 @@ enum class PreviewState {
     }
 }
 
-/** The application the preview names: the workspace's first by name, never one of Kotauth's own clients. */
+/** The application the preview names: the workspace's first enabled one by name, never one of Kotauth's own clients. */
 internal fun brandingPreviewApp(
     workspace: Tenant,
     applicationRepository: ApplicationRepository?,
 ): Application? =
     applicationRepository
         ?.findByTenantId(workspace.id)
-        ?.filterNot { ConsentService.isBuiltIn(it.clientId) }
+        ?.filter { it.enabled && !ConsentService.isBuiltIn(it.clientId) }
         ?.minWithOrNull(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
 
 /**

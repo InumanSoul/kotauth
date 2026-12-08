@@ -223,6 +223,20 @@ class AdminBrandingPreviewTest {
         }
 
     @Test
+    fun `a disabled application is never the preview's application`() =
+        testApplication {
+            val client = adminClient()
+            client.loginAsAdmin()
+            h.appRepo.add(addApp(h.acme, "alpha", "Alpha Retired").copy(enabled = false))
+            addApp(h.acme, "omega", "Omega Live")
+
+            val body = client.preview("themeShowSignInApp" to "true").bodyAsText()
+
+            assertContains(body, "Omega Live")
+            assertFalse(body.contains("Alpha Retired"))
+        }
+
+    @Test
     fun `a sample application stands in when the workspace has none`() =
         testApplication {
             val client = adminClient()
