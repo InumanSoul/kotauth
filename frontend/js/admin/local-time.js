@@ -5,6 +5,7 @@
  * `Dec 3, 2026 21:48` (or `Dec 3, 2026` when `data-local-time="date"`); the
  * title becomes the full local timestamp with seconds and the zone name.
  * `data-local-time="exact"` shows seconds and the UTC offset: `Dec 3, 2026 21:49:30 UTC-03:00`.
+ * `data-local-time="time"` shows the time of day alone: `21:48`.
  * Without JS the server's UTC text stays.
  */
 ;(function () {
@@ -54,6 +55,9 @@
     }
     if (el.getAttribute('data-local-time') === 'date') {
       el.textContent = dateText(partsOf(dateFmt, date));
+    } else if (el.getAttribute('data-local-time') === 'time') {
+      const p = partsOf(shortFmt, date);
+      el.textContent = p.hour + ':' + p.minute;
     } else {
       const p = partsOf(shortFmt, date);
       el.textContent = dateText(p) + ' ' + p.hour + ':' + p.minute;

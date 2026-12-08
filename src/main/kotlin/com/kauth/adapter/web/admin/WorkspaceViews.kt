@@ -9,23 +9,27 @@ import com.kauth.domain.model.IdentityProvider
 import com.kauth.domain.model.LoginLayout
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.WorkspaceSettingsUpdate
+import com.kauth.domain.model.outcome
+import com.kauth.domain.port.AuditLogEntry
+import com.kauth.domain.service.AttentionItem
+import com.kauth.domain.service.AttentionSeverity
+import com.kauth.domain.service.WorkspaceOverview
 import kotlinx.html.*
+import java.net.URLEncoder
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 /**
- * Workspace-related admin views.
- *
- * Contains the workspace overview/detail page (new design) and all
- * workspace settings pages (migrated as-is from AdminView).
- *
- * Workspace Detail (new design) — shows insight bar, notice banner, and applications table.
- *
- * This replaces the old workspaceDetailPage() with the new design from
- * kotauth-workspace-overview.html.
+ * The workspace Overview: what needs attention, four tiles, recent activity, the applications and how the
+ * workspace is set up. Every figure comes from [overview], gathered once per request.
  */
 internal fun workspaceDetailPageImpl(
     workspace: Tenant,
     allWorkspaces: List<WorkspaceStub>,
-    apps: List<Application> = emptyList(),
+    overview: WorkspaceOverview,
     loggedInAs: String,
     identityProviders: List<IdentityProvider> = emptyList(),
     toastMessage: String? = null,
@@ -67,159 +71,18 @@ internal fun workspaceDetailPageImpl(
                 actions = {
                     ghostLinkExternal("/t/${workspace.slug}/authorize", "Open login")
                     ghostLinkExternal("/t/${workspace.slug}/account/login", "Open portal")
-                    primaryLink(
-                        "/admin/workspaces/${workspace.slug}/applications/new",
-                        "Create application",
-                        "plus",
-                    )
                 },
             )
 
-            // ── Notice banner (conditional: email delivery not set up) ─────
-            if (!workspace.isSmtpReady) {
-                notice(
-                    title = EnglishStrings.EMAIL_DELIVERY_NOT_SET_UP,
-                    description = EnglishStrings.EMAIL_DELIVERY_NOT_SET_UP_HINT,
-                    linkHref = "/admin/workspaces/${workspace.slug}/settings/email",
-                    linkText = EnglishStrings.EMAIL_DELIVERY_SET_UP,
-                )
-            }
-
-            // ── Insight bar ──────────────────────────────────────────
-            div("insight-bar") {
-                // Registration
-                a(
-                    href = "/admin/workspaces/${workspace.slug}/authentication/sign-up",
-                    classes = "insight-item",
-                ) {
-                    span("insight-item__label") { +"Registration" }
-                    if (workspace.registrationEnabled) {
-                        span("insight-item__value insight-item__value--ok") { +"Open" }
-                    } else {
-                        span("insight-item__value insight-item__value--warn") { +"Closed" }
-                    }
-                    span("insight-item__hint") {
-                        +"Email verification ${if (workspace.emailVerificationRequired) "on" else "off"}"
-                    }
-                    span("insight-item__arrow") {
-                        +EnglishStrings.ADMIN_NAV_SIGN_UP
-                        inlineSvgIcon("arrow-small", "arrow")
-                    }
-                }
-
-                // Token TTL
-                a(
-                    href = "/admin/workspaces/${workspace.slug}/settings",
-                    classes = "insight-item",
-                ) {
-                    span("insight-item__label") { +"Token TTL" }
-                    span("insight-item__value insight-item__value--mono") {
-                        +formatTtl(workspace.tokenExpirySeconds)
-                        +" / "
-                        +formatTtl(workspace.refreshTokenExpirySeconds)
-                    }
-                    span("insight-item__hint") { +"Access · Refresh" }
-                    span("insight-item__arrow") {
-                        +EnglishStrings.ADMIN_NAV_GENERAL
-                        inlineSvgIcon("arrow-small", "arrow")
-                    }
-                }
-
-                // Identity Providers
-                a(
-                    href = "/admin/workspaces/${workspace.slug}/authentication/sign-in-methods#providers",
-                    classes = "insight-item",
-                ) {
-                    span("insight-item__label") { +EnglishStrings.ADMIN_INSIGHT_IDENTITY_PROVIDERS }
-                    val enabledProviders = identityProviders.filter { it.enabled }
-                    when {
-                        identityProviders.isEmpty() -> {
-                            span("insight-item__value insight-item__value--muted") { +"None" }
-                            span("insight-item__hint") { +"Password auth only" }
-                        }
-                        enabledProviders.isEmpty() -> {
-                            span("insight-item__value insight-item__value--warn") {
-                                +"${identityProviders.size} configured"
-                            }
-                            span("insight-item__hint") { +"None enabled \u2014 password auth only" }
-                        }
-                        else -> {
-                            span("insight-item__value insight-item__value--ok") {
-                                +"${enabledProviders.size} enabled"
-                            }
-                            span("insight-item__hint") {
-                                +enabledProviders.joinToString(" \u00b7 ") { provider ->
-                                    provider.displayName?.takeIf { it.isNotBlank() } ?: provider.provider.value
-                                }
-                            }
-                        }
-                    }
-                    span("insight-item__arrow") {
-                        +"Add provider"
-                        inlineSvgIcon("arrow-small", "arrow")
-                    }
-                }
-
-                // API Keys
-                a(
-                    href = "/admin/workspaces/${workspace.slug}/settings/api-keys",
-                    classes = "insight-item",
-                ) {
-                    span("insight-item__label") { +"API keys" }
-                    span("insight-item__value") { +"—" }
-                    span("insight-item__hint") { +"Keys issued · 0 webhooks" }
-                    span("insight-item__arrow") {
-                        +"Manage"
-                        inlineSvgIcon("arrow-small", "arrow")
-                    }
-                }
-            }
-
-            // ── Applications ────────────────────────────────────────
-            div("ov-card") {
-                h2("ov-card__section-label") { +"Applications" }
-
-                if (apps.isEmpty()) {
-                    emptyLine(EnglishStrings.EMPTY_APPLICATIONS)
-                } else {
-                    table("data-table") {
-                        thead {
-                            tr {
-                                th { +EnglishStrings.COL_NAME }
-                                th {
-                                    style = "width:210px;"
-                                    +"Client ID"
-                                }
-                                th {
-                                    style = "width:110px;"
-                                    +"Type"
-                                }
-                                th {
-                                    style = "width:110px;"
-                                    +"Status"
-                                }
-                                th { style = "width:32px;" }
-                            }
-                        }
-                        tbody {
-                            apps.forEach { app ->
-                                tr {
-                                    // The application's name is its identity here and carries the
-                                    // link; the client_id is the technical value beside it.
-                                    td {
-                                        a(
-                                            href =
-                                                "/admin/workspaces/${workspace.slug}/applications/${app.clientId}",
-                                            classes = "data-table__name",
-                                        ) { +app.name }
-                                    }
-                                    td { span("data-table__meta") { +app.clientId } }
-                                    td { accessTypeLabel(app.accessType) }
-                                    td { applicationStatus(app.enabled) }
-                                    rowChevronCell()
-                                }
-                            }
-                        }
+            val base = "/admin/workspaces/${workspace.slug}"
+            div("overview") {
+                attentionCard(base, overview.attention)
+                overviewTiles(base, overview)
+                div("overview__columns") {
+                    recentActivityCard(base, overview.recent)
+                    div("overview__aside") {
+                        applicationsCard(base, overview.applications)
+                        setupCard(base, workspace, identityProviders)
                     }
                 }
             }
@@ -227,15 +90,324 @@ internal fun workspaceDetailPageImpl(
 }
     }
 
-/**
- * TTL Formatting
- */
-private fun formatTtl(seconds: Long): String =
-    when {
-        seconds >= 86400 && seconds % 86400 == 0L -> "${seconds / 86400}d"
-        seconds >= 3600 && seconds % 3600 == 0L -> "${seconds / 3600}h"
-        seconds >= 60 && seconds % 60 == 0L -> "${seconds / 60}m"
-        else -> "${seconds}s"
+private fun DIV.attentionCard(
+    base: String,
+    items: List<AttentionItem>,
+) {
+    section("ov-card") {
+        div("ov-card__section-label") {
+            h2("ov-card__title") {
+                +EnglishStrings.OVERVIEW_ATTENTION
+                if (items.isNotEmpty()) span("ov-card__count") { +" ${items.size}" }
+            }
+        }
+        if (items.isEmpty()) {
+            emptyLine(EnglishStrings.OVERVIEW_ATTENTION_NONE)
+        } else {
+            items.forEach { attentionItem(base, it) }
+        }
+    }
+}
+
+private fun SECTION.attentionItem(
+    base: String,
+    item: AttentionItem,
+) {
+    val (title, href, action) =
+        when (item) {
+            is AttentionItem.WebhookFailing -> Triple(
+                EnglishStrings.OVERVIEW_WEBHOOK_FAILING,
+                "$base/settings/webhooks",
+                EnglishStrings.OVERVIEW_WEBHOOK_FAILING_ACTION,
+            )
+            AttentionItem.EmailUnverified -> Triple(
+                EnglishStrings.OVERVIEW_EMAIL_UNVERIFIED,
+                "$base/authentication/sign-up",
+                EnglishStrings.OVERVIEW_EMAIL_UNVERIFIED_ACTION,
+            )
+            is AttentionItem.AdminsWithoutSecondFactor -> Triple(
+                EnglishStrings.OVERVIEW_ADMINS_NO_FACTOR,
+                "$base/authentication/mfa",
+                EnglishStrings.OVERVIEW_FACTOR_ACTION,
+            )
+            is AttentionItem.UsersNeedSecondFactor -> Triple(
+                EnglishStrings.OVERVIEW_USERS_NEED_FACTOR,
+                "$base/authentication/mfa",
+                EnglishStrings.OVERVIEW_FACTOR_ACTION,
+            )
+            is AttentionItem.FailedSignInBurst -> Triple(
+                EnglishStrings.OVERVIEW_FAILED_BURST,
+                "$base/logs?c=failures&range=24h&q=${URLEncoder.encode(item.burst.who, "UTF-8")}",
+                EnglishStrings.OVERVIEW_FAILED_BURST_ACTION,
+            )
+        }
+    a(href = href, classes = "attention-item") {
+        val severity = if (item.severity == AttentionSeverity.RED) "red" else "amber"
+        span("attention-item__mark attention-item__mark--$severity") { attributes["aria-hidden"] = "true" }
+        span("attention-item__body") {
+            span("attention-item__title") { +title }
+            span("attention-item__why") { attentionWhy(item) }
+        }
+        span("attention-item__action") { +action }
+    }
+}
+
+private fun SPAN.attentionWhy(item: AttentionItem) {
+    when (item) {
+        is AttentionItem.WebhookFailing ->
+            +EnglishStrings.OVERVIEW_WEBHOOK_FAILING_WHY
+                .replace("{bad}", item.bad.toString())
+                .replace("{n}", item.total.toString())
+                .replace("{url}", item.url)
+        AttentionItem.EmailUnverified -> +EnglishStrings.OVERVIEW_EMAIL_UNVERIFIED_WHY
+        is AttentionItem.AdminsWithoutSecondFactor ->
+            +countText(
+                item.count,
+                EnglishStrings.OVERVIEW_ADMINS_NO_FACTOR_WHY_ONE,
+                EnglishStrings.OVERVIEW_ADMINS_NO_FACTOR_WHY,
+            )
+        is AttentionItem.UsersNeedSecondFactor ->
+            +countText(
+                item.count,
+                EnglishStrings.OVERVIEW_USERS_NEED_FACTOR_WHY_ONE,
+                EnglishStrings.OVERVIEW_USERS_NEED_FACTOR_WHY,
+            )
+        is AttentionItem.FailedSignInBurst -> {
+            val line =
+                EnglishStrings.OVERVIEW_FAILED_BURST_WHY
+                    .replace("{count}", item.burst.count.toString())
+                    .replace("{who}", item.burst.who)
+            +line.substringBefore("{time}")
+            clockTime(item.burst.endedAt)
+            +line.substringAfter("{time}")
+        }
+    }
+}
+
+/** [one] at a count of 1, otherwise [many] with [placeholder] filled in. */
+private fun countText(
+    n: Number,
+    one: String,
+    many: String,
+    placeholder: String = "{n}",
+): String = if (n.toLong() == 1L) one else many.replace(placeholder, n.toString())
+
+private val CLOCK_FMT = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH).withZone(ZoneOffset.UTC)
+
+/** HH:mm: UTC without JS, the viewer's zone once local-time.js runs. */
+private fun FlowOrPhrasingContent.clockTime(instant: Instant) {
+    time {
+        attributes["datetime"] = DateTimeFormatter.ISO_INSTANT.format(instant.truncatedTo(ChronoUnit.SECONDS))
+        attributes["data-local-time"] = "time"
+        +"${CLOCK_FMT.format(instant)} UTC"
+    }
+}
+
+private fun DIV.overviewTiles(
+    base: String,
+    overview: WorkspaceOverview,
+) {
+    val users = overview.users
+    val apps = overview.applications
+    val activeApps = apps.count { it.enabled }
+    div("insight-bar") {
+        overviewTile(
+            "$base/users",
+            EnglishStrings.OVERVIEW_USERS,
+            users.total,
+            EnglishStrings.OVERVIEW_USERS_NOTE
+                .replace("{active}", users.active.toString())
+                .replace("{disabled}", users.disabled.toString()),
+        )
+        overviewTile(
+            "$base/applications",
+            EnglishStrings.OVERVIEW_APPLICATIONS,
+            apps.size.toLong(),
+            if (apps.isNotEmpty() && activeApps == apps.size) {
+                EnglishStrings.OVERVIEW_APPLICATIONS_ALL_ACTIVE
+            } else {
+                EnglishStrings.OVERVIEW_APPLICATIONS_NOTE.replace("{active}", activeApps.toString())
+            },
+        )
+        overviewTile(
+            "$base/sessions",
+            EnglishStrings.OVERVIEW_SESSIONS,
+            overview.activeSessions,
+            countText(
+                overview.signedInUsers,
+                EnglishStrings.OVERVIEW_SESSIONS_NOTE_ONE,
+                EnglishStrings.OVERVIEW_SESSIONS_NOTE,
+                "{users}",
+            ),
+        )
+        overviewTile(
+            "$base/logs",
+            EnglishStrings.OVERVIEW_SIGN_INS,
+            overview.signIns.completed,
+            countText(
+                overview.signIns.failed,
+                EnglishStrings.OVERVIEW_SIGN_INS_NOTE_ONE,
+                EnglishStrings.OVERVIEW_SIGN_INS_NOTE,
+                "{failed}",
+            ),
+        )
+    }
+}
+
+private fun DIV.overviewTile(
+    href: String,
+    label: String,
+    value: Long,
+    note: String,
+) {
+    a(href = href, classes = "insight-item") {
+        span("insight-item__label") { +label }
+        span("insight-item__value") { +value.toString() }
+        span("insight-item__hint") { +note }
+    }
+}
+
+private fun DIV.recentActivityCard(
+    base: String,
+    recent: List<AuditLogEntry>,
+) {
+    section("ov-card overview__main") {
+        div("ov-card__section-label") {
+            h2("ov-card__title") { +EnglishStrings.OVERVIEW_RECENT }
+            a(href = "$base/logs", classes = "ov-card__link") { +EnglishStrings.OVERVIEW_RECENT_ALL }
+        }
+        if (recent.isEmpty()) {
+            emptyLine(EnglishStrings.OVERVIEW_RECENT_NONE)
+        } else {
+            recent.forEach { entry ->
+                val event = entry.event
+                a(href = "$base/logs", classes = "activity-row") {
+                    span("activity-row__time") { timestamp(event.createdAt) }
+                    span("activity-row__event") {
+                        val outcome = event.eventType.outcome.name.lowercase()
+                        span("activity-row__dot activity-row__dot--$outcome") { attributes["aria-hidden"] = "true" }
+                        +event.eventType.label()
+                    }
+                    span("activity-row__who") { +entry.who() }
+                }
+            }
+        }
+    }
+}
+
+/** The user and the application, or the IP address when no user is known. */
+private fun AuditLogEntry.who(): String {
+    val subject = username ?: event.ipAddress ?: "—"
+    return applicationName?.let { "$subject · $it" } ?: subject
+}
+
+private fun DIV.applicationsCard(
+    base: String,
+    apps: List<Application>,
+) {
+    section("ov-card") {
+        div("ov-card__section-label") {
+            h2("ov-card__title") { +EnglishStrings.OVERVIEW_APPLICATIONS }
+            a(href = "$base/applications/new", classes = "ov-card__link") { +EnglishStrings.APPLICATIONS_CREATE }
+        }
+        if (apps.isEmpty()) {
+            emptyLine(EnglishStrings.EMPTY_APPLICATIONS)
+        } else {
+            apps.forEach { app ->
+                a(href = "$base/applications/${app.clientId}", classes = "overview-app") {
+                    span("overview-app__text") {
+                        span("overview-app__name") { +app.name }
+                        span("overview-app__meta") {
+                            +EnglishStrings.OVERVIEW_APPLICATION_META
+                                .replace("{clientId}", app.clientId)
+                                .replace("{type}", app.accessType.label.lowercase())
+                        }
+                    }
+                    inlineSvgIcon("chevron-right", "", decorative = true)
+                }
+            }
+        }
+    }
+}
+
+private fun DIV.setupCard(
+    base: String,
+    workspace: Tenant,
+    identityProviders: List<IdentityProvider>,
+) {
+    section("ov-card") {
+        div("ov-card__section-label") { h2("ov-card__title") { +EnglishStrings.OVERVIEW_SETUP } }
+        setupRow(EnglishStrings.OVERVIEW_SETUP_SIGN_UP, "$base/authentication/sign-up") {
+            if (workspace.registrationEnabled) {
+                EnglishStrings.OVERVIEW_SETUP_SIGN_UP_OPEN
+            } else {
+                EnglishStrings.OVERVIEW_SETUP_SIGN_UP_INVITE
+            }
+        }
+        setupRow(EnglishStrings.OVERVIEW_SETUP_SIGN_IN, "$base/authentication/sign-in-methods") {
+            signInMethods(workspace, identityProviders)
+        }
+        setupRow(EnglishStrings.OVERVIEW_SETUP_SECOND_FACTOR, "$base/authentication/mfa") {
+            mfaPolicyLabel(workspace.mfaPolicy)
+        }
+        setupRow(EnglishStrings.OVERVIEW_SETUP_LIFETIMES, "$base/settings") {
+            EnglishStrings.OVERVIEW_SETUP_LIFETIMES_VALUE
+                .replace("{access}", readableDuration(workspace.tokenExpirySeconds))
+                .replace("{refresh}", readableDuration(workspace.refreshTokenExpirySeconds))
+        }
+        div("ov-card__row") {
+            span("ov-card__label") { +EnglishStrings.OVERVIEW_SETUP_EMAIL }
+            span("ov-card__value") {
+                +if (workspace.isSmtpReady) {
+                    EnglishStrings.OVERVIEW_SETUP_EMAIL_ON
+                        .replace("{host}", workspace.smtpHost.orEmpty())
+                        .replace("{port}", workspace.smtpPort.toString())
+                } else {
+                    EnglishStrings.OVERVIEW_SETUP_EMAIL_OFF
+                }
+            }
+        }
+    }
+}
+
+private fun SECTION.setupRow(
+    label: String,
+    href: String,
+    value: () -> String,
+) {
+    div("ov-card__row") {
+        span("ov-card__label") { +label }
+        span("ov-card__value") { a(href = href) { +value() } }
+    }
+}
+
+/** The enabled sign-in methods as one sentence: built-in methods first, then the identity providers by name. */
+private fun signInMethods(
+    workspace: Tenant,
+    identityProviders: List<IdentityProvider>,
+): String {
+    val security = workspace.securityConfig
+    val builtIn =
+        listOfNotNull(
+            EnglishStrings.AUTH_METHOD_PASSWORD_LABEL.takeIf { security.passwordLoginEnabled },
+            EnglishStrings.AUTH_METHOD_PASSKEY_LABEL.takeIf { workspace.passkeysEnabled },
+            EnglishStrings.AUTH_METHOD_EMAIL_OTP_LABEL.takeIf { security.emailOtpLoginEnabled },
+            EnglishStrings.AUTH_METHOD_MAGIC_LINK_LABEL.takeIf { security.magicLinkEnabled },
+        ).map { it.lowercase() }
+    val providers =
+        identityProviders
+            .filter { it.enabled }
+            .map { provider -> provider.displayName?.takeIf { it.isNotBlank() } ?: provider.provider.value }
+    val methods = builtIn + providers
+    if (methods.isEmpty()) return EnglishStrings.OVERVIEW_SETUP_SIGN_IN_NONE
+    return methods.joinToString(", ").replaceFirstChar { it.uppercaseChar() }
+}
+
+private fun mfaPolicyLabel(policy: String): String =
+    when (policy) {
+        "required" -> EnglishStrings.MFA_POLICY_EVERYONE_LABEL
+        "required_admins" -> EnglishStrings.MFA_POLICY_ADMINS_LABEL
+        else -> EnglishStrings.MFA_POLICY_OPTIONAL_LABEL
     }
 
 /**

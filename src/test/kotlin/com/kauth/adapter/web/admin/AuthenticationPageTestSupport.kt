@@ -23,6 +23,7 @@ import com.kauth.domain.service.RoleGroupService
 import com.kauth.domain.service.SecurityMethodsService
 import com.kauth.domain.service.UserAttributeService
 import com.kauth.domain.service.UsernameGenerator
+import com.kauth.domain.service.WorkspaceOverviewService
 import com.kauth.domain.service.WorkspaceSettingsService
 import com.kauth.fakes.FakeApplicationRepository
 import com.kauth.fakes.FakeAuditLogPort
@@ -47,6 +48,9 @@ import com.kauth.fakes.FakeThemeRepository
 import com.kauth.fakes.FakeUserAttributeRepository
 import com.kauth.fakes.FakeUserRepository
 import com.kauth.fakes.FakeWebAuthnCredentialRepository
+import com.kauth.fakes.FakeWebhookDeliveryRepository
+import com.kauth.fakes.FakeWebhookEndpointRepository
+import com.kauth.fakes.FakeWorkspaceOverviewQuery
 import com.kauth.infrastructure.CachingClaimMapperService
 import com.kauth.infrastructure.EncryptionService
 import com.kauth.infrastructure.KeyProvisioningService
@@ -91,6 +95,9 @@ abstract class AuthenticationPageTestSupport {
     protected val groupRepo = FakeGroupRepository()
     protected val roleRepo = FakeRoleRepository(groupRepo)
     protected val overviewQuery = FakeMfaOverviewQuery(userRepo, mfaRepo, passkeyRepo, roleRepo)
+    protected val workspaceQuery = FakeWorkspaceOverviewQuery(userRepo)
+    protected val webhookEndpoints = FakeWebhookEndpointRepository()
+    protected val webhookDeliveries = FakeWebhookDeliveryRepository(webhookEndpoints)
     private val hasher = FakePasswordHasher()
 
     protected val ws = "/admin/workspaces/acme"
@@ -305,6 +312,17 @@ abstract class AuthenticationPageTestSupport {
                 sessionRepository = sessionRepo,
                 auditLogRepository = FakeAuditLogRepository(),
                 auditLogSearch = auditSearch,
+                workspaceOverviewService =
+                    WorkspaceOverviewService(
+                        users = userRepo,
+                        applications = appRepo,
+                        sessions = sessionRepo,
+                        overviewQuery = workspaceQuery,
+                        mfaOverview = overviewQuery,
+                        webhookEndpoints = webhookEndpoints,
+                        webhookDeliveries = webhookDeliveries,
+                        auditLog = auditSearch,
+                    ),
                 keyProvisioningService = KeyProvisioningService(tenantRepo, FakeTenantKeyRepository()),
                 encryptionService = EncryptionService("test-secret-key"),
                 roleRepository = roleRepo,

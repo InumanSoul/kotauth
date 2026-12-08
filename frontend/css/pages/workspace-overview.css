@@ -1,16 +1,20 @@
 /* frontend/css/pages/workspace-overview.css
  *
- * Page-specific styles for the workspace overview / detail page.
+ * Page-specific styles for the workspace Overview.
  *
  * Components:
  *   .ws-avatar              — 52×52 square avatar with monogram + hover edit
  *   .ws-avatar__edit        — corner edit button (hidden by default, shown on hover)
- *   .insight-bar            — 4-column grid of clickable metric cells
+ *   .insight-bar            — 4-column grid of clickable metric cells (also used by the MFA page)
  *   .insight-item           — individual metric cell
  *   .insight-item__label    — micro uppercase label
- *   .insight-item__value    — main metric value (with semantic color variants)
+ *   .insight-item__value    — main metric value
  *   .insight-item__hint     — secondary explanatory text
- *   .insight-item__arrow    — bottom CTA link with arrow icon
+ *   .overview               — the page's stack of cards, and its two columns
+ *   .attention-item         — one "Needs attention" row: severity mark, title and why-line, action
+ *   .activity-row           — one recent event: time, outcome dot and label, who
+ *   .overview-app           — one application row: name, client id and type, chevron
+ *   .ov-card__link          — a small link at the end of a card's section label
  */
 
 /* ── Workspace avatar ──────────────────────────────────────────────────── */
@@ -112,33 +116,131 @@
   line-height: 1.1;
 }
 
-/* Semantic value variants */
-.insight-item__value--mono {
-  font-family: var(--font-mono);
-  color: var(--color-accent);
-  font-size: var(--text-md);
-}
-
-.insight-item__value--ok   { color: var(--color-green); font-size: var(--text-base); }
 .insight-item__value--warn { color: var(--color-amber); font-size: var(--text-base); }
-.insight-item__value--muted { color: var(--color-muted); font-size: var(--text-base); }
 
 .insight-item__hint {
   font-size: var(--text-sm);
   color: var(--color-subtle);
 }
 
-/* Bottom CTA arrow */
-.insight-item__arrow {
+/* ── Overview layout ───────────────────────────────────────────────────── */
+
+.overview {
   display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--text-sm);
-  color: var(--color-subtle);
-  margin-top: auto;
-  padding-top: var(--space-2);
-  transition: color 0.15s;
+  flex-direction: column;
+  gap: var(--space-4);
 }
 
-.insight-item:hover .insight-item__arrow { color: var(--color-accent); }
-.insight-item__arrow svg { width: 9px; height: 9px; }
+.overview .insight-bar { margin-bottom: 0; }
+.overview .insight-item__value { font-size: var(--text-xl); }
+
+.overview__columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: flex-start;
+}
+
+.overview__main { flex: 999 1 480px; min-width: 0; }
+
+.overview__aside {
+  flex: 1 1 340px;
+  max-width: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.ov-card__link { font-size: var(--text-sm); font-weight: var(--weight-normal); }
+
+/* ── Needs attention ───────────────────────────────────────────────────── */
+
+.attention-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-top: 0.5px solid var(--color-border);
+  color: var(--color-text);
+  text-decoration: none;
+  transition: background 0.12s;
+}
+
+.ov-card__section-label + .attention-item { border-top: none; }
+.attention-item:hover { background: var(--color-row-hover); text-decoration: none; }
+
+.attention-item__mark { flex: none; width: 8px; height: 8px; }
+.attention-item__mark--red { background: var(--color-red); }
+.attention-item__mark--amber { background: var(--color-amber); }
+
+.attention-item__body { flex: 1; min-width: 0; }
+.attention-item__title { display: block; font-weight: var(--weight-medium); }
+
+.attention-item__why {
+  display: block;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.attention-item__action { color: var(--color-accent); white-space: nowrap; }
+
+/* ── Recent activity ───────────────────────────────────────────────────── */
+
+.activity-row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2) var(--space-4);
+  border-top: 0.5px solid var(--color-border);
+  color: var(--color-text);
+  text-decoration: none;
+  transition: background 0.12s;
+}
+
+.ov-card__section-label + .activity-row { border-top: none; }
+.activity-row:hover { background: var(--color-row-hover); text-decoration: none; }
+.activity-row__time { color: var(--color-muted); font-size: var(--text-sm); }
+.activity-row__event { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+
+.activity-row__who {
+  color: var(--color-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity-row__dot { flex: none; width: 6px; height: 6px; border-radius: 9999px; background: var(--color-subtle); }
+.activity-row__dot--succeeded { background: var(--color-green); }
+.activity-row__dot--failed { background: var(--color-red); }
+.activity-row__dot--blocked { background: var(--color-amber); }
+
+/* ── Applications ──────────────────────────────────────────────────────── */
+
+.overview-app {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-top: 0.5px solid var(--color-border);
+  color: var(--color-text);
+  text-decoration: none;
+  transition: background 0.12s;
+}
+
+.ov-card__section-label + .overview-app { border-top: none; }
+.overview-app:hover { background: var(--color-row-hover); text-decoration: none; }
+.overview-app__text { min-width: 0; }
+.overview-app__name { display: block; font-weight: var(--weight-medium); }
+
+.overview-app__meta {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.overview-app svg { flex: none; width: 14px; height: 14px; color: var(--color-subtle); }

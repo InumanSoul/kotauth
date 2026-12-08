@@ -90,7 +90,7 @@ class PostgresWebhookDeliveryRepository : WebhookDeliveryRepository {
         perEndpoint: Int,
     ): Map<Int, List<WebhookDelivery>> {
         val ids = endpointIds.distinct()
-        if (ids.isEmpty()) return emptyMap()
+        if (ids.isEmpty() || perEndpoint <= 0) return emptyMap()
         val sql =
             """
             SELECT d.id, d.endpoint_id, d.event_type, d.payload::text AS payload, d.status, d.attempts,

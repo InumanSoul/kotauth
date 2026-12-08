@@ -38,6 +38,16 @@ class AdminWorkspaceE2ETest : E2ETestBase() {
             !url.contains("TenantId("),
             "URL must not contain TenantId toString, got: $url",
         )
+        // A new workspace has open sign-up without email verification, which the Overview flags.
+        assertTrue(
+            page
+                .locator(".attention-item")
+                .first()
+                .textContent()
+                .orEmpty()
+                .contains("Email addresses are not verified"),
+            "A new workspace's Overview must flag unverified email addresses",
+        )
     }
 
     @Test

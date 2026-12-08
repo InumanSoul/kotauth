@@ -442,6 +442,7 @@ class AdminApiKeysTest {
                 userRepository = userRepo,
                 sessionRepository = sessionRepo,
                 auditLogRepository = auditLogRepo,
+                workspaceOverviewService = com.kauth.fakes.fakeWorkspaceOverviewService(userRepo, appRepo, sessionRepo),
                 keyProvisioningService = keyProvisioningService,
                 apiKeyService = apiKeyService,
                 encryptionService = encryptionService,

@@ -410,6 +410,7 @@ class AdminNavigationTest {
                 userRepository = userRepo,
                 sessionRepository = sessionRepo,
                 auditLogRepository = FakeAuditLogRepository(),
+                workspaceOverviewService = com.kauth.fakes.fakeWorkspaceOverviewService(userRepo, appRepo, sessionRepo),
                 auditLogSearch = FakeAuditLogSearch(userRepo, appRepo),
                 keyProvisioningService = KeyProvisioningService(tenantRepo, FakeTenantKeyRepository()),
                 encryptionService = EncryptionService("test-secret-key"),

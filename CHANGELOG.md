@@ -110,6 +110,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The audit log filters by category, text and time range, groups repeated events and shows each event's outcome and browser.
+- The workspace overview shows what needs attention, key counts, recent activity and how the workspace is set up.
 - **Impersonation events name the impersonated user as their subject.**
   `ADMIN_IMPERSONATION_STARTED` and `ADMIN_IMPERSONATION_ENDED` now carry the user in `user_id`, so
   they show on the user's audit tab, and the administrator under `adminUserId` and

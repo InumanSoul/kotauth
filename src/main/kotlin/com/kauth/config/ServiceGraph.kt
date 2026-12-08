@@ -75,7 +75,6 @@ import com.kauth.domain.port.TransactionRunner
 import com.kauth.domain.port.TranslationPort
 import com.kauth.domain.port.UserRepository
 import com.kauth.domain.port.WebAuthnCredentialRepository
-import com.kauth.domain.port.WorkspaceOverviewQuery
 import com.kauth.domain.service.AccountSelfService
 import com.kauth.domain.service.AdminAccountService
 import com.kauth.domain.service.AdminUserService
@@ -118,6 +117,7 @@ import com.kauth.domain.service.WebAuthnService
 import com.kauth.domain.service.WebhookService
 import com.kauth.domain.service.WorkspaceCreationService
 import com.kauth.domain.service.WorkspaceDeletionService
+import com.kauth.domain.service.WorkspaceOverviewService
 import com.kauth.domain.service.WorkspacePatchService
 import com.kauth.domain.service.WorkspaceSettingsService
 import com.kauth.infrastructure.AdminClientProvisioning
@@ -183,7 +183,7 @@ data class ServiceGraph(
     val sessionRepository: SessionRepository,
     val auditLogRepository: AuditLogRepository,
     val auditLogSearch: AuditLogSearch,
-    val workspaceOverviewQuery: WorkspaceOverviewQuery,
+    val workspaceOverviewService: WorkspaceOverviewService,
     val mfaRepository: MfaRepository,
     val roleRepository: RoleRepository,
     val groupRepository: GroupRepository,
@@ -899,7 +899,17 @@ data class ServiceGraph(
                 sessionRepository = sessionRepository,
                 auditLogRepository = auditLogRepository,
                 auditLogSearch = auditLogSearch,
-                workspaceOverviewQuery = workspaceOverviewQuery,
+                workspaceOverviewService =
+                    WorkspaceOverviewService(
+                        users = userRepository,
+                        applications = applicationRepository,
+                        sessions = sessionRepository,
+                        overviewQuery = workspaceOverviewQuery,
+                        mfaOverview = PostgresMfaOverviewQuery(),
+                        webhookEndpoints = webhookEndpointRepository,
+                        webhookDeliveries = webhookDeliveryRepository,
+                        auditLog = auditLogSearch,
+                    ),
                 mfaRepository = mfaRepository,
                 roleRepository = roleRepository,
                 groupRepository = groupRepository,

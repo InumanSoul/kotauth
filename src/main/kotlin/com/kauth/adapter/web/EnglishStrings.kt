@@ -1077,7 +1077,6 @@ object EnglishStrings {
     const val ADMIN_NAV_CLAIM_MAPPERS = "Claim mappers"
 
     const val ADMIN_SESSIONS_TITLE = "Active sessions"
-    const val ADMIN_INSIGHT_IDENTITY_PROVIDERS = "Identity providers"
 
     // Settings → Email delivery
     const val EMAIL_DELIVERY_TITLE = "Email delivery"
@@ -1099,10 +1098,6 @@ object EnglishStrings {
     const val EMAIL_DELIVERY_SENDER = "Sender"
     const val EMAIL_DELIVERY_FROM_ADDRESS = "From address"
     const val EMAIL_DELIVERY_FROM_NAME = "From name"
-    const val EMAIL_DELIVERY_NOT_SET_UP = "Email delivery is not set up"
-    const val EMAIL_DELIVERY_NOT_SET_UP_HINT =
-        "Users cannot receive verification or password reset emails."
-    const val EMAIL_DELIVERY_SET_UP = "Set up email delivery"
 
     // Applications list page
     const val APPLICATIONS_CREATE = "Create application"
@@ -1265,6 +1260,55 @@ object EnglishStrings {
     const val LOGS_OUTCOME_FAILED = "Failed"
     const val LOGS_OUTCOME_SENT = "Sent"
     const val LOGS_OUTCOME_BLOCKED = "Blocked"
+
+    // Admin — Overview: what needs attention
+    const val OVERVIEW_ATTENTION = "Needs attention"
+    const val OVERVIEW_ATTENTION_NONE = "Nothing needs attention."
+    const val OVERVIEW_WEBHOOK_FAILING = "A webhook is failing"
+    const val OVERVIEW_WEBHOOK_FAILING_WHY = "{bad} of the last {n} deliveries to {url} failed."
+    const val OVERVIEW_WEBHOOK_FAILING_ACTION = "Open webhooks"
+    const val OVERVIEW_EMAIL_UNVERIFIED = "Email addresses are not verified"
+    const val OVERVIEW_EMAIL_UNVERIFIED_WHY = "Sign-up is open, so anyone can register with an address they do not own."
+    const val OVERVIEW_EMAIL_UNVERIFIED_ACTION = "Review sign-up"
+    const val OVERVIEW_USERS_NEED_FACTOR = "Users still need a second factor"
+    const val OVERVIEW_USERS_NEED_FACTOR_WHY = "{n} users have none and will be sent to setup at their next sign-in."
+    const val OVERVIEW_USERS_NEED_FACTOR_WHY_ONE = "1 user has none and will be sent to setup at their next sign-in."
+    const val OVERVIEW_ADMINS_NO_FACTOR = "Admins have no second factor"
+    const val OVERVIEW_ADMINS_NO_FACTOR_WHY = "{n} admins can sign in without a second factor."
+    const val OVERVIEW_ADMINS_NO_FACTOR_WHY_ONE = "1 admin can sign in without a second factor."
+    const val OVERVIEW_FACTOR_ACTION = "Review MFA"
+    const val OVERVIEW_FAILED_BURST = "Repeated failed sign-in attempts"
+    const val OVERVIEW_FAILED_BURST_WHY = "{count} failed sign-ins for {who} within 5 minutes, ending {time}."
+    const val OVERVIEW_FAILED_BURST_ACTION = "Open logs"
+
+    // Admin — Overview: tiles, recent activity, applications and setup
+    const val OVERVIEW_USERS = "Users"
+    const val OVERVIEW_USERS_NOTE = "{active} active · {disabled} disabled"
+    const val OVERVIEW_APPLICATIONS = "Applications"
+    const val OVERVIEW_APPLICATIONS_ALL_ACTIVE = "All active"
+    const val OVERVIEW_APPLICATIONS_NOTE = "{active} active"
+    const val OVERVIEW_SESSIONS = "Active sessions"
+    const val OVERVIEW_SESSIONS_NOTE = "{users} users signed in"
+    const val OVERVIEW_SESSIONS_NOTE_ONE = "1 user signed in"
+    const val OVERVIEW_SIGN_INS = "Sign-ins, last 24 h"
+    const val OVERVIEW_SIGN_INS_NOTE = "{failed} failed attempts"
+    const val OVERVIEW_SIGN_INS_NOTE_ONE = "1 failed attempt"
+    const val OVERVIEW_RECENT = "Recent activity"
+    const val OVERVIEW_RECENT_ALL = "All logs"
+    const val OVERVIEW_RECENT_NONE = "No activity yet."
+    const val OVERVIEW_APPLICATION_META = "{clientId} · {type}"
+    const val OVERVIEW_SETUP = "How this workspace is set up"
+    const val OVERVIEW_SETUP_SIGN_UP = "Sign-up"
+    const val OVERVIEW_SETUP_SIGN_UP_OPEN = "Open to anyone"
+    const val OVERVIEW_SETUP_SIGN_UP_INVITE = "Invite only"
+    const val OVERVIEW_SETUP_SIGN_IN = "Sign-in"
+    const val OVERVIEW_SETUP_SIGN_IN_NONE = "No methods on"
+    const val OVERVIEW_SETUP_SECOND_FACTOR = "Second factor"
+    const val OVERVIEW_SETUP_LIFETIMES = "Token lifetimes"
+    const val OVERVIEW_SETUP_LIFETIMES_VALUE = "Access {access} · refresh {refresh}"
+    const val OVERVIEW_SETUP_EMAIL = "Email delivery"
+    const val OVERVIEW_SETUP_EMAIL_ON = "On · {host}:{port}"
+    const val OVERVIEW_SETUP_EMAIL_OFF = "Off"
 
     // Admin — Sessions page: the per-application limit card
     const val SESSION_LIMIT_SECTION = "Session limit"

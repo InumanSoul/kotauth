@@ -9,6 +9,7 @@ import com.kauth.domain.model.PortalLayout
 import com.kauth.domain.model.IdentityProvider
 import com.kauth.domain.model.Role
 import com.kauth.domain.model.Tenant
+import com.kauth.domain.service.WorkspaceOverview
 import com.kauth.domain.model.TenantKey
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
@@ -70,12 +71,12 @@ object AdminView {
     fun workspaceDetailPage(
         workspace: Tenant,
         allWorkspaces: List<WorkspaceStub>,
-        apps: List<Application> = emptyList(),
+        overview: WorkspaceOverview,
         loggedInAs: String,
         identityProviders: List<IdentityProvider> = emptyList(),
         toastMessage: String? = null,
     ): HTML.() -> Unit =
-        workspaceDetailPageImpl(workspace, allWorkspaces, apps, loggedInAs, identityProviders, toastMessage)
+        workspaceDetailPageImpl(workspace, allWorkspaces, overview, loggedInAs, identityProviders, toastMessage)
 
     fun workspaceSettingsPage(
         workspace: Tenant,

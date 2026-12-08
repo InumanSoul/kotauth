@@ -36,12 +36,14 @@ import com.kauth.domain.service.OAuthService
 import com.kauth.domain.service.RoleGroupService
 import com.kauth.domain.service.WebAuthnService
 import com.kauth.domain.service.WebhookService
+import com.kauth.domain.service.WorkspaceOverviewService
 import com.kauth.infrastructure.AdminClientProvisioning
 import com.kauth.infrastructure.EncryptionService
 import com.kauth.infrastructure.KeyProvisioningService
 import com.kauth.infrastructure.PortalClientProvisioning
 import com.kauth.infrastructure.TenantProvisioner
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createRouteScopedPlugin
 import io.ktor.server.html.respondHtml
 import io.ktor.server.plugins.origin
@@ -57,6 +59,7 @@ import io.ktor.server.sessions.clear
 import io.ktor.server.sessions.get
 import io.ktor.server.sessions.sessions
 import io.ktor.server.sessions.set
+import java.time.Instant
 
 @Suppress("LongParameterList", "LongMethod", "CyclomaticComplexMethod")
 fun Route.adminRoutes(
@@ -72,6 +75,7 @@ fun Route.adminRoutes(
     sessionRepository: SessionRepository,
     auditLogRepository: AuditLogRepository,
     auditLogSearch: com.kauth.domain.port.AuditLogSearch? = null,
+    workspaceOverviewService: WorkspaceOverviewService? = null,
     keyProvisioningService: KeyProvisioningService,
     mfaRepository: MfaRepository? = null,
     workspaceCreationService: com.kauth.domain.service.WorkspaceCreationService? = null,
@@ -517,33 +521,8 @@ fun Route.adminRoutes(
                     }
                 install(workspaceResolverPlugin)
 
-                get {
-                    val session = call.sessions.get<AdminSession>()!!
-                    val workspace = call.attributes[WorkspaceAttr]
-                    val wsPairs = call.attributes[WsPairsAttr]
-                    val apps = applicationRepository.findByTenantId(workspace.id)
-                    val providers = identityProviderRepository?.findAllByTenant(workspace.id).orEmpty()
-                    val toast =
-                        if (call.request.queryParameters["saved"] == "imported") {
-                            com.kauth.adapter.web.EnglishStrings.toastBackupImported(
-                                rewrites = call.request.queryParameters["rewrites"]?.toIntOrNull() ?: 0,
-                                newSubjects = call.request.queryParameters["newsubjects"]?.toIntOrNull() ?: 0,
-                                clearedImages = call.request.queryParameters["clearedimages"]?.toIntOrNull() ?: 0,
-                            )
-                        } else {
-                            null
-                        }
-                    call.respondHtml(
-                        HttpStatusCode.OK,
-                        AdminView.workspaceDetailPage(
-                            workspace,
-                            wsPairs,
-                            apps,
-                            session.username,
-                            identityProviders = providers,
-                            toastMessage = toast,
-                        ),
-                    )
+                if (workspaceOverviewService != null) {
+                    get { call.respondOverviewPage(workspaceOverviewService, identityProviderRepository) }
                 }
 
                 adminSettingsRoutes(
@@ -685,4 +664,35 @@ fun Route.adminRoutes(
             }
         }
     }
+}
+
+/** The workspace Overview, with the toast a backup import redirects here with (`?saved=imported`). */
+private suspend fun ApplicationCall.respondOverviewPage(
+    service: WorkspaceOverviewService,
+    identityProviders: IdentityProviderRepository?,
+) {
+    val session = sessions.get<AdminSession>()!!
+    val workspace = attributes[WorkspaceAttr]
+    val query = request.queryParameters
+    val toast =
+        if (query["saved"] == "imported") {
+            com.kauth.adapter.web.EnglishStrings.toastBackupImported(
+                rewrites = query["rewrites"]?.toIntOrNull() ?: 0,
+                newSubjects = query["newsubjects"]?.toIntOrNull() ?: 0,
+                clearedImages = query["clearedimages"]?.toIntOrNull() ?: 0,
+            )
+        } else {
+            null
+        }
+    respondHtml(
+        HttpStatusCode.OK,
+        AdminView.workspaceDetailPage(
+            workspace = workspace,
+            allWorkspaces = attributes[WsPairsAttr],
+            overview = service.overview(workspace, Instant.now()),
+            loggedInAs = session.username,
+            identityProviders = identityProviders?.findAllByTenant(workspace.id).orEmpty(),
+            toastMessage = toast,
+        ),
+    )
 }

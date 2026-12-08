@@ -90,6 +90,16 @@ abstract class RecentWebhookDeliveriesContract {
         assertTrue(deliveries.recentForEndpoints(ws, emptyList()).isEmpty())
     }
 
+    @Test
+    fun `asking for no deliveries per endpoint returns none`() {
+        val ws = newTenant("recent-zero-${unique()}")
+        val ep = endpoint(ws)
+        deliver(ep, minutesAgo(1))
+
+        assertTrue(deliveries.recentForEndpoints(ws, listOf(ep), perEndpoint = 0).isEmpty())
+        assertTrue(deliveries.recentForEndpoints(ws, listOf(ep), perEndpoint = -1).isEmpty())
+    }
+
     private fun endpoint(ws: TenantId): Int =
         endpoints
             .save(

@@ -293,7 +293,7 @@ private fun FlowOrPhrasingContent.exactTime(instant: Instant) {
     }
 }
 
-private fun AuditEventType.label(): String = name.lowercase().replace('_', ' ')
+internal fun AuditEventType.label(): String = name.lowercase().replace('_', ' ')
 
 private fun AuditOutcome.label(): String =
     when (this) {

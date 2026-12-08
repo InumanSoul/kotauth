@@ -48,7 +48,7 @@ class FakeWebhookDeliveryRepository(
         perEndpoint: Int,
     ): Map<Int, List<WebhookDelivery>> {
         recentForEndpointsCalls++
-        if (endpointIds.isEmpty()) return emptyMap()
+        if (endpointIds.isEmpty() || perEndpoint <= 0) return emptyMap()
         val mine = endpointIds.filter { endpoints.findById(it, tenantId) != null }.toSet()
         return store.values
             .filter { it.endpointId in mine }

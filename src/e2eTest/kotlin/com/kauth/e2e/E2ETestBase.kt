@@ -255,6 +255,8 @@ abstract class E2ETestBase {
                             sessionRepository = sessionRepo,
                             auditLogRepository = auditLogRepo,
                             auditLogSearch = FakeAuditLogSearch(userRepo, appRepo),
+                            workspaceOverviewService =
+                                com.kauth.fakes.fakeWorkspaceOverviewService(userRepo, appRepo, sessionRepo, roleRepo),
                             keyProvisioningService = keyProvisioningService,
                             apiKeyService = buildApiKeyService(),
                             webhookService = buildWebhookService(),
