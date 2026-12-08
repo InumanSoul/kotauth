@@ -3,16 +3,21 @@ package com.kauth.domain.port
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.WebhookDelivery
 import com.kauth.domain.model.WebhookDeliveryStatus
+import java.time.Instant
 
 /**
  * Port — persistence for webhook delivery records (append + update).
  * Implemented by [PostgresWebhookDeliveryRepository].
  */
+@Suppress("TooManyFunctions") // one port per table; the delivery engine and the detail page both read it
 interface WebhookDeliveryRepository {
     /** Inserts a new delivery record and returns it with the generated [id]. */
     fun save(delivery: WebhookDelivery): WebhookDelivery
 
-    /** Updates [status], [attempts], [lastAttemptAt], and [responseStatus] after an attempt. */
+    /**
+     * Writes the outcome of an attempt: status, attempts, lastAttemptAt, responseStatus, durationMs,
+     * responseSnippet, error and nextAttemptAt.
+     */
     fun update(delivery: WebhookDelivery)
 
     /** Returns the most recent deliveries for a given endpoint, ordered by [createdAt] DESC. */
@@ -23,7 +28,8 @@ interface WebhookDeliveryRepository {
 
     /**
      * The newest [perEndpoint] deliveries of each of [endpointIds] that belongs to [tenantId], newest first, in
-     * one statement. An endpoint of another workspace, or with no deliveries, has no entry.
+     * one statement. An endpoint of another workspace, or with no deliveries, has no entry. Test pings are
+     * left out: they say nothing about the endpoint's health.
      */
     fun recentForEndpoints(
         tenantId: TenantId,
@@ -39,6 +45,52 @@ interface WebhookDeliveryRepository {
 
     /** Returns a single delivery by its own ID. */
     fun findById(id: Int): WebhookDelivery?
+
+    /** Returns a single delivery when its endpoint belongs to [tenantId]. */
+    fun findById(
+        id: Int,
+        tenantId: TenantId,
+    ): WebhookDelivery?
+
+    /**
+     * Takes the right to make the next attempt: increments attempts and sets lastAttemptAt to [now], only while
+     * attempts still equals [expectedAttempts] and the delivery is not delivered. True when this caller won.
+     */
+    fun claimAttempt(
+        id: Int,
+        expectedAttempts: Int,
+        now: Instant,
+    ): Boolean
+
+    /**
+     * Pending deliveries whose next attempt is due at [now], plus fresh ones (no attempt made and none
+     * scheduled), oldest first.
+     */
+    fun findDue(
+        now: Instant,
+        limit: Int = 50,
+    ): List<WebhookDelivery>
+
+    /**
+     * The deliveries of one endpoint of [tenantId], newest first. [failedOnly] keeps those that failed or are
+     * waiting to retry (pending after at least one attempt).
+     */
+    fun findForEndpoint(
+        tenantId: TenantId,
+        endpointId: Int,
+        failedOnly: Boolean,
+        limit: Int = 50,
+    ): List<WebhookDelivery>
+
+    /** How many deliveries [findForEndpoint] would return without a limit. */
+    fun countForEndpoint(
+        tenantId: TenantId,
+        endpointId: Int,
+        failedOnly: Boolean,
+    ): Int
+
+    /** Deletes every delivery created before [cutoff] and returns how many went. */
+    fun purgeOlderThan(cutoff: Instant): Int
 
     /** Returns deliveries that are still [WebhookDeliveryStatus.PENDING] (for retry sweeps). */
     fun findPending(limit: Int = 50): List<WebhookDelivery>

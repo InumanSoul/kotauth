@@ -8,6 +8,7 @@ import org.jetbrains.exposed.v1.core.*
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
@@ -24,6 +25,8 @@ object WebhookEndpointsTable : Table("webhook_endpoints") {
     val description = varchar("description", 256).default("")
     val enabled = bool("enabled").default(true)
     val createdAt = timestampWithTimeZone("created_at")
+    val previousSecret = varchar("previous_secret", 256).nullable()
+    val previousSecretExpiresAt = timestampWithTimeZone("previous_secret_expires_at").nullable()
 
     override val primaryKey = PrimaryKey(id)
 }
@@ -44,6 +47,8 @@ class PostgresWebhookEndpointRepository : WebhookEndpointRepository {
                     it[description] = endpoint.description
                     it[enabled] = endpoint.enabled
                     it[createdAt] = OffsetDateTime.ofInstant(endpoint.createdAt, ZoneOffset.UTC)
+                    it[previousSecret] = endpoint.previousSecret
+                    it[previousSecretExpiresAt] = endpoint.previousSecretExpiresAt?.asStoredTimestamp()
                 } get WebhookEndpointsTable.id
 
             endpoint.copy(id = insertedId)
@@ -107,6 +112,23 @@ class PostgresWebhookEndpointRepository : WebhookEndpointRepository {
             Unit
         }
 
+    override fun rotateSecret(
+        id: Int,
+        tenantId: TenantId,
+        newSecret: String,
+        previousExpiresAt: Instant,
+    ): Boolean =
+        transaction {
+            // Postgres evaluates every SET against the old row, so previous_secret takes the secret being replaced.
+            WebhookEndpointsTable.update({
+                (WebhookEndpointsTable.id eq id) and (WebhookEndpointsTable.tenantId eq tenantId.value)
+            }) {
+                it.update(previousSecret, WebhookEndpointsTable.secret)
+                it[secret] = newSecret
+                it[previousSecretExpiresAt] = previousExpiresAt.asStoredTimestamp()
+            } == 1
+        }
+
     override fun delete(
         id: Int,
         tenantId: TenantId,
@@ -151,6 +173,8 @@ class PostgresWebhookEndpointRepository : WebhookEndpointRepository {
             description = this[WebhookEndpointsTable.description],
             enabled = this[WebhookEndpointsTable.enabled],
             createdAt = created.toInstant(),
+            previousSecret = this[WebhookEndpointsTable.previousSecret],
+            previousSecretExpiresAt = this[WebhookEndpointsTable.previousSecretExpiresAt]?.toInstant(),
         )
     }
 }

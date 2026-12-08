@@ -207,7 +207,7 @@ internal fun createWebhookPageImpl(
 ): HTML.() -> Unit =
     {
         val slug = workspace.slug
-        val totalEvents = WebhookEventType.entries.size
+        val totalEvents = WebhookEventType.entries.count { it.subscribable }
 
         adminShell(
             pageTitle = "Create endpoint · ${workspace.displayName}",
@@ -306,7 +306,7 @@ internal fun createWebhookPageImpl(
                     }
                     div("chip-grid") {
                         id = "events-grid"
-                        WebhookEventType.entries.forEach { event ->
+                        WebhookEventType.entries.filter { it.subscribable }.forEach { event ->
                             label("scope-chip") {
                                 input(type = InputType.checkBox, name = "events") {
                                     value = event.value

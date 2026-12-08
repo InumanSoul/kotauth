@@ -362,6 +362,30 @@ class ApiWebhookRoutesTest {
         }
 
     @Test
+    fun `POST webhooks refuses test ping as a subscription`() =
+        testApplication {
+            application { installTestApp() }
+
+            val response =
+                client.post("/t/acme/api/v1/webhooks") {
+                    bearerAuth(rawApiKey)
+                    contentType(ContentType.Application.Json)
+                    setBody(createWebhookBody(events = """["user.created", "test.ping"]"""))
+                }
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            val detail =
+                jsonCodec
+                    .parseToJsonElement(
+                        response.bodyAsText(),
+                    ).jsonObject["detail"]!!
+                    .jsonPrimitive.content
+            assertTrue(detail.startsWith("Unknown event(s): test.ping."))
+            assertFalse(detail.substringAfter("Valid values:").contains("test.ping"))
+            assertTrue(webhookEndpointRepo.findByTenantId(tenant.id).isEmpty())
+        }
+
+    @Test
     fun `POST webhooks returns 422 for unknown event names with clear message`() =
         testApplication {
             application { installTestApp() }

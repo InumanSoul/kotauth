@@ -47,7 +47,11 @@ fun Route.adminWebhookRoutes(webhookService: WebhookService?) {
         val params = call.receiveParameters()
         val url = params["url"]?.trim() ?: ""
         val description = params["description"]?.trim() ?: ""
-        val events = params.getAll("events")?.mapNotNull { WebhookEventType.fromValue(it) }?.toSet() ?: emptySet()
+        val events =
+            params
+                .getAll("events")
+                ?.mapNotNull { name -> WebhookEventType.fromValue(name)?.takeIf { it.subscribable } }
+                ?.toSet() ?: emptySet()
 
         when (val result = svc.createEndpoint(workspace.id, url, events, description)) {
             is WebhookResult.Success -> {

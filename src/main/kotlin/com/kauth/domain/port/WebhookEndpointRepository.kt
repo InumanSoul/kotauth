@@ -2,6 +2,7 @@ package com.kauth.domain.port
 
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.WebhookEndpoint
+import java.time.Instant
 
 /**
  * Port — CRUD for webhook endpoint configuration.
@@ -29,8 +30,19 @@ interface WebhookEndpointRepository {
     /** Returns a single endpoint by ID without tenant scoping (for internal background jobs). */
     fun findById(id: Int): WebhookEndpoint?
 
-    /** Replaces the mutable fields of an existing endpoint (url, events, description, enabled). */
+    /** Replaces the mutable fields of an existing endpoint (url, events, description, enabled); never the secrets. */
     fun update(endpoint: WebhookEndpoint)
+
+    /**
+     * Makes [newSecret] the signing secret and keeps the current one as the previous secret until
+     * [previousExpiresAt], replacing any older previous secret. False when no endpoint of [tenantId] has [id].
+     */
+    fun rotateSecret(
+        id: Int,
+        tenantId: TenantId,
+        newSecret: String,
+        previousExpiresAt: Instant,
+    ): Boolean
 
     /** Permanently deletes an endpoint and cascades to its delivery records. */
     fun delete(

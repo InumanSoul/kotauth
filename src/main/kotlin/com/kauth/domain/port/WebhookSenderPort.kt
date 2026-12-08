@@ -1,5 +1,7 @@
 package com.kauth.domain.port
 
+import com.kauth.domain.model.WebhookSendError
+
 /**
  * Delivers one webhook request to an operator-supplied URL.
  *
@@ -34,8 +36,14 @@ data class WebhookRequest(
 /**
  * @param httpStatus the response code, or null when the request never produced one.
  * @param success true only for a 2xx. Anything else, including a transport failure, is a retry.
+ * @param durationMs how long the attempt took, response body read included.
+ * @param responseSnippet the start of the response body, control characters other than newline and tab removed.
+ * @param error why there was no response; null whenever [httpStatus] is set.
  */
 data class WebhookSendResult(
     val httpStatus: Int?,
     val success: Boolean,
+    val durationMs: Int = 0,
+    val responseSnippet: String? = null,
+    val error: WebhookSendError? = null,
 )

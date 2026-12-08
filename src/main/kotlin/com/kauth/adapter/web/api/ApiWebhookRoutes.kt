@@ -37,13 +37,13 @@ internal fun Route.apiWebhookRoutes(webhookService: WebhookService) {
             // Reject unknown event names with a 422 up-front — the service silently
             // ignores unrecognised strings by filtering to an empty set, which
             // gives a confusing "successful but subscribed to nothing" outcome.
-            val invalidEvents = body.events.filter { WebhookEventType.fromValue(it) == null }
+            val invalidEvents = body.events.filter { WebhookEventType.fromValue(it)?.subscribable != true }
             if (invalidEvents.isNotEmpty()) {
                 return@post call.respondProblem(
                     HttpStatusCode.UnprocessableEntity,
                     "Invalid event names",
                     "Unknown event(s): ${invalidEvents.joinToString(", ")}. Valid values: " +
-                        WebhookEventType.entries.joinToString(", ") { it.value } + ".",
+                        WebhookEventType.entries.filter { it.subscribable }.joinToString(", ") { it.value } + ".",
                 )
             }
             val events = body.events.mapNotNull(WebhookEventType::fromValue).toSet()
