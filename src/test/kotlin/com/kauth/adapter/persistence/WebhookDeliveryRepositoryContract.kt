@@ -242,6 +242,32 @@ abstract class WebhookDeliveryRepositoryContract {
     }
 
     @Test
+    fun `clearExpiredPreviousSecrets drops only previous secrets whose overlap has ended`() {
+        val ws = newTenant("expire-${unique()}")
+        // Far in the past, so no other row's overlap ends before it.
+        val at = now.minus(400, ChronoUnit.DAYS)
+        val ended = endpoint(ws, secret = "a")
+        val endsNow = endpoint(ws, secret = "b")
+        val running = endpoint(ws, secret = "c")
+        endpoints.rotateSecret(ended, ws, "a2", at.minusSeconds(1))
+        endpoints.rotateSecret(endsNow, ws, "b2", at)
+        endpoints.rotateSecret(running, ws, "c2", at.plusSeconds(1))
+
+        assertEquals(2, endpoints.clearExpiredPreviousSecrets(at))
+
+        for (id in listOf(ended, endsNow)) {
+            val cleared = endpoints.findById(id, ws)!!
+            assertNull(cleared.previousSecret)
+            assertNull(cleared.previousSecretExpiresAt)
+        }
+        assertEquals("a2", endpoints.findById(ended, ws)!!.secret)
+        val kept = endpoints.findById(running, ws)!!
+        assertEquals("c", kept.previousSecret)
+        assertEquals(at.plusSeconds(1), kept.previousSecretExpiresAt)
+        assertEquals(0, endpoints.clearExpiredPreviousSecrets(at))
+    }
+
+    @Test
     fun `rotateSecret of another workspace's endpoint returns false`() {
         val ws = newTenant("rotate-mine-${unique()}")
         val ep = endpoint(ws, secret = "first")

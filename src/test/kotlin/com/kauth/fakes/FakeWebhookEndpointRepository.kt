@@ -74,6 +74,12 @@ class FakeWebhookEndpointRepository : WebhookEndpointRepository {
         }
     }
 
+    override fun clearExpiredPreviousSecrets(now: Instant): Int {
+        val ended = store.values.filter { ep -> ep.previousSecretExpiresAt?.let { !it.isAfter(now) } == true }
+        ended.forEach { store[it.id!!] = it.copy(previousSecret = null, previousSecretExpiresAt = null) }
+        return ended.size
+    }
+
     override fun rotateSecret(
         id: Int,
         tenantId: TenantId,

@@ -181,6 +181,9 @@ class WebhookService(
     /** Deletes deliveries created more than [RETENTION] before [now]; returns how many went. */
     fun purgeOldDeliveries(now: Instant = clock()): Int = deliveryRepository.purgeOlderThan(now.minus(RETENTION))
 
+    /** Forgets the previous secrets whose overlap ended at [now]; returns how many endpoints changed. */
+    fun clearExpiredSecrets(now: Instant = clock()): Int = endpointRepository.clearExpiredPreviousSecrets(now)
+
     /** One endpoint's deliveries, newest first; [failedOnly] keeps the failed and retrying ones. */
     fun deliveriesFor(
         tenantId: TenantId,

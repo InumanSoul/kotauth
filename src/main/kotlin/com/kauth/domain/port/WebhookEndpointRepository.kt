@@ -44,6 +44,9 @@ interface WebhookEndpointRepository {
         previousExpiresAt: Instant,
     ): Boolean
 
+    /** Forgets every previous secret whose overlap ended at or before [now]; returns how many endpoints changed. */
+    fun clearExpiredPreviousSecrets(now: Instant): Int
+
     /** Permanently deletes an endpoint and cascades to its delivery records. */
     fun delete(
         id: Int,

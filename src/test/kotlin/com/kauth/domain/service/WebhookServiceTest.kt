@@ -673,6 +673,16 @@ class WebhookServiceTest {
         }
 
     @Test
+    fun `clearExpiredSecrets drops a previous secret once its overlap has ended`() =
+        engineTest { engine ->
+            val ep = endpoint()
+            endpoints.rotateSecret(ep.id!!, TenantId(1), "new-secret", now.minusSeconds(1))
+
+            assertEquals(1, engine.clearExpiredSecrets(now))
+            assertNull(endpoints.findById(ep.id!!)!!.previousSecret)
+        }
+
+    @Test
     fun `dispatch skips TEST_PING subscriptions`() =
         engineTest { engine ->
             endpoint(events = setOf(WebhookEventType.TEST_PING))

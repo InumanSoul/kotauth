@@ -129,6 +129,16 @@ class PostgresWebhookEndpointRepository : WebhookEndpointRepository {
             } == 1
         }
 
+    override fun clearExpiredPreviousSecrets(now: Instant): Int =
+        transaction {
+            WebhookEndpointsTable.update({
+                WebhookEndpointsTable.previousSecretExpiresAt lessEq now.asStoredTimestamp()
+            }) {
+                it[previousSecret] = null
+                it[previousSecretExpiresAt] = null
+            }
+        }
+
     override fun delete(
         id: Int,
         tenantId: TenantId,

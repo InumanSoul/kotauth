@@ -134,7 +134,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   behind them. Events name the endpoint by `endpointId`, description and scheme, host and port,
   never its full URL, secret or payloads.
 - **Webhook deliveries older than 30 days are deleted** by the hourly cleanup. The audit log keeps
-  its own records.
+  its own records. The same cleanup forgets a regenerated endpoint's previous secret once its
+  24-hour overlap ends.
+- **Queued retries to an endpoint that has since been disabled or deleted are no longer sent; they
+  are marked failed.** Such drops don't count against the endpoint's health.
+- **Pending webhook retries from before the upgrade resume.** Deliveries waiting for their second or
+  third attempt are picked up by the next retry sweep.
 - **`test.ping` can't be subscribed to.** The console offers only real events, and the REST API
   refuses `test.ping` in an endpoint's events.
 - **Logs, rebuilt.** The audit log page filters by category (Sign-ins, Tokens, Admin changes,
