@@ -2083,7 +2083,7 @@ object EnglishStrings {
     const val BRANDING_LAYOUT_SPLIT = "Split"
     const val BRANDING_LAYOUT_HINT =
         "Applies to sign-in, register and verification pages. Split adds a branded panel on the left; " +
-            "it is hidden on phones."
+            "on phones it sits above the form."
     const val BRANDING_TAGLINE = "Panel tagline"
     const val BRANDING_TAGLINE_HINT = "Falls back to the workspace name."
     const val BRANDING_PANEL_BG = "Panel background image"
