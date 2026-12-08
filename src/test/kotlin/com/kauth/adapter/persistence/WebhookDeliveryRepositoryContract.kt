@@ -29,14 +29,15 @@ abstract class WebhookDeliveryRepositoryContract {
     protected abstract fun newTenant(slug: String): TenantId
 
     private val now = Instant.now().truncatedTo(ChronoUnit.MICROS)
+    private val lease = now.plusSeconds(300)
 
     @Test
     fun `claimAttempt wins once for the same expected count`() {
         val ep = endpoint(newTenant("claim-${unique()}"))
         val d = deliver(ep, minutesAgo(5), WebhookDeliveryStatus.PENDING, attempts = 1)
 
-        val first = deliveries.claimAttempt(d.id!!, expectedAttempts = 1, now = now)
-        val second = deliveries.claimAttempt(d.id!!, expectedAttempts = 1, now = now)
+        val first = deliveries.claimAttempt(d.id!!, expectedAttempts = 1, now = now, leaseUntil = lease)
+        val second = deliveries.claimAttempt(d.id!!, expectedAttempts = 1, now = now, leaseUntil = lease)
 
         assertTrue(first)
         assertFalse(second)
@@ -46,11 +47,23 @@ abstract class WebhookDeliveryRepositoryContract {
     }
 
     @Test
+    fun `a claimed row is not due until its lease passes`() {
+        val ep = endpoint(newTenant("lease-${unique()}"))
+        val d = deliver(ep, minutesAgo(10), WebhookDeliveryStatus.PENDING, 1, next = minutesAgo(1))
+
+        assertTrue(deliveries.claimAttempt(d.id!!, expectedAttempts = 1, now = now, leaseUntil = lease))
+
+        assertEquals(lease, deliveries.findById(d.id!!)!!.nextAttemptAt)
+        assertFalse(d.id in deliveries.findDue(now.plusSeconds(1), limit = 1_000).map { it.id })
+        assertTrue(d.id in deliveries.findDue(lease, limit = 1_000).map { it.id })
+    }
+
+    @Test
     fun `claimAttempt refuses a delivered row`() {
         val ep = endpoint(newTenant("claim-done-${unique()}"))
         val d = deliver(ep, minutesAgo(5), WebhookDeliveryStatus.DELIVERED, attempts = 1)
 
-        assertFalse(deliveries.claimAttempt(d.id!!, expectedAttempts = 1, now = now))
+        assertFalse(deliveries.claimAttempt(d.id!!, expectedAttempts = 1, now = now, leaseUntil = lease))
         assertEquals(1, deliveries.findById(d.id!!)!!.attempts)
     }
 

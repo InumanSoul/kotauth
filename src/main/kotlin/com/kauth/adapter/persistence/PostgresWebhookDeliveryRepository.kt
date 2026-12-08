@@ -169,6 +169,7 @@ class PostgresWebhookDeliveryRepository : WebhookDeliveryRepository {
         id: Int,
         expectedAttempts: Int,
         now: Instant,
+        leaseUntil: Instant,
     ): Boolean =
         transaction {
             WebhookDeliveriesTable.update({
@@ -178,6 +179,7 @@ class PostgresWebhookDeliveryRepository : WebhookDeliveryRepository {
             }) {
                 it.update(WebhookDeliveriesTable.attempts, WebhookDeliveriesTable.attempts + 1)
                 it[lastAttemptAt] = now.asStoredTimestamp()
+                it[nextAttemptAt] = leaseUntil.asStoredTimestamp()
             } == 1
         }
 

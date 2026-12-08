@@ -98,11 +98,12 @@ class FakeWebhookDeliveryRepository(
         id: Int,
         expectedAttempts: Int,
         now: Instant,
+        leaseUntil: Instant,
     ): Boolean {
         if (claimsLost) return false
         val d = store[id] ?: return false
         if (d.attempts != expectedAttempts || d.status == WebhookDeliveryStatus.DELIVERED) return false
-        store[id] = d.copy(attempts = d.attempts + 1, lastAttemptAt = now)
+        store[id] = d.copy(attempts = d.attempts + 1, lastAttemptAt = now, nextAttemptAt = leaseUntil)
         return true
     }
 

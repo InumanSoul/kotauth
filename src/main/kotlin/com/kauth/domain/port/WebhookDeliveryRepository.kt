@@ -53,13 +53,16 @@ interface WebhookDeliveryRepository {
     ): WebhookDelivery?
 
     /**
-     * Takes the right to make the next attempt: increments attempts and sets lastAttemptAt to [now], only while
-     * attempts still equals [expectedAttempts] and the delivery is not delivered. True when this caller won.
+     * Takes the right to make the next attempt: increments attempts, sets lastAttemptAt to [now] and nextAttemptAt
+     * to [leaseUntil], only while attempts still equals [expectedAttempts] and the delivery is not delivered. True
+     * when this caller won. The lease keeps the row out of [findDue] while the attempt is in flight; the outcome's
+     * [update] replaces it, and a worker that dies mid-send leaves it to expire.
      */
     fun claimAttempt(
         id: Int,
         expectedAttempts: Int,
         now: Instant,
+        leaseUntil: Instant,
     ): Boolean
 
     /**

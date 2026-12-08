@@ -69,6 +69,9 @@ enum class WebhookSendError(
     ADDRESS_REFUSED("address_refused"),
     TLS("tls"),
     OTHER("other"),
+
+    /** An automatic attempt found its endpoint disabled or deleted, so nothing was sent. */
+    ENDPOINT_DISABLED("endpoint_disabled"),
     ;
 
     companion object {

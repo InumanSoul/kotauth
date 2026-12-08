@@ -10,7 +10,9 @@ import com.kauth.domain.port.WebhookSendResult
 import com.kauth.fakes.FakeWebhookDeliveryRepository
 import com.kauth.fakes.FakeWebhookEndpointRepository
 import com.kauth.fakes.FakeWebhookSender
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -34,6 +36,7 @@ import kotlin.test.assertTrue
  * due sweep, manual retry, test events, signatures and retention). Engine tests run the service's scope on a test
  * dispatcher so scheduled attempts only run when the test advances it.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class WebhookServiceTest {
     private val endpoints = FakeWebhookEndpointRepository()
     private val deliveries = FakeWebhookDeliveryRepository(endpoints)
@@ -463,7 +466,7 @@ class WebhookServiceTest {
 
             assertEquals(1, sender.sent.size)
             assertIs<WebhookActionResult.Done>(manual)
-            assertEquals(2, deliveries.findById(d.id!!)!!.attempts)
+            assertEquals(2, deliveries.findById(d.id)!!.attempts)
         }
 
     @Test
@@ -478,7 +481,7 @@ class WebhookServiceTest {
             assertEquals(WebhookDeliveryStatus.DELIVERED, result.delivery.status)
             assertEquals(4, result.delivery.attempts)
             assertNull(result.delivery.nextAttemptAt)
-            assertEquals(result.delivery, deliveries.findById(d.id!!))
+            assertEquals(result.delivery, deliveries.findById(d.id))
         }
 
     @Test
@@ -530,7 +533,7 @@ class WebhookServiceTest {
             sender.respondWith(failure)
             val ping = assertIs<WebhookActionResult.Done>(engine.sendTest(TenantId(1), ep.id!!)).delivery
 
-            assertEquals(WebhookActionResult.NotRetryable, engine.retryNow(TenantId(1), ep.id!!, ping.id!!))
+            assertEquals(WebhookActionResult.NotRetryable, engine.retryNow(TenantId(1), ep.id, ping.id!!))
             assertEquals(1, sender.sent.size)
         }
 
@@ -544,9 +547,9 @@ class WebhookServiceTest {
             val foreignDelivery = delivery(foreign, status = WebhookDeliveryStatus.FAILED, attempts = 3)
 
             assertEquals(WebhookActionResult.NotFound, engine.retryNow(TenantId(1), sibling.id!!, d.id!!))
-            assertEquals(WebhookActionResult.NotFound, engine.retryNow(TenantId(2), mine.id!!, d.id!!))
+            assertEquals(WebhookActionResult.NotFound, engine.retryNow(TenantId(2), mine.id!!, d.id))
             assertEquals(WebhookActionResult.NotFound, engine.retryNow(TenantId(1), foreign.id!!, foreignDelivery.id!!))
-            assertEquals(WebhookActionResult.NotFound, engine.retryNow(TenantId(1), mine.id!!, 999))
+            assertEquals(WebhookActionResult.NotFound, engine.retryNow(TenantId(1), mine.id, 999))
             assertEquals(0, sender.sent.size)
         }
 
@@ -675,16 +678,99 @@ class WebhookServiceTest {
         }
 
     @Test
-    fun `the sweep skips an attempt still in flight`() =
+    fun `the sweep and an in-flight scheduled attempt send once`() =
         engineTest { engine ->
             val ep = endpoint()
-            // Claimed at its due time by another worker, which has not written the outcome yet.
-            delivery(ep, attempts = 2, nextAttemptAt = now.minusSeconds(5), lastAttemptAt = now.minusSeconds(5))
+            val d = delivery(ep, attempts = 1, nextAttemptAt = now)
+            sender.gate = CompletableDeferred()
+
+            // The first sweep's attempt claims the delivery and is still waiting on the receiver when the next
+            // sweep looks for due work.
+            engine.retrySweep(now)
+            runCurrent()
+            engine.retrySweep(now.plusSeconds(1))
+            runCurrent()
+            sender.gate!!.complete(Unit)
+            runCurrent()
+
+            assertEquals(1, sender.sent.size)
+            assertEquals(WebhookDeliveryStatus.DELIVERED, deliveries.findById(d.id!!)!!.status)
+        }
+
+    @Test
+    fun `a crashed attempt is picked up by the sweep once its lease passes`() =
+        engineTest { engine ->
+            val ep = endpoint()
+            val d = delivery(ep, attempts = 1, nextAttemptAt = now)
+            // Claimed by a worker that never wrote the outcome.
+            deliveries.claimAttempt(
+                d.id!!,
+                expectedAttempts = 1,
+                now = now,
+                leaseUntil = now.plus(Duration.ofMinutes(5)),
+            )
+
+            engine.retrySweep(now.plus(Duration.ofMinutes(4)))
+            runCurrent()
+            assertEquals(0, sender.sent.size)
+
+            engine.retrySweep(now.plus(Duration.ofMinutes(5)))
+            runCurrent()
+            assertEquals(1, sender.sent.size)
+            assertEquals(3, deliveries.findById(d.id)!!.attempts)
+        }
+
+    @Test
+    fun `a queued retry for an endpoint disabled in between is not sent`() =
+        engineTest { engine ->
+            val ep = endpoint()
+            sender.respondWith(failure)
+            engine.dispatch(TenantId(1), WebhookEventType.USER_CREATED)
+            runCurrent()
+            endpoints.setEnabled(ep.id!!, TenantId(1), enabled = false)
+
+            advanceUntilIdle()
+
+            val d = deliveries.all().single()
+            assertEquals(1, sender.sent.size)
+            assertEquals(WebhookDeliveryStatus.FAILED, d.status)
+            assertEquals(WebhookSendError.ENDPOINT_DISABLED, d.error)
+            assertNull(d.nextAttemptAt)
+            assertNull(d.responseStatus)
+            assertNull(d.durationMs)
+        }
+
+    @Test
+    fun `the sweep does not send to a disabled or deleted endpoint`() =
+        engineTest { engine ->
+            val disabled = endpoint(enabled = false)
+            val deleted = endpoint()
+            val toDisabled = delivery(disabled, attempts = 1, nextAttemptAt = now)
+            val toDeleted = delivery(deleted, attempts = 1, nextAttemptAt = now)
+            endpoints.delete(deleted.id!!, TenantId(1))
 
             engine.retrySweep(now)
             runCurrent()
 
             assertEquals(0, sender.sent.size)
+            for (d in listOf(toDisabled, toDeleted).map { deliveries.findById(it.id!!)!! }) {
+                assertEquals(WebhookDeliveryStatus.FAILED, d.status)
+                assertEquals(WebhookSendError.ENDPOINT_DISABLED, d.error)
+                assertNull(d.nextAttemptAt)
+            }
+        }
+
+    @Test
+    fun `retryNow on a disabled endpoint still sends`() =
+        engineTest { engine ->
+            val ep = endpoint(enabled = false)
+            val d = delivery(ep, status = WebhookDeliveryStatus.FAILED, attempts = 3)
+
+            val result = engine.retryNow(TenantId(1), ep.id!!, d.id!!)
+
+            assertIs<WebhookActionResult.Done>(result)
+            assertEquals(WebhookDeliveryStatus.DELIVERED, result.delivery.status)
+            assertEquals(1, sender.sent.size)
         }
 
     @Test

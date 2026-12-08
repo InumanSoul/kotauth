@@ -5,6 +5,7 @@ import com.kauth.domain.model.WebhookDelivery
 import com.kauth.domain.model.WebhookDeliveryStatus
 import com.kauth.domain.model.WebhookEndpoint
 import com.kauth.domain.model.WebhookEventType
+import com.kauth.domain.model.WebhookSendError
 import com.kauth.domain.port.WebhookDeliveryRepository
 import com.kauth.domain.port.WebhookEndpointRepository
 import com.kauth.domain.port.WebhookRequest
@@ -63,8 +64,11 @@ class WebhookService(
         // Wait before attempt n+1, indexed by the attempts already made: immediate, 5 min, 30 min.
         private val RETRY_DELAYS: List<Duration> = listOf(Duration.ZERO, Duration.ofMinutes(5), Duration.ofMinutes(30))
 
-        // A claimed attempt whose outcome is not written within this window is presumed lost with its worker.
-        private val IN_FLIGHT_GRACE: Duration = Duration.ofMinutes(5)
+        // How long a claimed attempt keeps its delivery out of the sweep; outlives the sender's timeouts.
+        private val CLAIM_LEASE: Duration = Duration.ofMinutes(5)
+
+        private val ENDPOINT_UNAVAILABLE =
+            WebhookSendResult(null, false, durationMs = 0, error = WebhookSendError.ENDPOINT_DISABLED)
     }
 
     // ==========================================================================
@@ -119,7 +123,7 @@ class WebhookService(
                 }
 
             scope.launch {
-                attemptDelivery(endpoint, delivery)
+                attemptAutomatically(delivery)
             }
         }
     }
@@ -141,7 +145,7 @@ class WebhookService(
         if (delivery.status == WebhookDeliveryStatus.DELIVERED || !delivery.eventType.subscribable) {
             return WebhookActionResult.NotRetryable
         }
-        return WebhookActionResult.Done(attemptDelivery(endpoint, delivery) ?: latest(delivery))
+        return WebhookActionResult.Done(attemptDelivery(delivery) { endpoint } ?: latest(delivery))
     }
 
     /**
@@ -161,7 +165,7 @@ class WebhookService(
                     payload = buildPayload(WebhookEventType.TEST_PING.value, mapOf("endpointId" to endpointId)),
                 ),
             )
-        return WebhookActionResult.Done(attemptDelivery(endpoint, delivery) ?: latest(delivery))
+        return WebhookActionResult.Done(attemptDelivery(delivery) { endpoint } ?: latest(delivery))
     }
 
     /** Deletes deliveries created more than [RETENTION] before [now]; returns how many went. */
@@ -227,7 +231,7 @@ class WebhookService(
 
     /**
      * Attempts the pending deliveries that are due at [now]: scheduled retries whose time has come, and fresh ones
-     * whose first attempt never ran (for example across a restart). Test pings are left alone.
+     * whose first attempt never ran or whose claim lapsed (for example across a restart). Test pings are left alone.
      */
     fun retrySweep(
         now: Instant = clock(),
@@ -236,17 +240,12 @@ class WebhookService(
         val due =
             deliveryRepository
                 .findDue(now, maxDeliveries)
-                .filter { it.eventType.subscribable && !it.inFlightAt(now) }
+                .filter { it.eventType.subscribable }
         if (due.isEmpty()) return
         log.info("Webhook recovery sweep: found {} pending deliveries", due.size)
         for (delivery in due) {
-            val endpoint = endpointRepository.findById(delivery.endpointId)
-            if (endpoint == null) {
-                deliveryRepository.update(delivery.copy(status = WebhookDeliveryStatus.FAILED, nextAttemptAt = null))
-                continue
-            }
             scope.launch {
-                attemptDelivery(endpoint, delivery)
+                attemptAutomatically(delivery)
             }
         }
     }
@@ -275,27 +274,43 @@ class WebhookService(
     // ==========================================================================
 
     /**
-     * Claims the next attempt of [delivery], sends it and records the outcome. Returns the updated delivery, or
-     * null when another worker had already taken this attempt.
+     * A scheduled or swept attempt. It re-reads the endpoint after the claim, so a rotated secret is used and a
+     * disabled or deleted endpoint gets nothing: the delivery fails with [WebhookSendError.ENDPOINT_DISABLED].
+     */
+    private suspend fun attemptAutomatically(delivery: WebhookDelivery): WebhookDelivery? =
+        attemptDelivery(delivery) { endpointRepository.findById(delivery.endpointId)?.takeIf { it.enabled } }
+
+    /**
+     * Claims the next attempt of [delivery], resolves its endpoint, sends it and records the outcome. Returns the
+     * updated delivery, or null when another worker had already taken this attempt. A null endpoint counts as a
+     * refused attempt: nothing is sent and the delivery fails.
      */
     private suspend fun attemptDelivery(
-        endpoint: WebhookEndpoint,
         delivery: WebhookDelivery,
+        resolveEndpoint: () -> WebhookEndpoint?,
     ): WebhookDelivery? {
         val id = delivery.id ?: return null
         val attemptedAt = clock()
-        if (!deliveryRepository.claimAttempt(id, delivery.attempts, attemptedAt)) {
+        if (!deliveryRepository.claimAttempt(id, delivery.attempts, attemptedAt, attemptedAt.plus(CLAIM_LEASE))) {
             log.debug("Webhook attempt skipped: delivery={} was already claimed", id)
             return null
         }
 
+        val endpoint = resolveEndpoint()
+        if (endpoint == null) {
+            val refused = delivery.withOutcome(ENDPOINT_UNAVAILABLE, attemptedAt).copy(durationMs = null)
+            persist(refused)
+            log.info(
+                "Webhook attempt not sent: delivery={} endpoint={} is disabled or deleted",
+                id,
+                delivery.endpointId,
+            )
+            return refused
+        }
+
         val result = sendRequest(endpoint, delivery, attemptedAt)
         val updated = delivery.withOutcome(result, attemptedAt)
-        try {
-            deliveryRepository.update(updated)
-        } catch (e: Exception) {
-            log.error("Webhook: failed to persist delivery update for id=${delivery.id}", e)
-        }
+        persist(updated)
 
         when {
             updated.status == WebhookDeliveryStatus.DELIVERED ->
@@ -313,13 +328,25 @@ class WebhookService(
         return updated
     }
 
+    private fun persist(delivery: WebhookDelivery) {
+        try {
+            deliveryRepository.update(delivery)
+        } catch (e: Exception) {
+            log.error("Webhook: failed to persist delivery update for id=${delivery.id}", e)
+        }
+    }
+
     /** The outcome of the attempt made at [attemptedAt], which claimed attempt number `attempts + 1`. */
     private fun WebhookDelivery.withOutcome(
         result: WebhookSendResult,
         attemptedAt: Instant,
     ): WebhookDelivery {
         val made = attempts + 1
-        val retry = !result.success && eventType.subscribable && made < MAX_ATTEMPTS
+        val retry =
+            !result.success &&
+                eventType.subscribable &&
+                made < MAX_ATTEMPTS &&
+                result.error != WebhookSendError.ENDPOINT_DISABLED
         return copy(
             status =
                 when {
@@ -337,7 +364,7 @@ class WebhookService(
         )
     }
 
-    /** Attempts [delivery] again at [at], re-reading its endpoint then so a rotated secret or a deletion is seen. */
+    /** Attempts [delivery] again at [at]. */
     private fun scheduleFollowUp(
         delivery: WebhookDelivery,
         at: Instant,
@@ -345,16 +372,8 @@ class WebhookService(
         scope.launch {
             val waitMs = Duration.between(clock(), at).toMillis()
             if (waitMs > 0) delay(waitMs)
-            val endpoint = endpointRepository.findById(delivery.endpointId) ?: return@launch
-            attemptDelivery(endpoint, delivery)
+            attemptAutomatically(delivery)
         }
-    }
-
-    // Claimed by a worker at or after its due time, and the outcome is not written yet.
-    private fun WebhookDelivery.inFlightAt(now: Instant): Boolean {
-        val claimedAt = lastAttemptAt ?: return false
-        val dueAt = nextAttemptAt ?: return false
-        return !claimedAt.isBefore(dueAt) && claimedAt.isAfter(now.minus(IN_FLIGHT_GRACE))
     }
 
     private fun latest(delivery: WebhookDelivery): WebhookDelivery =
