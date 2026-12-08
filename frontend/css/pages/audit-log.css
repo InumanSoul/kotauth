@@ -1,0 +1,35 @@
+/* frontend/css/pages/audit-log.css
+ *
+ * The Logs page.
+ *
+ * .logs-filter          — the search and the time range, side by side
+ * .log-event            — a <details>: its summary is the event badge, its body the facts of the event
+ * .log-event__detail    — the facts as label and value rows
+ */
+
+.logs-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.logs-filter__search { flex: 1 1 260px; min-width: 0; }
+.logs-filter__range { flex: 0 0 160px; }
+
+.log-event__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.log-event__detail {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: 12px;
+}
+
+.log-event__detail dt { color: var(--color-muted); }
+.log-event__detail dd { margin: 0; overflow-wrap: anywhere; }

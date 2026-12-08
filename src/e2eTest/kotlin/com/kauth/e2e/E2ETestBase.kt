@@ -23,6 +23,7 @@ import com.kauth.fakes.FakeApiKeyRepository
 import com.kauth.fakes.FakeApplicationRepository
 import com.kauth.fakes.FakeAuditLogPort
 import com.kauth.fakes.FakeAuditLogRepository
+import com.kauth.fakes.FakeAuditLogSearch
 import com.kauth.fakes.FakeEmailPort
 import com.kauth.fakes.FakeEmailVerificationTokenRepository
 import com.kauth.fakes.FakeGroupRepository
@@ -253,6 +254,7 @@ abstract class E2ETestBase {
                             userRepository = userRepo,
                             sessionRepository = sessionRepo,
                             auditLogRepository = auditLogRepo,
+                            auditLogSearch = FakeAuditLogSearch(userRepo, appRepo),
                             keyProvisioningService = keyProvisioningService,
                             apiKeyService = buildApiKeyService(),
                             webhookService = buildWebhookService(),

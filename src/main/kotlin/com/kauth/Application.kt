@@ -635,6 +635,7 @@ fun Application.module(
             userRepository = s.userRepository,
             sessionRepository = s.sessionRepository,
             auditLogRepository = s.auditLogRepository,
+            auditLogSearch = s.auditLogSearch,
             keyProvisioningService = s.keyProvisioningService,
             mfaRepository = s.mfaRepository,
             workspaceCreationService = s.workspaceCreationService,

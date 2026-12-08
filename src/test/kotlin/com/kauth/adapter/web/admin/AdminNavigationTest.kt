@@ -24,6 +24,7 @@ import com.kauth.domain.service.WorkspaceSettingsService
 import com.kauth.fakes.FakeApplicationRepository
 import com.kauth.fakes.FakeAuditLogPort
 import com.kauth.fakes.FakeAuditLogRepository
+import com.kauth.fakes.FakeAuditLogSearch
 import com.kauth.fakes.FakeEmailPort
 import com.kauth.fakes.FakeEmailVerificationTokenRepository
 import com.kauth.fakes.FakeGroupRepository
@@ -409,6 +410,7 @@ class AdminNavigationTest {
                 userRepository = userRepo,
                 sessionRepository = sessionRepo,
                 auditLogRepository = FakeAuditLogRepository(),
+                auditLogSearch = FakeAuditLogSearch(userRepo, appRepo),
                 keyProvisioningService = KeyProvisioningService(tenantRepo, FakeTenantKeyRepository()),
                 encryptionService = EncryptionService("test-secret-key"),
                 roleRepository = roleRepo,

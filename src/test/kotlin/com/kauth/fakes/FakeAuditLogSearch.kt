@@ -21,6 +21,10 @@ class FakeAuditLogSearch(
     var countCalls = 0
         private set
 
+    /** The filter of the latest [search], for tests that check what a page asked for. */
+    var lastFilter: AuditLogFilter? = null
+        private set
+
     fun add(event: AuditEvent) {
         store += event
     }
@@ -32,6 +36,7 @@ class FakeAuditLogSearch(
         offset: Int,
     ): List<AuditLogEntry> {
         searchCalls++
+        lastFilter = filter
         // The later recorded wins a tie, as the database's id descending does.
         return matching(tenantId, filter)
             .withIndex()

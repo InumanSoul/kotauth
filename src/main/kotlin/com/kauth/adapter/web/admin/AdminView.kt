@@ -315,17 +315,10 @@ object AdminView {
     ): HTML.() -> Unit = activeSessionsPageImpl(page, allWorkspaces, loggedInAs)
 
     fun auditLogPage(
-        workspace: Tenant,
-        events: List<AuditEvent>,
+        page: LogsPage,
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
-        page: Int = 1,
-        totalPages: Int = 1,
-        eventTypeFilter: String? = null,
-        userMap: Map<UserId, String> = emptyMap(),
-        clientMap: Map<ApplicationId, String> = emptyMap(),
-        clientLinks: Map<ApplicationId, ClientDisplayInfo> = emptyMap(),
-    ): HTML.() -> Unit = auditLogPageImpl(workspace, events, allWorkspaces, loggedInAs, page, totalPages, eventTypeFilter, userMap, clientMap, clientLinks)
+    ): HTML.() -> Unit = auditLogPageImpl(page, allWorkspaces, loggedInAs)
 
     // ── Settings ────────────────────────────────────────────────────────
 

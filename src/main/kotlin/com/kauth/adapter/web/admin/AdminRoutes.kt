@@ -58,6 +58,7 @@ import io.ktor.server.sessions.get
 import io.ktor.server.sessions.sessions
 import io.ktor.server.sessions.set
 
+@Suppress("LongParameterList", "LongMethod", "CyclomaticComplexMethod")
 fun Route.adminRoutes(
     accountService: AdminAccountService,
     workspaceSettingsService: com.kauth.domain.service.WorkspaceSettingsService,
@@ -70,6 +71,7 @@ fun Route.adminRoutes(
     userRepository: UserRepository,
     sessionRepository: SessionRepository,
     auditLogRepository: AuditLogRepository,
+    auditLogSearch: com.kauth.domain.port.AuditLogSearch? = null,
     keyProvisioningService: KeyProvisioningService,
     mfaRepository: MfaRepository? = null,
     workspaceCreationService: com.kauth.domain.service.WorkspaceCreationService? = null,
@@ -631,9 +633,8 @@ fun Route.adminRoutes(
 
                 adminSessionAuditRoutes(
                     sessionRepository = sessionRepository,
-                    auditLogRepository = auditLogRepository,
+                    auditLogSearch = auditLogSearch,
                     adminUserService = adminUserService,
-                    applicationRepository = applicationRepository,
                 )
 
                 adminRbacRoutes(
