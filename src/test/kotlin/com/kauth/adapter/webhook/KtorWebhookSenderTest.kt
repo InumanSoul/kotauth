@@ -1,10 +1,14 @@
 package com.kauth.adapter.webhook
 
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.kauth.domain.model.WebhookSendError
 import com.kauth.domain.port.WebhookRequest
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
+import org.slf4j.LoggerFactory
 import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -243,6 +247,27 @@ class KtorWebhookSenderTest {
 
         assertNull(result.httpStatus)
         assertEquals(WebhookSendError.TIMEOUT, result.error)
+    }
+
+    @Test
+    fun `a failed attempt logs the origin but never the path, query or exception text`() {
+        val sender = KtorWebhookSender(WebhookAddressPolicy(allowPrivateNetworks = true), socketTimeoutMs = 200)
+        val logger = LoggerFactory.getLogger(KtorWebhookSender::class.java) as Logger
+        val appender = ListAppender<ILoggingEvent>().apply { start() }
+        logger.addAppender(appender)
+
+        val result =
+            try {
+                runBlocking { sender.post(request("/slow?token=secret-token")) }
+            } finally {
+                logger.detachAppender(appender)
+            }
+
+        assertEquals(WebhookSendError.TIMEOUT, result.error)
+        val logged = appender.list.joinToString("\n") { it.formattedMessage + (it.throwableProxy?.message ?: "") }
+        assertTrue(logged.contains("origin=$base"), logged)
+        assertFalse(logged.contains("secret-token"), logged)
+        assertFalse(logged.contains("/slow"), logged)
     }
 
     @Test

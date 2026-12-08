@@ -97,9 +97,16 @@ class KtorWebhookSender(
             throw e
         } catch (e: Exception) {
             // A transport failure, a refused address included, is a delivery outcome: the caller
-            // records it and retries. Only the URL's origin is logged, never its path, query or the payload.
-            log.warn("Webhook HTTP error: origin=${webhookOrigin(request.url)}: ${e.message}")
-            WebhookSendResult(null, false, elapsedMs(started), error = errorKind(e))
+            // records it and retries. Exception messages can embed the full URL, so only its origin and the error
+            // kind are logged, never the path, query, message text or payload.
+            val kind = errorKind(e)
+            log.warn(
+                "Webhook HTTP error: origin={}: {} ({})",
+                webhookOrigin(request.url),
+                kind.value,
+                e::class.simpleName,
+            )
+            WebhookSendResult(null, false, elapsedMs(started), error = kind)
         }
 
     /** The status has already arrived, so a body that breaks off mid-read keeps what was read. */
