@@ -3,9 +3,10 @@
  *
  * Each form[data-dirty-form] is compared against a snapshot taken when this script runs, never
  * against defaultValue: a colour input's value is sanitized and no longer matches its default.
- * The status counts the changed controls, Discard puts the snapshot back, and the current page's
- * sidebar item shows a dot while any tracked form on the page has anything to lose. A page may track
- * more than one form: each has its own status, Discard and Save, in the sticky header or in its card.
+ * The status counts the changed fields (a radio group is one), Discard puts the snapshot back, and
+ * the current page's sidebar item shows a dot while any tracked form on the page has anything to
+ * lose. A page may track more than one form: each has its own status, Discard and Save, in the
+ * sticky header or in its card.
  * The server leaves the status empty unless it is "Saved"; this script fills in the clean text.
  *
  * Expected markup:
@@ -43,6 +44,10 @@
       return state !== null && (!initial.has(el) || initial.get(el) !== state);
     });
 
+  // A radio group is one field however many of its buttons changed state.
+  const changeCount = (form, initial) =>
+    new Set(changedControls(form, initial).map((el) => (el.type === 'radio' ? `radio:${el.name}` : el))).size;
+
   const hasUnsavedChanges = (form, initial) => changedControls(form, initial).length > 0;
 
   const restoreControl = (el, state) => {
@@ -79,7 +84,7 @@
   if (!tracked.length) return;
 
   const render = (entry) => {
-    const count = changedControls(entry.form, entry.initial).length;
+    const count = changeCount(entry.form, entry.initial);
     if (count > 0) entry.edited = true;
     entry.dirty = count > 0;
 

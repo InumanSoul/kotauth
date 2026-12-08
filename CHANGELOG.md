@@ -156,6 +156,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the users, applications, active sessions and completed sign-ins of the last 24 hours with failed
   attempts, the 6 latest events of the last 30 days, the applications, and how the workspace is
   set up. Each figure links to its page.
+- **Branding, rebuilt.** The Branding page shows the real sign-in, register and code pages with
+  unsaved changes, in three tabs: Theme, Brand assets and Sign-in layout.
 - **A completed sign-in is recorded as `SESSION_CREATED`** when the code exchange creates the
   user's session, with the sign-in's methods under `amr`. That includes SSO, account portal and
   admin console sign-ins, so the REST audit API and exports carry one more row per sign-in. The

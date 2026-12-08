@@ -772,7 +772,7 @@ class AdminSettingsTest {
         }
 
     @Test
-    fun `GET branding renders Default Locale section with auto-detect option`() =
+    fun `GET branding renders the fallback language with a follow-the-browser option`() =
         testApplication {
             application { installTestApp() }
             val authed = createClient { install(HttpCookies) }
@@ -781,7 +781,7 @@ class AdminSettingsTest {
             val body = authed.get("/admin/workspaces/acme/settings/branding").bodyAsText()
 
             assertTrue(body.contains("themeDefaultLocale"), "Locale select input missing")
-            assertTrue(body.contains("Auto-detect"), "Auto-detect option missing")
+            assertTrue(body.contains(EnglishStrings.BRANDING_LOCALE_BROWSER), "Follow-the-browser option missing")
         }
 
     @Test
@@ -930,7 +930,7 @@ class AdminSettingsTest {
         }
 
     @Test
-    fun `branding page renders two top-level cards Brand Identity and Visual Theme`() =
+    fun `branding page renders the Theme, Brand assets and Sign-in layout tabs`() =
         testApplication {
             application { installTestApp() }
             val authed = createClient { install(HttpCookies) }
@@ -938,8 +938,9 @@ class AdminSettingsTest {
 
             val html = authed.get("/admin/workspaces/acme/settings/branding").bodyAsText()
 
-            assertContains(html, "Brand identity")
-            assertContains(html, "Visual theme")
+            assertContains(html, EnglishStrings.BRANDING_TAB_THEME)
+            assertContains(html, EnglishStrings.BRANDING_TAB_BRAND)
+            assertContains(html, EnglishStrings.BRANDING_TAB_LAYOUT)
             assertContains(html, "name=\"themeLogoUrl\"")
             assertContains(html, "name=\"themeAccentColor\"")
             assertContains(html, "name=\"emailSupportEmail\"")

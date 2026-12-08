@@ -119,6 +119,7 @@ fun Route.adminRoutes(
     imageUploadRateLimiter: RateLimiterPort? = null,
 ) {
     val flash = FlashCookies(encryptionService, secure = baseUrl.startsWith("https://", ignoreCase = true))
+    val brandingPage = BrandingPageRenderer(translationPort, applicationRepository, identityProviderRepository)
     AdminView.setShellAppInfo(appInfo)
     val workspaceCreation =
         workspaceCreationService
@@ -547,6 +548,13 @@ fun Route.adminRoutes(
                     workspaceDeletionService = workspaceDeletionService,
                     botCheckSettingsService = botCheckSettingsService,
                 )
+                adminBrandingRoutes(
+                    workspaceSettingsService = workspaceSettingsService,
+                    brandingPage = brandingPage,
+                    applicationRepository = applicationRepository,
+                    identityProviderRepository = identityProviderRepository,
+                    translationPort = translationPort,
+                )
 
                 // Sign-in methods lists the identity providers, so it takes their service.
                 route("/authentication") {
@@ -587,7 +595,7 @@ fun Route.adminRoutes(
                         brandingAssetService = brandingAssetService,
                         uploadRateLimiter = imageUploadRateLimiter,
                         applicationRepository = applicationRepository,
-                        availableLocales = translationPort.availableLocales,
+                        brandingPageRenderer = brandingPage,
                     )
                 }
 

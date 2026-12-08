@@ -5,6 +5,8 @@ import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
 import com.microsoft.playwright.Locator
 import com.microsoft.playwright.Page
+import com.microsoft.playwright.assertions.LocatorAssertions
+import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
 import com.microsoft.playwright.options.WaitUntilState
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -396,30 +398,49 @@ class AdminSettingsE2ETest : E2ETestBase() {
         loginAsAdmin()
         navigateSafe("$baseUrl/admin/workspaces/settings-ws/settings/branding")
         val status = page.locator("[data-save-status=branding-form]")
-        val mock = page.locator("#preview-mock")
-        val layout = page.locator("#themeLoginLayout")
-        val rounded = page.locator("[data-radius='8px']")
+        val button = page.frameLocator("#preview-frame").locator("button.btn[type=submit]").first()
+        val splitOnly = page.locator("[data-split-only]")
+        val rounded = page.locator("[data-radius='8']")
+        val dark = page.locator("[data-preset=dark]")
+        val linkVerdict = page.locator("[data-contrast=link] [data-contrast-verdict]")
+        val within3s = LocatorAssertions.HasCSSOptions().setTimeout(3000.0)
 
+        // The accent brings its hover shade and button text with it.
         page.locator("#hex-accent").fill("#123456")
-        assertEquals("1 unsaved change", status.textContent())
-
-        layout.selectOption("SPLIT")
-        assertTrue(mock.getAttribute("class").orEmpty().contains("auth-mock--split"))
-        page.locator("#field-radius").fill("12px")
-        assertFalse(rounded.getAttribute("class").orEmpty().contains("preset-btn--active"))
         assertEquals("3 unsaved changes", status.textContent())
+        assertEquals("#0F2D4A", page.locator("#hex-accentHover").inputValue())
+        assertEquals("#FFFFFF", page.locator("#hex-accentFg").inputValue())
+        assertEquals("false", dark.getAttribute("aria-pressed"))
+        assertEquals("fail", linkVerdict.getAttribute("data-state"))
+        assertTrue(
+            page
+                .locator("[data-contrast-summary]")
+                .textContent()
+                .orEmpty()
+                .startsWith("1 contrast warning"),
+        )
+        assertThat(button).hasCSS("background-color", "rgb(18, 52, 86)", within3s)
+
+        page.locator("#field-radius").fill("12")
+        assertEquals("false", rounded.getAttribute("aria-pressed"))
+        page.locator("[data-branding-tab=layout]").click()
+        assertEquals("true", page.locator("[data-branding-tab=layout]").getAttribute("aria-selected"))
+        page.locator("input[name=themeLoginLayout][value=SPLIT]").check()
+        assertFalse(isHidden(splitOnly))
+        assertEquals("5 unsaved changes", status.textContent())
 
         page.locator("[data-discard][form=branding-form]").click()
 
         assertEquals("No unsaved changes", status.textContent())
-        assertEquals("CENTERED", layout.inputValue())
-        assertFalse(
-            mock.getAttribute("class").orEmpty().contains("auth-mock--split"),
-            "the preview follows the restored layout",
-        )
-        assertEquals("#1fbcff", page.locator("#native-accent").inputValue())
+        assertTrue(page.locator("input[name=themeLoginLayout][value=CENTERED]").isChecked())
+        assertTrue(isHidden(splitOnly), "the split-only fields follow the restored layout")
+        assertEquals("#1fbcff", page.locator("input[name=themeAccentColor]").inputValue())
         assertEquals("#1FBCFF", page.locator("#hex-accent").inputValue(), "the hex field follows the restored colour")
-        assertTrue(rounded.getAttribute("class").orEmpty().contains("preset-btn--active"), "the radius preset follows")
+        assertEquals("#0AAEE8", page.locator("#hex-accentHover").inputValue(), "a restored accent derives nothing")
+        assertEquals("true", rounded.getAttribute("aria-pressed"), "the radius preset follows")
+        assertEquals("true", dark.getAttribute("aria-pressed"), "the theme preset follows")
+        assertEquals("pass", linkVerdict.getAttribute("data-state"))
+        assertThat(button).hasCSS("background-color", "rgb(31, 188, 255)", within3s)
     }
 
     @Test

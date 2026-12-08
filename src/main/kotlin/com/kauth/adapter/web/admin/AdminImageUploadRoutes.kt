@@ -65,20 +65,9 @@ internal fun Route.adminImageUploadRoutes(
     brandingAssetService: BrandingAssetService,
     uploadRateLimiter: RateLimiterPort?,
     applicationRepository: ApplicationRepository,
-    availableLocales: Set<String>,
+    brandingPageRenderer: BrandingPageRenderer,
 ) {
-    val brandingPage: ImagePageRenderer = { status, error ->
-        respondHtml(
-            status,
-            AdminView.brandingPage(
-                attributes[WorkspaceAttr],
-                attributes[WsPairsAttr],
-                sessions.get<AdminSession>()!!.username,
-                availableLocales = availableLocales,
-                error = error,
-            ),
-        )
-    }
+    val brandingPage: ImagePageRenderer = { status, error -> brandingPageRenderer.respond(this, status, error) }
     route("/settings/branding/image/{slot}") {
         post {
             val slot = BRANDING_SLOTS[call.parameters["slot"]] ?: return@post call.respond(HttpStatusCode.NotFound)

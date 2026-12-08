@@ -175,11 +175,12 @@ object AdminView {
         workspace: Tenant,
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
+        previewHtml: String,
         availableLocales: Set<String> = setOf("en"),
         error: String? = null,
         saved: Boolean = false,
     ): HTML.() -> Unit =
-        brandingPageImpl(workspace, allWorkspaces, loggedInAs, availableLocales, error, saved)
+        brandingPageImpl(workspace, allWorkspaces, loggedInAs, previewHtml, availableLocales, error, saved)
 
     // ── Application ─────────────────────────────────────────────────────
 

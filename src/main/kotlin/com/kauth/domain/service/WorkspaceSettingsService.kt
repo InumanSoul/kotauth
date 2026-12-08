@@ -125,12 +125,11 @@ class WorkspaceSettingsService(
             tenantRepository.findBySlug(slug)
                 ?: return AdminResult.Failure(AdminError.NotFound("Workspace '$slug' not found."))
 
-        val sanitized = sanitizeTheme(theme)
-        validateTenantTheme(sanitized)?.let { return AdminResult.Failure(AdminError.Validation(it)) }
-        WORKSPACE_IMAGE_SLOTS
-            .firstNotNullOfOrNull { slot ->
-                assetPathRefusal(sanitized.imageUrl(slot), slug, assetStore?.findCurrent(tenant.id, slot, null))
-            }?.let { return AdminResult.Failure(AdminError.Validation(it)) }
+        val sanitized =
+            when (val checked = checkedTheme(tenant, theme, assetStore)) {
+                is AdminResult.Failure -> return checked
+                is AdminResult.Success -> checked.value
+            }
         val saved = repo.upsert(tenant.id, sanitized)
         releaseReplacedImages(tenant, saved)
 
@@ -147,6 +146,17 @@ class WorkspaceSettingsService(
         )
 
         return AdminResult.Success(saved)
+    }
+
+    /** The theme [updateTheme] would store for [theme], or the reason it would refuse it; nothing is saved. */
+    fun checkTheme(
+        slug: String,
+        theme: TenantTheme,
+    ): AdminResult<TenantTheme> {
+        val tenant =
+            tenantRepository.findBySlug(slug)
+                ?: return AdminResult.Failure(AdminError.NotFound("Workspace '$slug' not found."))
+        return checkedTheme(tenant, theme, assetStore)
     }
 
     /** Points one theme image field at [url] (null clears it), through [updateTheme]. */
@@ -426,42 +436,6 @@ class WorkspaceSettingsService(
             if (theme.imageUrl(slot) != assetPath(tenant.slug, current)) store.deleteCurrent(tenant.id, slot, null)
         }
     }
-
-    private fun TenantTheme.imageUrl(slot: AssetSlot): String? =
-        when (slot) {
-            AssetSlot.LOGO -> logoUrl
-            AssetSlot.FAVICON -> faviconUrl
-            AssetSlot.LOGIN_BACKGROUND -> loginBackgroundUrl
-            AssetSlot.APP_ICON -> null
-        }
-
-    private fun sanitizeTheme(theme: TenantTheme): TenantTheme =
-        TenantTheme(
-            accentColor = theme.accentColor.trim().ifBlank { TenantTheme.DEFAULT.accentColor },
-            accentHoverColor = theme.accentHoverColor.trim().ifBlank { TenantTheme.DEFAULT.accentHoverColor },
-            accentForeground = theme.accentForeground.trim().ifBlank { TenantTheme.DEFAULT.accentForeground },
-            bgDeep = theme.bgDeep.trim().ifBlank { TenantTheme.DEFAULT.bgDeep },
-            surface = theme.surface.trim().ifBlank { TenantTheme.DEFAULT.surface },
-            fontFamily = theme.fontFamily.trim().ifBlank { TenantTheme.DEFAULT.fontFamily },
-            bgInput = theme.bgInput.trim().ifBlank { TenantTheme.DEFAULT.bgInput },
-            borderColor = theme.borderColor.trim().ifBlank { TenantTheme.DEFAULT.borderColor },
-            borderRadius = theme.borderRadius.trim().ifBlank { TenantTheme.DEFAULT.borderRadius },
-            textPrimary = theme.textPrimary.trim().ifBlank { TenantTheme.DEFAULT.textPrimary },
-            textMuted = theme.textMuted.trim().ifBlank { TenantTheme.DEFAULT.textMuted },
-            logoUrl = theme.logoUrl?.trim()?.takeIf { it.isNotBlank() },
-            faviconUrl = theme.faviconUrl?.trim()?.takeIf { it.isNotBlank() },
-            defaultLocale =
-                theme.defaultLocale
-                    ?.trim()
-                    ?.lowercase()
-                    ?.takeIf { it.isNotBlank() },
-            loginLayout = theme.loginLayout,
-            loginBackgroundUrl = theme.loginBackgroundUrl?.trim()?.takeIf { it.isNotBlank() },
-            loginTagline = theme.loginTagline?.trim()?.takeIf { it.isNotBlank() },
-            errorColor = theme.errorColor?.trim()?.takeIf { it.isNotBlank() },
-            successColor = theme.successColor?.trim()?.takeIf { it.isNotBlank() },
-            showSignInApp = theme.showSignInApp,
-        )
 }
 
 internal const val MIN_ACCESS_TOKEN_SECONDS = 60L
@@ -474,6 +448,57 @@ internal val SMTP_PORT_RANGE = 1..65_535
 private val WORKSPACE_IMAGE_SLOTS = listOf(AssetSlot.LOGO, AssetSlot.FAVICON, AssetSlot.LOGIN_BACKGROUND)
 
 const val APP_ICON_NOT_WORKSPACE_IMAGE = "Set an application's icon on that application's page."
+
+/** The theme a save stores for [theme], or the reason it refuses it. */
+private fun checkedTheme(
+    tenant: Tenant,
+    theme: TenantTheme,
+    assetStore: AssetStore?,
+): AdminResult<TenantTheme> {
+    val sanitized = sanitizeTheme(theme)
+    validateTenantTheme(sanitized)?.let { return AdminResult.Failure(AdminError.Validation(it)) }
+    WORKSPACE_IMAGE_SLOTS
+        .firstNotNullOfOrNull { slot ->
+            assetPathRefusal(sanitized.imageUrl(slot), tenant.slug, assetStore?.findCurrent(tenant.id, slot, null))
+        }?.let { return AdminResult.Failure(AdminError.Validation(it)) }
+    return AdminResult.Success(sanitized)
+}
+
+private fun TenantTheme.imageUrl(slot: AssetSlot): String? =
+    when (slot) {
+        AssetSlot.LOGO -> logoUrl
+        AssetSlot.FAVICON -> faviconUrl
+        AssetSlot.LOGIN_BACKGROUND -> loginBackgroundUrl
+        AssetSlot.APP_ICON -> null
+    }
+
+private fun sanitizeTheme(theme: TenantTheme): TenantTheme =
+    TenantTheme(
+        accentColor = theme.accentColor.trim().ifBlank { TenantTheme.DEFAULT.accentColor },
+        accentHoverColor = theme.accentHoverColor.trim().ifBlank { TenantTheme.DEFAULT.accentHoverColor },
+        accentForeground = theme.accentForeground.trim().ifBlank { TenantTheme.DEFAULT.accentForeground },
+        bgDeep = theme.bgDeep.trim().ifBlank { TenantTheme.DEFAULT.bgDeep },
+        surface = theme.surface.trim().ifBlank { TenantTheme.DEFAULT.surface },
+        fontFamily = theme.fontFamily.trim().ifBlank { TenantTheme.DEFAULT.fontFamily },
+        bgInput = theme.bgInput.trim().ifBlank { TenantTheme.DEFAULT.bgInput },
+        borderColor = theme.borderColor.trim().ifBlank { TenantTheme.DEFAULT.borderColor },
+        borderRadius = theme.borderRadius.trim().ifBlank { TenantTheme.DEFAULT.borderRadius },
+        textPrimary = theme.textPrimary.trim().ifBlank { TenantTheme.DEFAULT.textPrimary },
+        textMuted = theme.textMuted.trim().ifBlank { TenantTheme.DEFAULT.textMuted },
+        logoUrl = theme.logoUrl?.trim()?.takeIf { it.isNotBlank() },
+        faviconUrl = theme.faviconUrl?.trim()?.takeIf { it.isNotBlank() },
+        defaultLocale =
+            theme.defaultLocale
+                ?.trim()
+                ?.lowercase()
+                ?.takeIf { it.isNotBlank() },
+        loginLayout = theme.loginLayout,
+        loginBackgroundUrl = theme.loginBackgroundUrl?.trim()?.takeIf { it.isNotBlank() },
+        loginTagline = theme.loginTagline?.trim()?.takeIf { it.isNotBlank() },
+        errorColor = theme.errorColor?.trim()?.takeIf { it.isNotBlank() },
+        successColor = theme.successColor?.trim()?.takeIf { it.isNotBlank() },
+        showSignInApp = theme.showSignInApp,
+    )
 
 private fun validateLifetimes(
     update: WorkspaceSettingsUpdate,

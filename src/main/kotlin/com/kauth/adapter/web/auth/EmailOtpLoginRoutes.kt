@@ -233,7 +233,7 @@ private suspend fun handleVerifyOtp(
                     ctx = ctx.viewContext,
                     email = otp.email,
                     byIdentifier = otp.byIdentifier,
-                    error = otp.errorMessageFor(result.error),
+                    error = result.error.enterCodeMessage(),
                 ),
             )
         is OtpVerifyResult.Success -> {
@@ -266,8 +266,9 @@ private suspend fun handleVerifyOtp(
     }
 }
 
-private fun OtpFlowContext.errorMessageFor(error: OtpError): String =
-    when (error) {
+/** What the enter-code page says about a refused code. */
+internal fun OtpError.enterCodeMessage(): String =
+    when (this) {
         OtpError.InvalidOtp -> "Wrong code. Try again or request a new one."
         OtpError.ChallengeExpired -> "That code has expired. Request a new one."
         OtpError.TooManyAttempts -> "Too many attempts. Try again later."
