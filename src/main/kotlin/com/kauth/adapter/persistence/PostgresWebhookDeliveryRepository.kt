@@ -6,9 +6,11 @@ import com.kauth.domain.model.WebhookDeliveryStatus
 import com.kauth.domain.model.WebhookEventType
 import com.kauth.domain.port.WebhookDeliveryRepository
 import org.jetbrains.exposed.v1.core.*
+import org.jetbrains.exposed.v1.core.statements.StatementType
 import org.jetbrains.exposed.v1.javatime.timestampWithTimeZone
 import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import java.sql.ResultSet
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
@@ -82,6 +84,39 @@ class PostgresWebhookDeliveryRepository : WebhookDeliveryRepository {
                 .map { it.toDelivery() }
         }
 
+    override fun recentForEndpoints(
+        tenantId: TenantId,
+        endpointIds: List<Int>,
+        perEndpoint: Int,
+    ): Map<Int, List<WebhookDelivery>> {
+        val ids = endpointIds.distinct()
+        if (ids.isEmpty()) return emptyMap()
+        val sql =
+            """
+            SELECT id, endpoint_id, event_type, payload::text AS payload, status, attempts, last_attempt_at,
+                response_status, created_at
+            FROM (
+                SELECT d.*, ROW_NUMBER() OVER (
+                    PARTITION BY d.endpoint_id ORDER BY d.created_at DESC, d.id DESC
+                ) AS rn
+                FROM webhook_deliveries d
+                JOIN webhook_endpoints e ON e.id = d.endpoint_id AND e.tenant_id = ?
+                WHERE d.endpoint_id IN (${ids.joinToString(", ") { "?" }})
+            ) recent
+            WHERE rn <= ?
+            ORDER BY endpoint_id, created_at DESC, id DESC
+            """.trimIndent()
+        val args =
+            listOf<Pair<IColumnType<*>, Any?>>(IntegerColumnType() to tenantId.value) +
+                ids.map { IntegerColumnType() to it } +
+                listOf(IntegerColumnType() to perEndpoint)
+        return transaction {
+            exec(sql, args, StatementType.SELECT) { rs ->
+                buildList { while (rs.next()) add(rs.toDelivery()) }
+            }
+        }.orEmpty().groupBy { it.endpointId }
+    }
+
     override fun findByTenantId(
         tenantId: TenantId,
         limit: Int,
@@ -115,6 +150,19 @@ class PostgresWebhookDeliveryRepository : WebhookDeliveryRepository {
                 .limit(limit)
                 .map { it.toDelivery() }
         }
+
+    private fun ResultSet.toDelivery() =
+        WebhookDelivery(
+            id = getInt("id"),
+            endpointId = getInt("endpoint_id"),
+            eventType = WebhookEventType.fromValue(getString("event_type")) ?: WebhookEventType.USER_CREATED,
+            payload = getString("payload"),
+            status = WebhookDeliveryStatus.fromValue(getString("status")),
+            attempts = getInt("attempts"),
+            lastAttemptAt = getObject("last_attempt_at", OffsetDateTime::class.java)?.toInstant(),
+            responseStatus = getObject("response_status") as Int?,
+            createdAt = getObject("created_at", OffsetDateTime::class.java).toInstant(),
+        )
 
     // -------------------------------------------------------------------------
     // Mapper
