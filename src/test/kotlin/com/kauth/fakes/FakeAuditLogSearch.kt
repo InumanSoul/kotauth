@@ -9,10 +9,14 @@ import com.kauth.domain.port.AuditLogFilter
 import com.kauth.domain.port.AuditLogSearch
 import com.kauth.domain.port.UserRepository
 
-/** [AuditLogSearch] over events added by hand and the user and application fakes, in the order the database sorts. */
+/**
+ * [AuditLogSearch] over the events [recorded] elsewhere and those added by hand, with the user and application
+ * fakes, in the order the database sorts.
+ */
 class FakeAuditLogSearch(
     private val users: UserRepository,
     private val apps: ApplicationRepository,
+    private val recorded: () -> List<AuditEvent> = { emptyList() },
 ) : AuditLogSearch {
     private val store = mutableListOf<AuditEvent>()
 
@@ -71,7 +75,7 @@ class FakeAuditLogSearch(
     ): List<Entry> {
         val types = filter.category?.eventTypes()
         val needle = filter.search?.takeIf { it.isNotEmpty() }?.lowercase()
-        return store
+        return (recorded() + store)
             .filter { it.tenantId == tenantId }
             .filter { types == null || it.eventType in types }
             .filter { filter.since == null || it.createdAt >= filter.since }

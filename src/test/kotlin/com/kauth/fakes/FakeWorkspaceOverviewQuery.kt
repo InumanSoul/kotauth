@@ -11,17 +11,21 @@ import java.time.Duration
 import java.time.Instant
 
 /**
- * [WorkspaceOverviewQuery] over events added by hand and the user fake, with the database's window semantics:
+ * [WorkspaceOverviewQuery] over events recorded elsewhere or added by hand and the user fake, with the database's window semantics:
  * a burst ends at a failure and reaches back [Duration] inclusive, peers at the same instant included. Each
  * failure counts for its workspace user and for its IP; on a tie the user wins.
  */
 class FakeWorkspaceOverviewQuery(
     private val users: UserRepository,
+    private val recorded: () -> List<AuditEvent> = { emptyList() },
 ) : WorkspaceOverviewQuery {
-    private val store = mutableListOf<AuditEvent>()
+    private val added = mutableListOf<AuditEvent>()
+
+    /** The events [recorded] elsewhere, then those added by hand. */
+    private val store: List<AuditEvent> get() = recorded() + added
 
     fun add(event: AuditEvent) {
-        store += event
+        added += event
     }
 
     override fun signInCounts(

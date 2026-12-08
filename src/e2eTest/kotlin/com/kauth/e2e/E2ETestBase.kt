@@ -3,6 +3,7 @@ package com.kauth.e2e
 import com.kauth.adapter.web.AppInfo
 import com.kauth.adapter.web.admin.AdminSession
 import com.kauth.adapter.web.admin.adminRoutes
+import com.kauth.adapter.web.auth.authRoutes
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
@@ -13,9 +14,12 @@ import com.kauth.domain.service.AdminAccountService
 import com.kauth.domain.service.AdminUserService
 import com.kauth.domain.service.ApiKeyService
 import com.kauth.domain.service.ApplicationManagementService
+import com.kauth.domain.service.AuthService
 import com.kauth.domain.service.CredentialFlowService
 import com.kauth.domain.service.IdentifierCollisionCheck
+import com.kauth.domain.service.OAuthService
 import com.kauth.domain.service.RoleGroupService
+import com.kauth.domain.service.UserIdentifierResolver
 import com.kauth.domain.service.UsernameGenerator
 import com.kauth.domain.service.WebhookService
 import com.kauth.domain.service.WorkspaceSettingsService
@@ -24,6 +28,7 @@ import com.kauth.fakes.FakeApplicationRepository
 import com.kauth.fakes.FakeAuditLogPort
 import com.kauth.fakes.FakeAuditLogRepository
 import com.kauth.fakes.FakeAuditLogSearch
+import com.kauth.fakes.FakeAuthorizationCodeRepository
 import com.kauth.fakes.FakeEmailPort
 import com.kauth.fakes.FakeEmailVerificationTokenRepository
 import com.kauth.fakes.FakeGroupRepository
@@ -39,6 +44,8 @@ import com.kauth.fakes.FakeWebhookDeliveryRepository
 import com.kauth.fakes.FakeWebhookEndpointRepository
 import com.kauth.fakes.FakeWebhookSender
 import com.kauth.infrastructure.EncryptionService
+import com.kauth.infrastructure.EnglishOnlyTranslation
+import com.kauth.infrastructure.InMemoryRateLimiter
 import com.kauth.infrastructure.KeyProvisioningService
 import com.microsoft.playwright.Browser
 import com.microsoft.playwright.BrowserContext
@@ -96,6 +103,7 @@ abstract class E2ETestBase {
         val resourceServerRepo = FakeResourceServerRepository(appRepo)
         val hasher = FakePasswordHasher()
         val tokenPort = FakeTokenPort()
+        val authCodeRepo = FakeAuthorizationCodeRepository()
         val encryptionService = EncryptionService("e2e-test-secret-key-32chars!!")
         val keyProvisioningService = mockk<KeyProvisioningService>(relaxed = true)
 
@@ -191,6 +199,28 @@ abstract class E2ETestBase {
                 tenantRepository = tenantRepo,
             )
 
+        private fun buildOAuthService() =
+            OAuthService(
+                tenantRepository = tenantRepo,
+                userRepository = userRepo,
+                applicationRepository = appRepo,
+                sessionRepository = sessionRepo,
+                authCodeRepository = authCodeRepo,
+                tokenPort = tokenPort,
+                passwordHasher = hasher,
+                auditLog = auditLogPort,
+            )
+
+        private fun buildAuthService() =
+            AuthService(
+                userRepository = userRepo,
+                tenantRepository = tenantRepo,
+                passwordHasher = hasher,
+                auditLog = auditLogPort,
+                identifierResolver = UserIdentifierResolver(userRepo),
+                collisionCheck = IdentifierCollisionCheck(userRepo),
+            )
+
         private fun buildWebhookService() =
             WebhookService(
                 endpointRepository = webhookEndpointRepo,
@@ -231,6 +261,19 @@ abstract class E2ETestBase {
                         // The shipped scripts, so a page's behaviour can be checked. Stylesheets stay
                         // unserved: the selectors here click inputs a styled chip would hide.
                         staticResources("/static/js", "static/js")
+                        val limiter = InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60)
+                        // The hosted sign-in, so a workspace sign-in reaches the console's audit pages.
+                        authRoutes(
+                            authService = buildAuthService(),
+                            oauthService = buildOAuthService(),
+                            tenantRepository = tenantRepo,
+                            loginRateLimiter = limiter,
+                            registerRateLimiter = limiter,
+                            tokenRateLimiter = limiter,
+                            credentialFlowService = buildCredentialFlowService(),
+                            encryptionService = encryptionService,
+                            translationPort = EnglishOnlyTranslation(),
+                        )
                         // Test-only route to inject an admin session for E2E tests
                         post("/test-admin-login") {
                             call.sessions.set(
@@ -254,9 +297,11 @@ abstract class E2ETestBase {
                             userRepository = userRepo,
                             sessionRepository = sessionRepo,
                             auditLogRepository = auditLogRepo,
-                            auditLogSearch = FakeAuditLogSearch(userRepo, appRepo),
+                            auditLogSearch = FakeAuditLogSearch(userRepo, appRepo) { auditLogPort.events },
                             workspaceOverviewService =
-                                com.kauth.fakes.fakeWorkspaceOverviewService(userRepo, appRepo, sessionRepo, roleRepo),
+                                com.kauth.fakes.fakeWorkspaceOverviewService(userRepo, appRepo, sessionRepo, roleRepo) {
+                                    auditLogPort.events
+                                },
                             keyProvisioningService = keyProvisioningService,
                             apiKeyService = buildApiKeyService(),
                             webhookService = buildWebhookService(),
@@ -357,6 +402,7 @@ abstract class E2ETestBase {
         webhookDeliveryRepo.clear()
         resourceServerRepo.clear()
         tokenPort.reset()
+        authCodeRepo.clear()
 
         tenantRepo.add(masterTenant)
         userRepo.add(adminUser)
