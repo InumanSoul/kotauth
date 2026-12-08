@@ -5,6 +5,7 @@ import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
 import com.kauth.infrastructure.EnglishOnlyTranslation
 import com.microsoft.playwright.Page
+import com.microsoft.playwright.Route
 import com.microsoft.playwright.assertions.LocatorAssertions
 import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
 import com.microsoft.playwright.options.WaitUntilState
@@ -25,6 +26,8 @@ class AdminBrandingE2ETest : E2ETestBase() {
         )
 
     private val within3s = LocatorAssertions.HasCSSOptions().setTimeout(3000.0)
+    private val within3sText = LocatorAssertions.HasTextOptions().setTimeout(3000.0)
+    private val signInTitle = EnglishOnlyTranslation().t("LOGIN_WELCOME_BACK", "en")
 
     @BeforeEach
     fun seedWorkspace() {
@@ -50,7 +53,30 @@ class AdminBrandingE2ETest : E2ETestBase() {
 
         page.locator("[data-preview-page=register]").click()
         val registerTitle = EnglishOnlyTranslation().t("REGISTER_TITLE", "en")
-        assertThat(frame.locator("h1")).hasText(registerTitle, LocatorAssertions.HasTextOptions().setTimeout(3000.0))
+        assertThat(frame.locator("h1")).hasText(registerTitle, within3sText)
+
+        // Hold the Register answer back so it lands after Code's: only the newest request may reach the frame.
+        page.evaluate(
+            """
+            () => {
+              const realFetch = window.fetch;
+              window.fetch = (url, init) =>
+                String(init && init.body).includes('page=register')
+                  ? new Promise((r) => setTimeout(r, 800)).then(() => realFetch(url, init))
+                  : realFetch(url, init);
+            }
+            """.trimIndent(),
+        )
+        page.locator("[data-preview-page=signin]").click()
+        assertThat(frame.locator("h1")).hasText(signInTitle, within3sText)
+        page.locator("[data-preview-page=register]").click()
+        page.locator("[data-preview-page=code]").click()
+        val codeTitle = EnglishOnlyTranslation().t("EMAIL_OTP_VERIFY_TITLE", "en")
+        assertThat(frame.locator("h1")).hasText(codeTitle, within3sText)
+        page.waitForTimeout(1200.0)
+        assertThat(frame.locator("h1")).hasText(codeTitle)
+        page.locator("[data-preview-page=register]").click()
+        assertThat(frame.locator("h1")).hasText(registerTitle, within3sText)
 
         // The hex field holds back a partial value, so force a draft the validator refuses.
         accentHex.fill("#12")
@@ -58,11 +84,21 @@ class AdminBrandingE2ETest : E2ETestBase() {
         page.evaluate("document.querySelector('input[name=themeAccentColor]').type = 'text'")
         page.locator("input[name=themeAccentColor]").fill("#12")
 
-        assertThat(page.locator("#preview-error")).not().isEmpty(LocatorAssertions.IsEmptyOptions().setTimeout(3000.0))
+        val previewError = page.locator("#preview-error")
+        assertThat(previewError).not().isEmpty(LocatorAssertions.IsEmptyOptions().setTimeout(3000.0))
         assertThat(frame.locator("button.btn[type=submit]").first()).hasCSS("background-color", "rgb(0, 170, 85)")
 
+        // A later failure that isn't a refusal must not leave the old message behind.
+        val previewRoute = "**/settings/branding/preview"
+        page.route(previewRoute) { it.fulfill(Route.FulfillOptions().setStatus(500).setBody("")) }
+        accentHex.fill("#00aa66")
+        assertThat(previewError).isEmpty(LocatorAssertions.IsEmptyOptions().setTimeout(3000.0))
+        page.unroute(previewRoute)
+
         accentHex.fill("#00aa55")
-        assertThat(page.locator("#preview-error")).isEmpty(LocatorAssertions.IsEmptyOptions().setTimeout(3000.0))
+        assertThat(frame.locator("button.btn[type=submit]").first())
+            .hasCSS("background-color", "rgb(0, 170, 85)", within3s)
+        assertThat(previewError).isEmpty()
         page.locator("button[type=submit][form=branding-form]").click()
         page.waitForURL(
             Pattern.compile(".*/settings/branding\\?saved=true"),
@@ -104,5 +140,47 @@ class AdminBrandingE2ETest : E2ETestBase() {
         assertEquals("true", page.locator("[data-branding-tab=brand]").getAttribute("aria-selected"))
         assertEquals(null, page.locator("[data-branding-panel=brand]").getAttribute("hidden"))
         assertEquals("", page.locator("[data-branding-panel=theme]").getAttribute("hidden"))
+    }
+
+    @Test
+    fun `a link inside the preview does nothing`() {
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/branding-ws/settings/branding")
+        val frame = page.frameLocator("#preview-frame")
+        assertThat(frame.locator("h1")).hasText(signInTitle)
+
+        frame.locator("a.field__aside").click()
+        // Nothing to wait on when navigation is blocked, so give a navigation time to land.
+        page.waitForTimeout(1000.0)
+
+        assertThat(frame.locator("h1")).hasText(signInTitle)
+        assertEquals("about:srcdoc", page.frames().single { it.parentFrame() != null }.url())
+        assertEquals(1, context.pages().size)
+    }
+
+    @Test
+    fun `desktop draws the split layout at desktop width and phone draws the narrow one`() {
+        page.setViewportSize(1280, 800)
+        loginAsAdmin()
+        navigateSafe("$baseUrl/admin/workspaces/branding-ws/settings/branding")
+        // The suite leaves the console's stylesheet unserved; the stage's size is the point here.
+        val adminCss = javaClass.getResource("/static/kotauth-admin.css")!!.readText()
+        page.addStyleTag(Page.AddStyleTagOptions().setContent(adminCss))
+        val frame = page.frameLocator("#preview-frame")
+
+        page.locator("[data-branding-tab=layout]").click()
+        page.locator("label.branding-choice", Page.LocatorOptions().setHasText("Split")).click()
+
+        val shell = frame.locator(".shell--split")
+        assertThat(frame.locator(".shell__panel")).isVisible(LocatorAssertions.IsVisibleOptions().setTimeout(3000.0))
+        assertThat(shell).hasCSS("grid-template-columns", Pattern.compile("^640px 640px$"))
+        val stage = page.locator("#preview-stage").boundingBox()!!
+        val drawn = page.locator("#preview-frame").boundingBox()!!
+        assertEquals(stage.width, drawn.width, 1.0)
+        assertEquals(stage.x, drawn.x, 1.0)
+
+        page.locator("[data-preview-device=phone]").click()
+        assertThat(shell).hasCSS("grid-template-columns", Pattern.compile("^\\d+(\\.\\d+)?px$"), within3s)
+        assertEquals(375.0, page.locator("#preview-frame").boundingBox()!!.width, 1.0)
     }
 }

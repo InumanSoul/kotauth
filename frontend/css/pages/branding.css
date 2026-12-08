@@ -378,6 +378,7 @@ legend.branding-label {
 }
 
 .branding-preview__stage {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -390,6 +391,17 @@ legend.branding-label {
   height: 100%;
   border: 0;
   background: var(--color-bg);
+}
+/* branding.js sets --preview-scale so a 1280 px viewport fills the stage's width. */
+.branding-preview__stage[data-device="desktop"] { overflow: hidden; }
+.branding-preview__stage[data-device="desktop"] .branding-preview__frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(100% / var(--preview-scale, 1));
+  height: calc(100% / var(--preview-scale, 1));
+  transform: scale(var(--preview-scale, 1));
+  transform-origin: 0 0;
 }
 /* A real 375 px viewport, so the hosted page's own media queries apply. */
 .branding-preview__stage[data-device="phone"] { padding: var(--space-5); }

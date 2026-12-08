@@ -278,6 +278,18 @@ class AdminBrandingPreviewTest {
         }
 
     @Test
+    fun `every link in the preview opens a new window, which the empty sandbox blocks`() =
+        testApplication {
+            val client = adminClient()
+            client.loginAsAdmin()
+
+            for (page in listOf("signin", "register", "code")) {
+                val body = client.preview("page" to page).bodyAsText()
+                assertContains(body, "<head><base target=\"_blank\">")
+            }
+        }
+
+    @Test
     fun `an unauthenticated preview is refused`() =
         testApplication {
             val client = adminClient()

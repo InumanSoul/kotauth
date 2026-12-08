@@ -204,6 +204,7 @@
     timer = null;
     if (!previewUrl) return;
     if (inflight) inflight.abort();
+    if (previewError) previewError.textContent = '';
     const controller = new AbortController();
     inflight = controller;
     const body = new URLSearchParams(new FormData(form));
@@ -258,6 +259,16 @@
       requestPreview();
     });
   });
+  // Desktop draws a real desktop-wide viewport, so the page's own breakpoints apply, scaled down to fit.
+  const DESKTOP_WIDTH = 1280;
+  const fitDesktop = () => {
+    if (stage) stage.style.setProperty('--preview-scale', String(Math.min(1, stage.clientWidth / DESKTOP_WIDTH)));
+  };
+  if (stage) {
+    fitDesktop();
+    if (window.ResizeObserver) new ResizeObserver(fitDesktop).observe(stage);
+  }
+
   document.querySelectorAll('[data-preview-device]').forEach((b) => {
     b.addEventListener('click', () => {
       pressOne('data-preview-device', b.dataset.previewDevice);

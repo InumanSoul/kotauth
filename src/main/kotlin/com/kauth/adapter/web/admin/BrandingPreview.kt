@@ -108,10 +108,9 @@ internal fun brandingPreviewHtml(
                     resent = state == PreviewState.SUCCESS,
                 )
         }
-    return buildString {
-        append("<!DOCTYPE html>\n")
-        appendHTML().html(block = document)
-    }
+    val html = buildString { appendHTML().html(block = document) }
+    // Every link then asks for a new window, which the frame's empty sandbox (no allow-popups) refuses.
+    return "<!DOCTYPE html>\n" + html.replaceFirst("<head>", "<head><base target=\"_blank\">")
 }
 
 private fun signInPreview(

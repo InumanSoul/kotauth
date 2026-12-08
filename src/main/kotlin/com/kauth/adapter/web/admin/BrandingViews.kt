@@ -670,7 +670,7 @@ private fun FlowContent.previewSection(
             attributes["data-device"] = "desktop"
             iframe(classes = "branding-preview__frame") {
                 id = "preview-frame"
-                // Empty sandbox: the page can't run scripts, submit forms or reach this origin.
+                // Empty sandbox: no scripts, forms or popups; the preview's base target makes every link a popup.
                 attributes["sandbox"] = ""
                 attributes["srcdoc"] = previewHtml
                 attributes["title"] = EnglishStrings.BRANDING_PREVIEW_FRAME_TITLE
