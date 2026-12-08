@@ -93,6 +93,7 @@ class AdminWorkspaceDeleteTest {
                 applicationRepository = apps,
                 userRepository = userRepo,
                 sessionRepository = sessionRepo,
+                auditLogSearch = com.kauth.fakes.FakeAuditLogSearch(userRepo, apps),
                 workspaceOverviewService = com.kauth.fakes.fakeWorkspaceOverviewService(userRepo, apps, sessionRepo),
                 auditLogRepository = FakeAuditLogRepository(),
                 keyProvisioningService = mockk(relaxed = true),

@@ -74,7 +74,7 @@ fun Route.adminRoutes(
     userRepository: UserRepository,
     sessionRepository: SessionRepository,
     auditLogRepository: AuditLogRepository,
-    auditLogSearch: com.kauth.domain.port.AuditLogSearch? = null,
+    auditLogSearch: com.kauth.domain.port.AuditLogSearch,
     workspaceOverviewService: WorkspaceOverviewService,
     keyProvisioningService: KeyProvisioningService,
     mfaRepository: MfaRepository? = null,

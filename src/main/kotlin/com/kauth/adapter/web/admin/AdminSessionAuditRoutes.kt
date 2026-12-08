@@ -20,7 +20,7 @@ import java.time.Instant
 
 fun Route.adminSessionAuditRoutes(
     sessionRepository: SessionRepository,
-    auditLogSearch: AuditLogSearch?,
+    auditLogSearch: AuditLogSearch,
     adminUserService: com.kauth.domain.service.AdminUserService,
 ) {
     // -------------------------------------------------------------------
@@ -58,9 +58,7 @@ fun Route.adminSessionAuditRoutes(
     // Audit log
     // -------------------------------------------------------------------
 
-    if (auditLogSearch != null) {
-        get("/logs") { call.respondLogsPage(auditLogSearch) }
-    }
+    get("/logs") { call.respondLogsPage(auditLogSearch) }
 }
 
 /** The Logs page: one page of the events in `?range=` matching `?c=` and `?q=`, repeated ones grouped. */
