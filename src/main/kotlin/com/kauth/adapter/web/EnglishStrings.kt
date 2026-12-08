@@ -1264,6 +1264,10 @@ object EnglishStrings {
     // Admin — Overview: what needs attention
     const val OVERVIEW_ATTENTION = "Needs attention"
     const val OVERVIEW_ATTENTION_NONE = "Nothing needs attention."
+    const val OVERVIEW_SEVERITY_RED = "Urgent"
+    const val OVERVIEW_SEVERITY_AMBER = "Warning"
+    const val OVERVIEW_OPEN_SIGN_IN_PAGE = "Open sign-in page"
+    const val OVERVIEW_OPEN_ACCOUNT_PORTAL = "Open account portal"
     const val OVERVIEW_WEBHOOK_FAILING = "A webhook is failing"
     const val OVERVIEW_WEBHOOK_FAILING_WHY = "{bad} of the last {n} deliveries to {url} failed."
     const val OVERVIEW_WEBHOOK_FAILING_ACTION = "Open webhooks"

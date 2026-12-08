@@ -942,6 +942,7 @@ class AdminUserRoutesTest {
                 applicationRepository = appRepo,
                 userRepository = userRepo,
                 sessionRepository = sessionRepo,
+                workspaceOverviewService = com.kauth.fakes.fakeWorkspaceOverviewService(userRepo, appRepo, sessionRepo),
                 auditLogRepository = auditLogRepo,
                 keyProvisioningService = keyProvisioningService,
                 apiKeyService = ApiKeyService(apiKeyRepository = apiKeyRepo, tenantRepository = tenantRepo),

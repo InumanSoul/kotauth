@@ -75,7 +75,7 @@ fun Route.adminRoutes(
     sessionRepository: SessionRepository,
     auditLogRepository: AuditLogRepository,
     auditLogSearch: com.kauth.domain.port.AuditLogSearch? = null,
-    workspaceOverviewService: WorkspaceOverviewService? = null,
+    workspaceOverviewService: WorkspaceOverviewService,
     keyProvisioningService: KeyProvisioningService,
     mfaRepository: MfaRepository? = null,
     workspaceCreationService: com.kauth.domain.service.WorkspaceCreationService? = null,
@@ -521,9 +521,7 @@ fun Route.adminRoutes(
                     }
                 install(workspaceResolverPlugin)
 
-                if (workspaceOverviewService != null) {
-                    get { call.respondOverviewPage(workspaceOverviewService, identityProviderRepository) }
-                }
+                get { call.respondOverviewPage(workspaceOverviewService, identityProviderRepository) }
 
                 adminSettingsRoutes(
                     accountService = accountService,

@@ -132,7 +132,9 @@ class AdminOverviewPageTest : AuthenticationPageTestSupport() {
             assertContains(items[0], """href="$ws/settings/webhooks"""")
             assertContains(items[0], "Open webhooks")
 
+            assertContains(items[0], """<span class="sr-only">Urgent</span>""")
             assertContains(items[1], "attention-item__mark--amber")
+            assertContains(items[1], """<span class="sr-only">Warning</span>""")
             assertContains(items[1], "Email addresses are not verified")
             assertContains(items[1], "Sign-up is open, so anyone can register with an address they do not own.")
             assertContains(items[1], """href="$ws/authentication/sign-up"""")
@@ -215,6 +217,29 @@ class AdminOverviewPageTest : AuthenticationPageTestSupport() {
         }
 
     @Test
+    fun `a webhook URL shows without its credentials or query string`() =
+        adminTest { client ->
+            failingWebhook("https://user:pw@hooks.example.com/x?token=abc")
+
+            val item = attentionItems(client.get(ws).bodyAsText()).single { "A webhook is failing" in it }
+
+            assertContains(item, "deliveries to https://hooks.example.com/x failed.")
+            assertFalse(item.contains("pw"), "the password never shows")
+            assertFalse(item.contains("abc"), "the query string never shows")
+        }
+
+    @Test
+    fun `a username containing {time} does not split the burst sentence`() =
+        adminTest { client ->
+            failureBurst(member(11, "x{time}y"))
+
+            val item = attentionItems(client.get(ws).bodyAsText()).single { "Repeated failed" in it }
+
+            assertContains(item, "for x{time}y within 5 minutes, ending <time")
+            assertEquals(1, Regex("<time").findAll(item).count())
+        }
+
+    @Test
     fun `no items render Nothing needs attention`() =
         adminTest { client ->
             closeSignUp()
@@ -259,7 +284,7 @@ class AdminOverviewPageTest : AuthenticationPageTestSupport() {
                     Tile("$ws/users", "Users", "3", "2 active · 1 disabled"),
                     Tile("$ws/applications", "Applications", "2", "1 active"),
                     Tile("$ws/sessions", "Active sessions", "2", "1 user signed in"),
-                    Tile("$ws/logs", "Sign-ins, last 24 h", "1", "3 failed attempts"),
+                    Tile("$ws/logs?c=signins&amp;range=24h", "Sign-ins, last 24 h", "1", "3 failed attempts"),
                 ),
                 tiles,
             )

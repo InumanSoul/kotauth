@@ -1105,6 +1105,7 @@ class AdminSignUpPasswordsTest {
                 applicationRepository = appRepo,
                 userRepository = userRepo,
                 sessionRepository = sessionRepo,
+                workspaceOverviewService = com.kauth.fakes.fakeWorkspaceOverviewService(userRepo, appRepo, sessionRepo),
                 auditLogRepository = FakeAuditLogRepository(),
                 keyProvisioningService = KeyProvisioningService(tenantRepo, FakeTenantKeyRepository()),
                 encryptionService = EncryptionService("test-secret-key"),

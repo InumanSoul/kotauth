@@ -550,6 +550,7 @@ class AdminUserPasskeyRoutesTest {
                 applicationRepository = appRepo,
                 userRepository = userRepo,
                 sessionRepository = sessionRepo,
+                workspaceOverviewService = com.kauth.fakes.fakeWorkspaceOverviewService(userRepo, appRepo, sessionRepo),
                 auditLogRepository = auditLogRepo,
                 keyProvisioningService = keyProvisioningService,
                 encryptionService = encryptionService,

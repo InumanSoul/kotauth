@@ -477,6 +477,7 @@ class AdminUserDirectoryRoutesTest {
                 applicationRepository = appRepo,
                 userRepository = userRepo,
                 sessionRepository = sessionRepo,
+                workspaceOverviewService = com.kauth.fakes.fakeWorkspaceOverviewService(userRepo, appRepo, sessionRepo),
                 auditLogRepository = FakeAuditLogRepository(),
                 keyProvisioningService = mockk<KeyProvisioningService>(relaxed = true),
                 apiKeyService = ApiKeyService(apiKeyRepository = FakeApiKeyRepository(), tenantRepository = tenantRepo),
