@@ -93,23 +93,23 @@ class PostgresWebhookDeliveryRepository : WebhookDeliveryRepository {
         if (ids.isEmpty()) return emptyMap()
         val sql =
             """
-            SELECT id, endpoint_id, event_type, payload::text AS payload, status, attempts, last_attempt_at,
-                response_status, created_at
-            FROM (
-                SELECT d.*, ROW_NUMBER() OVER (
-                    PARTITION BY d.endpoint_id ORDER BY d.created_at DESC, d.id DESC
-                ) AS rn
-                FROM webhook_deliveries d
-                JOIN webhook_endpoints e ON e.id = d.endpoint_id AND e.tenant_id = ?
-                WHERE d.endpoint_id IN (${ids.joinToString(", ") { "?" }})
-            ) recent
-            WHERE rn <= ?
-            ORDER BY endpoint_id, created_at DESC, id DESC
+            SELECT d.id, d.endpoint_id, d.event_type, d.payload::text AS payload, d.status, d.attempts,
+                d.last_attempt_at, d.response_status, d.created_at
+            FROM webhook_endpoints e
+            JOIN LATERAL (
+                SELECT * FROM webhook_deliveries wd
+                WHERE wd.endpoint_id = e.id
+                ORDER BY wd.created_at DESC, wd.id DESC
+                LIMIT ?
+            ) d ON TRUE
+            WHERE e.tenant_id = ? AND e.id IN (${ids.joinToString(", ") { "?" }})
+            ORDER BY d.endpoint_id, d.created_at DESC, d.id DESC
             """.trimIndent()
         val args =
-            listOf<Pair<IColumnType<*>, Any?>>(IntegerColumnType() to tenantId.value) +
-                ids.map { IntegerColumnType() to it } +
-                listOf(IntegerColumnType() to perEndpoint)
+            listOf<Pair<IColumnType<*>, Any?>>(
+                IntegerColumnType() to perEndpoint,
+                IntegerColumnType() to tenantId.value,
+            ) + ids.map { IntegerColumnType() to it }
         return transaction {
             exec(sql, args, StatementType.SELECT) { rs ->
                 buildList { while (rs.next()) add(rs.toDelivery()) }
