@@ -15,7 +15,7 @@ import com.kauth.domain.service.MfaService
 import com.kauth.domain.service.ResourceServerService
 import com.kauth.domain.service.RoleGroupService
 import com.kauth.domain.service.WebAuthnService
-import com.kauth.domain.service.WebhookService
+import com.kauth.domain.service.WebhookEndpointService
 import com.kauth.fakes.FakeApiKeyRepository
 import com.kauth.fakes.FakeApplicationRepository
 import com.kauth.fakes.FakeAuditLogPort
@@ -180,12 +180,11 @@ class ApiKeyManagementRoutesTest {
     private val claimMapperService =
         CachingClaimMapperService(mapperRepository = claimMapperRepo)
 
-    private val webhookService =
-        WebhookService(
-            endpointRepository = webhookEndpointRepo,
-            deliveryRepository = webhookDeliveryRepo,
+    private val webhookEndpointService =
+        WebhookEndpointService(
+            endpoints = webhookEndpointRepo,
+            auditLog = FakeAuditLogPort(),
             sender = FakeWebhookSender(),
-            scope = CoroutineScope(Dispatchers.Unconfined),
         )
 
     private val jsonCodec = Json { ignoreUnknownKeys = true }
@@ -549,7 +548,7 @@ class ApiKeyManagementRoutesTest {
                 otpIpRateLimiter = AlwaysAllowLimiter(),
                 apiWriteRateLimiter = AlwaysAllowLimiter(),
                 apiReadRateLimiter = AlwaysAllowLimiter(),
-                webhookService = webhookService,
+                webhookEndpointService = webhookEndpointService,
                 resourceServerService = ResourceServerService(FakeResourceServerRepository(), auditLogPort),
                 webAuthnService =
                     WebAuthnService(

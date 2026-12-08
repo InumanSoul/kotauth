@@ -178,7 +178,7 @@ class WorkspaceDeleteSurfacesTest {
                 otpIpRateLimiter = limiter,
                 apiWriteRateLimiter = limiter,
                 apiReadRateLimiter = limiter,
-                webhookService = mockk(relaxed = true),
+                webhookEndpointService = mockk(relaxed = true),
                 resourceServerService = mockk(relaxed = true),
                 webAuthnService = mockk(relaxed = true),
                 webAuthnCredentialRepository = mockk(relaxed = true),

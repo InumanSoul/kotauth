@@ -1,6 +1,7 @@
 package com.kauth.adapter.web.admin
 
 import com.kauth.adapter.web.AppInfo
+import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.Role
 import com.kauth.domain.model.RoleScope
 import com.kauth.domain.model.Tenant
@@ -12,6 +13,7 @@ import com.kauth.domain.model.WebhookEventType
 import com.kauth.domain.service.AdminAccountService
 import com.kauth.domain.service.CredentialFlowService
 import com.kauth.domain.service.RoleGroupService
+import com.kauth.domain.service.WebhookEndpointService
 import com.kauth.domain.service.WebhookResult
 import com.kauth.domain.service.WebhookService
 import com.kauth.fakes.FakeApplicationRepository
@@ -81,6 +83,13 @@ class AdminWebhooksTest {
         WebhookService(
             endpointRepository = webhookEndpointRepo,
             deliveryRepository = webhookDeliveryRepo,
+            sender = FakeWebhookSender(),
+        )
+
+    private val webhookEndpointService =
+        WebhookEndpointService(
+            endpoints = webhookEndpointRepo,
+            auditLog = auditLogPort,
             sender = FakeWebhookSender(),
         )
 
@@ -260,14 +269,7 @@ class AdminWebhooksTest {
                 }
             login(authed)
 
-            val created =
-                webhookService.createEndpoint(
-                    TenantId(2),
-                    "https://hooks.example.com/test",
-                    setOf(WebhookEventType.USER_CREATED),
-                    "test",
-                )
-            val endpointId = (created as WebhookResult.Success).endpoint.id!!
+            val endpointId = createdEndpointId()
 
             val response =
                 authed.submitForm(
@@ -278,6 +280,57 @@ class AdminWebhooksTest {
             assertEquals(HttpStatusCode.Found, response.status)
             assertTrue(response.headers["Location"]?.contains("/settings/webhooks") == true)
         }
+
+    @Test
+    fun `console create, toggle and delete record the admin as the actor`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+            authed.submitForm(
+                url = "/admin/workspaces/acme/settings/webhooks",
+                formParameters =
+                    Parameters.build {
+                        append("url", "https://hooks.example.com/x")
+                        append("events", "user.created")
+                    },
+            )
+            val endpointId = webhookEndpointRepo.findByTenantId(TenantId(2)).single().id!!
+
+            authed.submitForm(
+                url = "/admin/workspaces/acme/settings/webhooks/$endpointId/toggle",
+                formParameters = Parameters.build { append("enabled", "false") },
+            )
+            authed.submitForm(
+                url = "/admin/workspaces/acme/settings/webhooks/$endpointId/delete",
+                formParameters = Parameters.build { },
+            )
+
+            val webhookEvents = auditLogPort.events.filter { it.eventType.name.startsWith("ADMIN_WEBHOOK_") }
+            assertEquals(
+                listOf(
+                    AuditEventType.ADMIN_WEBHOOK_CREATED,
+                    AuditEventType.ADMIN_WEBHOOK_DISABLED,
+                    AuditEventType.ADMIN_WEBHOOK_DELETED,
+                ),
+                webhookEvents.map { it.eventType },
+            )
+            assertTrue(webhookEvents.all { it.details["adminUsername"] == "admin" && it.tenantId == TenantId(2) })
+        }
+
+    private fun createdEndpointId(): Int =
+        (
+            webhookEndpointService.create(
+                TenantId(2),
+                "https://hooks.example.com/test",
+                setOf(WebhookEventType.USER_CREATED),
+                "test",
+            ) as WebhookResult.Success
+        ).endpoint.id!!
 
     // =========================================================================
     // Helpers
@@ -326,6 +379,7 @@ class AdminWebhooksTest {
                 auditLogRepository = auditLogRepo,
                 keyProvisioningService = keyProvisioningService,
                 webhookService = webhookService,
+                webhookEndpointService = webhookEndpointService,
                 encryptionService = encryptionService,
                 roleRepository = roleRepo,
                 userAttributeService =

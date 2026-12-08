@@ -6,6 +6,7 @@ import com.kauth.domain.model.Application
 import com.kauth.domain.model.IdentityProvider
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.outcome
+import com.kauth.domain.model.webhookOrigin
 import com.kauth.domain.port.AuditLogEntry
 import com.kauth.domain.service.AttentionItem
 import com.kauth.domain.service.AttentionSeverity
@@ -197,13 +198,7 @@ private fun countText(
     placeholder: String = "{n}",
 ): String = if (n.toLong() == 1L) one else many.replace(placeholder, n.toString())
 
-/** scheme://host[:port], with no userinfo, path or query; "this endpoint" when there is no host to show. */
-private fun endpointOrigin(raw: String): String =
-    runCatching { java.net.URI(raw) }
-        .getOrNull()
-        ?.takeIf { it.scheme != null && it.host != null }
-        ?.let { uri -> "${uri.scheme}://${uri.host}${if (uri.port == -1) "" else ":${uri.port}"}" }
-        ?: EnglishStrings.OVERVIEW_WEBHOOK_THIS_ENDPOINT
+private fun endpointOrigin(raw: String): String = webhookOrigin(raw) ?: EnglishStrings.OVERVIEW_WEBHOOK_THIS_ENDPOINT
 
 private val CLOCK_FMT = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH).withZone(ZoneOffset.UTC)
 

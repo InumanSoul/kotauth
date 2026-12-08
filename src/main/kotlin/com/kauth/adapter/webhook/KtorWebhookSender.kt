@@ -1,6 +1,7 @@
 package com.kauth.adapter.webhook
 
 import com.kauth.domain.model.WebhookSendError
+import com.kauth.domain.model.webhookOrigin
 import com.kauth.domain.port.WebhookRequest
 import com.kauth.domain.port.WebhookSendResult
 import com.kauth.domain.port.WebhookSenderPort
@@ -60,7 +61,11 @@ class KtorWebhookSender(
         val started = System.nanoTime()
         return withTimeoutOrNull(totalTimeoutMs) { attempt(request, started) }
             ?: WebhookSendResult(null, false, elapsedMs(started), error = WebhookSendError.TIMEOUT).also {
-                log.warn("Webhook HTTP error: url=${request.url}: no complete response within $totalTimeoutMs ms")
+                log.warn(
+                    "Webhook HTTP error: origin={}: no complete response within {} ms",
+                    webhookOrigin(request.url),
+                    totalTimeoutMs,
+                )
             }
     }
 
@@ -92,8 +97,8 @@ class KtorWebhookSender(
             throw e
         } catch (e: Exception) {
             // A transport failure, a refused address included, is a delivery outcome: the caller
-            // records it and retries. The URL is operator-supplied, so it is logged; the payload never is.
-            log.warn("Webhook HTTP error: url=${request.url}: ${e.message}")
+            // records it and retries. Only the URL's origin is logged, never its path, query or the payload.
+            log.warn("Webhook HTTP error: origin=${webhookOrigin(request.url)}: ${e.message}")
             WebhookSendResult(null, false, elapsedMs(started), error = errorKind(e))
         }
 

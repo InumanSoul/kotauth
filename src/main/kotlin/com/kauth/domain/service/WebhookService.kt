@@ -6,12 +6,12 @@ import com.kauth.domain.model.WebhookDeliveryStatus
 import com.kauth.domain.model.WebhookEndpoint
 import com.kauth.domain.model.WebhookEventType
 import com.kauth.domain.model.WebhookSendError
+import com.kauth.domain.model.webhookOrigin
 import com.kauth.domain.port.WebhookDeliveryRepository
 import com.kauth.domain.port.WebhookEndpointRepository
 import com.kauth.domain.port.WebhookRequest
 import com.kauth.domain.port.WebhookSendResult
 import com.kauth.domain.port.WebhookSenderPort
-import com.kauth.domain.util.SecureTokens
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -171,54 +171,6 @@ class WebhookService(
     /** Deletes deliveries created more than [RETENTION] before [now]; returns how many went. */
     fun purgeOldDeliveries(now: Instant = clock()): Int = deliveryRepository.purgeOlderThan(now.minus(RETENTION))
 
-    /**
-     * Registers a new webhook endpoint for [tenantId].
-     *
-     * @param url         The target URL (must be http:// or https://)
-     * @param events      Set of [WebhookEvent] names to subscribe to
-     * @param description Optional label for the admin UI
-     * @return [WebhookResult.Success] with the saved endpoint, or [WebhookResult.Failure]
-     */
-    fun createEndpoint(
-        tenantId: TenantId,
-        url: String,
-        events: Set<WebhookEventType>,
-        description: String = "",
-    ): WebhookResult {
-        if (url.isBlank()) return WebhookResult.Failure("URL cannot be blank.")
-        if (!url.startsWith("http://") && !url.startsWith("https://")) {
-            return WebhookResult.Failure("URL must start with http:// or https://.")
-        }
-        if (url.length > 2048) return WebhookResult.Failure("URL must be 2048 characters or fewer.")
-        sender.refusalFor(url)?.let { return WebhookResult.Failure(it) }
-
-        val secret = generateSecret()
-        val saved =
-            endpointRepository.save(
-                WebhookEndpoint(
-                    tenantId = tenantId,
-                    url = url,
-                    secret = secret,
-                    events = events,
-                    description = description,
-                ),
-            )
-        return WebhookResult.Success(saved, plaintextSecret = secret)
-    }
-
-    fun listEndpoints(tenantId: TenantId): List<WebhookEndpoint> = endpointRepository.findByTenantId(tenantId)
-
-    fun deleteEndpoint(
-        id: Int,
-        tenantId: TenantId,
-    ) = endpointRepository.delete(id, tenantId)
-
-    fun toggleEndpoint(
-        id: Int,
-        tenantId: TenantId,
-        enabled: Boolean,
-    ) = endpointRepository.setEnabled(id, tenantId, enabled)
-
     fun recentDeliveries(
         tenantId: TenantId,
         limit: Int = 50,
@@ -317,12 +269,13 @@ class WebhookService(
             updated.status == WebhookDeliveryStatus.DELIVERED ->
                 log.debug(
                     "Webhook delivered: endpoint=${endpoint.id} " +
-                        "url=${endpoint.url} event=${delivery.eventType} status=${result.httpStatus}",
+                        "origin=${webhookOrigin(endpoint.url)} event=${delivery.eventType} status=${result.httpStatus}",
                 )
             updated.nextAttemptAt == null ->
                 log.warn(
                     "Webhook delivery FAILED permanently: endpoint=${endpoint.id} " +
-                        "url=${endpoint.url} event=${delivery.eventType} attempts=${updated.attempts}",
+                        "origin=${webhookOrigin(endpoint.url)} event=${delivery.eventType} " +
+                        "attempts=${updated.attempts}",
                 )
             else -> scheduleFollowUp(updated, updated.nextAttemptAt)
         }
@@ -463,9 +416,6 @@ class WebhookService(
                 .joinToString("") { "%02x".format(it) }
         return "sha256=$hex"
     }
-
-    /** Generates a cryptographically random 32-byte hex secret. */
-    private fun generateSecret(): String = SecureTokens.randomHex(32)
 }
 
 // =============================================================================
@@ -483,16 +433,4 @@ sealed interface WebhookActionResult {
 
     /** The delivery already succeeded, or is a test ping, which is never retried. */
     data object NotRetryable : WebhookActionResult
-}
-
-sealed class WebhookResult {
-    data class Success(
-        val endpoint: WebhookEndpoint,
-        /** Plaintext secret returned once at creation. Not stored in plain form. */
-        val plaintextSecret: String,
-    ) : WebhookResult()
-
-    data class Failure(
-        val error: String,
-    ) : WebhookResult()
 }

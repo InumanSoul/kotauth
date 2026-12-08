@@ -1,6 +1,7 @@
 package com.kauth.adapter.web.admin
 
 import com.kauth.domain.model.WebhookEventType
+import com.kauth.domain.service.WebhookEndpointService
 import com.kauth.domain.service.WebhookResult
 import com.kauth.domain.service.WebhookService
 import io.ktor.http.HttpStatusCode
@@ -15,12 +16,16 @@ import io.ktor.server.routing.post
 import io.ktor.server.sessions.get
 import io.ktor.server.sessions.sessions
 
-fun Route.adminWebhookRoutes(webhookService: WebhookService?) {
+@Suppress("LongMethod")
+fun Route.adminWebhookRoutes(
+    webhookService: WebhookService?,
+    webhookEndpointService: WebhookEndpointService?,
+) {
     get("/settings/webhooks") {
         val session = call.sessions.get<AdminSession>()!!
         val workspace = call.attributes[WorkspaceAttr]
         val wsPairs = call.attributes[WsPairsAttr]
-        val endpoints = webhookService?.listEndpoints(workspace.id) ?: emptyList()
+        val endpoints = webhookEndpointService?.list(workspace.id) ?: emptyList()
         val deliveries = webhookService?.recentDeliveries(workspace.id) ?: emptyList()
         call.respondHtml(
             HttpStatusCode.OK,
@@ -42,7 +47,7 @@ fun Route.adminWebhookRoutes(webhookService: WebhookService?) {
         val session = call.sessions.get<AdminSession>()!!
         val workspace = call.attributes[WorkspaceAttr]
         val wsPairs = call.attributes[WsPairsAttr]
-        val svc = webhookService ?: return@post call.respond(HttpStatusCode.ServiceUnavailable)
+        val svc = webhookEndpointService ?: return@post call.respond(HttpStatusCode.ServiceUnavailable)
 
         val params = call.receiveParameters()
         val url = params["url"]?.trim() ?: ""
@@ -53,10 +58,10 @@ fun Route.adminWebhookRoutes(webhookService: WebhookService?) {
                 ?.mapNotNull { name -> WebhookEventType.fromValue(name)?.takeIf { it.subscribable } }
                 ?.toSet() ?: emptySet()
 
-        when (val result = svc.createEndpoint(workspace.id, url, events, description)) {
+        when (val result = svc.create(workspace.id, url, events, description, call.adminActor())) {
             is WebhookResult.Success -> {
-                val endpoints = svc.listEndpoints(workspace.id)
-                val deliveries = svc.recentDeliveries(workspace.id)
+                val endpoints = svc.list(workspace.id)
+                val deliveries = webhookService?.recentDeliveries(workspace.id) ?: emptyList()
                 call.respondHtml(
                     HttpStatusCode.OK,
                     AdminView.webhooksListPage(
@@ -91,7 +96,7 @@ fun Route.adminWebhookRoutes(webhookService: WebhookService?) {
                 ?: return@post call.respond(HttpStatusCode.BadRequest)
         val params = call.receiveParameters()
         val enabled = params["enabled"] == "true"
-        webhookService?.toggleEndpoint(endpointId, workspace.id, enabled)
+        webhookEndpointService?.setEnabled(workspace.id, endpointId, enabled, call.adminActor())
         call.respondRedirect("/admin/workspaces/$slug/settings/webhooks")
     }
 
@@ -101,7 +106,7 @@ fun Route.adminWebhookRoutes(webhookService: WebhookService?) {
         val endpointId =
             call.parameters["endpointId"]?.toIntOrNull()
                 ?: return@post call.respond(HttpStatusCode.BadRequest)
-        webhookService?.deleteEndpoint(endpointId, workspace.id)
+        webhookEndpointService?.delete(workspace.id, endpointId, call.adminActor())
         call.respondRedirect("/admin/workspaces/$slug/settings/webhooks")
     }
 }

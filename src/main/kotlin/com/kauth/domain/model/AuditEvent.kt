@@ -71,6 +71,19 @@ enum class AuditEventType {
     ADMIN_API_KEY_REVOKED,
     ADMIN_API_KEY_DELETED,
     ADMIN_API_KEY_UPDATED,
+
+    /**
+     * A webhook endpoint changed, or an operator sent it a test event or retried a delivery. The endpoint is named by
+     * `endpointId`, `description` and `host` (scheme://host[:port]), never its full URL or secret.
+     */
+    ADMIN_WEBHOOK_CREATED,
+    ADMIN_WEBHOOK_UPDATED,
+    ADMIN_WEBHOOK_ENABLED,
+    ADMIN_WEBHOOK_DISABLED,
+    ADMIN_WEBHOOK_DELETED,
+    ADMIN_WEBHOOK_SECRET_REGENERATED,
+    ADMIN_WEBHOOK_TEST_SENT,
+    ADMIN_WEBHOOK_DELIVERY_RETRIED,
     ADMIN_USER_CREATED,
 
     /** An image uploaded to a workspace or application branding slot; `slot` names it. */
