@@ -615,7 +615,8 @@ class BackupImporterService(
                     clientId = ev.clientId?.let { appPkByClientId[it] },
                     eventType =
                         runCatching { AuditEventType.valueOf(ev.eventType) }
-                            .getOrNull() ?: return@forEach,
+                            .getOrNull()
+                            ?.takeIf { it != AuditEventType.UNKNOWN } ?: return@forEach,
                     ipAddress = ev.ipAddress,
                     userAgent = ev.userAgent,
                     details = ev.details,

@@ -88,6 +88,23 @@ class AdminWebhookEditPageTest : AuthenticationPageTestSupport() {
         }
 
     @Test
+    fun `a 257-character description is refused on edit`() =
+        adminTest { client ->
+            val ep = endpoint()
+
+            val response =
+                client.post("$ws/settings/webhooks/${ep.id}/edit") {
+                    append("url", "https://hooks.example.com/kotauth")
+                    append("description", "d".repeat(257))
+                    append("events", "user.created")
+                }
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertContains(response.bodyAsText(), "Description must be 256 characters or fewer.")
+            assertEquals("Billing hooks", webhookEndpoints.findById(ep.id!!)!!.description)
+        }
+
+    @Test
     fun `edit with no events is 422`() =
         adminTest { client ->
             val ep = endpoint()

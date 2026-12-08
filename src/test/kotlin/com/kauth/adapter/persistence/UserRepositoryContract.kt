@@ -228,6 +228,16 @@ abstract class UserRepositoryContract {
     }
 
     @Test
+    fun `findUsernames names each id in the tenant, past one query's binds, and skips the rest`() {
+        val tid = tenantId()
+        val saved = List(3) { assertNotNull(repo.save(newUser(tid))) }
+        val ids = (1..70_000).map { UserId(it + 50_000_000) } + saved.map { it.id!! }
+
+        assertEquals(saved.associate { it.id!! to it.username }, repo.findUsernames(ids, tid))
+        assertTrue(repo.findUsernames(ids, TenantId(tid.value + 9_999)).isEmpty(), "the tenant filter holds")
+    }
+
+    @Test
     fun `recordLogin is read back and never moves the last sign-in backwards`() {
         val tid = tenantId()
         val id = assertNotNull(repo.save(newUser(tid)).id)

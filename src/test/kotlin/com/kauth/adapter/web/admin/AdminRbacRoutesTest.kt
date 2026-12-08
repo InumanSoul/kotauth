@@ -847,6 +847,45 @@ class AdminRbacRoutesTest {
         }
 
     @Test
+    fun `a group with 150 members shows 100 of 150`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+            val group = groupRepo.add(Group(tenantId = workspace.id, name = "Everyone"))
+            val role = workspaceRole("member")
+            groupRepo.assignRoleToGroup(group.id!!, role.id!!)
+            (1..150).forEach { i -> groupRepo.addUserToGroup(workspaceUser(1000 + i, "u${1000 + i}").id!!, group.id!!) }
+            userRepo.findByIdsRequests.clear()
+
+            val body = client.get("/admin/workspaces/acme/groups/${group.id!!.value}").bodyAsText()
+
+            assertContains(body, "Showing $GROUP_MEMBERS_SHOWN of 150.")
+            assertEquals(GROUP_MEMBERS_SHOWN, Regex("""href="/admin/workspaces/acme/users/""").findAll(body).count())
+            assertContains(body, "/users/1100\"")
+            assertFalse(body.contains("/users/1101\""), "the 101st by username is counted, not listed")
+            assertContains(body, "150 direct members get", message = "the roles note counts every member")
+            assertEquals(GROUP_MEMBERS_SHOWN, userRepo.findByIdsRequests.single().size)
+        }
+
+    @Test
+    fun `the role page counts a group's holders beyond the ones it lists`() =
+        testApplication {
+            application { installTestApp() }
+            val client = noRedirectClient(this)
+            login(client)
+            val role = workspaceRole("member")
+            val group = groupRepo.add(Group(tenantId = workspace.id, name = "Everyone"))
+            groupRepo.assignRoleToGroup(group.id!!, role.id!!)
+            (1..150).forEach { i -> groupRepo.addUserToGroup(workspaceUser(1000 + i, "u${1000 + i}").id!!, group.id!!) }
+
+            val body = client.get("/admin/workspaces/acme/roles/${role.id!!.value}").bodyAsText()
+
+            assertContains(body, "Showing $ROLE_HOLDERS_SHOWN of 150.")
+            assertContains(body, "150 members")
+        }
+
+    @Test
     fun `delete sits in the More menu and editing opens only on Edit`() =
         testApplication {
             application { installTestApp() }

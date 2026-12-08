@@ -23,6 +23,12 @@ data class AuditLogEntry(
     val applicationClientId: String?,
 )
 
+/** A count that stops at a cap: [value] is at most the cap, and [capped] says more matched. */
+data class CappedCount(
+    val value: Long,
+    val capped: Boolean,
+)
+
 /** Pages and counts a workspace's audit log in the database, one statement each. */
 interface AuditLogSearch {
     /** Newest first; events at the same instant, the later recorded first. */
@@ -33,8 +39,10 @@ interface AuditLogSearch {
         offset: Int,
     ): List<AuditLogEntry>
 
+    /** Counts at most [cap] events, so a large log costs no more than [cap] rows to count. */
     fun count(
         tenantId: TenantId,
         filter: AuditLogFilter,
-    ): Long
+        cap: Int,
+    ): CappedCount
 }

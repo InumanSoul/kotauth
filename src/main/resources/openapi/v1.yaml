@@ -798,7 +798,7 @@ components:
       required: [url, events]
       properties:
         url: { type: string, format: uri, maxLength: 2048 }
-        description: { type: string, default: "" }
+        description: { type: string, default: "", maxLength: 256 }
         events:
           type: array
           items:
@@ -983,7 +983,9 @@ components:
       type: object
       required: [eventType, createdAt]
       properties:
-        eventType: { type: string }
+        eventType:
+          type: string
+          description: The AuditEventType name. UNKNOWN marks a stored type this server build does not recognise.
         userId:    { type: [integer, "null"] }
         clientId:  { type: [integer, "null"] }
         ipAddress: { type: [string, "null"] }

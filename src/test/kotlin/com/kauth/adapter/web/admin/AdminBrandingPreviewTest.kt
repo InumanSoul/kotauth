@@ -3,6 +3,7 @@ package com.kauth.adapter.web.admin
 import com.kauth.adapter.web.EnglishStrings
 import com.kauth.domain.model.TenantTheme
 import com.kauth.domain.util.validateTenantTheme
+import com.kauth.infrastructure.BundleTranslation
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.request.forms.submitForm
@@ -13,6 +14,7 @@ import io.ktor.http.contentType
 import io.ktor.http.parameters
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -165,6 +167,33 @@ class AdminBrandingPreviewTest {
                 val body = response.bodyAsText()
                 case.present.forEach { assertContains(body, it, message = label) }
                 case.absent.forEach { assertFalse(body.contains(it), "$label must not show $it") }
+            }
+        }
+
+    @Test
+    fun `the register and code errors follow a Spanish fallback language`() =
+        testApplication {
+            val spanish = ImageUploadHarness(translationPort = BundleTranslation(Path.of("docs/i18n")))
+            application { spanish.install(this) }
+            val client =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            client.loginAsAdmin()
+            val cases =
+                listOf(
+                    Triple("register", "Ya existe una cuenta con ese correo electrónico.", "An account with that"),
+                    Triple("code", "Ese código caducó. Solicita uno nuevo.", "That code has expired."),
+                )
+
+            cases.forEach { (page, spanishError, englishError) ->
+                val body =
+                    client
+                        .preview("page" to page, "state" to "error", "themeDefaultLocale" to "es")
+                        .bodyAsText()
+                assertContains(body, spanishError, message = page)
+                assertFalse(body.contains(englishError), "$page must not show the English error")
             }
         }
 

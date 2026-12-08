@@ -6,6 +6,7 @@ import com.kauth.domain.model.SecurityConfig
 import com.kauth.domain.model.Tenant
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
+import com.kauth.domain.port.TranslationPort
 import com.kauth.domain.service.AuthService
 import com.kauth.domain.service.CredentialFlowService
 import com.kauth.domain.service.IdentifierCollisionCheck
@@ -20,11 +21,12 @@ import com.kauth.fakes.FakeSessionRepository
 import com.kauth.fakes.FakeTenantRepository
 import com.kauth.fakes.FakeTokenPort
 import com.kauth.fakes.FakeUserRepository
+import com.kauth.infrastructure.BundleTranslation
 import com.kauth.infrastructure.EncryptionService
 import com.kauth.infrastructure.EnglishOnlyTranslation
 import com.kauth.infrastructure.InMemoryRateLimiter
-import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Parameters
@@ -35,6 +37,7 @@ import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import io.mockk.mockk
+import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -63,6 +66,7 @@ class RegisterRoutesTest {
     private fun ApplicationTestBuilder.installApp(
         registrationEnabled: Boolean,
         workspace: Tenant = tenant(registrationEnabled),
+        translation: TranslationPort = EnglishOnlyTranslation(),
     ) {
         tenantRepo.clear()
         userRepo.clear()
@@ -98,23 +102,50 @@ class RegisterRoutesTest {
                     credentialFlowService = mockk<CredentialFlowService>(relaxed = true),
                     mfaService = mockk<MfaService>(relaxed = true),
                     encryptionService = EncryptionService("test-secret-key"),
-                    translationPort = EnglishOnlyTranslation(),
+                    translationPort = translation,
                 )
             }
         }
     }
 
-    private suspend fun ApplicationTestBuilder.submitRegistration() =
-        client.submitForm(
-            url = "/t/acme/register",
-            formParameters =
-                Parameters.build {
-                    append("username", "mallory")
-                    append("email", "mallory@example.com")
-                    append("fullName", "Mallory")
-                    append("password", "Str0ng-Passw0rd!")
-                },
-        )
+    private suspend fun ApplicationTestBuilder.submitRegistration(
+        username: String = "mallory",
+        acceptLanguage: String? = null,
+    ) = client.submitRegisterForm(
+        url = "/t/acme/register",
+        formParameters =
+            Parameters.build {
+                append("username", username)
+                append("email", "mallory@example.com")
+                append("fullName", "Mallory")
+                append("password", "Str0ng-Passw0rd!")
+            },
+    ) {
+        if (acceptLanguage != null) header("Accept-Language", acceptLanguage)
+    }
+
+    @Test
+    fun `register with a taken email shows the message in Spanish when the browser asks for es`() =
+        testApplication {
+            installApp(registrationEnabled = true, translation = BundleTranslation(Path.of("docs/i18n")))
+            submitRegistration()
+
+            val body = submitRegistration(username = "mallory2", acceptLanguage = "es").bodyAsText()
+
+            assertTrue(body.contains("Ya existe una cuenta con ese correo electrónico."), body)
+            assertFalse(body.contains("An account with that email already exists."))
+        }
+
+    @Test
+    fun `register with a taken email keeps the English message by default`() =
+        testApplication {
+            installApp(registrationEnabled = true)
+            submitRegistration()
+
+            val body = submitRegistration(username = "mallory2").bodyAsText()
+
+            assertTrue(body.contains("An account with that email already exists."), body)
+        }
 
     @Test
     fun `GET register on a closed workspace shows the closed page, not the form`() =

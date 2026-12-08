@@ -64,6 +64,12 @@ interface UserRepository {
         tenantId: TenantId,
     ): List<User>
 
+    /** The username of each of [ids] that is a user in [tenantId], so a long list can be sorted before loading. */
+    fun findUsernames(
+        ids: Collection<UserId>,
+        tenantId: TenantId,
+    ): Map<UserId, String>
+
     /** Returns users in a tenant, optionally filtered by a search term and a status, and paginated. */
     fun findByTenantId(
         tenantId: TenantId,

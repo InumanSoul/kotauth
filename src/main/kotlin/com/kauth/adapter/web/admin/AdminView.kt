@@ -474,8 +474,7 @@ object AdminView {
         health: Map<Int, WebhookHealthState>,
         allWorkspaces: List<WorkspaceStub>,
         loggedInAs: String,
-        newSecret: String? = null,
-    ): HTML.() -> Unit = webhooksListPageImpl(workspace, endpoints, health, allWorkspaces, loggedInAs, newSecret)
+    ): HTML.() -> Unit = webhooksListPageImpl(workspace, endpoints, health, allWorkspaces, loggedInAs)
 
     fun createWebhookPage(
         workspace: Tenant,

@@ -93,5 +93,15 @@ internal fun FlowContent.detailCardHead(
     }
 }
 
+/** Under a list cut short: how many it shows of how many there are. */
+internal fun DIV.shownOfTotal(
+    shown: Int,
+    total: Int,
+) {
+    p("detail-card__empty") {
+        +EnglishStrings.RBAC_SHOWN_OF_TOTAL.replace("{shown}", shown.toString()).replace("{total}", total.toString())
+    }
+}
+
 internal fun memberCount(count: Int): String =
     if (count == 1) EnglishStrings.MEMBER_COUNT_ONE else EnglishStrings.MEMBER_COUNT_MANY.replace("{count}", count.toString())

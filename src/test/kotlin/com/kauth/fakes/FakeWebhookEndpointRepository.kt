@@ -9,9 +9,13 @@ class FakeWebhookEndpointRepository : WebhookEndpointRepository {
     private val store = mutableMapOf<Int, WebhookEndpoint>()
     private var nextId = 1
 
+    /** Runs at the start of [update], to stand in for a change made between a caller's read and its write. */
+    var beforeUpdate: (() -> Unit)? = null
+
     fun clear() {
         store.clear()
         nextId = 1
+        beforeUpdate = null
     }
 
     fun add(endpoint: WebhookEndpoint): WebhookEndpoint {
@@ -45,13 +49,13 @@ class FakeWebhookEndpointRepository : WebhookEndpointRepository {
     override fun findById(id: Int): WebhookEndpoint? = store[id]
 
     override fun update(endpoint: WebhookEndpoint) {
+        beforeUpdate?.invoke()
         val current = endpoint.id?.let { store[it] }?.takeIf { it.tenantId == endpoint.tenantId } ?: return
         store[current.id!!] =
             current.copy(
                 url = endpoint.url,
                 events = endpoint.events,
                 description = endpoint.description,
-                enabled = endpoint.enabled,
             )
     }
 

@@ -122,6 +122,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Large workspaces load faster on the role, group and Logs pages.** A role page loads only the
+  first 100 holders by username, and a group page the first 100 members, each saying "Showing 100
+  of N" with the exact total; the role page's per-group member counts stay exact. Logs counts up
+  to 10,000 matching events: past that it says "10,000+ events match" and pages through the newest
+  10,000.
+
 - **Two webhook signatures during a secret overlap.** While a regenerated secret's previous one
   still works, `X-KotAuth-Signature` carries both signatures, comma-separated, new first:
   `sha256=<new>,sha256=<old>`. Receivers should accept a request when any listed signature
@@ -309,6 +315,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `/settings/passkeys` to MFA and passkeys, `/settings/sign-in-methods` to Sign-in methods, and
   `/settings/identity-providers` to the providers on Sign-in methods. Each provider's own page
   keeps its address.
+- **Register and email-code errors are translated.** The sign-up page and the email-code page now show
+  their error messages (taken email or username, weak password, expired or wrong code, and the
+  others) in the visitor's language, and the Branding preview shows the same text. English is unchanged.
 
 ### Removed
 
@@ -316,6 +325,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Three small console and portal fixes.** A theme saved with a corner radius above 40 px can
+  be saved again without changing it. A refused save on an application's Authorized APIs page
+  keeps the scopes you ticked instead of showing the stored ones. During impersonation, the
+  portal sidebar starts below the banner, so its brand is no longer covered.
+- **An audit row of a type this build doesn't know no longer reads as a sign-in.** Logs, the Overview
+  and the audit API showed such a row, for example one written by a newer build, as a successful
+  first-step sign-in. It now reads "Unrecognised event" (`UNKNOWN` in the API), appears only under
+  All, and counts as neither a sign-in nor a failure.
+- **A new webhook signing secret is shown once, after a redirect.** Creating an endpoint now opens
+  its page, and **Regenerate…** returns to it, showing the secret on that one page view, never
+  cached. Reloading the page shows it hidden and issues nothing again; before, a reload could
+  resubmit the form and regenerate the secret.
+- **The webhook page keeps the Failed filter, reads clearly and shows the real last success.**
+  **Retry now** and **Send test event** from the Failed view return to it. A delivery row reads
+  to a screen reader as its time, event, result, HTTP status and attempt. **Last success** is the
+  endpoint's newest delivered event, however many failures came after it. A new secret's help
+  names the `X-KotAuth-Signature` header, and a just-created endpoint says "Webhook created."
+- **Editing a webhook endpoint no longer re-enables it.** Saving the edit form changes only the
+  URL, description and events, so an endpoint disabled while the form was open stays disabled.
+- **A webhook description over 256 characters is refused.** The console form says so, and
+  `POST /api/v1/webhooks` answers `422`, instead of failing with a server error.
 - **Revoking a passkey in the console is scoped to its workspace:** a user id from another
   workspace no longer reaches that workspace's passkeys. Every console and REST route under
   `/users/{userId}` now answers `404` for a user outside the route's workspace before doing
@@ -381,6 +411,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   A challenge also expires with the 300-second ceremony, and a second-factor challenge answers only
   the pending sign-in it was issued for. A passkey sign-in started before the upgrade must be
   started again.
+- **An authenticator code can't be used twice at once.** Each code's 30-second time step is now
+  claimed in one database write, so two sign-ins, or two authenticator setups, sending the same
+  code at the same moment no longer both succeed: one does and the other is refused as a reused
+  code. This covers every place a code is accepted: sign-in, the account portal and the API.
+- **Wrong authenticator codes sent at the same time all count toward the lockout.** Each failed
+  attempt is counted in one database write, so parallel guesses can no longer slip past the
+  five-attempt limit, and a code is refused while the lockout is in force, even a correct one.
 
 ### Migrations
 

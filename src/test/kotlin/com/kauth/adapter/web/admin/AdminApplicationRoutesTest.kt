@@ -56,6 +56,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class AdminApplicationRoutesTest {
@@ -692,6 +693,80 @@ class AdminApplicationRoutesTest {
             assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
             assertTrue(body.contains("This API does not declare: write."))
             assertFalse(body.contains("UndeclaredScope"))
+        }
+
+    private fun scopeTick(
+        body: String,
+        apiId: Int,
+        scope: String,
+    ): Boolean {
+        val tag = Regex("""<input[^>]*name="scope:$apiId"[^>]*value="$scope"[^>]*>""").find(body)?.value
+        assertNotNull(tag, "no checkbox for $scope")
+        return tag.contains("checked")
+    }
+
+    @Test
+    fun `a refused Authorized APIs save keeps the ticked scopes`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val created = webApp(clientId = "tick-caller")
+            val api =
+                fakeResourceServerRepo.seed(
+                    com.kauth.domain.model.ResourceServer(
+                        tenantId = tenantId,
+                        identifier = "https://api.acme.example.com",
+                        name = "ERP API",
+                        scopes = listOf("read", "write"),
+                    ),
+                )
+            val foreign =
+                fakeResourceServerRepo.seed(
+                    com.kauth.domain.model.ResourceServer(
+                        tenantId = TenantId(999),
+                        identifier = "https://api.other.example.com",
+                        name = "Other API",
+                    ),
+                )
+            fakeResourceServerRepo.registerClient(created.id, tenantId)
+            fakeResourceServerRepo.setAuthorizedResources(created.id, listOf(api.id!!))
+            fakeResourceServerRepo.setAllowedScopes(created.id, api.id!!, setOf("write"))
+            val url = "/admin/workspaces/$tenantSlug/applications/${created.clientId}/authorized-apis"
+            val apiId = api.id!!.value
+
+            // The scope branch: an undeclared scope is posted next to a valid tick.
+            val scopeRefused =
+                authed.submitForm(
+                    url = url,
+                    formParameters =
+                        Parameters.build {
+                            append("resource", apiId.toString())
+                            append("scope:$apiId", "read")
+                            append("scope:$apiId", "bogus")
+                        },
+                )
+            val scopeBody = scopeRefused.bodyAsText()
+            assertEquals(HttpStatusCode.UnprocessableEntity, scopeRefused.status)
+            assertTrue(scopeTick(scopeBody, apiId, "read"))
+            assertFalse(scopeTick(scopeBody, apiId, "write"))
+
+            // The authorization branch: a foreign API is posted next to the same ticks.
+            val authRefused =
+                authed.submitForm(
+                    url = url,
+                    formParameters =
+                        Parameters.build {
+                            append("resource", apiId.toString())
+                            append("resource", foreign.id!!.value.toString())
+                            append("scope:$apiId", "read")
+                        },
+                )
+            val authBody = authRefused.bodyAsText()
+            assertEquals(HttpStatusCode.UnprocessableEntity, authRefused.status)
+            assertTrue(scopeTick(authBody, apiId, "read"))
+            assertFalse(scopeTick(authBody, apiId, "write"))
         }
 
     @Test

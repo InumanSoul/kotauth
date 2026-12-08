@@ -8,6 +8,7 @@ import java.time.Instant
  * Port — persistence for webhook delivery records: the delivery engine's claims and outcomes, and the endpoint page's reads.
  * Implemented by [PostgresWebhookDeliveryRepository].
  */
+@Suppress("TooManyFunctions") // one port for the delivery engine and the endpoint page
 interface WebhookDeliveryRepository {
     /** Inserts a new delivery record and returns it with the generated [id]. */
     fun save(delivery: WebhookDelivery): WebhookDelivery
@@ -78,6 +79,15 @@ interface WebhookDeliveryRepository {
         endpointId: Int,
         failedOnly: Boolean,
     ): Int
+
+    /**
+     * When the newest delivered, non-test delivery of one endpoint of [tenantId] last went out (its last attempt, or
+     * its creation when it has none); null when there is none.
+     */
+    fun latestDelivered(
+        endpointId: Int,
+        tenantId: TenantId,
+    ): Instant?
 
     /** Deletes every delivery created before [cutoff] and returns how many went. */
     fun purgeOlderThan(cutoff: Instant): Int

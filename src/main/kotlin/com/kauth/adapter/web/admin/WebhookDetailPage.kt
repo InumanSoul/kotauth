@@ -28,8 +28,10 @@ data class WebhookDetailPage(
     val now: Instant,
     val allWorkspaces: List<WorkspaceStub>,
     val loggedInAs: String,
-    /** The signing secret just issued, shown on this response only. */
+    /** The signing secret just issued, shown on the one page view after the redirect. */
     val newSecret: String? = null,
+    /** True when [newSecret] belongs to an endpoint created a moment ago rather than a regenerated secret. */
+    val justCreated: Boolean = false,
 ) {
     val slug: String get() = workspace.slug
     val list: String get() = "/admin/workspaces/${workspace.slug}/settings/webhooks"

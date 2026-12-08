@@ -12,6 +12,7 @@ import com.kauth.domain.model.eventTypes
 import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.AuditLogFilter
 import com.kauth.domain.port.AuditLogSearch
+import com.kauth.domain.port.CappedCount
 import com.kauth.domain.port.UserRepository
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -49,7 +50,7 @@ abstract class AuditLogSearchContract {
             val filter = AuditLogFilter(category = category)
             assertTrue(expected.isNotEmpty(), "the seed covers $category")
             assertEquals(expected, tags(w.ws, filter), "$category")
-            assertEquals(expected.size.toLong(), search.count(w.ws, filter), "$category")
+            assertEquals(expected.size.toLong(), count(w.ws, filter), "$category")
         }
         assertEquals(w.events.size, tags(w.ws, AuditLogFilter()).size, "no category lists everything")
     }
@@ -67,7 +68,7 @@ abstract class AuditLogSearchContract {
         ).forEach { (q, expected) ->
             val filter = AuditLogFilter(search = q)
             assertEquals(expected, tags(w.ws, filter).toSet(), q)
-            assertEquals(expected.size.toLong(), search.count(w.ws, filter), q)
+            assertEquals(expected.size.toLong(), count(w.ws, filter), q)
         }
     }
 
@@ -87,7 +88,7 @@ abstract class AuditLogSearchContract {
         ).forEach { (q, expected) ->
             val filter = AuditLogFilter(search = q)
             assertEquals(expected, tags(w.ws, filter), q)
-            assertEquals(expected.size.toLong(), search.count(w.ws, filter), q)
+            assertEquals(expected.size.toLong(), count(w.ws, filter), q)
         }
     }
 
@@ -98,7 +99,7 @@ abstract class AuditLogSearchContract {
         val expected = w.tagsWhere { it.createdAt >= since }
         assertTrue(expected.size < w.events.size, "the seed has events older than $since")
         assertEquals(expected, tags(w.ws, AuditLogFilter(since = since)))
-        assertEquals(expected.size.toLong(), search.count(w.ws, AuditLogFilter(since = since)))
+        assertEquals(expected.size.toLong(), count(w.ws, AuditLogFilter(since = since)))
         assertEquals(listOf("alice-login"), tags(w.ws, AuditLogFilter(since = now.minus(2, ChronoUnit.HOURS))))
     }
 
@@ -134,10 +135,10 @@ abstract class AuditLogSearchContract {
                 },
                 "'$q'",
             )
-            assertEquals(found.size.toLong(), search.count(w.ws, filter), "'$q'")
+            assertEquals(found.size.toLong(), count(w.ws, filter), "'$q'")
         }
-        assertEquals(2L, search.count(w.ws, AuditLogFilter(search = "alice")))
-        assertEquals(2L, search.count(w.foreign, AuditLogFilter(search = "alice")))
+        assertEquals(2L, count(w.ws, AuditLogFilter(search = "alice")))
+        assertEquals(2L, count(w.foreign, AuditLogFilter(search = "alice")))
         assertEquals(listOf("x-login"), tags(w.foreign, AuditLogFilter(search = "198.51.100.7")))
     }
 
@@ -163,10 +164,21 @@ abstract class AuditLogSearchContract {
             AuditLogFilter(search = "alice"),
         ).forEach { f ->
             val all = search.search(w.ws, f, 1000, 0)
-            assertEquals(all.size.toLong(), search.count(w.ws, f), "$f")
+            assertEquals(all.size.toLong(), count(w.ws, f), "$f")
             val paged = (0 until all.size step 3).flatMap { search.search(w.ws, f, 3, it) }
             assertEquals(all, paged, "pages of 3 add up, $f")
         }
+    }
+
+    @Test
+    fun `count stops at the cap and says so`() {
+        val w = world()
+        val all = w.events.size.toLong()
+        assertEquals(CappedCount(3, capped = true), search.count(w.ws, AuditLogFilter(), cap = 3))
+        assertEquals(CappedCount(all - 1, capped = true), search.count(w.ws, AuditLogFilter(), cap = w.events.size - 1))
+        assertEquals(CappedCount(all, capped = false), search.count(w.ws, AuditLogFilter(), cap = w.events.size))
+        assertEquals(CappedCount(1, capped = true), search.count(w.ws, AuditLogFilter(search = "alice"), cap = 1))
+        assertEquals(CappedCount(2, capped = false), search.count(w.ws, AuditLogFilter(search = "alice"), cap = 2))
     }
 
     @Test
@@ -181,6 +193,11 @@ abstract class AuditLogSearchContract {
     }
 
     // ---- seed ----
+
+    private fun count(
+        ws: TenantId,
+        filter: AuditLogFilter,
+    ): Long = search.count(ws, filter, cap = 1000).value
 
     private fun tags(
         ws: TenantId,

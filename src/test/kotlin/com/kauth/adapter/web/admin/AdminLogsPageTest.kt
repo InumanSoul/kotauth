@@ -110,6 +110,22 @@ class AdminLogsPageTest : AuthenticationPageTestSupport() {
         }
 
     @Test
+    fun `a stored type this build doesn't know reads as unrecognised, not a sign-in`() =
+        adminTest { client ->
+            event(type = AuditEventType.UNKNOWN, ip = "10.0.0.9")
+
+            val all = client.get("$ws/logs").bodyAsText()
+
+            assertContains(all, ">${EnglishStrings.LOGS_EVENT_UNKNOWN}<")
+            assertEquals("Unrecognised event", EnglishStrings.LOGS_EVENT_UNKNOWN)
+            assertFalse(all.contains(">${EnglishStrings.LOGS_EVENT_LOGIN_SUCCESS}<"))
+            listOf("signins", "failures", "admin", "tokens").forEach { tab ->
+                val html = client.get("$ws/logs?c=$tab").bodyAsText()
+                assertFalse(html.contains(EnglishStrings.LOGS_EVENT_UNKNOWN), "shown under $tab")
+            }
+        }
+
+    @Test
     fun `q is echoed escaped in the search box`() =
         adminTest { client ->
             val html = client.get("$ws/logs?q=%22%3E%3Cscript%3Ealert(1)%3C/script%3E").bodyAsText()
@@ -128,6 +144,26 @@ class AdminLogsPageTest : AuthenticationPageTestSupport() {
                 assertContains(html, "Page 1 of 2", message = "page=$page")
             }
             assertContains(client.get("$ws/logs?page=99").bodyAsText(), "Page 2 of 2")
+        }
+
+    @Test
+    fun `Logs shows 10,000+ when capped`() =
+        adminTest { client ->
+            repeat(LOGS_COUNT_CAP + 1) { event(ageSeconds = it.toLong(), ip = "10.0.${it / 250}.${it % 250}") }
+
+            val first = client.get("$ws/logs").bodyAsText()
+            assertContains(first, "10,000+ events")
+            assertContains(first, "Page 1 of ${LOGS_COUNT_CAP / LOGS_PAGE_SIZE}")
+            val last = client.get("$ws/logs?page=999").bodyAsText()
+            assertContains(last, "Page ${LOGS_COUNT_CAP / LOGS_PAGE_SIZE} of ${LOGS_COUNT_CAP / LOGS_PAGE_SIZE}")
+        }
+
+    @Test
+    fun `Logs shows no total when under the cap`() =
+        adminTest { client ->
+            repeat(3) { event(ageSeconds = it.toLong()) }
+
+            assertFalse(client.get("$ws/logs").bodyAsText().contains("+ events"))
         }
 
     @Test

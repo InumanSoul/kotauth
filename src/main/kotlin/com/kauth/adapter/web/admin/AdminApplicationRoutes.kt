@@ -487,6 +487,9 @@ fun Route.adminApplicationRoutes(
                                 com.kauth.domain.model
                                     .ResourceServerId(it)
                             }
+                    // A refused save shows what the admin ticked, not what is stored.
+                    val postedScopes =
+                        selectedIds.associate { it.value to params.getAll("scope:${it.value}").orEmpty().toSet() }
                     when (val result = resourceServerService.setAuthorized(app, selectedIds, call.adminActor())) {
                         is com.kauth.domain.service.ResourceServerResult.Success -> {
                             // Authorizing an API seeds every scope it declares; the operator's
@@ -521,10 +524,7 @@ fun Route.adminApplicationRoutes(
                                         application = app,
                                         allResources = resourceServerService.list(workspace.id),
                                         authorizedIds = selectedIds.map { it.value }.toSet(),
-                                        allowedScopes =
-                                            resourceServerService
-                                                .allowedScopesFor(app.id)
-                                                .mapKeys { (k, _) -> k.value },
+                                        allowedScopes = postedScopes,
                                         error = scopeError,
                                     ),
                                 )
@@ -553,6 +553,7 @@ fun Route.adminApplicationRoutes(
                                     application = app,
                                     allResources = all,
                                     authorizedIds = selectedIds.map { it.value }.toSet(),
+                                    allowedScopes = postedScopes,
                                     error = errorMessage,
                                 ),
                             )

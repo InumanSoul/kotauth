@@ -14,6 +14,10 @@ class FakeEmailOtpChallengeRepository : EmailOtpChallengeRepository {
         nextId = 1
     }
 
+    fun expireAll() {
+        store.replaceAll { _, c -> c.copy(expiresAt = Instant.now().minusSeconds(60)) }
+    }
+
     fun all(): List<EmailOtpChallenge> = store.values.toList()
 
     override fun create(challenge: EmailOtpChallenge): EmailOtpChallenge {

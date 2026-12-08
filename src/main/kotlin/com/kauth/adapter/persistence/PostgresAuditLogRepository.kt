@@ -68,9 +68,9 @@ class PostgresAuditLogRepository : AuditLogRepository {
         )
 }
 
-/** A stored type name this build no longer knows reads as a sign-in. */
+/** A stored type name this build does not know reads as [AuditEventType.UNKNOWN]. */
 internal fun auditEventTypeOf(name: String): AuditEventType =
-    runCatching { AuditEventType.valueOf(name) }.getOrDefault(AuditEventType.LOGIN_SUCCESS)
+    runCatching { AuditEventType.valueOf(name) }.getOrDefault(AuditEventType.UNKNOWN)
 
 internal fun parseAuditDetails(json: String?): Map<String, String> =
     json?.let {

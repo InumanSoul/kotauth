@@ -87,6 +87,8 @@ internal class TenantSyncedThemeRepository(
 /** One admin console wired with the real image processor and in-memory stores, for the upload route tests. */
 internal class ImageUploadHarness(
     uploadsPerWindow: Int = 100,
+    private val translationPort: com.kauth.domain.port.TranslationPort =
+        com.kauth.infrastructure.EnglishOnlyTranslation(),
 ) {
     val tenantRepo = FakeTenantRepository()
     val userRepo = com.kauth.fakes.FakeUserRepository()
@@ -245,6 +247,7 @@ internal class ImageUploadHarness(
                     ),
                 brandingAssetService = brandingAssetService,
                 imageUploadRateLimiter = uploadLimiter,
+                translationPort = translationPort,
             )
         }
     }

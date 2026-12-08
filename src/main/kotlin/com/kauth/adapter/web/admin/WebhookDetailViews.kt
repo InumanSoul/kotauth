@@ -45,9 +45,9 @@ internal fun webhookDetailPageView(page: WebhookDetailPage): HTML.() -> Unit =
 private fun DIV.webhookDetailHeader(page: WebhookDetailPage) {
     val endpoint = page.endpoint
     adminPage(
-        "Workspaces" to "/admin",
+        EnglishStrings.ADMIN_CRUMB_WORKSPACES to "/admin",
         page.slug to "/admin/workspaces/${page.slug}",
-        "Settings" to "/admin/workspaces/${page.slug}/settings",
+        EnglishStrings.ADMIN_CRUMB_SETTINGS to "/admin/workspaces/${page.slug}/settings",
         EnglishStrings.ADMIN_NAV_WEBHOOKS to page.list,
         title = page.name,
         titleSuffix = {
@@ -61,6 +61,7 @@ private fun DIV.webhookDetailHeader(page: WebhookDetailPage) {
         subtitleContent = { span("wh-url") { +endpoint.url } },
         actions = {
             form(action = "${page.base}/test", method = FormMethod.post, classes = "inline-form") {
+                filterField(page)
                 button(type = ButtonType.submit, classes = "btn btn--ghost") { +EnglishStrings.WEBHOOK_SEND_TEST }
             }
             a("${page.base}/edit", classes = "btn btn--ghost") { +EnglishStrings.WEBHOOK_EDIT }
@@ -154,9 +155,13 @@ private fun DIV.deliveryRow(
         if (d.id == page.openId) attributes["open"] = "open"
         summary("wh-delivery__row") {
             span("wh-delivery__time") { timestamp(d.createdAt) }
+            srOnly(EnglishStrings.WEBHOOK_SR_SEPARATOR)
             span("wh-mono") { +d.eventType.value }
+            srOnly(EnglishStrings.WEBHOOK_SR_SEPARATOR)
             span { span("badge ${result.badge}") { +result.label } }
+            srOnly(if (d.responseStatus != null) EnglishStrings.WEBHOOK_SR_HTTP else EnglishStrings.WEBHOOK_SR_SEPARATOR)
             span("wh-mono") { +(d.responseStatus?.toString() ?: "—") }
+            srOnly(EnglishStrings.WEBHOOK_SR_ATTEMPT)
             span { +WebhookDeliveryText.attempts(d) }
         }
         dl("wh-delivery__detail") {
@@ -173,12 +178,22 @@ private fun DIV.deliveryRow(
                 method = FormMethod.post,
                 classes = "wh-delivery__retry",
             ) {
+                filterField(page)
                 button(type = ButtonType.submit, classes = "btn btn--ghost btn--sm") {
                     +EnglishStrings.WEBHOOK_RETRY_NOW
                 }
             }
         }
     }
+}
+
+/** Keeps the Failed filter across a retry or test event. */
+private fun FORM.filterField(page: WebhookDetailPage) {
+    if (page.failedOnly) hiddenInput(name = "f") { value = "failed" }
+}
+
+private fun FlowOrPhrasingContent.srOnly(text: String) {
+    span("sr-only") { +text }
 }
 
 private fun DL.detailRow(
@@ -241,11 +256,18 @@ private fun DIV.secretCard(page: WebhookDetailPage) {
         )
         val secret = page.newSecret
         if (secret != null) {
-            newSecretBlock(secret, EnglishStrings.WEBHOOK_SECRET_NEW_LABEL)
+            if (page.justCreated) {
+                p("detail-card__body wh-secret__help") { +EnglishStrings.WEBHOOK_CREATED }
+            }
+            newSecretBlock(
+                secret,
+                if (page.justCreated) EnglishStrings.WEBHOOK_SECRET else EnglishStrings.WEBHOOK_SECRET_NEW_LABEL,
+            )
+            p("detail-card__body wh-secret__help") { +EnglishStrings.WEBHOOK_SECRET_SIGNATURE_HELP }
         } else {
             maskedSecret(EnglishStrings.WEBHOOK_SECRET_MASKED_LABEL)
+            p("detail-card__body wh-secret__help") { +EnglishStrings.WEBHOOK_SECRET_HELP }
         }
-        p("detail-card__body wh-secret__help") { +EnglishStrings.WEBHOOK_SECRET_HELP }
         val expiresAt = endpoint.previousSecretExpiresAt
         if (endpoint.previousSecret != null && expiresAt != null && expiresAt.isAfter(page.now)) {
             // Split before filling in, so the time renders as a <time> element.

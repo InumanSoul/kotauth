@@ -1245,6 +1245,7 @@ object EnglishStrings {
     const val LOGS_FOOTER =
         "{rows} rows, {events} events. Identical events in a row are grouped. Open one to see the time span."
     const val LOGS_COUNT_BADGE = "× {n}"
+    const val LOGS_TOTAL_CAPPED = "{cap}+ events match. Narrow the range or search to reach older ones."
     const val LOGS_DETAIL_CODE = "Event code"
     const val LOGS_DETAIL_OUTCOME = "Outcome"
     const val LOGS_DETAIL_TIME = "Exact time"
@@ -1252,6 +1253,7 @@ object EnglishStrings {
     const val LOGS_DETAIL_BROWSER = "Browser"
     const val LOGS_EVENT_SESSION_CREATED = "Signed in"
     const val LOGS_EVENT_LOGIN_SUCCESS = "First step passed"
+    const val LOGS_EVENT_UNKNOWN = "Unrecognised event"
     const val LOGS_OUTCOME_SUCCEEDED = "Succeeded"
     const val LOGS_OUTCOME_FAILED = "Failed"
     const val LOGS_OUTCOME_SENT = "Sent"
@@ -1343,6 +1345,13 @@ object EnglishStrings {
     const val WEBHOOK_SECRET_REGENERATE_WARNING =
         "The current secret keeps working for 24 hours. Update your receiver before then."
     const val WEBHOOK_SECRET_NEW_LABEL = "New signing secret"
+    const val WEBHOOK_CREATED = "Webhook created."
+    const val WEBHOOK_SECRET_SIGNATURE_HELP =
+        "Verify each delivery with the X-KotAuth-Signature header: sha256= followed by the HMAC-SHA256 of the " +
+            "raw body, keyed with this secret."
+    const val WEBHOOK_SR_SEPARATOR = ", "
+    const val WEBHOOK_SR_HTTP = ", HTTP "
+    const val WEBHOOK_SR_ATTEMPT = ", attempt "
     const val WEBHOOK_EDIT_TITLE = "Edit endpoint"
     const val WEBHOOK_EDIT_SUBTITLE = "Change where {name} sends events and which events it sends."
     const val WEBHOOK_FIELD_URL = "Target URL"
@@ -1363,10 +1372,6 @@ object EnglishStrings {
         "Receive HTTP callbacks when security events occur. Payloads signed with HMAC-SHA256."
     const val WEBHOOK_CREATE = "Create endpoint"
     const val WEBHOOK_CREATE_SUBTITLE = "KotAuth will POST signed JSON payloads to your endpoint."
-    const val WEBHOOK_CREATED = "Webhook created."
-    const val WEBHOOK_VERIFY_PAYLOADS = "Verify incoming payloads:"
-    const val WEBHOOK_SIGNATURE_FORMAT = "X-KotAuth-Signature: sha256=HMAC-SHA256(secret, body)"
-    const val WEBHOOK_COPY = "Copy"
     const val WEBHOOK_HOST_UNKNOWN = "\u2014"
     const val WEBHOOK_FIELD_URL_PLACEHOLDER = "https://your-app.example.com/webhooks/kotauth"
     const val WEBHOOK_PAGE_TITLE = "{page} · {workspace}"
@@ -1685,6 +1690,19 @@ object EnglishStrings {
     const val REGISTER_CLOSED_BODY = "{0} does not accept new sign-ups. If you already have an account, sign in."
     const val REGISTER_SUBTITLE = "Fill in your details to get started"
     const val REGISTER_FORM_EXPIRED = "This form expired. Enter your password again to create your account."
+    const val AUTH_ERROR_TENANT_NOT_FOUND = "Tenant not found."
+    const val AUTH_ERROR_REGISTRATION_DISABLED = "Registration is not enabled for this tenant."
+    const val AUTH_ERROR_USERNAME_TAKEN = "That username is already taken."
+    const val AUTH_ERROR_EMAIL_TAKEN = "An account with that email already exists."
+    const val AUTH_ERROR_WEAK_PASSWORD = "Password must be at least {0} characters."
+    const val AUTH_ERROR_PASSWORD_LOGIN_DISABLED =
+        "Password sign-in is disabled for this workspace. " +
+            "Use the email link option or sign in with a configured social provider."
+    const val EMAIL_OTP_ERROR_INVALID = "Wrong code. Try again or request a new one."
+    const val EMAIL_OTP_ERROR_EXPIRED = "That code has expired. Request a new one."
+    const val EMAIL_OTP_ERROR_TOO_MANY_ATTEMPTS = "Too many attempts. Try again later."
+    const val EMAIL_OTP_ERROR_MISCONFIGURED = "Sign-in is misconfigured. Contact support."
+    const val EMAIL_OTP_ERROR_WORKSPACE_NOT_FOUND = "Workspace not found."
     const val REGISTER_PASSWORDLESS_SUBTITLE = "Fill in your details and we'll email you a sign-in link to finish."
     const val REGISTER_FULL_NAME = "Full Name"
     const val REGISTER_EMAIL = "Email Address"
@@ -2159,7 +2177,6 @@ object EnglishStrings {
     const val ROLE_HOLDERS_COL_USER = "User"
     const val ROLE_HOLDERS_COL_REASON = "Has it because"
     const val ROLE_HOLDERS_EMPTY = "Nobody has this role yet."
-    const val ROLE_HOLDERS_CAPPED = "Showing {shown} of {total}."
     const val ROLE_HOLDERS_ADD_HINT =
         "Adding someone here assigns the role directly. To remove an inherited one, change the group."
     const val ROLE_REASON_DIRECT = "Assigned directly"
@@ -2183,6 +2200,7 @@ object EnglishStrings {
     const val ROLE_TOKENS_ONLY_FOR = "(only in tokens issued to {app})"
     const val ROLE_REMOVE_KEEPS = "{user} keeps it through {reasons}."
 
+    const val RBAC_SHOWN_OF_TOTAL = "Showing {shown} of {total}."
     const val MEMBER_COUNT_ONE = "1 member"
     const val MEMBER_COUNT_MANY = "{count} members"
 

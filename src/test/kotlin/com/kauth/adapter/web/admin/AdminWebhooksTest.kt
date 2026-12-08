@@ -228,10 +228,14 @@ class AdminWebhooksTest {
         }
 
     @Test
-    fun `POST webhooks creates endpoint and returns 200`() =
+    fun `creating an endpoint redirects to its page and shows the secret once`() =
         testApplication {
             application { installTestApp() }
-            val authed = createClient { install(HttpCookies) }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
             login(authed)
 
             val response =
@@ -246,14 +250,76 @@ class AdminWebhooksTest {
                         },
                 )
 
-            assertEquals(HttpStatusCode.OK, response.status)
-            assertEquals("no-store", response.headers[HttpHeaders.CacheControl])
-            val html = response.bodyAsText()
-            assertContains(html, "Webhook created. ")
-            assertContains(
-                html,
-                "Verify incoming payloads: <code>X-KotAuth-Signature: sha256=HMAC-SHA256(secret, body)",
+            val created = webhookEndpointRepo.findByTenantId(TenantId(2)).single()
+            val page = "/admin/workspaces/acme/settings/webhooks/${created.id}"
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertEquals("$page?created=1", response.headers[HttpHeaders.Location])
+
+            val shown = authed.get("$page?created=1")
+            assertEquals("no-store", shown.headers[HttpHeaders.CacheControl])
+            val shownHtml = shown.bodyAsText()
+            assertContains(shownHtml, """data-copy="${created.secret}"""")
+            assertContains(shownHtml, "Webhook created.")
+            assertContains(shownHtml, "X-KotAuth-Signature")
+            assertFalse(shownHtml.contains("Each request body is signed with HMAC-SHA256."))
+            assertFalse(shownHtml.contains("New signing secret"))
+
+            val reloaded = authed.get(page).bodyAsText()
+            assertFalse(reloaded.contains(created.secret))
+            assertContains(reloaded, "Signing secret, hidden")
+        }
+
+    @Test
+    fun `another endpoint's page neither shows nor consumes the secret flash`() =
+        testApplication {
+            application { installTestApp() }
+            val authed =
+                createClient {
+                    install(HttpCookies)
+                    followRedirects = false
+                }
+            login(authed)
+            val other = seedEndpoint("other", "https://hooks.example.com/other", 1)
+
+            authed.submitForm(
+                url = "/admin/workspaces/acme/settings/webhooks",
+                formParameters =
+                    Parameters.build {
+                        append("url", "https://hooks.example.com/kotauth")
+                        append("events", "user.created")
+                    },
             )
+            val created = webhookEndpointRepo.findByTenantId(TenantId(2)).single { it.id != other.id }
+            val base = "/admin/workspaces/acme/settings/webhooks"
+
+            val elsewhere = authed.get("$base/${other.id}").bodyAsText()
+            assertFalse(elsewhere.contains(created.secret))
+            assertFalse(elsewhere.contains("data-copy"))
+
+            assertContains(authed.get("$base/${created.id}").bodyAsText(), """data-copy="${created.secret}"""")
+        }
+
+    @Test
+    fun `a 257-character description is refused on create`() =
+        testApplication {
+            application { installTestApp() }
+            val authed = createClient { install(HttpCookies) }
+            login(authed)
+
+            val response =
+                authed.submitForm(
+                    url = "/admin/workspaces/acme/settings/webhooks",
+                    formParameters =
+                        Parameters.build {
+                            append("url", "https://hooks.example.com/kotauth")
+                            append("description", "d".repeat(257))
+                            append("events", "user.created")
+                        },
+                )
+
+            assertEquals(HttpStatusCode.UnprocessableEntity, response.status)
+            assertContains(response.bodyAsText(), "Description must be 256 characters or fewer.")
+            assertTrue(webhookEndpointRepo.findByTenantId(TenantId(2)).isEmpty())
         }
 
     @Test

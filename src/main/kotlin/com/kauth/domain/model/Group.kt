@@ -24,3 +24,9 @@ data class Group(
     val roleIds: List<RoleId> = emptyList(),
     val createdAt: Instant = Instant.now(),
 )
+
+/** The first direct members of a group by username, and how many there are in all. */
+data class GroupMembers(
+    val shown: List<User>,
+    val total: Int,
+)

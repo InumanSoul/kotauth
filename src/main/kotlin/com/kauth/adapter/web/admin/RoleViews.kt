@@ -89,21 +89,16 @@ private fun roleKind(page: RoleDetailPage): String {
 // ─── Who has this role ──────────────────────────────────────────────────────
 
 private fun DIV.roleHoldersCard(page: RoleDetailPage) {
-    val holders = page.holders
+    val holders = page.holders.shown
+    val total = page.holders.total
     div("ov-card") {
         id = "holders"
-        detailCardHead(EnglishStrings.ROLE_HOLDERS_HEADING, holders.size, EnglishStrings.ROLE_HOLDERS_HINT)
+        detailCardHead(EnglishStrings.ROLE_HOLDERS_HEADING, total, EnglishStrings.ROLE_HOLDERS_HINT)
         if (holders.isEmpty()) {
             p("detail-card__empty") { +EnglishStrings.ROLE_HOLDERS_EMPTY }
         } else {
-            roleHoldersTable(page, holders.take(ROLE_HOLDERS_SHOWN))
-            if (holders.size > ROLE_HOLDERS_SHOWN) {
-                p("detail-card__empty") {
-                    +EnglishStrings.ROLE_HOLDERS_CAPPED
-                        .replace("{shown}", ROLE_HOLDERS_SHOWN.toString())
-                        .replace("{total}", holders.size.toString())
-                }
-            }
+            roleHoldersTable(page, holders)
+            if (total > holders.size) shownOfTotal(holders.size, total)
         }
         val exclude = holders.filter { it.isDirect }.mapNotNull { it.user.id?.value }.joinToString(",")
         div("detail-card__foot") {
@@ -270,10 +265,7 @@ private fun DIV.roleGroupsCard(page: RoleDetailPage) {
         }
         div {
             giving.forEach { group ->
-                val count =
-                    page.holders.count { holder ->
-                        holder.reasons.any { it is RoleReason.ViaGroup && it.grantedBy.id == group.id }
-                    }
+                val count = page.holders.viaGroup[group.id] ?: 0
                 div("detail-list__row") {
                     a("/admin/workspaces/${page.workspace.slug}/groups/${group.id?.value}", classes = "detail-list__name") {
                         +group.name

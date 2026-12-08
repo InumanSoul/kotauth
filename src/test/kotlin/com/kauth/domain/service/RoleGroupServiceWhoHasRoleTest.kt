@@ -2,6 +2,7 @@ package com.kauth.domain.service
 
 import com.kauth.domain.model.Group
 import com.kauth.domain.model.Role
+import com.kauth.domain.model.RoleHolder
 import com.kauth.domain.model.RoleId
 import com.kauth.domain.model.RoleReason
 import com.kauth.domain.model.TenantId
@@ -85,8 +86,13 @@ class RoleGroupServiceWhoHasRoleTest {
             ),
         )
 
+    private fun whoHas(
+        roleId: RoleId,
+        tenantId: TenantId,
+    ): List<RoleHolder> = svc.whoHasRole(tenantId, roleId, limit = Int.MAX_VALUE).shown
+
     private fun reasonsOf(name: String): List<RoleReason>? =
-        svc.whoHasRole(tenant, reader.id!!).find { it.user.username == name }?.reasons
+        whoHas(reader.id!!, tenant).find { it.user.username == name }?.reasons
 
     @Test
     fun `a direct assignment is Direct`() {
@@ -94,7 +100,7 @@ class RoleGroupServiceWhoHasRoleTest {
         roles.assignRoleToUser(alice.id!!, reader.id!!)
 
         assertEquals(listOf(RoleReason.Direct), reasonsOf("alice"))
-        assertTrue(svc.whoHasRole(tenant, reader.id!!).single().isDirect)
+        assertTrue(whoHas(reader.id!!, tenant).single().isDirect)
     }
 
     @Test
@@ -136,7 +142,7 @@ class RoleGroupServiceWhoHasRoleTest {
             listOf(RoleReason.ViaRole(listedRole(admin), RoleReason.ViaGroup(withRoles(editors)))),
             reasonsOf("gina"),
         )
-        assertTrue(svc.whoHasRole(tenant, reader.id!!).none { it.isDirect })
+        assertTrue(whoHas(reader.id!!, tenant).none { it.isDirect })
     }
 
     @Test
@@ -159,7 +165,7 @@ class RoleGroupServiceWhoHasRoleTest {
             ),
             reasons.toSet(),
         )
-        assertEquals(1, svc.whoHasRole(tenant, reader.id!!).size)
+        assertEquals(1, whoHas(reader.id!!, tenant).size)
     }
 
     @Test
@@ -169,8 +175,8 @@ class RoleGroupServiceWhoHasRoleTest {
         roles.assignRoleToUser(alice.id!!, reader.id!!)
         roles.assignRoleToUser(ivan.id!!, reader.id!!)
 
-        assertEquals(listOf("alice"), svc.whoHasRole(tenant, reader.id!!).map { it.user.username })
-        assertEquals(emptyList(), svc.whoHasRole(otherTenant, reader.id!!))
+        assertEquals(listOf("alice"), whoHas(reader.id!!, tenant).map { it.user.username })
+        assertEquals(emptyList(), whoHas(reader.id!!, otherTenant))
     }
 
     @Test
@@ -207,12 +213,30 @@ class RoleGroupServiceWhoHasRoleTest {
 
         for (role in listOf(reader, editor, admin, unrelated)) {
             val expected = everyone.filter { role.id!! in effectiveRoleIds(it.id!!) }.map { it.username }.toSet()
-            val actual = svc.whoHasRole(tenant, role.id!!).map { it.user.username }.toSet()
+            val actual = whoHas(role.id!!, tenant).map { it.user.username }.toSet()
             assertEquals(expected, actual, "holders of ${role.name}")
         }
-        val readers = svc.whoHasRole(tenant, reader.id!!).map { it.user.username }.toSet()
+        val readers = whoHas(reader.id!!, tenant).map { it.user.username }.toSet()
         assertTrue("user3" in readers && "user5" in readers && "user9" in readers, "the fixture reaches every path")
         assertTrue("user4" !in readers && "user13" !in readers)
+    }
+
+    @Test
+    fun `a role with 150 holders hydrates 100 and reports 150`() {
+        // Ids out of name order, so the first 100 by name are not the first 100 by id.
+        val everyone = (1..150).map { user(it, "u%03d".format((it * 37) % 150)) }
+        everyone.forEachIndexed { i, u ->
+            if (i % 2 == 0) roles.assignRoleToUser(u.id!!, reader.id!!) else groups.addUserToGroup(u.id!!, org.id!!)
+        }
+        users.findByIdsRequests.clear()
+
+        val holders = svc.whoHasRole(tenant, reader.id!!, limit = 100)
+
+        assertEquals(150, holders.total)
+        val firstByName = everyone.sortedBy { it.username }.take(100)
+        assertEquals(firstByName.map { it.username }, holders.shown.map { it.user.username })
+        assertEquals(listOf(firstByName.map { it.id!! }.toSet()), users.findByIdsRequests, "one lookup, 100 users")
+        assertEquals(mapOf(org.id!! to 75), holders.viaGroup, "the group count covers holders not shown")
     }
 
     // How PostgresRoleRepository.resolveEffectiveRoles decides: direct roles plus the roles of

@@ -180,4 +180,7 @@ enum class AuditEventType {
 
     IDENTITY_UNLINKED,
     ADMIN_IDENTITY_UNLINKED,
+
+    /** Only ever read, never written: a stored type name this build does not know, such as one a newer build wrote. */
+    UNKNOWN,
 }

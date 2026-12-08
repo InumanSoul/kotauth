@@ -1,10 +1,12 @@
 package com.kauth.fakes
 
 import com.kauth.domain.model.MfaEnrollment
+import com.kauth.domain.model.MfaEnrollmentId
 import com.kauth.domain.model.MfaMethod
 import com.kauth.domain.model.MfaRecoveryCode
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.UserId
+import com.kauth.domain.port.FailedTotpAttempt
 import com.kauth.domain.port.MfaRepository
 import java.time.Instant
 
@@ -25,6 +27,7 @@ class FakeMfaRepository : MfaRepository {
         nextCodeId = 1
         findEnrollmentByUserIdCalls = 0
         findActiveEnrollmentsCalls = 0
+        afterFindEnrollment = {}
     }
 
     /** How many times each lookup ran, for a page that must ask once for the workspace, not per user. */
@@ -33,12 +36,17 @@ class FakeMfaRepository : MfaRepository {
     var findActiveEnrollmentsCalls = 0
         private set
 
+    /** Runs after each enrollment read, so a test can slip a second sign-in in before the first one writes. */
+    var afterFindEnrollment: () -> Unit = {}
+
     override fun findEnrollmentByUserId(
         userId: UserId,
         method: String,
     ): MfaEnrollment? {
         findEnrollmentByUserIdCalls++
-        return enrollments[userId.value]
+        val found = enrollments[userId.value]
+        afterFindEnrollment()
+        return found
     }
 
     override fun findActiveEnrollments(tenantId: TenantId): Map<UserId, Instant> {
@@ -54,9 +62,43 @@ class FakeMfaRepository : MfaRepository {
         return saved
     }
 
+    @Synchronized
     override fun updateEnrollment(enrollment: MfaEnrollment): MfaEnrollment {
-        enrollments[enrollment.userId.value] = enrollment
-        return enrollment
+        val stored = enrollment.copy(lastUsedStep = enrollments[enrollment.userId.value]?.lastUsedStep)
+        enrollments[enrollment.userId.value] = stored
+        return stored
+    }
+
+    @Synchronized
+    override fun claimTotpStep(
+        enrollmentId: MfaEnrollmentId,
+        step: Long,
+        now: Instant,
+    ): Boolean {
+        val current = enrollments.values.firstOrNull { it.id == enrollmentId.value } ?: return false
+        if (current.lastUsedStep != null && current.lastUsedStep >= step) return false
+        if (current.mfaLockedUntil?.isAfter(now) == true) return false
+        enrollments[current.userId.value] =
+            current.copy(lastUsedStep = step, failedMfaAttempts = 0, mfaLockedUntil = null)
+        return true
+    }
+
+    @Synchronized
+    override fun recordFailedTotpAttempt(
+        enrollmentId: MfaEnrollmentId,
+        maxAttempts: Int,
+        now: Instant,
+        lockUntil: Instant,
+    ): FailedTotpAttempt {
+        val current = enrollments.values.firstOrNull { it.id == enrollmentId.value }
+        if (current == null || current.mfaLockedUntil?.isAfter(now) == true) return FailedTotpAttempt.ALREADY_LOCKED
+        val locks = current.failedMfaAttempts + 1 >= maxAttempts
+        enrollments[current.userId.value] =
+            current.copy(
+                failedMfaAttempts = if (locks) 0 else current.failedMfaAttempts + 1,
+                mfaLockedUntil = if (locks) lockUntil else null,
+            )
+        return if (locks) FailedTotpAttempt.LOCKED else FailedTotpAttempt.COUNTED
     }
 
     override fun deleteEnrollmentsByUser(userId: UserId) {

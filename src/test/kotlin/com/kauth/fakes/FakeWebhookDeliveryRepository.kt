@@ -109,6 +109,14 @@ class FakeWebhookDeliveryRepository(
         failedOnly: Boolean,
     ): Int = forEndpoint(tenantId, endpointId, failedOnly).size
 
+    override fun latestDelivered(
+        endpointId: Int,
+        tenantId: TenantId,
+    ): Instant? =
+        forEndpoint(tenantId, endpointId, failedOnly = false)
+            .filter { it.status == WebhookDeliveryStatus.DELIVERED && it.eventType != WebhookEventType.TEST_PING }
+            .maxOfOrNull { it.lastAttemptAt ?: it.createdAt }
+
     @Synchronized
     override fun purgeOlderThan(cutoff: Instant): Int {
         val old = store.values.filter { it.createdAt.isBefore(cutoff) }.map { it.id!! }

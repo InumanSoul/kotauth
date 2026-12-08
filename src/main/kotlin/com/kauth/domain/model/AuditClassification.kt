@@ -158,6 +158,8 @@ val AuditEventType.outcome: AuditOutcome
             AuditEventType.MFA_ADMIN_RESET,
             AuditEventType.IDENTITY_UNLINKED,
             AuditEventType.ADMIN_IDENTITY_UNLINKED,
+            // Nothing is known about it, so it must not read as a failure; the Logs detail hides the outcome for it.
+            AuditEventType.UNKNOWN,
             -> AuditOutcome.SUCCEEDED
         }
 
@@ -288,14 +290,17 @@ private val AuditEventType.group: AuditCategory
             AuditEventType.PASSKEY_ENROLLED,
             AuditEventType.PASSKEY_REVOKED,
             AuditEventType.IDENTITY_UNLINKED,
+            AuditEventType.UNKNOWN,
             -> AuditCategory.OTHER
         }
 
+/** An [AuditEventType.UNKNOWN] row has none, so it shows only under All. */
 val AuditEventType.categories: Set<AuditCategory>
     get() =
-        when (outcome) {
-            AuditOutcome.FAILED, AuditOutcome.BLOCKED -> setOf(group, AuditCategory.FAILURES)
-            AuditOutcome.SUCCEEDED, AuditOutcome.SENT -> setOf(group)
+        when {
+            this == AuditEventType.UNKNOWN -> emptySet()
+            outcome == AuditOutcome.FAILED || outcome == AuditOutcome.BLOCKED -> setOf(group, AuditCategory.FAILURES)
+            else -> setOf(group)
         }
 
 fun AuditCategory.eventTypes(): Set<AuditEventType> = AuditEventType.entries.filter { this in it.categories }.toSet()

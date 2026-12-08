@@ -218,6 +218,25 @@ class PostgresWebhookDeliveryRepository : WebhookDeliveryRepository {
         } ?: 0
     }
 
+    override fun latestDelivered(
+        endpointId: Int,
+        tenantId: TenantId,
+    ): Instant? =
+        select(
+            """
+            SELECT $COLUMNS
+            FROM webhook_deliveries d JOIN webhook_endpoints e ON e.id = d.endpoint_id
+            WHERE d.endpoint_id = ? AND e.tenant_id = ? AND d.status = ? AND d.event_type <> ?
+            ORDER BY COALESCE(d.last_attempt_at, d.created_at) DESC, d.id DESC
+            LIMIT 1
+            """.trimIndent(),
+            endpointArgs(tenantId, endpointId) +
+                listOf(
+                    VarCharColumnType() to WebhookDeliveryStatus.DELIVERED.value,
+                    VarCharColumnType() to WebhookEventType.TEST_PING.value,
+                ),
+        ).singleOrNull()?.let { it.lastAttemptAt ?: it.createdAt }
+
     override fun purgeOlderThan(cutoff: Instant): Int =
         transaction {
             WebhookDeliveriesTable.deleteWhere { WebhookDeliveriesTable.createdAt less cutoff.asStoredTimestamp() }

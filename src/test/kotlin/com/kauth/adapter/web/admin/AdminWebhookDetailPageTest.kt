@@ -182,6 +182,71 @@ class AdminWebhookDetailPageTest : AuthenticationPageTestSupport() {
         }
 
     @Test
+    fun `retry from the failed view returns to the failed view`() =
+        adminTest { client ->
+            val ep = endpoint()
+            val failed = delivery(ep)
+
+            val response =
+                client.post("$ws/settings/webhooks/${ep.id}/deliveries/${failed.id}/retry") { append("f", "failed") }
+
+            assertEquals(
+                "$ws/settings/webhooks/${ep.id}?f=failed&open=${failed.id}#delivery-${failed.id}",
+                response.headers[HttpHeaders.Location],
+            )
+        }
+
+    @Test
+    fun `test from the failed view returns to the failed view`() =
+        adminTest { client ->
+            val ep = endpoint()
+
+            val response = client.post("$ws/settings/webhooks/${ep.id}/test") { append("f", "failed") }
+
+            assertEquals("$ws/settings/webhooks/${ep.id}?f=failed&sent=test", response.headers[HttpHeaders.Location])
+        }
+
+    @Test
+    fun `the failed view posts its filter and the unfiltered view does not`() =
+        adminTest { client ->
+            val ep = endpoint()
+            delivery(ep)
+
+            val failed = client.get("$ws/settings/webhooks/${ep.id}?f=failed").bodyAsText()
+            val all = client.get("$ws/settings/webhooks/${ep.id}").bodyAsText()
+
+            assertContains(failed, """name="f" value="failed"""")
+            assertFalse(all.contains("""name="f""""))
+        }
+
+    @Test
+    fun `a delivery row reads as separate parts`() =
+        adminTest { client ->
+            val ep = endpoint()
+            delivery(ep, http = 500)
+
+            val html = client.get("$ws/settings/webhooks/${ep.id}").bodyAsText()
+
+            assertContains(html, """<span class="sr-only">, </span><span class="wh-mono">user.created</span>""")
+            assertContains(html, """<span class="sr-only">, HTTP </span><span class="wh-mono">500</span>""")
+            assertContains(html, """<span class="sr-only">, attempt </span><span>3 of 3</span>""")
+        }
+
+    @Test
+    fun `last success older than the newest deliveries is shown`() =
+        adminTest { client ->
+            val ep = endpoint()
+            delivery(ep, status = WebhookDeliveryStatus.DELIVERED, http = 200, ageSeconds = 100_000)
+            repeat(60) { delivery(ep, ageSeconds = 10L + it) }
+
+            val html = client.get("$ws/settings/webhooks/${ep.id}").bodyAsText()
+
+            val lastSuccess = html.substringAfter("Last success").substringBefore("Last error")
+            assertContains(lastSuccess, "<time")
+            assertFalse(lastSuccess.contains("Never"))
+        }
+
+    @Test
     fun `retry on a delivered row redirects back without an attempt or audit`() =
         adminTest { client ->
             val ep = endpoint()
@@ -402,25 +467,38 @@ class AdminWebhookDetailPageTest : AuthenticationPageTestSupport() {
         }
 
     @Test
-    fun `regenerate shows the new secret once and the overlap note`() =
+    fun `regenerating redirects and the secret shows once`() =
         adminTest { client ->
             val ep = endpoint()
+            // The flash cookie is Secure, as the harness's base URL is https.
+            val page = "https://localhost$ws/settings/webhooks/${ep.id}"
 
             val before = client.get("$ws/settings/webhooks/${ep.id}").bodyAsText()
             assertContains(before, "The current secret keeps working for 24 hours. Update your receiver before then.")
             assertContains(before, """action="$ws/settings/webhooks/${ep.id}/regenerate-secret"""")
 
-            val response = client.post("$ws/settings/webhooks/${ep.id}/regenerate-secret") {}
+            val response = client.post("$page/regenerate-secret") {}
 
-            assertEquals(HttpStatusCode.OK, response.status)
-            assertEquals("no-store", response.headers[HttpHeaders.CacheControl])
+            assertEquals(HttpStatusCode.Found, response.status)
+            assertEquals("$ws/settings/webhooks/${ep.id}", response.headers[HttpHeaders.Location])
             val rotated = webhookEndpoints.findById(ep.id!!)!!
             assertEquals("s3cret-value", rotated.previousSecret)
-            val html = response.bodyAsText()
+
+            val shown = client.get(page)
+            assertEquals("no-store", shown.headers[HttpHeaders.CacheControl])
+            val html = shown.bodyAsText()
             assertContains(html, """data-copy="${rotated.secret}"""")
             assertContains(html, "New signing secret")
+            assertFalse(html.contains("Webhook created."))
+            assertContains(html, "X-KotAuth-Signature")
+            assertFalse(html.contains(GENERIC_SECRET_HELP), "the HMAC help is said once, with the header")
             assertContains(html, "The previous secret also works until ")
             assertFalse(html.contains("s3cret-value"), "the old secret is never shown")
+
+            val reloaded = client.get(page).bodyAsText()
+            assertFalse(reloaded.contains(rotated.secret))
+            assertContains(reloaded, "Signing secret, hidden")
+            assertEquals(rotated.secret, webhookEndpoints.findById(ep.id!!)!!.secret, "nothing rotates again")
             assertEquals(
                 1,
                 auditLogPort.events.count { it.eventType == AuditEventType.ADMIN_WEBHOOK_SECRET_REGENERATED },
@@ -428,15 +506,27 @@ class AdminWebhookDetailPageTest : AuthenticationPageTestSupport() {
         }
 
     @Test
-    fun `the secret never appears on a later GET`() =
+    fun `a page without a fresh secret is not marked no-store`() =
         adminTest { client ->
             val ep = endpoint()
-            client.post("$ws/settings/webhooks/${ep.id}/regenerate-secret") {}
-            val secret = webhookEndpoints.findById(ep.id!!)!!.secret
 
-            val html = client.get("$ws/settings/webhooks/${ep.id}").bodyAsText()
+            val response = client.get("$ws/settings/webhooks/${ep.id}")
 
-            assertFalse(html.contains(secret))
+            assertEquals(null, response.headers[HttpHeaders.CacheControl])
+            val html = response.bodyAsText()
+            assertContains(html, "Signing secret, hidden")
+            assertContains(html, GENERIC_SECRET_HELP)
+        }
+
+    @Test
+    fun `the created flag without a secret flash shows no created note and no secret`() =
+        adminTest { client ->
+            val ep = endpoint()
+
+            val html = client.get("$ws/settings/webhooks/${ep.id}?created=1").bodyAsText()
+
+            assertFalse(html.contains("Webhook created."))
+            assertFalse(html.contains("secret-card__new"))
             assertContains(html, "Signing secret, hidden")
         }
 
@@ -474,4 +564,8 @@ class AdminWebhookDetailPageTest : AuthenticationPageTestSupport() {
 
             assertContains(html, """href="$ws/settings/webhooks/${ep.id}"""")
         }
+
+    private companion object {
+        const val GENERIC_SECRET_HELP = "Each request body is signed with HMAC-SHA256."
+    }
 }

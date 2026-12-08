@@ -1,6 +1,7 @@
 package com.kauth.domain.port
 
 import com.kauth.domain.model.MfaEnrollment
+import com.kauth.domain.model.MfaEnrollmentId
 import com.kauth.domain.model.MfaRecoveryCode
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.UserId
@@ -13,6 +14,7 @@ import java.time.Instant
  * entities which carry tenantId). The adapter encrypts TOTP secrets at rest
  * using [EncryptionService].
  */
+@Suppress("TooManyFunctions") // enrollments and recovery codes share one port, as they share one adapter
 interface MfaRepository {
     // ---- Enrollments ----
 
@@ -26,7 +28,30 @@ interface MfaRepository {
 
     fun saveEnrollment(enrollment: MfaEnrollment): MfaEnrollment
 
+    /** Writes every field except [MfaEnrollment.lastUsedStep], which only [claimTotpStep] moves. */
     fun updateEnrollment(enrollment: MfaEnrollment): MfaEnrollment
+
+    /**
+     * Records [step] as the enrollment's last used TOTP step if it is newer than the one stored and no lock
+     * is in force at [now], clearing the failed-attempt count and any expired lock in the same atomic write.
+     * True for exactly one caller per step; false for a step already used or older, or while locked.
+     */
+    fun claimTotpStep(
+        enrollmentId: MfaEnrollmentId,
+        step: Long,
+        now: Instant,
+    ): Boolean
+
+    /**
+     * Counts one failed TOTP attempt in one atomic write. The attempt that reaches [maxAttempts] sets the lock
+     * to [lockUntil] and restarts the count; while a lock is still on at [now], nothing changes.
+     */
+    fun recordFailedTotpAttempt(
+        enrollmentId: MfaEnrollmentId,
+        maxAttempts: Int,
+        now: Instant,
+        lockUntil: Instant,
+    ): FailedTotpAttempt
 
     fun deleteEnrollmentsByUser(userId: UserId)
 
@@ -52,3 +77,6 @@ interface MfaRepository {
         userId: UserId,
     )
 }
+
+/** What [MfaRepository.recordFailedTotpAttempt] did. ALREADY_LOCKED also covers an enrollment that is gone. */
+enum class FailedTotpAttempt { COUNTED, LOCKED, ALREADY_LOCKED }

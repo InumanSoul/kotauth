@@ -4,21 +4,24 @@ import com.kauth.domain.model.Application
 import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.Group
 import com.kauth.domain.model.GroupId
+import com.kauth.domain.model.GroupMembers
 import com.kauth.domain.model.Role
-import com.kauth.domain.model.RoleHolder
+import com.kauth.domain.model.RoleHolderList
 import com.kauth.domain.model.RoleId
 import com.kauth.domain.model.Tenant
-import com.kauth.domain.model.User
 
 /** The role page shows this many holders; the rest are counted, not listed. */
 internal const val ROLE_HOLDERS_SHOWN = 100
+
+/** The group page shows this many members; the rest are counted, not listed. */
+internal const val GROUP_MEMBERS_SHOWN = 100
 
 data class RoleDetailPage(
     val workspace: Tenant,
     val role: Role,
     /** Every role in the workspace, with its included roles filled in. */
     val allRoles: List<Role>,
-    val holders: List<RoleHolder>,
+    val holders: RoleHolderList,
     val groups: List<Group>,
     val applications: List<Application>,
     val allWorkspaces: List<WorkspaceStub>,
@@ -38,7 +41,7 @@ data class GroupDetailPage(
     val group: Group,
     val allGroups: List<Group>,
     val allRoles: List<Role>,
-    val members: List<User>,
+    val members: GroupMembers,
     val applications: List<Application>,
     val allWorkspaces: List<WorkspaceStub>,
     val loggedInAs: String,

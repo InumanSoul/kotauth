@@ -36,17 +36,17 @@ class AdminWebhookDetailE2ETest : E2ETestBase() {
         page.fill("input[name=description]", "Billing hooks")
         page.locator("input[name=events][value='${WebhookEventType.USER_CREATED.value}']").check()
         page.locator("button[type=submit][form=create-webhook-form]").click()
+        page.waitForURL(Pattern.compile(".*/settings/webhooks/\\d+\\?created=1$"), waitOptions())
+        val detailUrl = page.url().substringBefore("?")
         page.waitForSelector("text=Webhook created.")
+        page.waitForSelector("text=Signing secret")
         val created =
             page
-                .locator(".notice .copy-field__value")
+                .locator(".secret-card__new .copy-field__value")
                 .textContent()
                 .orEmpty()
                 .trim()
-
-        page.locator("a.data-table__name:has-text('Billing hooks')").click()
-        page.waitForURL(Pattern.compile(".*/settings/webhooks/\\d+$"), waitOptions())
-        val detailUrl = page.url()
+        assertEquals(64, created.length)
         assertEquals(
             "Billing hooks",
             page

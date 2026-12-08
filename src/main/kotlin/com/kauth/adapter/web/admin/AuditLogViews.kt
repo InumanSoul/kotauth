@@ -16,9 +16,13 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** Events per page on the Logs page. */
 internal const val LOGS_PAGE_SIZE = 50
+
+/** Logs counts at most this many events; past it, it says so and pages no further. */
+internal const val LOGS_COUNT_CAP = 10_000
 
 /** The time window of the Logs page. Every search is bounded by one, so none scans the whole log. */
 enum class LogsRange(
@@ -66,6 +70,8 @@ data class LogsPage(
     val range: LogsRange,
     val page: Int,
     val totalPages: Int,
+    /** More events match than Logs counts; the pages stop at [LOGS_COUNT_CAP]. */
+    val capped: Boolean,
 ) {
     val base: String get() = "/admin/workspaces/${workspace.slug}/logs"
 
@@ -124,6 +130,11 @@ internal fun auditLogPageImpl(
                                 +EnglishStrings.LOGS_FOOTER
                                     .replace("{rows}", page.groups.size.toString())
                                     .replace("{events}", page.groups.sumOf { it.size }.toString())
+                            }
+                            if (page.capped) {
+                                span {
+                                    +EnglishStrings.LOGS_TOTAL_CAPPED.replace("{cap}", "%,d".format(Locale.ROOT, LOGS_COUNT_CAP))
+                                }
                             }
                         }
                     }
@@ -254,7 +265,9 @@ private fun TD.logsEvent(group: AuditLogGroup) {
         }
         dl("log-event__detail") {
             logsRow(EnglishStrings.LOGS_DETAIL_CODE) { span("data-table__email") { +event.eventType.name } }
-            logsRow(EnglishStrings.LOGS_DETAIL_OUTCOME) { +event.eventType.outcome.label() }
+            if (event.eventType != AuditEventType.UNKNOWN) {
+                logsRow(EnglishStrings.LOGS_DETAIL_OUTCOME) { +event.eventType.outcome.label() }
+            }
             logsRow(EnglishStrings.LOGS_DETAIL_TIME) { exactTime(event.createdAt) }
             if (group.size > 1) {
                 logsRow(EnglishStrings.LOGS_DETAIL_SPAN) {
@@ -301,6 +314,7 @@ internal fun AuditEventType.label(): String =
     when (this) {
         AuditEventType.SESSION_CREATED -> EnglishStrings.LOGS_EVENT_SESSION_CREATED
         AuditEventType.LOGIN_SUCCESS -> EnglishStrings.LOGS_EVENT_LOGIN_SUCCESS
+        AuditEventType.UNKNOWN -> EnglishStrings.LOGS_EVENT_UNKNOWN
         else -> name.lowercase().replace('_', ' ')
     }
 
@@ -439,5 +453,6 @@ private fun AuditEventType.badgeModifier(): String =
         AuditEventType.ADMIN_IMPERSONATION_ENDED,
         AuditEventType.BRANDING_IMAGE_UPLOADED,
         AuditEventType.BRANDING_IMAGE_REMOVED,
+        AuditEventType.UNKNOWN,
         -> "badge--inactive"
     }

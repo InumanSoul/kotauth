@@ -1,13 +1,17 @@
 package com.kauth.adapter.persistence
 
 import com.kauth.domain.model.MfaEnrollment
+import com.kauth.domain.model.MfaEnrollmentId
 import com.kauth.domain.model.MfaMethod
 import com.kauth.domain.model.MfaRecoveryCode
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.UserId
 import com.kauth.domain.port.EncryptionPort
+import com.kauth.domain.port.FailedTotpAttempt
 import com.kauth.domain.port.MfaRepository
 import org.jetbrains.exposed.v1.core.*
+import org.jetbrains.exposed.v1.core.statements.StatementType
+import org.jetbrains.exposed.v1.javatime.JavaOffsetDateTimeColumnType
 import org.jetbrains.exposed.v1.jdbc.*
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import java.time.Instant
@@ -95,7 +99,6 @@ class PostgresMfaRepository(
                     enrollment.verifiedAt?.let { ts ->
                         OffsetDateTime.ofInstant(ts, ZoneOffset.UTC)
                     }
-                it[lastUsedStep] = enrollment.lastUsedStep
                 it[failedMfaAttempts] = enrollment.failedMfaAttempts
                 it[mfaLockedUntil] =
                     enrollment.mfaLockedUntil?.let { ts ->
@@ -108,6 +111,48 @@ class PostgresMfaRepository(
                 .where { MfaEnrollmentsTable.id eq enrollment.id!! }
                 .single()
                 .toEnrollment()
+        }
+
+    override fun claimTotpStep(
+        enrollmentId: MfaEnrollmentId,
+        step: Long,
+        now: Instant,
+    ): Boolean =
+        transaction {
+            val at = OffsetDateTime.ofInstant(now, ZoneOffset.UTC)
+            MfaEnrollmentsTable.update({
+                (MfaEnrollmentsTable.id eq enrollmentId.value) and
+                    (MfaEnrollmentsTable.lastUsedStep.isNull() or (MfaEnrollmentsTable.lastUsedStep less step)) and
+                    (MfaEnrollmentsTable.mfaLockedUntil.isNull() or (MfaEnrollmentsTable.mfaLockedUntil lessEq at))
+            }) {
+                it[lastUsedStep] = step
+                it[failedMfaAttempts] = 0
+                it[mfaLockedUntil] = null
+            } == 1
+        }
+
+    override fun recordFailedTotpAttempt(
+        enrollmentId: MfaEnrollmentId,
+        maxAttempts: Int,
+        now: Instant,
+        lockUntil: Instant,
+    ): FailedTotpAttempt =
+        transaction {
+            val args =
+                listOf(
+                    IntegerColumnType() to maxAttempts,
+                    IntegerColumnType() to maxAttempts,
+                    JavaOffsetDateTimeColumnType() to OffsetDateTime.ofInstant(lockUntil, ZoneOffset.UTC),
+                    IntegerColumnType() to enrollmentId.value,
+                    JavaOffsetDateTimeColumnType() to OffsetDateTime.ofInstant(now, ZoneOffset.UTC),
+                )
+            exec(RECORD_FAILED_TOTP_ATTEMPT, args, StatementType.SELECT) { rs ->
+                when {
+                    !rs.next() -> FailedTotpAttempt.ALREADY_LOCKED
+                    rs.getBoolean(1) -> FailedTotpAttempt.LOCKED
+                    else -> FailedTotpAttempt.COUNTED
+                }
+            } ?: FailedTotpAttempt.ALREADY_LOCKED
         }
 
     override fun deleteEnrollmentsByUser(userId: UserId): Unit =
@@ -220,4 +265,16 @@ class PostgresMfaRepository(
     private fun encryptSecret(plaintext: String): String = encryptionService.encrypt(plaintext)
 
     private fun decryptSecret(stored: String): String = encryptionService.decrypt(stored) ?: stored
+
+    private companion object {
+        // SET reads the row's values from before the update, so both CASEs see the same count.
+        const val RECORD_FAILED_TOTP_ATTEMPT = """
+            UPDATE mfa_enrollments
+            SET failed_mfa_attempts =
+                    CASE WHEN failed_mfa_attempts + 1 >= ? THEN 0 ELSE failed_mfa_attempts + 1 END,
+                mfa_locked_until = CASE WHEN failed_mfa_attempts + 1 >= ? THEN ? ELSE NULL END
+            WHERE id = ? AND (mfa_locked_until IS NULL OR mfa_locked_until <= ?)
+            RETURNING mfa_locked_until IS NOT NULL
+        """
+    }
 }

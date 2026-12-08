@@ -1,14 +1,11 @@
 package com.kauth.adapter.web.admin
 
 import com.kauth.domain.model.AuditEventType
-import com.kauth.domain.model.WebhookDelivery
-import com.kauth.domain.model.WebhookDeliveryStatus
 import com.kauth.domain.model.WebhookEndpoint
 import com.kauth.domain.model.WebhookEventType
 import com.kauth.domain.service.WebhookActionResult
 import com.kauth.domain.service.WebhookEndpointResult
 import com.kauth.domain.service.WebhookEndpointService
-import com.kauth.domain.service.WebhookHealth
 import com.kauth.domain.service.WebhookResult
 import com.kauth.domain.service.WebhookSecretResult
 import com.kauth.domain.service.WebhookService
@@ -33,6 +30,7 @@ import java.time.Instant
 fun Route.adminWebhookRoutes(
     webhookService: WebhookService,
     webhookEndpointService: WebhookEndpointService,
+    flash: FlashCookies,
 ) {
     get("/settings/webhooks") {
         val session = call.sessions.get<AdminSession>()!!
@@ -69,20 +67,10 @@ fun Route.adminWebhookRoutes(
 
         when (val result = svc.create(workspace.id, url, events, description, call.adminActor())) {
             is WebhookResult.Success -> {
-                val endpoints = svc.list(workspace.id)
-                // The one response that carries the plaintext secret must never be cached.
-                call.response.header(HttpHeaders.CacheControl, "no-store")
-                call.respondHtml(
-                    HttpStatusCode.OK,
-                    AdminView.webhooksListPage(
-                        workspace,
-                        endpoints,
-                        webhookService.healthFor(workspace.id, endpoints.mapNotNull { it.id }),
-                        wsPairs,
-                        session.username,
-                        newSecret = result.plaintextSecret,
-                    ),
-                )
+                val endpointId = result.endpoint.id!!
+                val purpose = webhookSecretFlash(workspace.slug, endpointId)
+                flash.put(call, purpose, session.username, result.plaintextSecret)
+                call.respondRedirect("/admin/workspaces/${workspace.slug}/settings/webhooks/$endpointId?created=1")
             }
             is WebhookResult.Failure -> {
                 call.respondHtml(
@@ -98,24 +86,38 @@ fun Route.adminWebhookRoutes(
         }
     }
 
-    webhookEndpointRoutes(webhookService, webhookEndpointService)
-    webhookEndpointChangeRoutes(webhookService, webhookEndpointService)
+    webhookEndpointRoutes(webhookService, webhookEndpointService, flash)
+    webhookRetryRoute(webhookService, webhookEndpointService)
+    webhookEndpointChangeRoutes(webhookEndpointService, flash)
 }
 
 /** The endpoint page and its actions: a test event and a manual retry. Every id is looked up in the workspace. */
 private fun Route.webhookEndpointRoutes(
     webhookService: WebhookService,
     webhookEndpointService: WebhookEndpointService,
+    flash: FlashCookies,
 ) {
     get("/settings/webhooks/{endpointId}") {
+        val workspace = call.attributes[WorkspaceAttr]
         val endpoint = call.endpointIn(webhookEndpointService) ?: return@get call.respond(HttpStatusCode.NotFound)
-        call.respondHtml(HttpStatusCode.OK, AdminView.webhookDetailPage(call.detailPage(webhookService, endpoint)))
+        val admin = call.sessions.get<AdminSession>()!!.username
+        val newSecret = flash.take(call, webhookSecretFlash(workspace.slug, endpoint.id!!), admin)
+        if (newSecret != null) call.response.header(HttpHeaders.CacheControl, "no-store")
+        call.respondHtml(
+            HttpStatusCode.OK,
+            AdminView.webhookDetailPage(
+                call
+                    .detailPage(webhookService, endpoint)
+                    .copy(newSecret = newSecret, justCreated = newSecret != null && call.parameters["created"] == "1"),
+            ),
+        )
     }
 
     post("/settings/webhooks/{endpointId}/test") {
         val workspace = call.attributes[WorkspaceAttr]
         val endpoint = call.endpointIn(webhookEndpointService) ?: return@post call.respond(HttpStatusCode.NotFound)
         val page = "/admin/workspaces/${workspace.slug}/settings/webhooks/${endpoint.id}"
+        val failedView = call.postedFailedView()
         when (val result = webhookService.sendTest(workspace.id, endpoint.id!!)) {
             is WebhookActionResult.Done -> {
                 webhookEndpointService.recordAction(
@@ -124,26 +126,36 @@ private fun Route.webhookEndpointRoutes(
                     AuditEventType.ADMIN_WEBHOOK_TEST_SENT,
                     call.adminActor(),
                 )
-                call.respondRedirect("$page?sent=test")
+                call.respondRedirect(redirectTo(page, failedView, "sent=test"))
             }
             is WebhookActionResult.InFlight -> {
                 val id = result.delivery.id
-                call.respondRedirect("$page?open=$id#delivery-$id")
+                call.respondRedirect(redirectTo(page, failedView, "open=$id") + "#delivery-$id")
             }
             WebhookActionResult.NotFound -> call.respond(HttpStatusCode.NotFound)
-            WebhookActionResult.NotRetryable -> call.respondRedirect(page)
+            WebhookActionResult.NotRetryable -> call.respondRedirect(redirectTo(page, failedView))
         }
     }
+}
 
+/** Manual retry of one delivery. Every id is looked up in the workspace. */
+private fun Route.webhookRetryRoute(
+    webhookService: WebhookService,
+    webhookEndpointService: WebhookEndpointService,
+) {
     post("/settings/webhooks/{endpointId}/deliveries/{deliveryId}/retry") {
         val workspace = call.attributes[WorkspaceAttr]
         val endpoint = call.endpointIn(webhookEndpointService) ?: return@post call.respond(HttpStatusCode.NotFound)
         val deliveryId =
             call.parameters["deliveryId"]?.toIntOrNull()
                 ?: return@post call.respond(HttpStatusCode.NotFound)
+        val failedView = call.postedFailedView()
         val opened =
-            "/admin/workspaces/${workspace.slug}/settings/webhooks/${endpoint.id}" +
-                "?open=$deliveryId#delivery-$deliveryId"
+            redirectTo(
+                "/admin/workspaces/${workspace.slug}/settings/webhooks/${endpoint.id}",
+                failedView,
+                "open=$deliveryId",
+            ) + "#delivery-$deliveryId"
         when (webhookService.retryNow(workspace.id, endpoint.id!!, deliveryId)) {
             is WebhookActionResult.Done -> {
                 webhookEndpointService.recordAction(
@@ -163,8 +175,8 @@ private fun Route.webhookEndpointRoutes(
 
 /** Edit, enable or disable, delete and regenerate the secret. Every id is looked up in the workspace. */
 private fun Route.webhookEndpointChangeRoutes(
-    webhookService: WebhookService,
     webhookEndpointService: WebhookEndpointService,
+    flash: FlashCookies,
 ) {
     get("/settings/webhooks/{endpointId}/edit") {
         val endpoint = call.endpointIn(webhookEndpointService) ?: return@get call.respond(HttpStatusCode.NotFound)
@@ -222,7 +234,6 @@ private fun Route.webhookEndpointChangeRoutes(
         }
     }
 
-    // Answers with the page itself, not a redirect: the new secret is in this response and nowhere else.
     post("/settings/webhooks/{endpointId}/regenerate-secret") {
         val workspace = call.attributes[WorkspaceAttr]
         val endpointId =
@@ -231,17 +242,33 @@ private fun Route.webhookEndpointChangeRoutes(
         when (val result = webhookEndpointService.regenerateSecret(workspace.id, endpointId, call.adminActor())) {
             WebhookSecretResult.NotFound -> call.respond(HttpStatusCode.NotFound)
             is WebhookSecretResult.Success -> {
-                call.response.header(HttpHeaders.CacheControl, "no-store")
-                call.respondHtml(
-                    HttpStatusCode.OK,
-                    AdminView.webhookDetailPage(
-                        call.detailPage(webhookService, result.endpoint).copy(newSecret = result.plaintextSecret),
-                    ),
-                )
+                val admin = call.sessions.get<AdminSession>()!!.username
+                flash.put(call, webhookSecretFlash(workspace.slug, endpointId), admin, result.plaintextSecret)
+                call.respondRedirect("/admin/workspaces/${workspace.slug}/settings/webhooks/$endpointId")
             }
         }
     }
 }
+
+private const val FAILED_FILTER = "failed"
+
+/** Whether the posted form came from the Failed view, so its redirect can return there. */
+private suspend fun ApplicationCall.postedFailedView(): Boolean = receiveParameters()["f"] == FAILED_FILTER
+
+/** [page] with [params], led by the Failed filter when [failedView]. */
+private fun redirectTo(
+    page: String,
+    failedView: Boolean,
+    vararg params: String,
+): String {
+    val query = (listOfNotNull("f=$FAILED_FILTER".takeIf { failedView }) + params).joinToString("&")
+    return if (query.isEmpty()) page else "$page?$query"
+}
+
+private fun webhookSecretFlash(
+    slug: String,
+    endpointId: Int,
+) = "webhook-secret:$slug/$endpointId"
 
 /** The posted `events`, keeping only those an endpoint can subscribe to. */
 private fun subscribableEvents(params: Parameters): Set<WebhookEventType> =
@@ -266,7 +293,7 @@ private fun ApplicationCall.detailPage(
 ): WebhookDetailPage {
     val workspace = attributes[WorkspaceAttr]
     val endpointId = endpoint.id!!
-    val failedOnly = request.queryParameters["f"] == "failed"
+    val failedOnly = request.queryParameters["f"] == FAILED_FILTER
     val deliveries = webhookService.deliveriesFor(workspace.id, endpointId, failedOnly)
     val recent = webhookService.recentFor(workspace.id, endpointId)
     val total = webhookService.countFor(workspace.id, endpointId, failedOnly)
@@ -278,10 +305,7 @@ private fun ApplicationCall.detailPage(
         allTotal = if (failedOnly) webhookService.countFor(workspace.id, endpointId, false) else total,
         failedOnly = failedOnly,
         recent = recent,
-        lastSuccessAt =
-            lastSuccessAt(recent) {
-                if (failedOnly) webhookService.deliveriesFor(workspace.id, endpointId, false) else deliveries
-            },
+        lastSuccessAt = webhookService.lastSuccessFor(workspace.id, endpointId),
         openId = request.queryParameters["open"]?.toIntOrNull(),
         testSent = request.queryParameters["sent"] == "test",
         now = Instant.now(),
@@ -293,18 +317,3 @@ private fun ApplicationCall.detailPage(
 /** The `{endpointId}` endpoint, when it belongs to the workspace. */
 private fun ApplicationCall.endpointIn(service: WebhookEndpointService): WebhookEndpoint? =
     parameters["endpointId"]?.toIntOrNull()?.let { service.find(attributes[WorkspaceAttr].id, it) }
-
-/**
- * The newest success: from the health window, or, when all of that window failed, from the newest page of
- * deliveries ([newest], read only then). Null only when neither holds one.
- */
-private fun lastSuccessAt(
-    recent: List<WebhookDelivery>,
-    newest: () -> List<WebhookDelivery>,
-): Instant? {
-    WebhookHealth.summarize(recent).lastSuccessAt?.let { return it }
-    if (recent.size < WebhookHealth.RECENT) return null
-    return newest()
-        .firstOrNull { it.status == WebhookDeliveryStatus.DELIVERED && it.eventType.subscribable }
-        ?.let { it.lastAttemptAt ?: it.createdAt }
-}

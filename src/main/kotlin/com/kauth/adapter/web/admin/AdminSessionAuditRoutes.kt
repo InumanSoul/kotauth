@@ -76,8 +76,8 @@ internal suspend fun ApplicationCall.respondLogsPage(
             ?.take(LOGS_QUERY_MAX)
             ?.takeIf { it.isNotEmpty() }
     val filter = AuditLogFilter(category = tab.category, search = query, since = now.minus(range.window))
-    val total = search.count(workspace.id, filter)
-    val totalPages = ((total + LOGS_PAGE_SIZE - 1) / LOGS_PAGE_SIZE).toInt().coerceAtLeast(1)
+    val total = search.count(workspace.id, filter, LOGS_COUNT_CAP)
+    val totalPages = ((total.value + LOGS_PAGE_SIZE - 1) / LOGS_PAGE_SIZE).toInt().coerceAtLeast(1)
     val page =
         (
             request.queryParameters["page"]
@@ -88,7 +88,7 @@ internal suspend fun ApplicationCall.respondLogsPage(
     respondHtml(
         HttpStatusCode.OK,
         AdminView.auditLogPage(
-            LogsPage(workspace, groupConsecutive(entries), tab, query, range, page, totalPages),
+            LogsPage(workspace, groupConsecutive(entries), tab, query, range, page, totalPages, total.capped),
             attributes[WsPairsAttr],
             session.username,
         ),

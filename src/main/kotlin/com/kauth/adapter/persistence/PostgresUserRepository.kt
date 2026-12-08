@@ -116,6 +116,23 @@ class PostgresUserRepository : UserRepository {
             }
         }
 
+    override fun findUsernames(
+        ids: Collection<UserId>,
+        tenantId: TenantId,
+    ): Map<UserId, String> =
+        if (ids.isEmpty()) {
+            emptyMap()
+        } else {
+            transaction {
+                ids.map { it.value }.distinct().chunked(IN_LIST_CHUNK).flatMap { chunk ->
+                    UsersTable
+                        .select(UsersTable.id, UsersTable.username)
+                        .where { (UsersTable.id inList chunk) and (UsersTable.tenantId eq tenantId.value) }
+                        .map { UserId(it[UsersTable.id]) to it[UsersTable.username] }
+                }
+            }.toMap()
+        }
+
     override fun findByTenantId(
         tenantId: TenantId,
         search: String?,
