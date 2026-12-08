@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.37.0] - 2026-12-08
+
 ### Added
 
 - **A page for each webhook endpoint.** Settings → Webhooks → an endpoint opens its deliveries,
