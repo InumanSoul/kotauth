@@ -6,9 +6,11 @@ import com.kauth.domain.model.WebhookDeliveryStatus.DELIVERED
 import com.kauth.domain.model.WebhookDeliveryStatus.FAILED
 import com.kauth.domain.model.WebhookDeliveryStatus.PENDING
 import com.kauth.domain.model.WebhookEventType
+import com.kauth.domain.model.WebhookSendError
 import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 
 class WebhookHealthTest {
@@ -50,6 +52,30 @@ class WebhookHealthTest {
         assertEquals(WebhookHealthState.HEALTHY, mixed.state)
         assertEquals(1, mixed.total)
         assertNull(mixed.lastError)
+    }
+
+    @Test
+    fun `test pings are dropped before the window is cut`() {
+        val pings = (0L..5L).map { d(FAILED, 1, it, WebhookEventType.TEST_PING) }
+        val real = (6L..11L).map { d(FAILED, 1, it) }
+
+        val s = WebhookHealth.summarize(pings + real)
+
+        assertEquals(6, s.total)
+        assertEquals(6, s.notDelivered)
+        assertEquals(real.first(), s.lastError)
+    }
+
+    @Test
+    fun `a delivery dropped because the endpoint was disabled is not a failure`() {
+        val dropped = (0L..2L).map { d(FAILED, 1, it).copy(error = WebhookSendError.ENDPOINT_DISABLED) }
+        val s = WebhookHealth.summarize(dropped + list(DELIVERED))
+
+        assertEquals(0, s.notDelivered)
+        assertEquals(4, s.total)
+        assertEquals(WebhookHealthState.HEALTHY, s.state)
+        assertNull(s.lastError)
+        assertFalse(WebhookHealth.notDelivered(dropped.first()))
     }
 
     @Test

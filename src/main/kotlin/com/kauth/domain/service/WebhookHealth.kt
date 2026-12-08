@@ -3,6 +3,7 @@ package com.kauth.domain.service
 import com.kauth.domain.model.WebhookDelivery
 import com.kauth.domain.model.WebhookDeliveryStatus
 import com.kauth.domain.model.WebhookEventType
+import com.kauth.domain.model.WebhookSendError
 import java.time.Instant
 
 enum class WebhookHealthState { NO_DELIVERIES, HEALTHY, SOME_FAILURES, FAILING }
@@ -22,7 +23,7 @@ object WebhookHealth {
     const val RECENT = 6
     const val FAILING = 3
 
-    /** [recent] is newest first. Test pings never count. */
+    /** [recent] is newest first. Test pings never count, and drops to a disabled endpoint are not failures. */
     fun summarize(recent: List<WebhookDelivery>): WebhookHealthSummary {
         val window = recent.filter { it.eventType != WebhookEventType.TEST_PING }.take(RECENT)
         val bad = window.count(::notDelivered)
@@ -44,7 +45,9 @@ object WebhookHealth {
         )
     }
 
-    // A fresh PENDING delivery has not been tried yet, so it is neither delivered nor failed.
+    // A fresh PENDING delivery has not been tried yet, and one dropped while the endpoint was disabled was never
+    // sent, so neither says anything about the receiver.
     fun notDelivered(d: WebhookDelivery): Boolean =
-        d.status == WebhookDeliveryStatus.FAILED || (d.status == WebhookDeliveryStatus.PENDING && d.attempts > 0)
+        d.error != WebhookSendError.ENDPOINT_DISABLED &&
+            (d.status == WebhookDeliveryStatus.FAILED || (d.status == WebhookDeliveryStatus.PENDING && d.attempts > 0))
 }

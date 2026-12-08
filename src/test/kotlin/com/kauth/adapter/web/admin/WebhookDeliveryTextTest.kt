@@ -217,6 +217,19 @@ class WebhookDeliveryTextTest {
     }
 
     @Test
+    fun `the failing banner leaves out deliveries dropped while the endpoint was disabled`() {
+        val dropped = List(3) { delivery(error = WebhookSendError.ENDPOINT_DISABLED, ms = null) }
+        assertNull(WebhookDeliveryText.failingBanner(dropped))
+
+        val recent = dropped + List(3) { delivery(http = 500) }
+        assertEquals(
+            "This endpoint failed 3 of its last 6 deliveries, all with 500 Internal Server Error. " +
+                "Check that the URL is still right.",
+            WebhookDeliveryText.failingBanner(recent),
+        )
+    }
+
+    @Test
     fun `the failing banner names the newest failure when they differ`() {
         val recent =
             listOf(
