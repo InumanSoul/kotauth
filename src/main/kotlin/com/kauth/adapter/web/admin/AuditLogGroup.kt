@@ -34,4 +34,4 @@ private fun sameEvent(
         a.event.userId == b.event.userId &&
         a.event.clientId == b.event.clientId &&
         a.event.ipAddress == b.event.ipAddress &&
-        a.event.details["username"] == b.event.details["username"]
+        a.event.details == b.event.details

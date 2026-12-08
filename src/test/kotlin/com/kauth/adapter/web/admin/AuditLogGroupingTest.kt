@@ -55,11 +55,28 @@ class AuditLogGroupingTest {
                 listOf(
                     entry(type = AuditEventType.LOGIN_FAILED, details = mapOf("username" to "alice")),
                     entry(type = AuditEventType.LOGIN_FAILED, details = mapOf("username" to "bob")),
-                    entry(type = AuditEventType.LOGIN_FAILED, details = mapOf("username" to "bob", "reason" to "x")),
+                    entry(type = AuditEventType.LOGIN_FAILED, details = mapOf("username" to "bob")),
                 ),
             )
 
         assertEquals(listOf(1, 2), groups.map { it.size })
+    }
+
+    @Test
+    fun `the same change with different details does not group`() {
+        val groups =
+            groupConsecutive(
+                listOf(
+                    entry(type = AuditEventType.ADMIN_ROLE_ASSIGNED, user = 1, details = mapOf("roleName" to "user")),
+                    entry(
+                        type = AuditEventType.ADMIN_ROLE_ASSIGNED,
+                        user = 1,
+                        details = mapOf("roleName" to "developer"),
+                    ),
+                ),
+            )
+
+        assertEquals(listOf(1, 1), groups.map { it.size })
     }
 
     @Test
