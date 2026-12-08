@@ -13,7 +13,6 @@ private const val FORM_ID = "branding-form"
 private const val MIN_READABLE_RATIO = 4.5
 private val FONTS = listOf("Inter", "Montserrat", "IBM Plex Sans", "DM Sans", "Source Sans 3")
 private const val MAX_RADIUS_PX = 40
-
 private val PX_RADIUS = Regex("""^([0-9]+(\.[0-9]+)?)px$""")
 
 /** One editable color: the key the page's script uses, its label, its form field and its saved value. */
