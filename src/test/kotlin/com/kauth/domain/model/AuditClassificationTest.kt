@@ -78,16 +78,15 @@ class AuditClassificationTest {
     }
 
     @Test
-    fun `SIGN_IN_COMPLETED is the completion event of each first-factor flow`() {
-        assertEquals(
-            setOf(
-                AuditEventType.LOGIN_SUCCESS,
-                AuditEventType.EMAIL_OTP_VERIFIED,
-                AuditEventType.MAGIC_LINK_CONSUMED,
-                AuditEventType.PASSKEY_AUTH_SUCCESS,
-            ),
-            AuditEventSets.SIGN_IN_COMPLETED,
-        )
+    fun `SIGN_IN_COMPLETED is a new user session and nothing before it`() {
+        assertEquals(setOf(AuditEventType.SESSION_CREATED), AuditEventSets.SIGN_IN_COMPLETED)
+        assertEquals(AuditOutcome.SUCCEEDED, AuditEventType.LOGIN_SUCCESS.outcome)
+        assertTrue(AuditCategory.SIGN_INS in AuditEventType.LOGIN_SUCCESS.categories)
+    }
+
+    @Test
+    fun `a denied consent is a failure`() {
+        assertEquals(AuditOutcome.FAILED, AuditEventType.CONSENT_DENIED.outcome)
     }
 
     @Test

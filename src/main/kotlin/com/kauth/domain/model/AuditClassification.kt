@@ -4,16 +4,15 @@ enum class AuditCategory { SIGN_INS, TOKENS, ADMIN, FAILURES, OTHER }
 
 enum class AuditOutcome { SUCCEEDED, FAILED, SENT, BLOCKED }
 
-/** Event sets the console counts sign-ins by. */
+/**
+ * Event sets the console counts sign-ins by.
+ *
+ * A completed sign-in is a new user session: a first factor, a second factor or an email check can each
+ * succeed and still leave the person without one. SSO session reuse at `/authorize` and impersonation
+ * create no session of their own, so they do not count.
+ */
 object AuditEventSets {
-    /** Each first-factor flow's completion event: password and social, email code, magic link, passkey. */
-    val SIGN_IN_COMPLETED: Set<AuditEventType> =
-        setOf(
-            AuditEventType.LOGIN_SUCCESS,
-            AuditEventType.EMAIL_OTP_VERIFIED,
-            AuditEventType.MAGIC_LINK_CONSUMED,
-            AuditEventType.PASSKEY_AUTH_SUCCESS,
-        )
+    val SIGN_IN_COMPLETED: Set<AuditEventType> = setOf(AuditEventType.SESSION_CREATED)
 
     val SIGN_IN_FAILURE: Set<AuditEventType> =
         setOf(
