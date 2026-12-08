@@ -23,7 +23,7 @@ internal fun webhooksListPageImpl(
         val slug = workspace.slug
 
         adminShell(
-            pageTitle = "Webhooks · ${workspace.displayName}",
+            pageTitle = webhookPageTitle(EnglishStrings.ADMIN_NAV_WEBHOOKS, workspace),
             activeRail = Rail.SETTINGS,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -34,15 +34,15 @@ internal fun webhooksListPageImpl(
         ) {
             pageBody(PageKind.WIDE) {
                 adminPage(
-                    "Workspaces" to "/admin",
+                    EnglishStrings.ADMIN_CRUMB_WORKSPACES to "/admin",
                     slug to "/admin/workspaces/$slug",
-                    "Settings" to "/admin/workspaces/$slug/settings",
-                    title = "Webhooks",
-                    subtitle = "Receive HTTP callbacks when security events occur. Payloads signed with HMAC-SHA256.",
+                    EnglishStrings.ADMIN_CRUMB_SETTINGS to "/admin/workspaces/$slug/settings",
+                    title = EnglishStrings.ADMIN_NAV_WEBHOOKS,
+                    subtitle = EnglishStrings.WEBHOOKS_SUBTITLE,
                     actions = {
                         primaryLink(
                             "/admin/workspaces/$slug/settings/webhooks/new",
-                            "Create endpoint",
+                            EnglishStrings.WEBHOOK_CREATE,
                             "plus",
                         )
                     },
@@ -86,7 +86,7 @@ private fun TBODY.webhookRow(
                 +ep.description.ifBlank { origin ?: EnglishStrings.OVERVIEW_WEBHOOK_THIS_ENDPOINT }
             }
         }
-        td { span("data-table__meta wh-mono") { +(origin ?: "\u2014") } }
+        td { span("data-table__meta wh-mono") { +(origin ?: EnglishStrings.WEBHOOK_HOST_UNKNOWN) } }
         td {
             span("data-table__meta") {
                 +if (ep.events.size == 1) {
@@ -111,21 +111,20 @@ private fun TBODY.webhookRow(
 private fun FlowContent.createdSecretNotice(newSecret: String) {
     notice(modifier = "notice--success", iconName = "check-circle") {
         p {
-            +"Webhook created. "
-            +EnglishStrings.SECRET_SHOWN_ONCE
+            +"${EnglishStrings.WEBHOOK_CREATED} ${EnglishStrings.SECRET_SHOWN_ONCE}"
         }
         div("copy-field") {
             span("copy-field__value") { +newSecret }
             button(type = ButtonType.button) {
                 classes = setOf("copy-field__btn")
                 attributes["data-copy"] = newSecret
-                title = "Copy"
-                inlineSvgIcon("copy", "Copy")
+                title = EnglishStrings.WEBHOOK_COPY
+                inlineSvgIcon("copy", EnglishStrings.WEBHOOK_COPY)
             }
         }
         p("edit-row__hint") {
-            +"Verify incoming payloads: "
-            code { +"X-KotAuth-Signature: sha256=HMAC-SHA256(secret, body)" }
+            +"${EnglishStrings.WEBHOOK_VERIFY_PAYLOADS} "
+            code { +EnglishStrings.WEBHOOK_SIGNATURE_FORMAT }
         }
     }
 }
@@ -143,7 +142,7 @@ internal fun createWebhookPageImpl(
         val totalEvents = WebhookEventType.entries.count { it.subscribable }
 
         adminShell(
-            pageTitle = "Create endpoint · ${workspace.displayName}",
+            pageTitle = webhookPageTitle(EnglishStrings.WEBHOOK_CREATE, workspace),
             activeRail = Rail.SETTINGS,
             allWorkspaces = allWorkspaces,
             workspaceName = workspace.displayName,
@@ -154,17 +153,17 @@ internal fun createWebhookPageImpl(
         ) {
             pageBody(PageKind.FORM) {
             adminPage(
-                "Workspaces" to "/admin",
+                EnglishStrings.ADMIN_CRUMB_WORKSPACES to "/admin",
                 slug to "/admin/workspaces/$slug",
-                "Settings" to "/admin/workspaces/$slug/settings",
-                "Webhooks" to "/admin/workspaces/$slug/settings/webhooks",
-                title = "Create endpoint",
-                subtitle = "KotAuth will POST signed JSON payloads to your endpoint.",
+                EnglishStrings.ADMIN_CRUMB_SETTINGS to "/admin/workspaces/$slug/settings",
+                EnglishStrings.ADMIN_NAV_WEBHOOKS to "/admin/workspaces/$slug/settings/webhooks",
+                title = EnglishStrings.WEBHOOK_CREATE,
+                subtitle = EnglishStrings.WEBHOOK_CREATE_SUBTITLE,
                 sticky = true,
                 actions = {
                     button(type = ButtonType.submit, classes = "btn btn--primary") {
                         attributes["form"] = "create-webhook-form"
-                        +"Create endpoint"
+                        +EnglishStrings.WEBHOOK_CREATE
                     }
                 },
             )
@@ -175,7 +174,7 @@ internal fun createWebhookPageImpl(
 
             // ── Endpoint details ─────────────────────────────────────
             div("ov-card") {
-                h2("ov-card__section-label") { +"Endpoint details" }
+                h2("ov-card__section-label") { +EnglishStrings.WEBHOOK_DETAILS_HEADING }
                 form(
                     action = "/admin/workspaces/$slug/settings/webhooks",
                     method = FormMethod.post,
@@ -186,28 +185,28 @@ internal fun createWebhookPageImpl(
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-url"
-                            +"Target URL"
+                            +EnglishStrings.WEBHOOK_FIELD_URL
                         }
                         div {
                             input(type = InputType.url, name = "url") {
                                 this.id = "field-url"
                                 classes = setOf("edit-row__field")
-                                placeholder = "https://your-app.example.com/webhooks/kotauth"
+                                placeholder = EnglishStrings.WEBHOOK_FIELD_URL_PLACEHOLDER
                                 required = true
                                 maxLength = "2048"
                             }
-                            div("edit-row__hint") { +"Must be HTTPS for production use." }
+                            div("edit-row__hint") { +EnglishStrings.WEBHOOK_FIELD_URL_HINT }
                         }
                     }
                     div("edit-row") {
                         label("edit-row__label") {
                             htmlFor = "field-description"
-                            +"Description"
+                            +EnglishStrings.WEBHOOK_FIELD_DESCRIPTION
                         }
                         input(type = InputType.text, name = "description") {
                             this.id = "field-description"
                             classes = setOf("edit-row__field")
-                            placeholder = "e.g. Slack alerts integration"
+                            placeholder = EnglishStrings.WEBHOOK_FIELD_DESCRIPTION_PLACEHOLDER
                             maxLength = "256"
                         }
                     }
@@ -216,24 +215,24 @@ internal fun createWebhookPageImpl(
 
             // ── Events card ──────────────────────────────────────────
             div("ov-card") {
-                h2("ov-card__section-label") { +"Events" }
+                h2("ov-card__section-label") { +EnglishStrings.WEBHOOK_EVENTS_HEADING }
                 div {
                     div("chip-grid__header") {
-                        span("chip-grid__header-label") { +"Select which events trigger this webhook" }
+                        span("chip-grid__header-label") { +EnglishStrings.WEBHOOK_EVENTS_PICK }
                         div("chip-grid__header-actions") {
                             span("chip-grid__count") {
                                 id = "events-count"
-                                +"0 / $totalEvents selected"
+                                +EnglishStrings.WEBHOOK_EVENTS_SELECTED.replace("{n}", "0").replace("{total}", totalEvents.toString())
                             }
                             button(type = ButtonType.button) {
                                 classes = setOf("chip-grid__toggle")
                                 attributes["data-chips-all"] = "events-grid"
-                                +"All"
+                                +EnglishStrings.WEBHOOK_EVENTS_ALL
                             }
                             button(type = ButtonType.button) {
                                 classes = setOf("chip-grid__toggle")
                                 attributes["data-chips-none"] = "events-grid"
-                                +"None"
+                                +EnglishStrings.WEBHOOK_EVENTS_NONE
                             }
                         }
                     }
@@ -254,3 +253,8 @@ internal fun createWebhookPageImpl(
                     }
 }
     }
+
+private fun webhookPageTitle(
+    page: String,
+    workspace: Tenant,
+): String = EnglishStrings.WEBHOOK_PAGE_TITLE.replace("{page}", page).replace("{workspace}", workspace.displayName)

@@ -1364,6 +1364,19 @@ object EnglishStrings {
     const val WEBHOOK_COL_EVENTS = "Events"
     const val WEBHOOK_EVENT_COUNT_ONE = "1 event"
     const val WEBHOOK_EVENT_COUNT_MANY = "{n} events"
+    const val WEBHOOKS_SUBTITLE =
+        "Receive HTTP callbacks when security events occur. Payloads signed with HMAC-SHA256."
+    const val WEBHOOK_CREATE = "Create endpoint"
+    const val WEBHOOK_CREATE_SUBTITLE = "KotAuth will POST signed JSON payloads to your endpoint."
+    const val WEBHOOK_CREATED = "Webhook created."
+    const val WEBHOOK_VERIFY_PAYLOADS = "Verify incoming payloads:"
+    const val WEBHOOK_SIGNATURE_FORMAT = "X-KotAuth-Signature: sha256=HMAC-SHA256(secret, body)"
+    const val WEBHOOK_COPY = "Copy"
+    const val WEBHOOK_HOST_UNKNOWN = "\u2014"
+    const val WEBHOOK_FIELD_URL_PLACEHOLDER = "https://your-app.example.com/webhooks/kotauth"
+    const val WEBHOOK_PAGE_TITLE = "{page} · {workspace}"
+    const val ADMIN_CRUMB_WORKSPACES = "Workspaces"
+    const val ADMIN_CRUMB_SETTINGS = "Settings"
 
     // Admin — Overview: what needs attention
     const val OVERVIEW_ATTENTION = "Needs attention"

@@ -221,6 +221,10 @@ class AdminWebhooksTest {
             val response = authed.get("/admin/workspaces/acme/settings/webhooks")
 
             assertEquals(HttpStatusCode.OK, response.status)
+            val html = response.bodyAsText()
+            assertContains(html, "<title>KotAuth · Webhooks · ")
+            assertContains(html, "Receive HTTP callbacks when security events occur. Payloads signed with HMAC-SHA256.")
+            assertContains(html, "Create endpoint")
         }
 
     @Test
@@ -244,6 +248,12 @@ class AdminWebhooksTest {
 
             assertEquals(HttpStatusCode.OK, response.status)
             assertEquals("no-store", response.headers[HttpHeaders.CacheControl])
+            val html = response.bodyAsText()
+            assertContains(html, "Webhook created. ")
+            assertContains(
+                html,
+                "Verify incoming payloads: <code>X-KotAuth-Signature: sha256=HMAC-SHA256(secret, body)",
+            )
         }
 
     @Test
