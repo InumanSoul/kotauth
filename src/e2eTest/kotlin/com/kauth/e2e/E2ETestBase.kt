@@ -9,6 +9,7 @@ import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.TenantTheme
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
+import com.kauth.domain.port.ThemeRepository
 import com.kauth.domain.service.AccountSelfService
 import com.kauth.domain.service.AdminAccountService
 import com.kauth.domain.service.AdminUserService
@@ -173,7 +174,22 @@ abstract class E2ETestBase {
             WorkspaceSettingsService(
                 tenantRepository = tenantRepo,
                 auditLog = auditLogPort,
+                themeRepository = tenantThemes,
             )
+
+        // Production reads a workspace's theme through a join, so a saved theme shows on its Tenant.
+        private val tenantThemes =
+            object : ThemeRepository {
+                override fun findByTenantId(tenantId: TenantId): TenantTheme? = tenantRepo.findById(tenantId)?.theme
+
+                override fun upsert(
+                    tenantId: TenantId,
+                    theme: TenantTheme,
+                ): TenantTheme {
+                    tenantRepo.findById(tenantId)?.let { tenantRepo.update(it.copy(theme = theme)) }
+                    return theme
+                }
+            }
 
         private fun buildApplicationManagementService() =
             ApplicationManagementService(
@@ -261,6 +277,10 @@ abstract class E2ETestBase {
                         // The shipped scripts, so a page's behaviour can be checked. Stylesheets stay
                         // unserved: the selectors here click inputs a styled chip would hide.
                         staticResources("/static/js", "static/js")
+                        // The hosted pages' stylesheet, so the branding preview frame draws real colors.
+                        staticResources("/static", "static") {
+                            exclude { !it.path.endsWith("/kotauth-auth.css") }
+                        }
                         val limiter = InMemoryRateLimiter(maxRequests = 1000, windowSeconds = 60)
                         // The hosted sign-in, so a workspace sign-in reaches the console's audit pages.
                         authRoutes(
