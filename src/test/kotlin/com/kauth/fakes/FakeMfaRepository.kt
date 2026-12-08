@@ -6,6 +6,7 @@ import com.kauth.domain.model.MfaMethod
 import com.kauth.domain.model.MfaRecoveryCode
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.UserId
+import com.kauth.domain.port.FailedTotpAttempt
 import com.kauth.domain.port.MfaRepository
 import java.time.Instant
 
@@ -77,6 +78,30 @@ class FakeMfaRepository : MfaRepository {
         if (current.lastUsedStep != null && current.lastUsedStep >= step) return false
         enrollments[current.userId.value] = current.copy(lastUsedStep = step)
         return true
+    }
+
+    @Synchronized
+    override fun recordFailedTotpAttempt(
+        enrollmentId: MfaEnrollmentId,
+        maxAttempts: Int,
+        now: Instant,
+        lockUntil: Instant,
+    ): FailedTotpAttempt {
+        val current = enrollments.values.firstOrNull { it.id == enrollmentId.value }
+        if (current == null || current.mfaLockedUntil?.isAfter(now) == true) return FailedTotpAttempt.ALREADY_LOCKED
+        val locks = current.failedMfaAttempts + 1 >= maxAttempts
+        enrollments[current.userId.value] =
+            current.copy(
+                failedMfaAttempts = if (locks) 0 else current.failedMfaAttempts + 1,
+                mfaLockedUntil = if (locks) lockUntil else null,
+            )
+        return if (locks) FailedTotpAttempt.LOCKED else FailedTotpAttempt.COUNTED
+    }
+
+    @Synchronized
+    override fun resetFailedTotpAttempts(enrollmentId: MfaEnrollmentId) {
+        val current = enrollments.values.firstOrNull { it.id == enrollmentId.value } ?: return
+        enrollments[current.userId.value] = current.copy(failedMfaAttempts = 0, mfaLockedUntil = null)
     }
 
     override fun deleteEnrollmentsByUser(userId: UserId) {

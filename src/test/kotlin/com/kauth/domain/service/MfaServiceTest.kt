@@ -536,6 +536,33 @@ class MfaServiceTest {
     }
 
     @Test
+    fun `an admin disable that lands between a sign-in's read and its write stays disabled`() {
+        val secret = TotpUtil.generateSecret()
+        mfaRepo.saveEnrollment(
+            MfaEnrollment(
+                userId = UserId(10),
+                tenantId = TenantId(1),
+                secret = secret,
+                verified = true,
+                verifiedAt = Instant.now(),
+            ),
+        )
+        val fixed = 1_700_000_000_000L
+        val frozenSvc = fixedClockSvc(fixed)
+
+        mapOf("right code" to TotpUtil.generateCode(secret, fixed), "wrong code" to "000000").forEach { (case, code) ->
+            mfaRepo.updateEnrollment(mfaRepo.findEnrollmentByUserId(UserId(10))!!.copy(enabled = true))
+            mfaRepo.afterFindEnrollment = {
+                mfaRepo.afterFindEnrollment = {}
+                mfaRepo.updateEnrollment(mfaRepo.findEnrollmentByUserId(UserId(10))!!.copy(enabled = false))
+            }
+            frozenSvc.verifyTotp(UserId(10), code)
+
+            assertFalse(mfaRepo.findEnrollmentByUserId(UserId(10))!!.enabled, case)
+        }
+    }
+
+    @Test
     fun `two enrolment checks with the same code at the same moment - one succeeds`() {
         val secret = TotpUtil.generateSecret()
         mfaRepo.saveEnrollment(MfaEnrollment(userId = UserId(10), tenantId = TenantId(1), secret = secret))

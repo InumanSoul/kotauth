@@ -5,8 +5,10 @@ import com.kauth.domain.model.MfaEnrollmentId
 import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
+import com.kauth.domain.port.FailedTotpAttempt
 import com.kauth.domain.port.MfaRepository
 import com.kauth.domain.port.UserRepository
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
@@ -14,6 +16,7 @@ import java.util.concurrent.Executors
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Single use of each TOTP time step, run against the fake and against Postgres. */
@@ -103,5 +106,100 @@ abstract class MfaRepositoryContract {
         val stored = mfa.findEnrollmentByUserId(e.userId)!!
         assertEquals(100, stored.lastUsedStep)
         assertEquals(2, stored.failedMfaAttempts)
+    }
+
+    private val now = Instant.parse("2026-12-08T12:00:00Z")
+    private val lockUntil = now.plusSeconds(900)
+
+    private fun MfaEnrollment.fail(at: Instant = now) =
+        mfa.recordFailedTotpAttempt(MfaEnrollmentId(id!!), MAX, at, at.plusSeconds(900))
+
+    private fun MfaEnrollment.stored() = mfa.findEnrollmentByUserId(userId)!!
+
+    @Test
+    fun `failed attempts count up and lock on the threshold`() {
+        val e = enrollment()
+
+        repeat(MAX - 1) { assertEquals(FailedTotpAttempt.COUNTED, e.fail()) }
+        assertEquals(MAX - 1, e.stored().failedMfaAttempts)
+        assertNull(e.stored().mfaLockedUntil)
+
+        assertEquals(FailedTotpAttempt.LOCKED, e.fail())
+        assertEquals(0, e.stored().failedMfaAttempts)
+        assertEquals(lockUntil, e.stored().mfaLockedUntil)
+
+        // While locked a failure changes nothing, so it can't push the lock out or clear it.
+        assertEquals(FailedTotpAttempt.ALREADY_LOCKED, e.fail(now.plusSeconds(60)))
+        assertEquals(0, e.stored().failedMfaAttempts)
+        assertEquals(lockUntil, e.stored().mfaLockedUntil)
+    }
+
+    @Test
+    fun `a failure after the lock has run out counts from one and clears it`() {
+        val e = enrollment()
+        repeat(MAX) { e.fail() }
+
+        assertEquals(FailedTotpAttempt.COUNTED, e.fail(lockUntil))
+        assertEquals(1, e.stored().failedMfaAttempts)
+        assertNull(e.stored().mfaLockedUntil)
+    }
+
+    @Test
+    fun `resetFailedTotpAttempts clears the count and the lock`() {
+        val e = enrollment()
+        repeat(MAX - 1) { e.fail() }
+        mfa.resetFailedTotpAttempts(MfaEnrollmentId(e.id!!))
+        assertEquals(0, e.stored().failedMfaAttempts)
+
+        repeat(MAX) { e.fail() }
+        mfa.resetFailedTotpAttempts(MfaEnrollmentId(e.id!!))
+        assertEquals(0, e.stored().failedMfaAttempts)
+        assertNull(e.stored().mfaLockedUntil)
+    }
+
+    @Test
+    fun `parallel failed attempts each count and lock once on the threshold`() {
+        val e = enrollment()
+        val attempts = MAX + 3
+        val gate = CountDownLatch(1)
+        val pool = Executors.newFixedThreadPool(attempts)
+        try {
+            val results =
+                (1..attempts).map {
+                    pool.submit(
+                        Callable {
+                            gate.await()
+                            e.fail()
+                        },
+                    )
+                }
+            gate.countDown()
+            val outcomes = results.map { it.get() }
+            assertEquals(MAX - 1, outcomes.count { it == FailedTotpAttempt.COUNTED })
+            assertEquals(1, outcomes.count { it == FailedTotpAttempt.LOCKED })
+            assertEquals(3, outcomes.count { it == FailedTotpAttempt.ALREADY_LOCKED })
+            assertEquals(lockUntil, e.stored().mfaLockedUntil)
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `sign-in writes leave the fields other flows own alone`() {
+        val e = enrollment()
+        mfa.updateEnrollment(e.copy(enabled = false))
+
+        e.claim(100)
+        e.fail()
+        mfa.resetFailedTotpAttempts(MfaEnrollmentId(e.id!!))
+
+        val stored = e.stored()
+        assertFalse(stored.enabled)
+        assertTrue(stored.verified)
+        assertEquals("s", stored.secret)
+    }
+
+    private companion object {
+        const val MAX = 5
     }
 }

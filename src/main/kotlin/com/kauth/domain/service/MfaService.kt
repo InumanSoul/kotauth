@@ -14,6 +14,7 @@ import com.kauth.domain.model.TenantId
 import com.kauth.domain.model.UserId
 import com.kauth.domain.model.by
 import com.kauth.domain.port.AuditLogPort
+import com.kauth.domain.port.FailedTotpAttempt
 import com.kauth.domain.port.MfaCounts
 import com.kauth.domain.port.MfaOverviewQuery
 import com.kauth.domain.port.MfaRepository
@@ -310,7 +311,7 @@ class MfaService(
             return recordFailedAttempt(enrollment, userId, ipAddress, userAgent, replay)
         }
 
-        mfaRepository.updateEnrollment(enrollment.copy(failedMfaAttempts = 0, mfaLockedUntil = null))
+        mfaRepository.resetFailedTotpAttempts(MfaEnrollmentId(enrollment.id!!))
 
         val details = purpose?.let { mapOf("purpose" to it) }.orEmpty()
         record(enrollment.tenantId, userId, AuditEventType.MFA_CHALLENGE_SUCCESS, ipAddress, userAgent, details)
@@ -324,30 +325,35 @@ class MfaService(
         userAgent: String?,
         replay: Boolean,
     ): MfaResult<Boolean> {
-        val nextCount = enrollment.failedMfaAttempts + 1
-        val shouldLock = nextCount >= MAX_FAILED_TOTP_ATTEMPTS
         val tenant = tenantRepository.findById(enrollment.tenantId)
         val lockMinutes =
             (tenant?.securityConfig?.lockoutDurationMinutes ?: DEFAULT_LOCKOUT_MINUTES).coerceAtLeast(1)
-        val lockedUntil = if (shouldLock) Instant.now(clock).plusSeconds(lockMinutes * 60L) else null
+        val now = Instant.now(clock)
+        val outcome =
+            mfaRepository.recordFailedTotpAttempt(
+                MfaEnrollmentId(enrollment.id!!),
+                MAX_FAILED_TOTP_ATTEMPTS,
+                now,
+                now.plusSeconds(lockMinutes * 60L),
+            )
 
-        mfaRepository.updateEnrollment(
-            enrollment.copy(
-                failedMfaAttempts = if (shouldLock) 0 else nextCount,
-                mfaLockedUntil = lockedUntil,
-            ),
-        )
-
+        val reason =
+            when {
+                outcome == FailedTotpAttempt.ALREADY_LOCKED -> "locked"
+                replay -> "replay"
+                else -> "invalid"
+            }
         record(
             enrollment.tenantId,
             userId,
             AuditEventType.MFA_CHALLENGE_FAILED,
             ipAddress,
             userAgent,
-            mapOf("reason" to if (replay) "replay" else "invalid"),
+            mapOf("reason" to reason),
         )
+        if (outcome == FailedTotpAttempt.ALREADY_LOCKED) return MfaResult.Failure(MfaError.TotpLocked)
 
-        if (shouldLock) {
+        if (outcome == FailedTotpAttempt.LOCKED) {
             record(
                 enrollment.tenantId,
                 userId,

@@ -40,6 +40,20 @@ interface MfaRepository {
         step: Long,
     ): Boolean
 
+    /**
+     * Counts one failed TOTP attempt in one atomic write. The attempt that reaches [maxAttempts] sets the lock
+     * to [lockUntil] and restarts the count; while a lock is still on at [now], nothing changes.
+     */
+    fun recordFailedTotpAttempt(
+        enrollmentId: MfaEnrollmentId,
+        maxAttempts: Int,
+        now: Instant,
+        lockUntil: Instant,
+    ): FailedTotpAttempt
+
+    /** Clears the failed-attempt count and any lock, touching no other field. */
+    fun resetFailedTotpAttempts(enrollmentId: MfaEnrollmentId)
+
     fun deleteEnrollmentsByUser(userId: UserId)
 
     // ---- Recovery Codes ----
@@ -64,3 +78,6 @@ interface MfaRepository {
         userId: UserId,
     )
 }
+
+/** What [MfaRepository.recordFailedTotpAttempt] did. ALREADY_LOCKED also covers an enrollment that is gone. */
+enum class FailedTotpAttempt { COUNTED, LOCKED, ALREADY_LOCKED }
