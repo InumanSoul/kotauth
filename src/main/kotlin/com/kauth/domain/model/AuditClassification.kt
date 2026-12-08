@@ -9,7 +9,8 @@ enum class AuditOutcome { SUCCEEDED, FAILED, SENT, BLOCKED }
  *
  * A completed sign-in is a new user session: a first factor, a second factor or an email check can each
  * succeed and still leave the person without one. Signing in to another application through an existing
- * SSO session counts, since its code exchange creates a session. Impersonation records no sign-in.
+ * SSO session counts, since its code exchange creates a session. Account portal and admin console sign-ins
+ * count too, since they are code exchanges. Impersonation records no sign-in.
  */
 object AuditEventSets {
     val SIGN_IN_COMPLETED: Set<AuditEventType> = setOf(AuditEventType.SESSION_CREATED)

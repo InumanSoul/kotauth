@@ -1,6 +1,7 @@
 package com.kauth.infrastructure
 
 import com.kauth.domain.model.AccessType
+import com.kauth.domain.model.ApplicationId
 import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.GrantType
@@ -364,28 +365,46 @@ class DemoSeedService(
                 AuditEventType.TOKEN_ISSUED to 3,
                 AuditEventType.ADMIN_ROLE_ASSIGNED to 2,
                 AuditEventType.LOGIN_SUCCESS to 1,
-                AuditEventType.SESSION_CREATED to 1,
                 AuditEventType.TOKEN_ISSUED to 0,
                 AuditEventType.LOGIN_SUCCESS to 0,
             )
 
+        val signInClientId =
+            applicationRepository
+                .findByTenantId(tenantId)
+                .let { apps ->
+                    apps.firstOrNull { GrantType.AUTHORIZATION_CODE in it.grantTypes } ?: apps.firstOrNull()
+                }?.id
+
         events.forEachIndexed { idx, (eventType, daysAgo) ->
             val userId = userIds[idx % userIds.size]
-            auditLog.record(
+            val at =
+                now
+                    .minus(daysAgo.toLong(), ChronoUnit.DAYS)
+                    .minus((idx * 37L) % 720, ChronoUnit.MINUTES)
+            val ip = "203.0.113.${10 + idx}"
+
+            fun record(
+                type: AuditEventType,
+                clientId: ApplicationId?,
+                createdAt: Instant,
+            ) = auditLog.record(
                 AuditEvent(
                     tenantId = tenantId,
                     userId = userId,
-                    clientId = null,
-                    eventType = eventType,
-                    ipAddress = "203.0.113.${10 + idx}",
+                    clientId = clientId,
+                    eventType = type,
+                    ipAddress = ip,
                     userAgent = "Mozilla/5.0 (demo seed)",
                     details = mapOf("source" to "demo-seed"),
-                    createdAt =
-                        now
-                            .minus(daysAgo.toLong(), ChronoUnit.DAYS)
-                            .minus((idx * 37L) % 720, ChronoUnit.MINUTES),
+                    createdAt = createdAt,
                 ),
             )
+            record(eventType, null, at)
+            // A completed sign-in is a session, so each seeded sign-in is paired with one.
+            if (eventType == AuditEventType.LOGIN_SUCCESS) {
+                record(AuditEventType.SESSION_CREATED, signInClientId, at.plusSeconds(1))
+            }
         }
     }
 

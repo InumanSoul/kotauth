@@ -1,5 +1,6 @@
 package com.kauth.infrastructure
 
+import com.kauth.domain.model.AuditEventSets
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.RoleScope
 import com.kauth.domain.model.TenantId
@@ -377,14 +378,34 @@ class DemoSeedServiceTest {
                 it.tenantId == slId && it.details["source"] == "demo-seed"
             }
 
-        assertEquals(12, acmeSeedEvents.size, "12 backdated audit entries for Acme")
-        assertEquals(12, slSeedEvents.size, "12 backdated audit entries for Startup Labs")
+        assertEquals(16, acmeSeedEvents.size, "16 backdated audit entries for Acme")
+        assertEquals(16, slSeedEvents.size, "16 backdated audit entries for Startup Labs")
 
         // Both tenants should also have operational audit events from RoleGroupService
         val acmeTotal = auditLog.events.count { it.tenantId == acmeId }
         val slTotal = auditLog.events.count { it.tenantId == slId }
-        assertTrue(acmeTotal > 12, "Acme should have seed + operational audit events")
-        assertTrue(slTotal > 12, "Startup Labs should have seed + operational audit events")
+        assertTrue(acmeTotal > 16, "Acme should have seed + operational audit events")
+        assertTrue(slTotal > 16, "Startup Labs should have seed + operational audit events")
+    }
+
+    @Test
+    fun `every seeded sign-in has a session with a client`() {
+        svc.seedIfEmpty()
+
+        listOf("acme", "startup-labs").forEach { slug ->
+            val tenantId = tenants.findBySlug(slug)!!.id
+            val seeded = auditLog.events.filter { it.tenantId == tenantId && it.details["source"] == "demo-seed" }
+            val logins = seeded.filter { it.eventType == AuditEventType.LOGIN_SUCCESS }
+            val completed = seeded.filter { it.eventType in AuditEventSets.SIGN_IN_COMPLETED }
+
+            assertEquals(logins.size, completed.size, slug)
+            assertTrue(completed.all { it.clientId != null }, "$slug: a completed sign-in names its client")
+            assertEquals(
+                logins.map { it.userId to it.createdAt.plusSeconds(1) }.toSet(),
+                completed.map { it.userId to it.createdAt }.toSet(),
+                slug,
+            )
+        }
     }
 
     // ── Cross-workspace isolation ───────────────────────────────────────
