@@ -51,6 +51,7 @@ class WebhookServiceTest {
 
     @BeforeTest
     fun setup() {
+        clockNow = now
         endpoints.clear()
         deliveries.clear()
         sender.clear()
@@ -372,6 +373,7 @@ class WebhookServiceTest {
     // =========================================================================
 
     private val now: Instant = Instant.parse("2026-12-08T12:00:00Z")
+    private var clockNow: Instant = now
     private val failure = WebhookSendResult(503, false, durationMs = 12, responseSnippet = "busy")
 
     private fun engineTest(block: suspend TestScope.(WebhookService) -> Unit) =
@@ -383,7 +385,7 @@ class WebhookServiceTest {
                     deliveryRepository = deliveries,
                     sender = sender,
                     scope = CoroutineScope(StandardTestDispatcher(testScheduler) + job),
-                    clock = { now },
+                    clock = { clockNow },
                 )
             try {
                 block(engine)
@@ -457,6 +459,8 @@ class WebhookServiceTest {
         engineTest { engine ->
             val ep = endpoint()
             val d = delivery(ep, attempts = 1, nextAttemptAt = now)
+            // A failing receiver keeps the delivery pending, so only the attempt count can stop the second send.
+            sender.respondWith(failure)
 
             // The sweep reads the delivery at attempts 1 and queues its attempt; the manual retry, holding the same
             // count, runs before the queued attempt does.
@@ -466,7 +470,36 @@ class WebhookServiceTest {
 
             assertEquals(1, sender.sent.size)
             assertIs<WebhookActionResult.Done>(manual)
-            assertEquals(2, deliveries.findById(d.id)!!.attempts)
+            val stored = deliveries.findById(d.id)!!
+            assertEquals(2, stored.attempts)
+            assertEquals(WebhookDeliveryStatus.PENDING, stored.status)
+        }
+
+    @Test
+    fun `an attempt that outlasts its lease cannot overwrite the newer attempt`() =
+        engineTest { engine ->
+            val ep = endpoint()
+            val d = delivery(ep, attempts = 1, nextAttemptAt = now)
+            sender.resultsByAttempt = listOf(failure, WebhookSendResult(200, true, durationMs = 5))
+            val stuck = CompletableDeferred<Unit>()
+            sender.gate = stuck
+
+            // The first attempt claims (attempts 2) and hangs past its lease; the sweep then claims attempts 3.
+            engine.retrySweep(now)
+            runCurrent()
+            sender.gate = null
+            clockNow = now.plus(Duration.ofMinutes(6))
+            engine.retrySweep(clockNow)
+            runCurrent()
+            stuck.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(2, sender.sent.size, "one send per claim, and no follow-up from the stale attempt")
+            val stored = deliveries.findById(d.id!!)!!
+            assertEquals(3, stored.attempts)
+            assertEquals(WebhookDeliveryStatus.DELIVERED, stored.status)
+            assertEquals(200, stored.responseStatus)
+            assertEquals(clockNow, stored.lastAttemptAt)
         }
 
     @Test

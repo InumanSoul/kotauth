@@ -59,6 +59,39 @@ abstract class WebhookDeliveryRepositoryContract {
     }
 
     @Test
+    fun `recordOutcome applies only for the latest claim`() {
+        val ep = endpoint(newTenant("outcome-${unique()}"))
+        val d = deliver(ep, minutesAgo(10), WebhookDeliveryStatus.PENDING, 1, next = minutesAgo(1))
+        assertTrue(
+            deliveries.claimAttempt(d.id!!, expectedAttempts = 1, now = minutesAgo(9), leaseUntil = minutesAgo(4)),
+        )
+        assertTrue(deliveries.claimAttempt(d.id!!, expectedAttempts = 2, now = now, leaseUntil = lease))
+        val before = deliveries.findById(d.id!!)!!
+
+        val stale =
+            d.copy(
+                status = WebhookDeliveryStatus.FAILED,
+                attempts = 2,
+                lastAttemptAt = minutesAgo(9),
+                responseStatus = 500,
+                durationMs = 7,
+                nextAttemptAt = null,
+            )
+        assertFalse(deliveries.recordOutcome(stale))
+        assertEquals(before, deliveries.findById(d.id!!))
+
+        val current =
+            stale.copy(
+                status = WebhookDeliveryStatus.DELIVERED,
+                attempts = 3,
+                lastAttemptAt = now,
+                responseStatus = 200,
+            )
+        assertTrue(deliveries.recordOutcome(current))
+        assertEquals(current, deliveries.findById(d.id!!))
+    }
+
+    @Test
     fun `claimAttempt refuses a delivered row`() {
         val ep = endpoint(newTenant("claim-done-${unique()}"))
         val d = deliver(ep, minutesAgo(5), WebhookDeliveryStatus.DELIVERED, attempts = 1)

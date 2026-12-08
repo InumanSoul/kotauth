@@ -282,7 +282,8 @@ class WebhookService(
 
     /**
      * Claims the next attempt of [delivery], resolves its endpoint, sends it and records the outcome. Returns the
-     * updated delivery, or null when another worker had already taken this attempt. A null endpoint counts as a
+     * updated delivery; the stored one when a later claim superseded this attempt before its outcome was written;
+     * or null when another worker had already taken this attempt. A null endpoint counts as a
      * refused attempt: nothing is sent and the delivery fails.
      */
     private suspend fun attemptDelivery(
@@ -299,7 +300,7 @@ class WebhookService(
         val endpoint = resolveEndpoint()
         if (endpoint == null) {
             val refused = delivery.withOutcome(ENDPOINT_UNAVAILABLE, attemptedAt).copy(durationMs = null)
-            persist(refused)
+            if (!record(refused)) return latest(delivery)
             log.info(
                 "Webhook attempt not sent: delivery={} endpoint={} is disabled or deleted",
                 id,
@@ -310,7 +311,7 @@ class WebhookService(
 
         val result = sendRequest(endpoint, delivery, attemptedAt)
         val updated = delivery.withOutcome(result, attemptedAt)
-        persist(updated)
+        if (!record(updated)) return latest(delivery)
 
         when {
             updated.status == WebhookDeliveryStatus.DELIVERED ->
@@ -328,13 +329,19 @@ class WebhookService(
         return updated
     }
 
-    private fun persist(delivery: WebhookDelivery) {
+    /**
+     * Writes [delivery]'s outcome unless a later claim has taken over, in which case this attempt's result is
+     * stale and dropped (false). A database error is logged and treated as written, as before.
+     */
+    private fun record(delivery: WebhookDelivery): Boolean =
         try {
-            deliveryRepository.update(delivery)
+            deliveryRepository.recordOutcome(delivery).also { written ->
+                if (!written) log.info("Webhook outcome dropped: delivery={} was claimed again", delivery.id)
+            }
         } catch (e: Exception) {
             log.error("Webhook: failed to persist delivery update for id=${delivery.id}", e)
+            true
         }
-    }
 
     /** The outcome of the attempt made at [attemptedAt], which claimed attempt number `attempts + 1`. */
     private fun WebhookDelivery.withOutcome(

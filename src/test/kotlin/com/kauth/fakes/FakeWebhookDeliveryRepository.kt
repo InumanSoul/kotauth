@@ -46,6 +46,14 @@ class FakeWebhookDeliveryRepository(
         delivery.id?.let { store[it] = delivery }
     }
 
+    @Synchronized
+    override fun recordOutcome(delivery: WebhookDelivery): Boolean {
+        val id = delivery.id ?: return false
+        if (store[id]?.attempts != delivery.attempts) return false
+        store[id] = delivery
+        return true
+    }
+
     override fun findByEndpointId(
         endpointId: Int,
         limit: Int,

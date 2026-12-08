@@ -61,6 +61,20 @@ class KtorWebhookSenderTest {
             }
             ex.close()
         }
+        server.createContext("/trickle") { ex ->
+            ex.requestBody.readBytes()
+            try {
+                ex.sendResponseHeaders(200, TRICKLE_BYTES.toLong())
+                repeat(TRICKLE_BYTES) {
+                    ex.responseBody.write('t'.code)
+                    ex.responseBody.flush()
+                    Thread.sleep(100)
+                }
+            } catch (_: IOException) {
+                // The sender gave up.
+            }
+            ex.close()
+        }
         server.createContext("/slow") { ex ->
             ex.requestBody.readBytes()
             Thread.sleep(2_000)
@@ -231,7 +245,26 @@ class KtorWebhookSenderTest {
         assertEquals(WebhookSendError.TIMEOUT, result.error)
     }
 
+    @Test
+    fun `a body trickled past the total limit reports TIMEOUT`() {
+        // Each byte arrives well inside the socket timeout, so only the total limit can end the attempt.
+        val sender =
+            KtorWebhookSender(
+                WebhookAddressPolicy(allowPrivateNetworks = true),
+                socketTimeoutMs = 2_000,
+                totalTimeoutMs = 500,
+            )
+
+        val result = runBlocking { sender.post(request("/trickle")) }
+
+        assertNull(result.httpStatus)
+        assertFalse(result.success)
+        assertEquals(WebhookSendError.TIMEOUT, result.error)
+        assertTrue(result.durationMs < 2_000, "took ${result.durationMs} ms")
+    }
+
     private companion object {
+        const val TRICKLE_BYTES = 100
         const val LARGE_BODY_BYTES = 10 * 1024 * 1024
     }
 }

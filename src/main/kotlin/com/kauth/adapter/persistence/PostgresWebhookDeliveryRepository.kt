@@ -70,20 +70,34 @@ class PostgresWebhookDeliveryRepository : WebhookDeliveryRepository {
 
     override fun update(delivery: WebhookDelivery) =
         transaction {
-            WebhookDeliveriesTable.update({ WebhookDeliveriesTable.id eq delivery.id!! }) {
-                it[status] = delivery.status.value
-                it[attempts] = delivery.attempts
-                it[lastAttemptAt] =
-                    delivery.lastAttemptAt?.let { ts ->
-                        OffsetDateTime.ofInstant(ts, ZoneOffset.UTC)
-                    }
-                it[responseStatus] = delivery.responseStatus
-                it[durationMs] = delivery.durationMs
-                it[responseSnippet] = delivery.responseSnippet
-                it[error] = delivery.error?.value
-                it[nextAttemptAt] = delivery.nextAttemptAt?.asStoredTimestamp()
-            }
+            writeOutcome(delivery, WebhookDeliveriesTable.id eq delivery.id!!)
             Unit
+        }
+
+    override fun recordOutcome(delivery: WebhookDelivery): Boolean =
+        transaction {
+            writeOutcome(
+                delivery,
+                (WebhookDeliveriesTable.id eq delivery.id!!) and (WebhookDeliveriesTable.attempts eq delivery.attempts),
+            ) == 1
+        }
+
+    private fun writeOutcome(
+        delivery: WebhookDelivery,
+        where: Op<Boolean>,
+    ): Int =
+        WebhookDeliveriesTable.update({ where }) {
+            it[status] = delivery.status.value
+            it[attempts] = delivery.attempts
+            it[lastAttemptAt] =
+                delivery.lastAttemptAt?.let { ts ->
+                    OffsetDateTime.ofInstant(ts, ZoneOffset.UTC)
+                }
+            it[responseStatus] = delivery.responseStatus
+            it[durationMs] = delivery.durationMs
+            it[responseSnippet] = delivery.responseSnippet
+            it[error] = delivery.error?.value
+            it[nextAttemptAt] = delivery.nextAttemptAt?.asStoredTimestamp()
         }
 
     override fun findByEndpointId(

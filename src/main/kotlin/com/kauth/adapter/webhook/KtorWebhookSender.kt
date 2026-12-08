@@ -16,6 +16,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.content.TextContent
 import io.ktor.utils.io.readAvailable
+import kotlinx.coroutines.withTimeoutOrNull
 import org.apache.hc.client5.http.DnsResolver
 import org.slf4j.LoggerFactory
 import java.io.IOException
@@ -30,11 +31,14 @@ import io.ktor.client.network.sockets.SocketTimeoutException as KtorSocketTimeou
  *
  * The engine resolves hosts through [addressPolicy], so the connection is made to exactly the
  * addresses the policy approved. Redirects are never followed: one could lead past that check.
+ * [totalTimeoutMs] bounds a whole attempt, body read included, so it always ends well inside the
+ * engine's claim lease; the socket timeout alone resets on every byte a slow receiver trickles.
  */
 class KtorWebhookSender(
     private val addressPolicy: WebhookAddressPolicy,
     connectTimeoutMs: Long = 5_000,
     socketTimeoutMs: Int = 10_000,
+    private val totalTimeoutMs: Long = 30_000,
 ) : WebhookSenderPort {
     private val log = LoggerFactory.getLogger(KtorWebhookSender::class.java)
 
@@ -54,7 +58,17 @@ class KtorWebhookSender(
 
     override suspend fun post(request: WebhookRequest): WebhookSendResult {
         val started = System.nanoTime()
-        return try {
+        return withTimeoutOrNull(totalTimeoutMs) { attempt(request, started) }
+            ?: WebhookSendResult(null, false, elapsedMs(started), error = WebhookSendError.TIMEOUT).also {
+                log.warn("Webhook HTTP error: url=${request.url}: no complete response within $totalTimeoutMs ms")
+            }
+    }
+
+    private suspend fun attempt(
+        request: WebhookRequest,
+        started: Long,
+    ): WebhookSendResult =
+        try {
             val contentType = request.headers.entries.firstOrNull { it.key.equals(HttpHeaders.ContentType, true) }
             client
                 .preparePost(request.url) {
@@ -82,7 +96,6 @@ class KtorWebhookSender(
             log.warn("Webhook HTTP error: url=${request.url}: ${e.message}")
             WebhookSendResult(null, false, elapsedMs(started), error = errorKind(e))
         }
-    }
 
     /** The status has already arrived, so a body that breaks off mid-read keeps what was read. */
     private suspend fun readSnippet(response: HttpResponse): String? {

@@ -20,6 +20,13 @@ interface WebhookDeliveryRepository {
      */
     fun update(delivery: WebhookDelivery)
 
+    /**
+     * Writes the outcome of the attempt that [claimAttempt] numbered `delivery.attempts`, with the same fields as
+     * [update], only while the stored attempts still equal that number. False when a later claim has taken over, in
+     * which case nothing changes.
+     */
+    fun recordOutcome(delivery: WebhookDelivery): Boolean
+
     /** Returns the most recent deliveries for a given endpoint, ordered by [createdAt] DESC. */
     fun findByEndpointId(
         endpointId: Int,
