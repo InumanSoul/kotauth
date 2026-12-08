@@ -36,16 +36,11 @@ class PostgresAuditLogSearch : AuditLogSearch {
                 SELECT a.tenant_id, a.user_id, a.client_id, a.event_type, a.ip_address, a.user_agent,
                     a.details::text AS details, a.created_at,
                     u.username, c.name AS app_name, c.client_id AS app_client_id
-                $FROM
                 ${where.sql}
                 ORDER BY a.created_at DESC, a.id DESC
                 LIMIT ? OFFSET ?
                 """.trimIndent()
-            val args =
-                listOf<Pair<IColumnType<*>, Any?>>(
-                    IntegerColumnType() to tenantId.value,
-                    IntegerColumnType() to tenantId.value,
-                ) + where.args + listOf(IntegerColumnType() to limit, IntegerColumnType() to offset)
+            val args = where.args + listOf(IntegerColumnType() to limit, IntegerColumnType() to offset)
             exec(sql, args, StatementType.SELECT) { rs ->
                 val rows = mutableListOf<AuditLogEntry>()
                 while (rs.next()) rows += rs.toEntry()
@@ -60,12 +55,7 @@ class PostgresAuditLogSearch : AuditLogSearch {
     ): Long {
         val where = Where.of(tenantId, filter) ?: return 0
         return transaction {
-            val args =
-                listOf<Pair<IColumnType<*>, Any?>>(
-                    IntegerColumnType() to tenantId.value,
-                    IntegerColumnType() to tenantId.value,
-                ) + where.args
-            exec("SELECT COUNT(*) $FROM ${where.sql}", args, StatementType.SELECT) { rs ->
+            exec("SELECT COUNT(*) ${where.sql}", where.args, StatementType.SELECT) { rs ->
                 rs.next()
                 rs.getLong(1)
             } ?: 0L
@@ -90,7 +80,7 @@ class PostgresAuditLogSearch : AuditLogSearch {
             applicationClientId = getString("app_client_id"),
         )
 
-    /** The WHERE clause and its values after the two join parameters; null when the filter can match nothing. */
+    /** The FROM and WHERE clauses with all their values in order; null when the filter can match nothing. */
     private class Where(
         val sql: String,
         val args: List<Pair<IColumnType<*>, Any?>>,
@@ -101,7 +91,12 @@ class PostgresAuditLogSearch : AuditLogSearch {
                 filter: AuditLogFilter,
             ): Where? {
                 val clauses = mutableListOf("a.tenant_id = ?")
-                val args = mutableListOf<Pair<IColumnType<*>, Any?>>(IntegerColumnType() to tenantId.value)
+                val args =
+                    mutableListOf<Pair<IColumnType<*>, Any?>>(
+                        IntegerColumnType() to tenantId.value, // the users join
+                        IntegerColumnType() to tenantId.value, // the clients join
+                        IntegerColumnType() to tenantId.value,
+                    )
                 filter.category?.let { category ->
                     val types = category.eventTypes().map { it.name }
                     if (types.isEmpty()) return null
@@ -120,7 +115,7 @@ class PostgresAuditLogSearch : AuditLogSearch {
                         "a.ip_address ILIKE ? ESCAPE '\\')"
                     repeat(SEARCH_COLUMNS) { args += VarCharColumnType() to like }
                 }
-                return Where("WHERE " + clauses.joinToString(" AND "), args)
+                return Where(FROM + "WHERE " + clauses.joinToString(" AND "), args)
             }
         }
     }

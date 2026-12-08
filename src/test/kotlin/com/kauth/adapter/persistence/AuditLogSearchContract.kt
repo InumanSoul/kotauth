@@ -80,7 +80,7 @@ abstract class AuditLogSearchContract {
             "_" to listOf("odd-billing"),
             "'" to listOf("odd-billing"),
             "%_'" to listOf("odd-billing"),
-            "\\" to emptyList(),
+            "\\" to listOf("back-slash"),
             "a%" to emptyList(),
             "'; DROP TABLE audit_log; --" to emptyList(),
             "x".repeat(300) to emptyList(),
@@ -142,6 +142,19 @@ abstract class AuditLogSearchContract {
     }
 
     @Test
+    fun `an event pointing at another workspace's user and application shows neither`() {
+        val w = world()
+        val cross = search.search(w.ws, AuditLogFilter(), 1000, 0).single { it.event.details["tag"] == "cross" }
+        assertNull(cross.username)
+        assertNull(cross.applicationName)
+        assertNull(cross.applicationClientId)
+        listOf("alice", "billing-web", "Billing Portal").forEach { q ->
+            assertTrue("cross" !in tags(w.ws, AuditLogFilter(search = q)), q)
+        }
+        assertEquals(listOf("cross"), tags(w.ws, AuditLogFilter(search = "10.0.0.9")))
+    }
+
+    @Test
     fun `count equals the number of search results across pages`() {
         val w = world()
         listOf(
@@ -189,6 +202,10 @@ abstract class AuditLogSearchContract {
         user(ws, "50abc'") // a decoy the quote and wildcards would reach if they were not literal
         val billing = app(ws, "billing-web", "Billing Portal")
         val crm = app(ws, "crm-app", "CRM")
+        // Another workspace with a user and an application of the same names, and the same addresses.
+        val foreign = newTenant("audit-search-other-${unique()}")
+        val foreignAlice = user(foreign, "alice")
+        val foreignApp = app(foreign, "billing-web", "Billing Portal")
         val events =
             listOf(
                 event(ws, "alice-login", AuditEventType.LOGIN_SUCCESS, alice, null, "198.51.100.7", hoursAgo(1)),
@@ -198,15 +215,14 @@ abstract class AuditLogSearchContract {
                 // What an audit row looks like once its user is deleted: the foreign key is set to null.
                 event(ws, "gone-user", AuditEventType.LOGIN_FAILED, null, null, "203.0.113.9", daysAgo(20)),
                 event(ws, "other-kind", AuditCategory.OTHER.eventTypes().first(), null, null, "10.0.0.4", daysAgo(40)),
+                event(ws, "back-slash", AuditEventType.LOGIN_SUCCESS, null, null, "10.0.0.\\6", daysAgo(3)),
+                // Points at the other workspace's user and application, which the foreign keys allow.
+                event(ws, "cross", AuditEventType.TOKEN_ISSUED, foreignAlice, foreignApp, "10.0.0.9", daysAgo(4)),
                 event(ws, "tie-first", AuditEventType.TOKEN_REFRESHED, null, null, "10.0.0.5", daysAgo(30)),
                 event(ws, "tie-second", AuditEventType.TOKEN_REFRESHED, null, null, "10.0.0.5", daysAgo(30)),
             )
         events.forEach(::seed)
 
-        // Another workspace with a user and an application of the same names, and the same addresses.
-        val foreign = newTenant("audit-search-other-${unique()}")
-        val foreignAlice = user(foreign, "alice")
-        val foreignApp = app(foreign, "billing-web", "Billing Portal")
         listOf(
             event(
                 foreign,
