@@ -322,8 +322,8 @@ class AdminOverviewPageTest : AuthenticationPageTestSupport() {
 
             val rows = Regex("""class="activity-row"""").findAll(card).count()
             assertEquals(6, rows)
-            assertContains(card, """<a href="$ws/logs"""")
-            assertContains(card, "All logs")
+            assertContains(card, """<a href="$ws/logs?range=30d" class="ov-card__link">All logs</a>""")
+            assertEquals(6, Regex("""<a href="$ws/logs\?range=30d" class="activity-row"""").findAll(card).count())
             assertContains(card, "activity-row__dot--failed")
             assertContains(card, "203.0.113.4")
             assertContains(card, "activity-row__dot--succeeded")

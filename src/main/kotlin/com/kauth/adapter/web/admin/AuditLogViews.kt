@@ -110,9 +110,13 @@ internal fun auditLogPageImpl(
                 div {
                     id = LOGS_CONTENT_ID
                     if (page.groups.isEmpty()) {
-                        emptyLine(EnglishStrings.LOGS_EMPTY) {
-                            a(page.base, classes = "empty-line__action") { +EnglishStrings.LOGS_CLEAR_FILTERS }
-                        }
+                        val clear: (P.() -> Unit)? =
+                            if (page.params().isEmpty()) {
+                                null
+                            } else {
+                                { a(page.base, classes = "empty-line__action") { +EnglishStrings.LOGS_CLEAR_FILTERS } }
+                            }
+                        emptyLine(EnglishStrings.LOGS_EMPTY, clear)
                     } else {
                         logsTable(page)
                         div("list-footer") {

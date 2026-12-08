@@ -287,17 +287,19 @@ private fun DIV.recentActivityCard(
     base: String,
     recent: List<AuditLogEntry>,
 ) {
+    // The window recent activity is drawn from, so every row it shows is on the page it links to.
+    val logs = "$base/logs?range=${LogsRange.MONTH.param}"
     section("ov-card overview__main") {
         div("ov-card__section-label") {
             h2("ov-card__title") { +EnglishStrings.OVERVIEW_RECENT }
-            a(href = "$base/logs", classes = "ov-card__link") { +EnglishStrings.OVERVIEW_RECENT_ALL }
+            a(href = logs, classes = "ov-card__link") { +EnglishStrings.OVERVIEW_RECENT_ALL }
         }
         if (recent.isEmpty()) {
             emptyLine(EnglishStrings.OVERVIEW_RECENT_NONE)
         } else {
             recent.forEach { entry ->
                 val event = entry.event
-                a(href = "$base/logs", classes = "activity-row") {
+                a(href = logs, classes = "activity-row") {
                     span("activity-row__time") { timestamp(event.createdAt) }
                     span("activity-row__event") {
                         val outcome = event.eventType.outcome.name.lowercase()

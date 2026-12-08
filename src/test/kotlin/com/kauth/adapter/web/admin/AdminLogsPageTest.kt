@@ -156,6 +156,26 @@ class AdminLogsPageTest : AuthenticationPageTestSupport() {
         }
 
     @Test
+    fun `a wider range with no matches offers Clear filters`() =
+        adminTest { client ->
+            val html = client.get("$ws/logs?range=7d").bodyAsText()
+
+            assertContains(html, "No events match.")
+            assertContains(html, """<a href="$ws/logs" class="empty-line__action">Clear filters</a>""")
+        }
+
+    @Test
+    fun `an empty log with nothing chosen shows no Clear filters`() =
+        adminTest { client ->
+            listOf("$ws/logs", "$ws/logs?range=24h", "$ws/logs?range=forever&c=nope").forEach { url ->
+                val html = client.get(url).bodyAsText()
+
+                assertContains(html, "No events match.", message = url)
+                assertFalse(html.contains("Clear filters"), url)
+            }
+        }
+
+    @Test
     fun `an expanded row shows the event code, outcome, browser and details without hash fields`() =
         adminTest { client ->
             userRepo.add(user(10, workspaceId, "ada"))

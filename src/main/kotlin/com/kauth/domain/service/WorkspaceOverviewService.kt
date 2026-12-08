@@ -14,6 +14,7 @@ import com.kauth.domain.port.UserRepository
 import com.kauth.domain.port.WebhookDeliveryRepository
 import com.kauth.domain.port.WebhookEndpointRepository
 import com.kauth.domain.port.WorkspaceOverviewQuery
+import java.time.Duration
 import java.time.Instant
 
 /** A workspace's users by status; every user is one or the other. */
@@ -92,11 +93,12 @@ class WorkspaceOverviewService(
             activeSessions = sessions.countActiveByTenant(tenant.id).toLong(),
             signedInUsers = sessions.activeSessionUsers(tenant.id, now),
             signIns = overviewQuery.signInCounts(tenant.id, since),
-            recent = auditLog.search(tenant.id, AuditLogFilter(), RECENT_EVENTS, 0),
+            recent = auditLog.search(tenant.id, AuditLogFilter(since = now.minus(RECENT_WINDOW)), RECENT_EVENTS, 0),
         )
     }
 
     private companion object {
         const val RECENT_EVENTS = 6
+        val RECENT_WINDOW: Duration = Duration.ofDays(30)
     }
 }

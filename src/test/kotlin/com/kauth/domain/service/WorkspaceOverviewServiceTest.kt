@@ -14,6 +14,7 @@ import com.kauth.domain.model.WebhookDeliveryStatus
 import com.kauth.domain.model.WebhookEndpoint
 import com.kauth.domain.model.WebhookEventType
 import com.kauth.domain.port.ApplicationRepository
+import com.kauth.domain.port.AuditLogFilter
 import com.kauth.domain.port.AuditLogSearch
 import com.kauth.domain.port.FailureBurst
 import com.kauth.domain.port.MfaOverviewQuery
@@ -144,6 +145,19 @@ class WorkspaceOverviewServiceTest {
             ),
             overview.attention,
         )
+    }
+
+    @Test
+    fun `recent activity reaches back 30 days`() {
+        val alice = users.add(user("alice"))
+        val start = now.minus(30, ChronoUnit.DAYS)
+        record(AuditEventType.SESSION_CREATED, alice, start)
+        record(AuditEventType.SESSION_CREATED, alice, start.minusSeconds(1))
+
+        val overview = service.overview(tenant, now)
+
+        assertEquals(listOf(start), overview.recent.map { it.event.createdAt })
+        assertEquals(AuditLogFilter(since = start), auditLog.lastFilter)
     }
 
     @Test
