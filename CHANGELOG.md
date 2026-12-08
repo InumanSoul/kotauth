@@ -415,6 +415,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   claimed in one database write, so two sign-ins, or two authenticator setups, sending the same
   code at the same moment no longer both succeed: one does and the other is refused as a reused
   code. This covers every place a code is accepted: sign-in, the account portal and the API.
+- **Wrong authenticator codes sent at the same time all count toward the lockout.** Each failed
+  attempt is counted in one database write, so parallel guesses can no longer slip past the
+  five-attempt limit, and a code is refused while the lockout is in force, even a correct one.
 
 ### Migrations
 
