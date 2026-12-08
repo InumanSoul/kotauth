@@ -1,7 +1,6 @@
 package com.kauth.domain.service
 
 import com.kauth.domain.model.WebhookDelivery
-import com.kauth.domain.model.WebhookDeliveryStatus
 import com.kauth.domain.model.WebhookEndpoint
 import com.kauth.domain.port.FailureBurst
 import com.kauth.domain.port.MfaCounts
@@ -67,8 +66,6 @@ data class AttentionInput(
 
 /** The Overview's attention rules: pure, and ordered red before amber. */
 object WorkspaceAttention {
-    const val RECENT_DELIVERIES = 6
-    const val FAILING_DELIVERIES = 3
     const val BURST_MIN_FAILURES = 10
     val BURST_WINDOW: Duration = Duration.ofMinutes(5)
     val BURST_LOOKBACK: Duration = Duration.ofHours(24)
@@ -85,10 +82,9 @@ object WorkspaceAttention {
     private fun failingWebhooks(input: AttentionInput): List<AttentionItem.WebhookFailing> =
         input.webhooks.mapNotNull { endpoint ->
             val id = endpoint.id ?: return@mapNotNull null
-            val recent = input.recentDeliveries[id].orEmpty().take(RECENT_DELIVERIES)
-            val bad = recent.count { it.notDelivered() }
-            if (endpoint.enabled && bad >= FAILING_DELIVERIES) {
-                AttentionItem.WebhookFailing(id, endpoint.url, bad, recent.size, endpoint.description)
+            val health = WebhookHealth.summarize(input.recentDeliveries[id].orEmpty())
+            if (endpoint.enabled && health.state == WebhookHealthState.FAILING) {
+                AttentionItem.WebhookFailing(id, endpoint.url, health.notDelivered, health.total, endpoint.description)
             } else {
                 null
             }
@@ -103,10 +99,6 @@ object WorkspaceAttention {
         } else {
             mfa.affected(REQUIRED_ADMINS).takeIf { it > 0 }?.let { AttentionItem.AdminsWithoutSecondFactor(it) }
         }
-
-    // A fresh PENDING delivery has not been tried yet, so it is neither delivered nor failed.
-    private fun WebhookDelivery.notDelivered(): Boolean =
-        status == WebhookDeliveryStatus.FAILED || (status == WebhookDeliveryStatus.PENDING && attempts > 0)
 
     private const val REQUIRED = "required"
     private const val REQUIRED_ADMINS = "required_admins"

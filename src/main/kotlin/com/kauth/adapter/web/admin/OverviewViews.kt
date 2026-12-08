@@ -114,7 +114,7 @@ private fun SECTION.attentionItem(
         when (item) {
             is AttentionItem.WebhookFailing -> Triple(
                 EnglishStrings.OVERVIEW_WEBHOOK_FAILING,
-                "$base/settings/webhooks",
+                "$base/settings/webhooks/${item.endpointId}",
                 EnglishStrings.OVERVIEW_WEBHOOK_FAILING_ACTION,
             )
             AttentionItem.EmailUnverified -> Triple(

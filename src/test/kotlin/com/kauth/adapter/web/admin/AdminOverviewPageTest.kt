@@ -122,7 +122,7 @@ class AdminOverviewPageTest : AuthenticationPageTestSupport() {
     @Test
     fun `each attention item renders its title, why-line and action link, red first`() =
         adminTest { client ->
-            failingWebhook("https://hooks.example.com/a")
+            val hook = failingWebhook("https://hooks.example.com/a")
             val admin = member(10, "root")
             makeAdmin(admin)
             failureBurst(member(11, "jordan"))
@@ -133,7 +133,7 @@ class AdminOverviewPageTest : AuthenticationPageTestSupport() {
             assertContains(items[0], "attention-item__mark--red")
             assertContains(items[0], "A webhook is failing")
             assertContains(items[0], "4 of the last 6 deliveries to https://hooks.example.com failed.")
-            assertContains(items[0], """href="$ws/settings/webhooks"""")
+            assertContains(items[0], """href="$ws/settings/webhooks/${hook.id}"""")
             assertContains(items[0], "Open webhooks")
 
             assertContains(items[0], """<span class="sr-only">Urgent</span>""")
