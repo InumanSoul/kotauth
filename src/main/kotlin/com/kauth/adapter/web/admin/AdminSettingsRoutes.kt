@@ -5,12 +5,10 @@ import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.BotCheckPatch
 import com.kauth.domain.model.BotCheckProvider
 import com.kauth.domain.model.DEFAULT_OIDC_SCOPES
-import com.kauth.domain.model.LoginLayout
 import com.kauth.domain.model.PortalLayout
 import com.kauth.domain.model.ProviderKey
 import com.kauth.domain.model.ProviderKind
 import com.kauth.domain.model.TenantId
-import com.kauth.domain.model.TenantTheme
 import com.kauth.domain.model.UserId
 import com.kauth.domain.model.WorkspaceSettingsUpdate
 import com.kauth.domain.port.AuditLogRepository
@@ -602,41 +600,8 @@ fun Route.adminSettingsRoutes(
         val workspace = call.attributes[WorkspaceAttr]
         val slug = workspace.slug
         val params = call.receiveParameters()
-        val rawLocale = params["themeDefaultLocale"]?.trim()?.lowercase()
-        val resolvedLocale =
-            rawLocale
-                ?.takeIf { it.isNotBlank() && translationPort.availableLocales.contains(it) }
-        val theme =
-            TenantTheme(
-                accentColor = params["themeAccentColor"]?.trim() ?: workspace.theme.accentColor,
-                accentHoverColor = params["themeAccentHover"]?.trim() ?: workspace.theme.accentHoverColor,
-                accentForeground = params["themeAccentForeground"]?.trim() ?: workspace.theme.accentForeground,
-                bgDeep = params["themeBgDeep"]?.trim() ?: workspace.theme.bgDeep,
-                surface = params["themeSurface"]?.trim() ?: workspace.theme.surface,
-                fontFamily = params["themeFontFamily"]?.trim() ?: workspace.theme.fontFamily,
-                bgInput = params["themeBgInput"]?.trim() ?: workspace.theme.bgInput,
-                borderColor = params["themeBorderColor"]?.trim() ?: workspace.theme.borderColor,
-                borderRadius = params["themeBorderRadius"]?.trim() ?: workspace.theme.borderRadius,
-                textPrimary = params["themeTextPrimary"]?.trim() ?: workspace.theme.textPrimary,
-                textMuted = params["themeTextMuted"]?.trim() ?: workspace.theme.textMuted,
-                logoUrl = params.submittedImageUrl("themeLogoUrl", workspace.theme.logoUrl)?.takeIf { it.isNotBlank() },
-                faviconUrl =
-                    params.submittedImageUrl("themeFaviconUrl", workspace.theme.faviconUrl)?.takeIf { it.isNotBlank() },
-                defaultLocale = resolvedLocale,
-                loginLayout =
-                    params["themeLoginLayout"]?.let {
-                        runCatching { LoginLayout.valueOf(it.uppercase()) }.getOrNull()
-                    } ?: workspace.theme.loginLayout,
-                loginBackgroundUrl =
-                    params
-                        .submittedImageUrl("themeLoginBackgroundUrl", workspace.theme.loginBackgroundUrl)
-                        ?.takeIf { it.isNotBlank() },
-                loginTagline = params["themeLoginTagline"]?.trim()?.takeIf { it.isNotBlank() },
-                errorColor = params["themeErrorColor"]?.trim() ?: workspace.theme.errorColor,
-                successColor = params["themeSuccessColor"]?.trim() ?: workspace.theme.successColor,
-                // A checkbox: absent from the form means off.
-                showSignInApp = params["themeShowSignInApp"] == "true",
-            )
+        val theme = params.brandingDraft(workspace.theme, translationPort.availableLocales)
+        val supportEmail = params.supportEmailDraft()
         when (val result = workspaceSettingsService.updateTheme(slug, theme, call.adminActor())) {
             is AdminResult.Success -> {
                 val existingBranding = workspace.emailBranding
@@ -644,10 +609,10 @@ fun Route.adminSettingsRoutes(
                     workspaceSettingsService.updateEmailBranding(
                         slug,
                         existingBranding?.copy(
-                            supportEmail = params["emailSupportEmail"]?.trim()?.takeIf { it.isNotBlank() },
+                            supportEmail = supportEmail,
                         ) ?: com.kauth.domain.model.TenantEmailBranding(
                             tenantId = workspace.id,
-                            supportEmail = params["emailSupportEmail"]?.trim()?.takeIf { it.isNotBlank() },
+                            supportEmail = supportEmail,
                         ),
                         call.adminActor(),
                     )
