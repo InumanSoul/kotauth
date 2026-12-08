@@ -536,6 +536,37 @@ class MfaServiceTest {
     }
 
     @Test
+    fun `a right code is refused when a lock lands between the sign-in's read and its claim`() {
+        val secret = TotpUtil.generateSecret()
+        mfaRepo.saveEnrollment(
+            MfaEnrollment(
+                userId = UserId(10),
+                tenantId = TenantId(1),
+                secret = secret,
+                verified = true,
+                verifiedAt = Instant.now(),
+            ),
+        )
+        val fixed = 1_700_000_000_000L
+        val frozenSvc = fixedClockSvc(fixed)
+        val lockedUntil = Instant.ofEpochMilli(fixed).plusSeconds(900)
+
+        mfaRepo.afterFindEnrollment = {
+            mfaRepo.afterFindEnrollment = {}
+            val current = mfaRepo.findEnrollmentByUserId(UserId(10))!!
+            mfaRepo.updateEnrollment(current.copy(mfaLockedUntil = lockedUntil))
+        }
+        val result = frozenSvc.verifyTotp(UserId(10), TotpUtil.generateCode(secret, fixed))
+
+        assertIs<MfaResult.Failure>(result)
+        assertIs<MfaError.TotpLocked>(result.error)
+        val stored = mfaRepo.findEnrollmentByUserId(UserId(10))!!
+        assertEquals(lockedUntil, stored.mfaLockedUntil)
+        assertEquals(null, stored.lastUsedStep)
+        assertFalse(auditLog.hasEvent(AuditEventType.MFA_CHALLENGE_SUCCESS))
+    }
+
+    @Test
     fun `an admin disable that lands between a sign-in's read and its write stays disabled`() {
         val secret = TotpUtil.generateSecret()
         mfaRepo.saveEnrollment(

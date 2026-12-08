@@ -46,7 +46,10 @@ abstract class MfaRepositoryContract {
         return mfa.saveEnrollment(MfaEnrollment(userId = userId, tenantId = tenantId, secret = "s", verified = true))
     }
 
-    private fun MfaEnrollment.claim(step: Long) = mfa.claimTotpStep(MfaEnrollmentId(id!!), step)
+    private fun MfaEnrollment.claim(
+        step: Long,
+        at: Instant = now,
+    ) = mfa.claimTotpStep(MfaEnrollmentId(id!!), step, at)
 
     private fun stepOf(userId: UserId) = mfa.findEnrollmentByUserId(userId)?.lastUsedStep
 
@@ -69,7 +72,7 @@ abstract class MfaRepositoryContract {
 
         assertTrue(mine.claim(100))
         assertTrue(theirs.claim(100))
-        assertFalse(mfa.claimTotpStep(MfaEnrollmentId(Int.MAX_VALUE), 100))
+        assertFalse(mfa.claimTotpStep(MfaEnrollmentId(Int.MAX_VALUE), 100, now))
     }
 
     @Test
@@ -182,6 +185,18 @@ abstract class MfaRepositoryContract {
         } finally {
             pool.shutdownNow()
         }
+    }
+
+    @Test
+    fun `a lock set between read and claim refuses the claim and stays`() {
+        val e = enrollment()
+        repeat(MAX) { e.fail() }
+
+        assertFalse(e.claim(100))
+        assertEquals(lockUntil, e.stored().mfaLockedUntil)
+        assertNull(e.stored().lastUsedStep)
+
+        assertTrue(e.claim(100, at = lockUntil))
     }
 
     @Test

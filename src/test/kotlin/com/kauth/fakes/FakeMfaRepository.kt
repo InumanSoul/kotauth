@@ -73,9 +73,11 @@ class FakeMfaRepository : MfaRepository {
     override fun claimTotpStep(
         enrollmentId: MfaEnrollmentId,
         step: Long,
+        now: Instant,
     ): Boolean {
         val current = enrollments.values.firstOrNull { it.id == enrollmentId.value } ?: return false
         if (current.lastUsedStep != null && current.lastUsedStep >= step) return false
+        if (current.mfaLockedUntil?.isAfter(now) == true) return false
         enrollments[current.userId.value] = current.copy(lastUsedStep = step)
         return true
     }

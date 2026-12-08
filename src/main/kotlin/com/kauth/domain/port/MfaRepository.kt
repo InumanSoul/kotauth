@@ -32,12 +32,14 @@ interface MfaRepository {
     fun updateEnrollment(enrollment: MfaEnrollment): MfaEnrollment
 
     /**
-     * Records [step] as the enrollment's last used TOTP step if it is newer than the one stored, in one
-     * atomic write. True for exactly one caller per step; false for a step already used or older.
+     * Records [step] as the enrollment's last used TOTP step if it is newer than the one stored and no lock
+     * is in force at [now], in one atomic write. True for exactly one caller per step; false for a step
+     * already used or older, or while locked.
      */
     fun claimTotpStep(
         enrollmentId: MfaEnrollmentId,
         step: Long,
+        now: Instant,
     ): Boolean
 
     /**

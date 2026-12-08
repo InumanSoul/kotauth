@@ -116,11 +116,14 @@ class PostgresMfaRepository(
     override fun claimTotpStep(
         enrollmentId: MfaEnrollmentId,
         step: Long,
+        now: Instant,
     ): Boolean =
         transaction {
+            val at = OffsetDateTime.ofInstant(now, ZoneOffset.UTC)
             MfaEnrollmentsTable.update({
                 (MfaEnrollmentsTable.id eq enrollmentId.value) and
-                    (MfaEnrollmentsTable.lastUsedStep.isNull() or (MfaEnrollmentsTable.lastUsedStep less step))
+                    (MfaEnrollmentsTable.lastUsedStep.isNull() or (MfaEnrollmentsTable.lastUsedStep less step)) and
+                    (MfaEnrollmentsTable.mfaLockedUntil.isNull() or (MfaEnrollmentsTable.mfaLockedUntil lessEq at))
             }) {
                 it[lastUsedStep] = step
             } == 1

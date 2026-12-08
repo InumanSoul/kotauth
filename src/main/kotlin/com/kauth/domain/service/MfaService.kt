@@ -178,7 +178,7 @@ class MfaService(
         if (!totpResult.valid) {
             return MfaResult.Failure(MfaError.InvalidCode)
         }
-        if (!mfaRepository.claimStep(enrollment, totpResult.matchedStep!!)) {
+        if (!mfaRepository.claimStep(enrollment, totpResult.matchedStep!!, Instant.now(clock))) {
             return MfaResult.Failure(MfaError.ReplayRejected)
         }
 
@@ -305,7 +305,8 @@ class MfaService(
         }
 
         val totpResult = TotpUtil.verify(enrollment.secret, code, clock.millis())
-        val replay = totpResult.valid && !mfaRepository.claimStep(enrollment, totpResult.matchedStep!!)
+        // A refused claim is a replay, or a lock set since the read, which recordFailedAttempt reports as locked.
+        val replay = totpResult.valid && !mfaRepository.claimStep(enrollment, totpResult.matchedStep!!, now)
 
         if (!totpResult.valid || replay) {
             return recordFailedAttempt(enrollment, userId, ipAddress, userAgent, replay)
@@ -607,4 +608,5 @@ sealed class MfaError {
 private fun MfaRepository.claimStep(
     enrollment: MfaEnrollment,
     step: Long,
-): Boolean = claimTotpStep(MfaEnrollmentId(enrollment.id!!), step)
+    now: Instant,
+): Boolean = claimTotpStep(MfaEnrollmentId(enrollment.id!!), step, now)
