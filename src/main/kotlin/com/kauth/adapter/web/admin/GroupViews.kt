@@ -92,14 +92,16 @@ private fun DIV.groupDetailHeader(page: GroupDetailPage) {
 // ─── Members ────────────────────────────────────────────────────────────────
 
 private fun DIV.groupMembersCard(page: GroupDetailPage) {
-    val members = page.members.sortedBy { it.username.lowercase() }
+    val members = page.members.shown
+    val total = page.members.total
     div("ov-card") {
         id = "members"
-        detailCardHead(EnglishStrings.GROUP_MEMBERS_HEADING, members.size)
+        detailCardHead(EnglishStrings.GROUP_MEMBERS_HEADING, total)
         if (members.isEmpty()) {
             p("detail-card__empty") { +EnglishStrings.GROUP_MEMBERS_EMPTY }
         } else {
             div { members.forEach { memberRow(page, it) } }
+            if (total > members.size) shownOfTotal(members.size, total)
         }
         val exclude = members.mapNotNull { it.id?.value }.joinToString(",")
         div("detail-card__foot") {
@@ -167,8 +169,8 @@ private fun DIV.groupRolesCard(page: GroupDetailPage) {
         if (roles.isEmpty()) {
             EnglishStrings.GROUP_ROLES_NONE
         } else {
-            (if (page.members.size == 1) EnglishStrings.GROUP_ROLES_NOTE_ONE else EnglishStrings.GROUP_ROLES_NOTE_MANY)
-                .replace("{count}", page.members.size.toString())
+            (if (page.members.total == 1) EnglishStrings.GROUP_ROLES_NOTE_ONE else EnglishStrings.GROUP_ROLES_NOTE_MANY)
+                .replace("{count}", page.members.total.toString())
                 .replace("{roles}", roles.joinToString(", ") { roleLabel(it, page.appNames) })
         }
     div("ov-card") {

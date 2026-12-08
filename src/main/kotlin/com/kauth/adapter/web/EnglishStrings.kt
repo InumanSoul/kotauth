@@ -1245,6 +1245,7 @@ object EnglishStrings {
     const val LOGS_FOOTER =
         "{rows} rows, {events} events. Identical events in a row are grouped. Open one to see the time span."
     const val LOGS_COUNT_BADGE = "× {n}"
+    const val LOGS_TOTAL_CAPPED = "{cap}+ events match. Narrow the range or search to reach older ones."
     const val LOGS_DETAIL_CODE = "Event code"
     const val LOGS_DETAIL_OUTCOME = "Outcome"
     const val LOGS_DETAIL_TIME = "Exact time"
@@ -2176,7 +2177,6 @@ object EnglishStrings {
     const val ROLE_HOLDERS_COL_USER = "User"
     const val ROLE_HOLDERS_COL_REASON = "Has it because"
     const val ROLE_HOLDERS_EMPTY = "Nobody has this role yet."
-    const val ROLE_HOLDERS_CAPPED = "Showing {shown} of {total}."
     const val ROLE_HOLDERS_ADD_HINT =
         "Adding someone here assigns the role directly. To remove an inherited one, change the group."
     const val ROLE_REASON_DIRECT = "Assigned directly"
@@ -2200,6 +2200,7 @@ object EnglishStrings {
     const val ROLE_TOKENS_ONLY_FOR = "(only in tokens issued to {app})"
     const val ROLE_REMOVE_KEEPS = "{user} keeps it through {reasons}."
 
+    const val RBAC_SHOWN_OF_TOTAL = "Showing {shown} of {total}."
     const val MEMBER_COUNT_ONE = "1 member"
     const val MEMBER_COUNT_MANY = "{count} members"
 

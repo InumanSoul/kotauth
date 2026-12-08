@@ -7,6 +7,7 @@ import com.kauth.domain.port.ApplicationRepository
 import com.kauth.domain.port.AuditLogEntry
 import com.kauth.domain.port.AuditLogFilter
 import com.kauth.domain.port.AuditLogSearch
+import com.kauth.domain.port.CappedCount
 import com.kauth.domain.port.UserRepository
 
 /**
@@ -54,9 +55,11 @@ class FakeAuditLogSearch(
     override fun count(
         tenantId: TenantId,
         filter: AuditLogFilter,
-    ): Long {
+        cap: Int,
+    ): CappedCount {
         countCalls++
-        return matching(tenantId, filter).size.toLong()
+        val counted = matching(tenantId, filter).size.toLong()
+        return CappedCount(minOf(counted, cap.toLong()), capped = counted > cap)
     }
 
     private class Entry(

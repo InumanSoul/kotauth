@@ -8,6 +8,7 @@ import com.kauth.domain.model.eventTypes
 import com.kauth.domain.port.AuditLogEntry
 import com.kauth.domain.port.AuditLogFilter
 import com.kauth.domain.port.AuditLogSearch
+import com.kauth.domain.port.CappedCount
 import org.jetbrains.exposed.v1.core.IColumnType
 import org.jetbrains.exposed.v1.core.IntegerColumnType
 import org.jetbrains.exposed.v1.core.VarCharColumnType
@@ -52,14 +53,19 @@ class PostgresAuditLogSearch : AuditLogSearch {
     override fun count(
         tenantId: TenantId,
         filter: AuditLogFilter,
-    ): Long {
-        val where = Where.of(tenantId, filter) ?: return 0
-        return transaction {
-            exec("SELECT COUNT(*) ${where.sql}", where.args, StatementType.SELECT) { rs ->
-                rs.next()
-                rs.getLong(1)
-            } ?: 0L
-        }
+        cap: Int,
+    ): CappedCount {
+        val where = Where.of(tenantId, filter) ?: return CappedCount(0, capped = false)
+        val counted =
+            transaction {
+                // One row past the cap tells "exactly the cap" from "more than the cap".
+                val sql = "SELECT COUNT(*) FROM (SELECT 1 ${where.sql} LIMIT ?) capped"
+                exec(sql, where.args + (IntegerColumnType() to cap + 1), StatementType.SELECT) { rs ->
+                    rs.next()
+                    rs.getLong(1)
+                } ?: 0L
+            }
+        return CappedCount(minOf(counted, cap.toLong()), capped = counted > cap)
     }
 
     private fun ResultSet.toEntry() =

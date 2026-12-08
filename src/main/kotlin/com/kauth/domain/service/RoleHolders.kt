@@ -4,9 +4,11 @@ import com.kauth.domain.model.Group
 import com.kauth.domain.model.GroupId
 import com.kauth.domain.model.Role
 import com.kauth.domain.model.RoleHolder
+import com.kauth.domain.model.RoleHolderList
 import com.kauth.domain.model.RoleId
 import com.kauth.domain.model.RoleReason
 import com.kauth.domain.model.TenantId
+import com.kauth.domain.model.User
 import com.kauth.domain.model.UserId
 import com.kauth.domain.port.GroupRepository
 import com.kauth.domain.port.RoleRepository
@@ -27,9 +29,10 @@ internal class RoleHolders(
         roleId: RoleId,
         roles: List<Role>,
         groups: List<Group>,
-    ): List<RoleHolder> {
+        limit: Int,
+    ): RoleHolderList {
         val tenantRoles = roles.filter { it.tenantId == tenantId }
-        if (tenantRoles.none { it.id == roleId }) return emptyList()
+        if (tenantRoles.none { it.id == roleId }) return NONE
         val granting = rolesGranting(roleId, tenantRoles)
         val reasons = mutableMapOf<UserId, LinkedHashSet<RoleReason>>()
 
@@ -48,11 +51,26 @@ internal class RoleHolders(
         val tenantGroups = groups.filter { it.tenantId == tenantId }
         groupGrants(tenantGroups, granting).forEach { (userId, held, via) -> add(userId, held, via) }
 
-        if (reasons.isEmpty()) return emptyList()
-        return userRepository
-            .findByIds(reasons.keys, tenantId)
-            .mapNotNull { user -> reasons[user.id]?.let { RoleHolder(user, it.toList()) } }
-            .sortedBy { it.user.username.lowercase() }
+        if (reasons.isEmpty()) return NONE
+        val (first, holderIds) = userRepository.firstByUsername(reasons.keys, tenantId, limit)
+        val viaGroup =
+            holderIds
+                .flatMap { id -> reasons.getValue(id).grantingGroupIds() }
+                .groupingBy { it }
+                .eachCount()
+        return RoleHolderList(
+            shown = first.map { RoleHolder(it, reasons.getValue(it.id!!).toList()) },
+            total = holderIds.size,
+            viaGroup = viaGroup,
+        )
+    }
+
+    /** The groups, each once, that are assigned the role itself and give it through these reasons. */
+    private fun Set<RoleReason>.grantingGroupIds(): Set<GroupId> =
+        mapNotNullTo(mutableSetOf()) { (it as? RoleReason.ViaGroup)?.grantedBy?.id }
+
+    private companion object {
+        val NONE = RoleHolderList(emptyList(), 0, emptyMap())
     }
 
     private data class GroupGrant(
@@ -103,6 +121,23 @@ internal class RoleHolders(
         }
         return out
     }
+}
+
+/** The first [limit] of [ids] in [tenantId] by username, loaded, and all of [ids] that are users there. */
+internal fun UserRepository.firstByUsername(
+    ids: Collection<UserId>,
+    tenantId: TenantId,
+    limit: Int,
+): Pair<List<User>, Set<UserId>> {
+    val names = findUsernames(ids, tenantId)
+    val firstIds =
+        names.entries
+            .sortedWith(compareBy({ it.value.lowercase() }, { it.key.value }))
+            .take(limit)
+            .map { it.key }
+    if (firstIds.isEmpty()) return emptyList<User>() to names.keys
+    val loaded = findByIds(firstIds, tenantId).associateBy { it.id }
+    return firstIds.mapNotNull { loaded[it] } to names.keys
 }
 
 /** Every role whose included roles, followed all the way down, reach [roleId]; [roleId] itself too. */

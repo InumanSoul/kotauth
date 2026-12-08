@@ -147,6 +147,26 @@ class AdminLogsPageTest : AuthenticationPageTestSupport() {
         }
 
     @Test
+    fun `Logs shows 10,000+ when capped`() =
+        adminTest { client ->
+            repeat(LOGS_COUNT_CAP + 1) { event(ageSeconds = it.toLong(), ip = "10.0.${it / 250}.${it % 250}") }
+
+            val first = client.get("$ws/logs").bodyAsText()
+            assertContains(first, "10,000+ events")
+            assertContains(first, "Page 1 of ${LOGS_COUNT_CAP / LOGS_PAGE_SIZE}")
+            val last = client.get("$ws/logs?page=999").bodyAsText()
+            assertContains(last, "Page ${LOGS_COUNT_CAP / LOGS_PAGE_SIZE} of ${LOGS_COUNT_CAP / LOGS_PAGE_SIZE}")
+        }
+
+    @Test
+    fun `Logs shows no total when under the cap`() =
+        adminTest { client ->
+            repeat(3) { event(ageSeconds = it.toLong()) }
+
+            assertFalse(client.get("$ws/logs").bodyAsText().contains("+ events"))
+        }
+
+    @Test
     fun `the footer counts rows and events`() =
         adminTest { client ->
             repeat(3) { event(type = AuditEventType.EMAIL_OTP_REJECTED, ageSeconds = it.toLong()) }

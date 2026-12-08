@@ -8,6 +8,14 @@ data class RoleHolder(
     val isDirect: Boolean get() = RoleReason.Direct in reasons
 }
 
+/** The first holders of a role by username, how many hold it in all, and how many get it through each group. */
+data class RoleHolderList(
+    val shown: List<RoleHolder>,
+    val total: Int,
+    /** Per group the role is assigned to, how many holders get it through that group or one below it. */
+    val viaGroup: Map<GroupId, Int>,
+)
+
 /** One way a user ends up with a role. */
 sealed interface RoleReason {
     /** The role is assigned to the user. */

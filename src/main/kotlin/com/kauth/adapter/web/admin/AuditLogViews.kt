@@ -16,9 +16,13 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** Events per page on the Logs page. */
 internal const val LOGS_PAGE_SIZE = 50
+
+/** Logs counts at most this many events; past it, it says so and pages no further. */
+internal const val LOGS_COUNT_CAP = 10_000
 
 /** The time window of the Logs page. Every search is bounded by one, so none scans the whole log. */
 enum class LogsRange(
@@ -66,6 +70,8 @@ data class LogsPage(
     val range: LogsRange,
     val page: Int,
     val totalPages: Int,
+    /** More events match than Logs counts; the pages stop at [LOGS_COUNT_CAP]. */
+    val capped: Boolean,
 ) {
     val base: String get() = "/admin/workspaces/${workspace.slug}/logs"
 
@@ -124,6 +130,11 @@ internal fun auditLogPageImpl(
                                 +EnglishStrings.LOGS_FOOTER
                                     .replace("{rows}", page.groups.size.toString())
                                     .replace("{events}", page.groups.sumOf { it.size }.toString())
+                            }
+                            if (page.capped) {
+                                span {
+                                    +EnglishStrings.LOGS_TOTAL_CAPPED.replace("{cap}", "%,d".format(Locale.ROOT, LOGS_COUNT_CAP))
+                                }
                             }
                         }
                     }

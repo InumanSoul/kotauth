@@ -6,8 +6,9 @@ import com.kauth.domain.model.AuditEvent
 import com.kauth.domain.model.AuditEventType
 import com.kauth.domain.model.Group
 import com.kauth.domain.model.GroupId
+import com.kauth.domain.model.GroupMembers
 import com.kauth.domain.model.Role
-import com.kauth.domain.model.RoleHolder
+import com.kauth.domain.model.RoleHolderList
 import com.kauth.domain.model.RoleId
 import com.kauth.domain.model.RoleScope
 import com.kauth.domain.model.TenantId
@@ -386,6 +387,7 @@ class RoleGroupService(
 
     /**
      * Everyone in [tenantId] who ends up with [roleId], and why; empty when the role is not in [tenantId].
+     * Only the first [limit] by username are loaded; the total and the per-group counts cover everyone.
      * A caller that already loaded [listRoles] and [listGroups] passes them to save loading them again.
      */
     fun whoHasRole(
@@ -393,8 +395,9 @@ class RoleGroupService(
         roleId: RoleId,
         roles: List<Role> = listRoles(tenantId),
         groups: List<Group> = listGroups(tenantId),
-    ): List<RoleHolder> =
-        RoleHolders(roleRepository, groupRepository, userRepository).of(tenantId, roleId, roles, groups)
+        limit: Int,
+    ): RoleHolderList =
+        RoleHolders(roleRepository, groupRepository, userRepository).of(tenantId, roleId, roles, groups, limit)
 
     fun getEffectiveRolesForUser(
         userId: UserId,
@@ -760,13 +763,14 @@ class RoleGroupService(
 
     fun getUserIdsForRole(roleId: RoleId): List<UserId> = roleRepository.findUserIdsForRole(roleId)
 
-    /** Returns hydrated User objects for all members of a group. Single batch query. */
-    fun getUsersInGroup(
+    /** The first [limit] direct members of [groupId] in [tenantId] by username, and how many there are. */
+    fun groupMembers(
         groupId: GroupId,
         tenantId: TenantId,
-    ): List<User> {
-        val ids = groupRepository.findUserIdsInGroup(groupId)
-        return if (ids.isEmpty()) emptyList() else userRepository.findByIds(ids, tenantId)
+        limit: Int,
+    ): GroupMembers {
+        val (first, all) = userRepository.firstByUsername(groupRepository.findUserIdsInGroup(groupId), tenantId, limit)
+        return GroupMembers(first, all.size)
     }
 
     /** Returns hydrated User objects assigned to a role. Single batch query. */

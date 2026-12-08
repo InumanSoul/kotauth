@@ -90,10 +90,14 @@ class FakeUserRepository :
     /** Records lookup method names in call order — used to assert timing-invariant lookup patterns. */
     val callLog = mutableListOf<String>()
 
+    /** The ids of every [findByIds], in call order, for tests that check how many users a page loads. */
+    val findByIdsRequests = mutableListOf<Set<UserId>>()
+
     fun clear() {
         store.clear()
         nextId = 1
         callLog.clear()
+        findByIdsRequests.clear()
     }
 
     override fun findById(
@@ -104,7 +108,16 @@ class FakeUserRepository :
     override fun findByIds(
         ids: Collection<UserId>,
         tenantId: TenantId,
-    ) = store.values.filter { it.id in ids && it.tenantId == tenantId }
+    ): List<User> {
+        findByIdsRequests += ids.toSet()
+        return store.values.filter { it.id in ids && it.tenantId == tenantId }
+    }
+
+    override fun findUsernames(
+        ids: Collection<UserId>,
+        tenantId: TenantId,
+    ): Map<UserId, String> =
+        store.values.filter { it.id in ids && it.tenantId == tenantId }.associate { it.id!! to it.username }
 
     override fun findByUsername(
         tenantId: TenantId,

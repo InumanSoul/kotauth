@@ -122,6 +122,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Large workspaces load faster on the role, group and Logs pages.** A role page loads only the
+  first 100 holders by username, and a group page the first 100 members, each saying "Showing 100
+  of N" with the exact total; the role page's per-group member counts stay exact. Logs counts up
+  to 10,000 matching events: past that it says "10,000+ events match" and pages through the newest
+  10,000.
+
 - **Two webhook signatures during a secret overlap.** While a regenerated secret's previous one
   still works, `X-KotAuth-Signature` carries both signatures, comma-separated, new first:
   `sha256=<new>,sha256=<old>`. Receivers should accept a request when any listed signature
