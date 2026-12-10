@@ -266,12 +266,21 @@ internal fun Application.installTrustedProxyHeaders(
         extractEdgeProxy { connectionPoint, headers ->
             // Headers from a peer outside the trusted ranges are the client's own: ignore them all.
             if (!proxies.isTrusted(connectionPoint.remoteAddress)) return@extractEdgeProxy
-            headers.protoHeader?.split(',')?.lastOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                connectionPoint.scheme = it
+            headers.protoHeader.lastForwardedValue()?.let { scheme ->
+                connectionPoint.scheme = scheme
+                URLProtocol.byName[scheme]?.let { connectionPoint.serverPort = it.defaultPort }
             }
-            headers.hostHeader?.split(',')?.lastOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                connectionPoint.serverHost = it.substringBefore(':')
+            headers.hostHeader.lastForwardedValue()?.let { authority ->
+                // A bracketed IPv6 literal can contain colons of its own.
+                val portSeparator = authority.indexOf(':', startIndex = authority.lastIndexOf(']') + 1)
+                if (portSeparator < 0) {
+                    connectionPoint.serverHost = authority
+                } else {
+                    connectionPoint.serverHost = authority.substring(0, portSeparator)
+                    authority.substring(portSeparator + 1).validPort()?.let { connectionPoint.serverPort = it }
+                }
             }
+            headers.portHeader.lastForwardedValue()?.validPort()?.let { connectionPoint.serverPort = it }
             headers.forHeader?.let { proxies.clientFrom(it.split(',')) }?.let {
                 connectionPoint.remoteHost = it
                 connectionPoint.remoteAddress = it
@@ -279,6 +288,10 @@ internal fun Application.installTrustedProxyHeaders(
         }
     }
 }
+
+private fun String?.lastForwardedValue(): String? = this?.substringAfterLast(',')?.trim()?.takeIf { it.isNotEmpty() }
+
+private fun String.validPort(): Int? = toIntOrNull()?.takeIf { it in 1..65535 }
 
 private fun Application.installForwardedHeaders(config: EnvironmentConfig) {
     // Forwarded headers are attacker-controlled unless a trusted reverse proxy
