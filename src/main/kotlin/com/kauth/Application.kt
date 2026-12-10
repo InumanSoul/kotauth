@@ -280,7 +280,10 @@ internal fun Application.installTrustedProxyHeaders(
                     authority.substring(portSeparator + 1).validPort()?.let { connectionPoint.serverPort = it }
                 }
             }
-            headers.portHeader.lastForwardedValue()?.validPort()?.let { connectionPoint.serverPort = it }
+            headers.portHeader
+                .lastForwardedValue()
+                ?.validPort()
+                ?.let { connectionPoint.serverPort = it }
             headers.forHeader?.let { proxies.clientFrom(it.split(',')) }?.let {
                 connectionPoint.remoteHost = it
                 connectionPoint.remoteAddress = it

@@ -68,7 +68,8 @@ class TrustedProxyHeadersTest {
         assertEquals("https://sso.example.org", get(port, "origin", proto, host))
         val customHost = "X-Forwarded-Host" to "sso.example.org:8443"
         assertEquals("https://sso.example.org:8443", get(port, "origin", proto, customHost))
-        assertEquals("https://sso.example.org:9443", get(port, "origin", proto, customHost, "X-Forwarded-Port" to "443, 9443"))
+        val publicPort = "X-Forwarded-Port" to "443, 9443"
+        assertEquals("https://sso.example.org:9443", get(port, "origin", proto, customHost, publicPort))
     }
 
     @Test
