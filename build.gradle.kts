@@ -1,4 +1,4 @@
-val ktorVersion = "3.6.1"
+val ktorVersion = "3.6.2"
 val exposedVersion = "1.6.1"
 val logbackVersion = "1.6.8"
 val flywayVersion = "13.13.0"
